@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Vertical Phone Outer Frame (9:16 Shorts form) -->
+    <path
+        android:pathData="M37,23 C34.2,23 32,25.2 32,28 L32,80 C32,82.8 34.2,85 37,85 L71,85 C73.8,85 76,82.8 76,80 L76,28 C76,25.2 73.8,23 71,23 Z"
+        android:fillColor="#1E293B"
+        android:strokeWidth="2.5"
+        android:strokeColor="#38BDF8" />
+
+    <!-- Screen Inner Display -->
+    <path
+        android:pathData="M35,27 L73,27 L73,81 L35,81 Z"
+        android:fillColor="#0B1329" />
+
+    <!-- YouTube Red Shorts Badge Accent in Top Left -->
+    <path
+        android:pathData="M40,31 L48,31 C49.1,31 50,31.9 50,33 L50,37 C50,38.1 49.1,39 48,39 L40,39 C38.9,39 38,38.1 38,37 L38,33 C38,31.9 38.9,31 40,31 Z"
+        android:fillColor="#EF4444" />
+    <path
+        android:pathData="M43,33.5 L46,35 L43,36.5 Z"
+        android:fillColor="#FFFFFF" />
+
+    <!-- Center Play/Lightning Triangle -->
+    <path
+        android:pathData="M51,46 L60,52 L51,58 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="51"
+                android:startY="46"
+                android:endX="60"
+                android:endY="58"
+                android:type="linear">
+                <item android:color="#F59E0B" android:offset="0.0" />
+                <item android:color="#EF4444" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Word-Level ASS Yellow Caption Highlight (Alex Hormozi style) -->
+    <path
+        android:pathData="M40,64 L53,64 C54,64 54.8,64.8 54.8,65.8 L54.8,69.2 C54.8,70.2 54,71 53,71 L40,71 C39,71 38.2,70.2 38.2,69.2 L38.2,65.8 C38.2,64.8 39,64 40,64 Z"
+        android:fillColor="#00FFFF" />
+    <path
+        android:pathData="M57,65 L68,65"
+        android:strokeWidth="3.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+
+    <!-- Audio Mastering Waveform at Bottom -->
+    <path
+        android:pathData="M41,76 L41,78 M45,74 L45,78 M49,73 L49,78 M54,75 L54,78 M58,72 L58,78 M62,75 L62,78 M66,76 L66,78"
+        android:strokeWidth="1.8"
+        android:strokeColor="#10B981"
+        android:strokeLineCap="round" />
+
+</vector>
