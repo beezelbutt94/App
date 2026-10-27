@@ -1,0 +1,267 @@
+import { draftMenu, mealTypesFor, reviewNutrition } from "../ai/agents.js";
+import { AiError } from "../ai/client.js";
+import { assessBudget, type Feasibility } from "../domain/feasibility.js";
+import { addDays, bestUnitPrices, buildGroceryList, frontLoadPerishables, upgradeQuality, type GroceryResult } from "../domain/grocery.js";
+import { householdKcalPerDay, householdPortions } from "../domain/household.js";
+import { effectiveAllergies, exclusionReason, validatePlanSafety } from "../domain/safety.js";
+import type { Ingredient, PlanDraft, Preferences } from "../domain/types.js";
+import { db, must } from "../supabase.js";
+import { loadIngredients, loadOffers, loadStores, type StoreInfo } from "./data.js";
+
+export const MAX_ATTEMPTS = 3;
+
+export class PlanningError extends Error {
+  constructor(
+    public readonly code: "no_stores" | "no_prices" | "budget_too_low" | "unsafe" | "over_budget" | "ai_failed",
+    message: string,
+    public readonly details?: Record<string, unknown>,
+  ) {
+    super(message);
+  }
+}
+
+export interface PlanInputs {
+  prefs: Preferences;
+  startDate: string;
+  stores: StoreInfo[];
+  ingredients: Map<string, Ingredient>;
+  offers: Awaited<ReturnType<typeof loadOffers>>;
+}
+
+export async function loadInputs(prefs: Preferences, startDate: string): Promise<PlanInputs> {
+  const stores = await loadStores(prefs.storeIds);
+  if (!stores.length) throw new PlanningError("no_stores", "Choose at least one store first");
+  const [ingredients, offers] = await Promise.all([loadIngredients(), loadOffers(stores, startDate)]);
+  return { prefs, startDate, stores, ingredients, offers };
+}
+
+/** The ingredients this household may use at all, decided by code (not by the AI). */
+export function allowedIngredients(inputs: PlanInputs, prices: ReturnType<typeof bestUnitPrices>): Ingredient[] {
+  const strict = { ...inputs.prefs, allergies: effectiveAllergies(inputs.prefs) };
+  return [...inputs.ingredients.values()].filter((i) => prices.has(i.id) && exclusionReason(i, strict) === null);
+}
+
+export function checkFeasibility(inputs: PlanInputs): { feasibility: Feasibility; prices: ReturnType<typeof bestUnitPrices>; allowed: Ingredient[] } {
+  const prices = bestUnitPrices(inputs.offers.byIngredient, inputs.prefs.avoidLowQuality);
+  const allowed = allowedIngredients(inputs, prices);
+  if (allowed.length < 8) {
+    throw new PlanningError("no_prices", "Not enough priced ingredients for these stores and restrictions yet", {
+      allowed: allowed.length,
+    });
+  }
+  const allowedPrices = new Map([...prices].filter(([id]) => allowed.some((a) => a.id === id)));
+  const feasibility = assessBudget(inputs.prefs, inputs.ingredients, allowedPrices);
+  if (!feasibility.feasible) {
+    throw new PlanningError("budget_too_low", "The budget is too low for this many days", {
+      minimum_budget_eur: feasibility.estimatedMinimumEur,
+      max_days_for_budget: feasibility.maxDaysForBudget,
+      requested_days: inputs.prefs.days,
+      budget_eur: inputs.prefs.budgetEur,
+    });
+  }
+  return { feasibility, prices, allowed };
+}
+
+/** Structural checks the schema cannot express: day count and meal slots. */
+function structureFeedback(plan: PlanDraft, prefs: Preferences): string[] {
+  const feedback: string[] = [];
+  const expected = mealTypesFor(prefs.mealsPerDay);
+  const days = new Set(plan.days.map((d) => d.day));
+  for (let d = 0; d < prefs.days; d++) if (!days.has(d)) feedback.push(`Day ${d} is missing.`);
+  if (plan.days.length !== prefs.days) feedback.push(`Return exactly ${prefs.days} days, not ${plan.days.length}.`);
+  for (const day of plan.days) {
+    if (day.meals.length !== expected.length) feedback.push(`Day ${day.day} must have ${expected.length} meals (${expected.join(", ")}).`);
+  }
+  return feedback;
+}
+
+export interface PlanResult {
+  plan: PlanDraft;
+  grocery: GroceryResult;
+  attempts: number;
+  guidance: string[];
+  feasibility: Feasibility;
+}
+
+/**
+ * Generate a plan: Nutrition & Safety agent -> Chef agent -> deterministic validation, retried
+ * with precise feedback. Only a plan that passes EVERY check is returned.
+ */
+export async function generatePlan(
+  inputs: PlanInputs,
+  allergenNames: Map<string, string>,
+  owner: { userId?: string; menuId?: string } = {},
+): Promise<PlanResult> {
+  const { prefs } = inputs;
+  const { feasibility, prices, allowed: codeAllowed } = checkFeasibility(inputs);
+
+  const review = await reviewNutrition(prefs, codeAllowed, allergenNames, owner);
+  const aiExcluded = new Set(review.exclude.map((e) => e.ingredientId));
+  const allowed = codeAllowed.filter((i) => !aiExcluded.has(i.id));
+  const allowedIds = new Set(allowed.map((i) => i.id));
+  const portions = householdPortions(prefs);
+  const dailyKcal = review.dailyKcalPerAdult > 0 ? review.dailyKcalPerAdult : householdKcalPerDay(prefs) / portions;
+
+  let feedback: string[] = [];
+  let lastProblem: PlanningError | null = null;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    let draft: PlanDraft;
+    try {
+      draft = await draftMenu({ prefs, portions, ingredients: allowed, prices, guidance: review.guidance,
+        dailyKcalPerAdult: Math.round(dailyKcal), feedback, owner });
+    } catch (err) {
+      if (err instanceof AiError) {
+        lastProblem = new PlanningError("ai_failed", `Menu generation failed: ${err.message}`);
+        feedback = err.reason === "truncated" ? ["Your answer was too long. Reuse recipes and keep steps short."] : [];
+        continue;
+      }
+      throw err;
+    }
+
+    const safety = validatePlanSafety(draft, inputs.ingredients, allowedIds, prefs);
+    const structure = structureFeedback(draft, prefs);
+    if (safety.length || structure.length) {
+      lastProblem = safety.length
+        ? new PlanningError("unsafe", "Generated menu failed the allergy/diet safety check", { violations: safety })
+        : new PlanningError("ai_failed", "Generated menu had the wrong structure", { problems: structure });
+      feedback = [
+        ...safety.map((v) => `Recipe ${v.recipeId}: ${v.detail}. Remove it completely.`),
+        ...structure,
+      ];
+      continue;
+    }
+
+    const plan = frontLoadPerishables(draft, inputs.ingredients);
+    const grocery = buildGroceryList(plan, inputs.ingredients, inputs.offers.byIngredient, portions, inputs.startDate,
+      prefs.avoidLowQuality);
+    const problems: string[] = [];
+    if (grocery.missing.length) problems.push(`These ingredients cannot be bought in the chosen stores: ${grocery.missing.join(", ")}.`);
+    for (const l of grocery.late) {
+      problems.push(`${l.ingredientId} is used on day ${l.day} but spoils by ${l.cookBy}; use it earlier in the week or drop it.`);
+    }
+    if (grocery.total > prefs.budgetEur) {
+      const top = [...grocery.lines].sort((a, b) => b.cost - a.cost).slice(0, 5)
+        .map((l) => `${l.ingredientId} ${l.cost.toFixed(2)} EUR`).join(", ");
+      problems.push(`The menu costs ${grocery.total.toFixed(2)} EUR, ${(grocery.total - prefs.budgetEur).toFixed(2)} EUR over the ` +
+        `${prefs.budgetEur.toFixed(2)} EUR budget. Biggest costs: ${top}. Use cheaper staples and smaller portions of these.`);
+    }
+    if (!problems.length) {
+      const upgraded = prefs.avoidLowQuality
+        ? upgradeQuality(grocery, inputs.offers.byIngredient, prefs.budgetEur)
+        : grocery;
+      return { plan, grocery: upgraded, attempts: attempt, guidance: review.guidance, feasibility };
+    }
+    lastProblem = new PlanningError(grocery.total > prefs.budgetEur ? "over_budget" : "ai_failed",
+      "Generated menu did not fit the budget or freshness rules", { problems, total_eur: grocery.total });
+    feedback = problems;
+  }
+  throw lastProblem ?? new PlanningError("ai_failed", "Menu generation failed");
+}
+
+/** Persist a finished plan: the menu row (plan + transparent cost breakdown) and its grocery list. */
+export async function savePlan(menuId: string, userId: string, inputs: PlanInputs, result: PlanResult): Promise<void> {
+  const { prefs, startDate, stores, ingredients } = inputs;
+  const { plan, grocery } = result;
+  const name = (id: string) => {
+    const i = ingredients.get(id);
+    return i ? (prefs.locale === "bg" ? i.nameBg : i.nameEn) : id;
+  };
+  const storeName = new Map(stores.map((s) => [s.id, s.name]));
+  const portions = householdPortions(prefs);
+
+  const perStore = new Map<string, number>();
+  for (const l of grocery.lines) {
+    const key = l.offer.storeId ?? l.offer.chain;
+    perStore.set(key, (perStore.get(key) ?? 0) + l.cost);
+  }
+  const costBreakdown = {
+    budget_eur: prefs.budgetEur,
+    total_eur: grocery.total,
+    regular_total_eur: grocery.regularTotal,
+    savings_eur: grocery.savings,
+    remaining_budget_eur: Math.round((prefs.budgetEur - grocery.total) * 100) / 100,
+    household_portions: portions,
+    per_store: [...perStore].map(([id, total]) => ({ store_id: id, name: storeName.get(id) ?? id, total_eur: Math.round(total * 100) / 100 })),
+    estimated_price_chains: inputs.offers.staleChains,
+    lines: grocery.lines.map((l) => ({
+      ingredient_id: l.ingredientId,
+      name: name(l.ingredientId),
+      product: l.offer.name,
+      packs: l.packs,
+      pack_size: l.offer.packSize,
+      unit_price_eur: l.unitPrice,
+      regular_price_eur: l.offer.price,
+      cost_eur: l.cost,
+      saved_eur: Math.round((l.regularCost - l.cost) * 100) / 100,
+      formula: `${l.packs} × ${l.unitPrice.toFixed(2)} € = ${l.cost.toFixed(2)} €`,
+    })),
+  };
+  const recipes = plan.recipes.map((r) => ({
+    id: r.id,
+    name: r.name,
+    meal_type: r.mealType,
+    prep_minutes: r.prepMinutes,
+    kcal_per_portion: r.kcalPerPortion,
+    steps: r.steps,
+    ingredients: r.ingredients.map((x) => ({
+      ingredient_id: x.ingredientId,
+      name: name(x.ingredientId),
+      quantity_household: Math.round(x.quantityPerPortion * portions * 10) / 10,
+      quantity_per_portion: x.quantityPerPortion,
+      unit: x.unit,
+    })),
+  }));
+  const cookFirst = (date: string) =>
+    grocery.lines.filter((l) => l.risk === "high" && l.cookBy === date).map((l) => name(l.ingredientId));
+  const days = plan.days
+    .sort((a, b) => a.day - b.day)
+    .map((d) => {
+      const date = addDays(startDate, d.day);
+      return { day: d.day, date, meals: d.meals.map((m) => ({ meal_type: m.mealType, recipe_id: m.recipeId })), cook_first: cookFirst(date) };
+    });
+
+  must(
+    await db().from("grocery_items").insert(
+      grocery.lines.map((l) => ({
+        menu_id: menuId,
+        user_id: userId,
+        ingredient_id: l.ingredientId,
+        product_id: l.offer.productId,
+        store_id: l.offer.storeId,
+        display_name: l.offer.source === "baseline" ? name(l.ingredientId) : l.offer.name,
+        trip: l.trip,
+        shop_on: l.shopOn,
+        packs: l.packs,
+        quantity_needed: Math.round(l.quantityNeeded * 10000) / 10000,
+        unit: ingredients.get(l.ingredientId)?.baseUnit ?? "kg",
+        unit_price_eur: l.unitPrice,
+        cost_eur: l.cost,
+        regular_cost_eur: l.regularCost,
+        is_promo: l.isPromo,
+        risk: l.risk,
+        cook_by: l.cookBy,
+        category: ingredients.get(l.ingredientId)?.category ?? "other",
+        price_source: l.priceSource,
+      })),
+    ),
+    "save grocery items",
+  );
+  must(
+    await db()
+      .from("menus")
+      .update({
+        status: "ready",
+        total_cost_eur: grocery.total,
+        regular_cost_eur: grocery.regularTotal,
+        savings_eur: grocery.savings,
+        plan: { recipes, days, notes: plan.notes, guidance: result.guidance },
+        cost_breakdown: costBreakdown,
+        price_data_stale: inputs.offers.staleChains.length > 0,
+        safety_check_passed: true,
+        generation_attempts: result.attempts,
+        error: null,
+      })
+      .eq("id", menuId),
+    "save menu",
+  );
+}

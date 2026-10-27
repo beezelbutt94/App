@@ -1,0 +1,67 @@
+package bg.koshiyam.app.data.remote
+
+import bg.koshiyam.app.BuildConfig
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.postgrest.Postgrest
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+
+val AppJson = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
+    encodeDefaults = true
+}
+
+fun createSupabase(): SupabaseClient = createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY) {
+    defaultSerializer = io.github.jan.supabase.serializer.KotlinXSerializer(AppJson)
+    install(Auth) {
+        scheme = "koshiyam"
+        host = "auth"
+    }
+    install(Postgrest)
+}
+
+/** A structured error from the КоШиЯм API, e.g. code = "budget_too_low" with details. */
+class ApiException(val status: Int, val code: String, override val message: String, val details: JsonElement?) : Exception(message)
+
+/** Calls the Vercel backend with the user's Supabase access token. */
+class BackendApi(private val supabase: SupabaseClient) {
+    private val http = HttpClient(OkHttp) {
+        install(HttpTimeout) {
+            requestTimeoutMillis = 60_000
+            connectTimeoutMillis = 15_000
+        }
+        expectSuccess = false
+    }
+
+    suspend fun post(path: String, body: JsonObject = JsonObject(emptyMap())): JsonObject {
+        val token = supabase.auth.currentSessionOrNull()?.accessToken
+            ?: throw ApiException(401, "unauthenticated", "Sign in first", null)
+        val response: HttpResponse = http.post("${BuildConfig.API_BASE_URL}$path") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(body.toString())
+        }
+        val text = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            val error = runCatching { AppJson.decodeFromString(ApiErrorBody.serializer(), text).error }.getOrNull()
+            throw ApiException(response.status.value, error?.code ?: "http_${response.status.value}", error?.message ?: text, error?.details)
+        }
+        return AppJson.parseToJsonElement(text) as JsonObject
+    }
+}

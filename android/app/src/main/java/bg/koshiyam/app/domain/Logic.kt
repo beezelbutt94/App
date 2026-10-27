@@ -1,0 +1,73 @@
+package bg.koshiyam.app.domain
+
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.util.Locale
+
+/** Warning badge shown on a grocery item or day. */
+sealed interface CookBadge {
+    data object CookToday : CookBadge
+    data class CookBy(val date: LocalDate) : CookBadge
+    data object Overdue : CookBadge
+}
+
+object Freshness {
+    /** Only highly perishable items get a badge; medium/stable items have plenty of time. */
+    fun badgeFor(risk: String, cookBy: String?, today: LocalDate): CookBadge? {
+        if (cookBy == null || risk == "stable") return null
+        val date = runCatching { LocalDate.parse(cookBy) }.getOrNull() ?: return null
+        return when {
+            date.isBefore(today) -> CookBadge.Overdue
+            date == today -> CookBadge.CookToday
+            risk == "high" || !date.isAfter(today.plusDays(2)) -> CookBadge.CookBy(date)
+            else -> null
+        }
+    }
+}
+
+object Money {
+    /** "12.50" style amount with the locale's decimal separator (Bulgarian uses a comma). */
+    fun format(amount: Double, locale: Locale = Locale.getDefault()): String {
+        val rounded = BigDecimal.valueOf(amount).setScale(2, RoundingMode.HALF_UP)
+        return String.format(locale, "%.2f", rounded)
+    }
+}
+
+object Billing {
+    val REFUND_WINDOW: Duration = Duration.ofHours(48)
+
+    /** Mirrors the server rule (48 h from the INITIAL payment) so the cancel dialog can explain what happens. */
+    fun withinRefundWindow(initialPaidAt: String?, refundedAt: String?, now: Instant = Instant.now()): Boolean {
+        if (initialPaidAt == null || refundedAt != null) return false
+        val paid = runCatching { Instant.parse(initialPaidAt.replace(" ", "T").let { if (it.endsWith("Z") || it.contains('+')) it else "${it}Z" }) }
+            .getOrNull() ?: return false
+        return !paid.isAfter(now) && Duration.between(paid, now) <= REFUND_WINDOW
+    }
+
+    fun isActive(status: String?): Boolean = status == "active" || status == "trialing"
+}
+
+object Budget {
+    fun perDay(budgetEur: Double, days: Int): Double = if (days <= 0) 0.0 else budgetEur / days
+
+    /** Child portion relative to an adult; must match the backend (household.ts). */
+    fun childPortion(age: Int): Double = when {
+        age < 4 -> 0.4
+        age < 9 -> 0.6
+        age < 14 -> 0.8
+        else -> 1.0
+    }
+
+    fun householdPortions(adults: Int, childrenAges: List<Int>): Double = adults + childrenAges.sumOf { childPortion(it) }
+}
+
+/** Legal documents are published on the website: BG at the root, EN under /en. */
+object Legal {
+    fun url(website: String, doc: String, locale: String): String {
+        val base = website.trimEnd('/')
+        return if (locale.startsWith("en")) "$base/en/$doc" else "$base/$doc"
+    }
+}

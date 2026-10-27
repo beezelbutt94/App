@@ -1,0 +1,159 @@
+/**
+ * The absolute safety net. AI output is probabilistic; allergies are not. Everything here is
+ * deterministic and runs on the FINAL plan, after the AI agents. A plan with any violation is
+ * rejected and regenerated; it is never shown to the user.
+ */
+import { youngestChildAge } from "./household.js";
+import type { Diet, Ingredient, PlanDraft, Preferences } from "./types.js";
+
+/** Words that betray an allergen in free text (recipe names and steps), Bulgarian and English. */
+export const ALLERGEN_KEYWORDS: Record<string, string[]> = {
+  gluten: ["брашно", "хляб", "паста", "спагети", "макарони", "булгур", "овес", "овесени", "пшени", "ечемик", "ръж",
+    "грис", "кус-кус", "кускус", "кори", "галет", "тесто", "питк", "палачинк", "мекиц", "баниц", "фиде", "юфка", "сухар",
+    "бисквит", "кекс", "пене", "фусили", "талятели", "лазаня", "flour", "bread", "pasta", "spaghetti", "macaroni", "noodle",
+    "penne", "fusilli", "lasagn", "dough", "pastry", "pita", "tortilla", "pancake", "crumb", "biscuit", "cake", "wheat",
+    "barley", "rye", "oats", "bulgur", "couscous", "semolina"],
+  crustaceans: ["скарид", "рак", "раци", "омар", "лангуст", "shrimp", "prawn", "crab", "lobster"],
+  eggs: ["яйц", "яйчн", "майонез", "омлет", "egg", "mayonnaise", "omelet", "meringue"],
+  fish: ["риба", "рибн", "скумри", "хек", "сьомг", "риба тон", "аншоа", "сардин", "цаца", "fish", "mackerel", "hake",
+    "salmon", "tuna", "anchov", "sardine"],
+  peanuts: ["фъстъчено масло", "фъстъци", "фъстък", "peanut"],
+  soy: ["соя", "соев", "тофу", "едамаме", "soy", "tofu", "edamame"],
+  milk: ["мляко", "млечн", "сирене", "кашкавал", "краве масло", "сметана", "извара", "йогурт", "моцарела", "пармезан",
+    "milk", "cheese", "butter", "cream", "yogurt", "yoghurt", "dairy", "mozzarella", "parmesan"],
+  nuts: ["орех", "бадем", "лешник", "кашу", "шам фъстък", "пекан", "макадамия", "walnut", "almond", "hazelnut",
+    "cashew", "pistachio", "pecan", "macadamia"],
+  celery: ["целина", "celery", "celeriac"],
+  mustard: ["синап", "горчица", "mustard"],
+  sesame: ["сусам", "тахан", "sesame", "tahini"],
+  sulphites: ["вино", "сушени кайсии", "wine", "sulphite", "sulfite"],
+  lupin: ["лупина", "lupin"],
+  molluscs: ["миди", "калмар", "октопод", "сепия", "охлюв", "mussel", "squid", "octopus", "clam", "oyster", "snail"],
+};
+
+const KETO_EXCLUDED = new Set(["sugar", "bread_white", "bread_wholegrain", "pasta", "rice", "flour", "potatoes",
+  "bulgur", "oats", "honey", "bananas", "dry_beans", "lentils", "chickpeas", "fresh_yeast", "dry_yeast"]);
+const LOW_CARB_EXCLUDED = new Set(["sugar", "bread_white", "pasta", "honey"]);
+
+export type ViolationKind = "unknown_ingredient" | "allergen" | "diet" | "allergen_text" | "excluded" | "unit";
+
+export interface Violation {
+  kind: ViolationKind;
+  recipeId: string;
+  detail: string;
+}
+
+/** Why an ingredient may not be used at all for this household, or null if it is allowed. */
+export function exclusionReason(ing: Ingredient, prefs: Preferences): string | null {
+  const allergen = ing.allergens.find((a) => prefs.allergies.includes(a));
+  if (allergen) return `allergen:${allergen}`;
+  const dietReason = dietExclusion(ing, prefs.diet);
+  if (dietReason) return dietReason;
+  const lowered = [ing.nameBg.toLowerCase(), ing.nameEn.toLowerCase(), ing.id];
+  const excluded = prefs.excludedIngredients.map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (excluded.some((x) => lowered.some((n) => n.includes(x)))) return "excluded_by_user";
+  const youngest = youngestChildAge(prefs);
+  if (youngest !== null && youngest < 1 && ing.id === "honey") return "child_safety:honey_under_1";
+  if (youngest !== null && youngest < 5 && ing.id === "walnuts") return "child_safety:whole_nuts_under_5";
+  return null;
+}
+
+function dietExclusion(ing: Ingredient, diet: Diet): string | null {
+  switch (diet) {
+    case "vegan":
+      return ing.isAnimal || ing.id === "honey" ? "diet:vegan" : null;
+    case "vegetarian":
+      return ing.isMeat || ing.isFish ? "diet:vegetarian" : null;
+    case "pescatarian":
+      return ing.isMeat ? "diet:pescatarian" : null;
+    case "halal":
+      return ing.isPork ? "diet:halal" : null;
+    case "gluten_free":
+      return ing.allergens.includes("gluten") ? "diet:gluten_free" : null;
+    case "keto":
+      return KETO_EXCLUDED.has(ing.id) ? "diet:keto" : null;
+    case "low_carb":
+      return LOW_CARB_EXCLUDED.has(ing.id) ? "diet:low_carb" : null;
+    default:
+      return null;
+  }
+}
+
+/** Gluten-free diets are enforced exactly like a gluten allergy. */
+export function effectiveAllergies(prefs: Preferences): string[] {
+  const set = new Set(prefs.allergies);
+  if (prefs.diet === "gluten_free") set.add("gluten");
+  return [...set];
+}
+
+const wordStart = (word: string) =>
+  new RegExp(`(?<!\\p{L})${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "u");
+const KEYWORD_PATTERNS: Record<string, { word: string; re: RegExp }[]> = Object.fromEntries(
+  Object.entries(ALLERGEN_KEYWORDS).map(([a, words]) => [a, words.map((w) => ({ word: w, re: wordStart(w) }))]),
+);
+
+/** Allergen keywords found at the start of a word ("рак" matches "раци", not "крака"). */
+export function findAllergenWords(text: string, allergies: string[]): { allergen: string; word: string }[] {
+  const lowered = text.toLowerCase();
+  const hits: { allergen: string; word: string }[] = [];
+  for (const allergen of allergies) {
+    for (const { word, re } of KEYWORD_PATTERNS[allergen] ?? []) {
+      if (re.test(lowered)) hits.push({ allergen, word });
+    }
+  }
+  return hits;
+}
+
+const UNIT_FOR_BASE = { kg: "g", l: "ml", pc: "pc" } as const;
+
+/**
+ * Validate a draft plan against the household's constraints. Returns every violation found;
+ * an empty list is the only acceptable outcome.
+ */
+export function validatePlanSafety(
+  plan: PlanDraft,
+  ingredients: Map<string, Ingredient>,
+  allowedIds: Set<string>,
+  prefs: Preferences,
+): Violation[] {
+  const violations: Violation[] = [];
+  const allergies = effectiveAllergies(prefs);
+  const strictPrefs = { ...prefs, allergies };
+  const recipeIds = new Set(plan.recipes.map((r) => r.id));
+
+  for (const recipe of plan.recipes) {
+    for (const item of recipe.ingredients) {
+      const ing = ingredients.get(item.ingredientId);
+      if (!ing || !allowedIds.has(item.ingredientId)) {
+        violations.push({ kind: "unknown_ingredient", recipeId: recipe.id,
+          detail: `"${item.ingredientId}" is not in the allowed ingredient list` });
+        continue;
+      }
+      const reason = exclusionReason(ing, strictPrefs);
+      if (reason) {
+        violations.push({ kind: reason.startsWith("allergen") ? "allergen" : reason.startsWith("diet") ? "diet" : "excluded",
+          recipeId: recipe.id, detail: `${ing.id} (${reason})` });
+      }
+      const expectedUnit = UNIT_FOR_BASE[ing.baseUnit];
+      const compatible = item.unit === expectedUnit || (ing.baseUnit !== "pc" && item.unit !== "pc");
+      if (!compatible) {
+        violations.push({ kind: "unit", recipeId: recipe.id,
+          detail: `${ing.id} must be measured in ${expectedUnit}, got ${item.unit}` });
+      }
+    }
+    const text = [recipe.name, ...recipe.steps].join(" \n ");
+    for (const hit of findAllergenWords(text, allergies)) {
+      violations.push({ kind: "allergen_text", recipeId: recipe.id,
+        detail: `text mentions "${hit.word}" (${hit.allergen})` });
+    }
+  }
+  for (const day of plan.days) {
+    for (const meal of day.meals) {
+      if (!recipeIds.has(meal.recipeId)) {
+        violations.push({ kind: "unknown_ingredient", recipeId: meal.recipeId,
+          detail: `day ${day.day + 1} references a recipe that does not exist` });
+      }
+    }
+  }
+  return violations;
+}

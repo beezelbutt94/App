@@ -1,0 +1,172 @@
+package bg.koshiyam.app.data.remote
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class PreferencesDto(
+    @SerialName("user_id") val userId: String,
+    val diet: String = "omnivore",
+    @SerialName("budget_eur") val budgetEur: Double,
+    @SerialName("timeframe_days") val timeframeDays: Int = 7,
+    @SerialName("calorie_target_per_adult") val calorieTargetPerAdult: Int? = null,
+    @SerialName("household_adults") val adults: Int = 1,
+    @SerialName("household_children") val children: Int = 0,
+    @SerialName("children_ages") val childrenAges: List<Int> = emptyList(),
+    val allergies: List<String> = emptyList(),
+    @SerialName("excluded_ingredients") val excludedIngredients: List<String> = emptyList(),
+    @SerialName("meals_per_day") val mealsPerDay: Int = 3,
+    @SerialName("avoid_low_quality") val avoidLowQuality: Boolean = true,
+    @SerialName("allow_from_scratch") val allowFromScratch: Boolean = true,
+    @SerialName("home_lat") val homeLat: Double? = null,
+    @SerialName("home_lng") val homeLng: Double? = null,
+    @SerialName("preferred_store_ids") val storeIds: List<String> = emptyList(),
+)
+
+@Serializable
+data class StoreDto(
+    val id: String,
+    @SerialName("chain_code") val chain: String,
+    val name: String,
+    val address: String? = null,
+    val city: String? = null,
+    val lat: Double? = null,
+    val lng: Double? = null,
+    @SerialName("distance_km") val distanceKm: Double? = null,
+)
+
+@Serializable
+data class ConsentDto(
+    @SerialName("user_id") val userId: String,
+    val document: String,
+    val version: String,
+    val locale: String,
+)
+
+@Serializable
+data class RecipeIngredientJson(
+    @SerialName("ingredient_id") val ingredientId: String,
+    val name: String,
+    @SerialName("quantity_household") val quantityHousehold: Double,
+    @SerialName("quantity_per_portion") val quantityPerPortion: Double,
+    val unit: String,
+)
+
+@Serializable
+data class RecipeJson(
+    val id: String,
+    val name: String,
+    @SerialName("meal_type") val mealType: String,
+    @SerialName("prep_minutes") val prepMinutes: Int = 0,
+    @SerialName("kcal_per_portion") val kcalPerPortion: Int = 0,
+    val steps: List<String> = emptyList(),
+    val ingredients: List<RecipeIngredientJson> = emptyList(),
+)
+
+@Serializable
+data class MealJson(@SerialName("meal_type") val mealType: String, @SerialName("recipe_id") val recipeId: String)
+
+@Serializable
+data class DayJson(
+    val day: Int,
+    val date: String,
+    val meals: List<MealJson>,
+    @SerialName("cook_first") val cookFirst: List<String> = emptyList(),
+)
+
+@Serializable
+data class PlanJson(
+    val recipes: List<RecipeJson> = emptyList(),
+    val days: List<DayJson> = emptyList(),
+    val notes: List<String> = emptyList(),
+    val guidance: List<String> = emptyList(),
+)
+
+@Serializable
+data class StoreTotal(@SerialName("store_id") val storeId: String, val name: String, @SerialName("total_eur") val totalEur: Double)
+
+@Serializable
+data class CostLine(
+    @SerialName("ingredient_id") val ingredientId: String,
+    val name: String,
+    val product: String,
+    val packs: Int,
+    @SerialName("pack_size") val packSize: Double,
+    @SerialName("unit_price_eur") val unitPriceEur: Double,
+    @SerialName("regular_price_eur") val regularPriceEur: Double,
+    @SerialName("cost_eur") val costEur: Double,
+    @SerialName("saved_eur") val savedEur: Double,
+    val formula: String,
+)
+
+@Serializable
+data class CostBreakdown(
+    @SerialName("budget_eur") val budgetEur: Double,
+    @SerialName("total_eur") val totalEur: Double,
+    @SerialName("regular_total_eur") val regularTotalEur: Double,
+    @SerialName("savings_eur") val savingsEur: Double,
+    @SerialName("remaining_budget_eur") val remainingBudgetEur: Double,
+    @SerialName("household_portions") val householdPortions: Double,
+    @SerialName("per_store") val perStore: List<StoreTotal> = emptyList(),
+    @SerialName("estimated_price_chains") val estimatedPriceChains: List<String> = emptyList(),
+    val lines: List<CostLine> = emptyList(),
+)
+
+@Serializable
+data class MenuDto(
+    val id: String,
+    val status: String,
+    @SerialName("start_date") val startDate: String,
+    val days: Int,
+    @SerialName("budget_eur") val budgetEur: Double,
+    @SerialName("total_cost_eur") val totalCostEur: Double? = null,
+    @SerialName("savings_eur") val savingsEur: Double? = null,
+    val plan: PlanJson? = null,
+    @SerialName("cost_breakdown") val costBreakdown: CostBreakdown? = null,
+    @SerialName("price_data_stale") val priceDataStale: Boolean = false,
+    val error: String? = null,
+    @SerialName("created_at") val createdAt: String,
+)
+
+@Serializable
+data class GroceryItemDto(
+    val id: String,
+    @SerialName("menu_id") val menuId: String,
+    @SerialName("ingredient_id") val ingredientId: String,
+    @SerialName("store_id") val storeId: String? = null,
+    @SerialName("display_name") val displayName: String,
+    val trip: Int,
+    @SerialName("shop_on") val shopOn: String,
+    val packs: Int,
+    @SerialName("quantity_needed") val quantityNeeded: Double,
+    val unit: String,
+    @SerialName("unit_price_eur") val unitPriceEur: Double,
+    @SerialName("cost_eur") val costEur: Double,
+    @SerialName("regular_cost_eur") val regularCostEur: Double,
+    @SerialName("is_promo") val isPromo: Boolean,
+    val risk: String,
+    @SerialName("cook_by") val cookBy: String? = null,
+    val category: String,
+    val checked: Boolean,
+)
+
+@Serializable
+data class SubscriptionDto(
+    val plan: String,
+    val status: String,
+    @SerialName("current_period_end") val currentPeriodEnd: String? = null,
+    @SerialName("cancel_at_period_end") val cancelAtPeriodEnd: Boolean = false,
+    @SerialName("latest_paid_at") val latestPaidAt: String? = null,
+    @SerialName("initial_paid_at") val initialPaidAt: String? = null,
+    @SerialName("refunded_at") val refundedAt: String? = null,
+)
+
+@Serializable
+data class ApiErrorBody(val error: ApiErrorDetail)
+
+@Serializable
+data class ApiErrorDetail(val code: String, val message: String, val details: kotlinx.serialization.json.JsonElement? = null)
+
+/** `menus.error` is a JSON string written by the backend when generation fails. */
+@Serializable
+data class MenuError(val code: String, val message: String)

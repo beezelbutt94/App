@@ -1,0 +1,170 @@
+package bg.koshiyam.app
+
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.RestaurantMenu
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import bg.koshiyam.app.ui.screens.AuthScreen
+import bg.koshiyam.app.ui.screens.GroceryScreen
+import bg.koshiyam.app.ui.screens.MenuScreen
+import bg.koshiyam.app.ui.screens.OnboardingScreen
+import bg.koshiyam.app.ui.screens.PremiumScreen
+import bg.koshiyam.app.ui.screens.SettingsScreen
+import bg.koshiyam.app.ui.screens.StorePickerScreen
+import bg.koshiyam.app.ui.theme.KoShiYamTheme
+import io.github.jan.supabase.auth.handleDeeplinks
+import io.github.jan.supabase.auth.status.SessionStatus
+import kotlinx.coroutines.flow.MutableStateFlow
+import java.util.Locale
+
+class MainActivity : AppCompatActivity() {
+    private val billingReturn = MutableStateFlow<String?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        handleIntent(intent)
+        setContent {
+            KoShiYamTheme {
+                val pendingBilling by billingReturn.collectAsState()
+                Root(pendingBilling, onBillingHandled = { billingReturn.value = null })
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme != "koshiyam") return
+        when (data.host) {
+            "auth" -> (application as KoShiYamApp).container.supabase.handleDeeplinks(intent)
+            "billing" -> billingReturn.value = data.getQueryParameter("status") ?: "cancelled"
+        }
+    }
+}
+
+/** "bg" or "en": the per-app language if the user picked one, otherwise the device language. */
+fun currentLocale(): String {
+    val tag = AppCompatDelegate.getApplicationLocales()[0]?.language ?: Locale.getDefault().language
+    return if (tag == "en") "en" else "bg"
+}
+
+private enum class Route { Loading, Auth, Onboarding, Stores, Main }
+private enum class Tab { Menu, Grocery, Premium, Settings }
+
+@Composable
+private fun Root(pendingBilling: String?, onBillingHandled: () -> Unit) {
+    val container = (androidx.compose.ui.platform.LocalContext.current.applicationContext as KoShiYamApp).container
+    val session by container.auth.sessionStatus.collectAsState()
+    var route by remember { mutableStateOf(Route.Loading) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) } // "prefs" | "stores" opened from Settings
+    val locale = currentLocale()
+
+    LaunchedEffect(session) {
+        route = when (val s = session) {
+            is SessionStatus.Authenticated -> {
+                val prefs = runCatching { container.preferences.load(s.session.user?.id ?: "") }
+                when {
+                    prefs.isFailure -> if (container.database.menus().latestOnce() != null) Route.Main else Route.Onboarding
+                    prefs.getOrNull() == null -> Route.Onboarding
+                    prefs.getOrNull()!!.storeIds.isEmpty() -> Route.Stores
+                    else -> Route.Main
+                }
+            }
+            is SessionStatus.NotAuthenticated, is SessionStatus.RefreshFailure -> Route.Auth
+            else -> Route.Loading
+        }
+    }
+
+    when {
+        route == Route.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        route == Route.Auth -> Scaffold { p -> Box(Modifier.padding(p)) { AuthScreen(locale) } }
+        route == Route.Onboarding || editing == "prefs" -> Scaffold { p ->
+            Box(Modifier.padding(p)) {
+                OnboardingScreen(onFinished = {
+                    if (editing == "prefs") editing = null else route = Route.Stores
+                })
+            }
+        }
+        route == Route.Stores || editing == "stores" -> Scaffold { p ->
+            Box(Modifier.padding(p)) {
+                StorePickerScreen(onDone = {
+                    editing = null
+                    route = Route.Main
+                })
+            }
+        }
+        else -> MainTabs(locale, pendingBilling, onBillingHandled, onEdit = { editing = it })
+    }
+}
+
+@Composable
+private fun MainTabs(locale: String, pendingBilling: String?, onBillingHandled: () -> Unit, onEdit: (String) -> Unit) {
+    var tab by rememberSaveable { mutableStateOf(Tab.Menu) }
+    LaunchedEffect(pendingBilling) { if (pendingBilling != null) tab = Tab.Premium }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                NavItem(tab == Tab.Menu, Icons.Default.RestaurantMenu, stringResource(R.string.nav_menu)) { tab = Tab.Menu }
+                NavItem(tab == Tab.Grocery, Icons.Default.ShoppingCart, stringResource(R.string.nav_grocery)) { tab = Tab.Grocery }
+                NavItem(tab == Tab.Premium, Icons.Default.WorkspacePremium, stringResource(R.string.nav_premium)) { tab = Tab.Premium }
+                NavItem(tab == Tab.Settings, Icons.Default.Settings, stringResource(R.string.nav_settings)) { tab = Tab.Settings }
+            }
+        },
+    ) { padding ->
+        Box(Modifier.padding(padding)) {
+            when (tab) {
+                Tab.Menu -> MenuScreen(onOpenPremium = { tab = Tab.Premium })
+                Tab.Grocery -> GroceryScreen()
+                Tab.Premium -> PremiumScreen(locale, pendingBilling, onBillingHandled)
+                Tab.Settings -> SettingsScreen(locale, onEditPreferences = { onEdit("prefs") }, onChangeStores = { onEdit("stores") })
+            }
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.NavItem(
+    selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit,
+) {
+    NavigationBarItem(selected = selected, onClick = onClick, icon = { Icon(icon, null) }, label = { Text(label) })
+}

@@ -1,0 +1,94 @@
+export type BaseUnit = "kg" | "l" | "pc";
+export type RecipeUnit = "g" | "ml" | "pc";
+export type Perishability = "high" | "medium" | "stable";
+export type PriceSource = "kzp_open_data" | "scraper" | "baseline";
+export type Diet =
+  | "omnivore"
+  | "vegetarian"
+  | "vegan"
+  | "pescatarian"
+  | "keto"
+  | "low_carb"
+  | "halal"
+  | "gluten_free";
+export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
+export type Locale = "bg" | "en";
+
+export interface Ingredient {
+  id: string;
+  nameEn: string;
+  nameBg: string;
+  category: string;
+  baseUnit: BaseUnit;
+  perishability: Perishability;
+  shelfLifeDays: number;
+  allergens: string[];
+  isAnimal: boolean;
+  isMeat: boolean;
+  isFish: boolean;
+  isPork: boolean;
+  kcalPerUnit: number | null;
+  proteinPerUnit: number | null;
+}
+
+/** One purchasable pack of an ingredient in one store (or chain-wide). Prices in EUR. */
+export interface Offer {
+  ingredientId: string;
+  productId: string | null;
+  storeId: string | null;
+  chain: string;
+  name: string;
+  packSize: number; // in the ingredient's base unit
+  price: number; // regular shelf price per pack
+  promoPrice: number | null; // promotional price per pack
+  lowQuality: boolean;
+  qualityScore: number | null;
+  source: PriceSource;
+  validTo: string | null;
+}
+
+export interface Preferences {
+  diet: Diet;
+  budgetEur: number;
+  days: number;
+  calorieTargetPerAdult: number | null;
+  adults: number;
+  children: number;
+  childrenAges: number[];
+  allergies: string[];
+  excludedIngredients: string[];
+  mealsPerDay: number;
+  avoidLowQuality: boolean;
+  allowFromScratch: boolean;
+  storeIds: string[];
+  locale: Locale;
+}
+
+export interface RecipeIngredient {
+  ingredientId: string;
+  quantityPerPortion: number;
+  unit: RecipeUnit;
+}
+
+export interface Recipe {
+  id: string;
+  name: string;
+  mealType: MealType;
+  ingredients: RecipeIngredient[];
+  steps: string[];
+  prepMinutes: number;
+  kcalPerPortion: number;
+}
+
+export interface PlanDay {
+  day: number; // 0-based offset from the start date
+  meals: { mealType: MealType; recipeId: string }[];
+}
+
+export interface PlanDraft {
+  recipes: Recipe[];
+  days: PlanDay[];
+  notes: string[];
+}
+
+export const effectivePrice = (o: Offer): number => o.promoPrice ?? o.price;

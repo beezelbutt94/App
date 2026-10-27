@@ -1,0 +1,105 @@
+:root {
+  --bg: #f7f8f4;
+  --surface: #ffffff;
+  --surface-2: #eef1ea;
+  --text: #1d2b1f;
+  --muted: #56645a;
+  --line: #dfe4db;
+  --brand: #2e7d32;
+  --brand-ink: #ffffff;
+  --brand-soft: #e3f1e3;
+  --promo: #c2410c;
+  --danger: #b42318;
+  --radius: 14px;
+  --max: 1080px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111512; --surface: #1a1f1b; --surface-2: #232a24; --text: #e7ece6; --muted: #a3b0a6;
+    --line: #2f3831; --brand: #8bd48f; --brand-ink: #0b2a0e; --brand-soft: #1f3a22; --promo: #fb923c;
+    --danger: #f19999; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111512; --surface: #1a1f1b; --surface-2: #232a24; --text: #e7ece6; --muted: #a3b0a6;
+  --line: #2f3831; --brand: #8bd48f; --brand-ink: #0b2a0e; --brand-soft: #1f3a22; --promo: #fb923c;
+  --danger: #f19999; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--brand); }
+.wrap { max-width: var(--max); margin: 0 auto; padding: 0 16px; }
+.num { font-variant-numeric: tabular-nums; }
+header.site { border-bottom: 1px solid var(--line); background: var(--surface); }
+header.site .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 60px; }
+.logo { font-weight: 800; font-size: 20px; color: var(--brand); text-decoration: none; letter-spacing: -0.01em; }
+nav.site { display: flex; gap: 16px; font-size: 14px; }
+nav.site a { color: var(--muted); text-decoration: none; }
+nav.site a:hover { color: var(--text); }
+.hero { padding: 56px 0 32px; display: grid; gap: 28px; grid-template-columns: 1.2fr 1fr; align-items: center; }
+.hero h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.1; margin: 0 0 14px; letter-spacing: -0.02em; }
+.hero p.lead { font-size: 18px; color: var(--muted); margin: 0 0 22px; }
+.btn { display: inline-block; padding: 12px 18px; border-radius: 12px; background: var(--brand); color: var(--brand-ink);
+  text-decoration: none; font-weight: 600; }
+.btn.secondary { background: transparent; color: var(--brand); border: 1px solid var(--brand); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+.receipt .row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+.receipt .row:last-child { border-bottom: 0; }
+.receipt .total { font-weight: 700; font-size: 16px; }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.badge.promo { background: color-mix(in srgb, var(--promo) 15%, transparent); color: var(--promo); }
+.badge.cook { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+section.block { padding: 36px 0; }
+section.block h2 { font-size: 26px; margin: 0 0 18px; letter-spacing: -0.01em; }
+.grid3 { display: grid; gap: 16px; grid-template-columns: repeat(3, 1fr); }
+.grid3 h3 { margin: 6px 0 6px; font-size: 17px; }
+.grid3 p { margin: 0; color: var(--muted); font-size: 15px; }
+.step { width: 30px; height: 30px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); display: grid;
+  place-items: center; font-weight: 700; }
+.price { font-size: 30px; font-weight: 800; }
+.price small { font-size: 14px; color: var(--muted); font-weight: 500; }
+.note { color: var(--muted); font-size: 13px; }
+footer.site { border-top: 1px solid var(--line); margin-top: 32px; padding: 26px 0 40px; font-size: 13px; color: var(--muted); }
+footer.site .links { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 10px; }
+footer.site a { color: var(--muted); }
+article.legal { max-width: 760px; margin: 0 auto; padding: 28px 16px 40px; }
+article.legal h1 { font-size: 28px; line-height: 1.2; }
+article.legal h2 { font-size: 19px; margin-top: 30px; }
+article.legal table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; font-size: 14px; }
+article.legal th, article.legal td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+article.legal blockquote { margin: 16px 0; padding: 10px 14px; background: var(--surface-2); border-left: 3px solid var(--brand); }
+@media (max-width: 760px) {
+  .hero, .grid3 { grid-template-columns: 1fr; }
+  nav.site a:not(.lang) { display: none; }
+}
+/* Admin dashboard */
+.admin { padding: 24px 0 48px; }
+.admin h1 { font-size: 24px; margin: 0; }
+.admin h2 { font-size: 17px; margin: 28px 0 10px; }
+.admin .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); margin-top: 18px; }
+.kpi .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.kpi .value { font-size: 26px; font-weight: 750; margin-top: 4px; }
+.kpi .sub { font-size: 12px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+table.data { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.data th, table.data td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+table.data th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--surface-2); }
+table.data td.r, table.data th.r { text-align: right; font-variant-numeric: tabular-nums; }
+table.data tr:last-child td { border-bottom: 0; }
+.ok { color: var(--brand); }
+.bad { color: var(--danger); }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-word; }
+.empty { padding: 14px; color: var(--muted); font-size: 14px; }
+button.link { background: none; border: 0; padding: 0; color: var(--brand); cursor: pointer; font: inherit; text-decoration: underline; }
+.form { display: grid; gap: 10px; max-width: 360px; }
+.form input { padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; }
+.form button { padding: 11px 14px; border-radius: 10px; border: 0; background: var(--brand); color: var(--brand-ink); font: inherit; font-weight: 600; cursor: pointer; }
+.form button.secondary { background: transparent; color: var(--brand); border: 1px solid var(--brand); }
+.alert { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); font-size: 14px; }

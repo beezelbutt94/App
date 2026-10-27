@@ -1,6 +1,0 @@
-{
-  "name": "Shorts Engine",
-  "description": "Autonomous production-grade YouTube Shorts generator with word-level ASS subtitles, Pexels B-roll, and studio audio mastering.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

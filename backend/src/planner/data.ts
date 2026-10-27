@@ -1,0 +1,135 @@
+import { db, must } from "../supabase.js";
+import type { Ingredient, Offer, Preferences, PriceSource } from "../domain/types.js";
+
+export async function loadIngredients(): Promise<Map<string, Ingredient>> {
+  const rows = must(await db().from("ingredients").select("*"), "load ingredients") as Record<string, unknown>[];
+  return new Map(
+    rows.map((r) => [
+      r.id as string,
+      {
+        id: r.id as string,
+        nameEn: r.name_en as string,
+        nameBg: r.name_bg as string,
+        category: r.category as string,
+        baseUnit: r.base_unit as Ingredient["baseUnit"],
+        perishability: r.perishability as Ingredient["perishability"],
+        shelfLifeDays: r.shelf_life_days as number,
+        allergens: (r.allergens as string[]) ?? [],
+        isAnimal: Boolean(r.is_animal),
+        isMeat: Boolean(r.is_meat),
+        isFish: Boolean(r.is_fish),
+        isPork: Boolean(r.is_pork),
+        kcalPerUnit: r.kcal_per_base_unit === null ? null : Number(r.kcal_per_base_unit),
+        proteinPerUnit: r.protein_g_per_base_unit === null ? null : Number(r.protein_g_per_base_unit),
+      },
+    ]),
+  );
+}
+
+export async function loadPreferences(userId: string): Promise<Preferences | null> {
+  const [prefRes, profileRes] = await Promise.all([
+    db().from("preferences").select("*").eq("user_id", userId).maybeSingle(),
+    db().from("profiles").select("locale").eq("id", userId).maybeSingle(),
+  ]);
+  const p = must(prefRes, "load preferences") as Record<string, unknown> | null;
+  if (!p) return null;
+  const profile = must(profileRes, "load profile") as { locale: "bg" | "en" } | null;
+  return {
+    diet: p.diet as Preferences["diet"],
+    budgetEur: Number(p.budget_eur),
+    days: p.timeframe_days as number,
+    calorieTargetPerAdult: (p.calorie_target_per_adult as number | null) ?? null,
+    adults: p.household_adults as number,
+    children: p.household_children as number,
+    childrenAges: (p.children_ages as number[]) ?? [],
+    allergies: (p.allergies as string[]) ?? [],
+    excludedIngredients: (p.excluded_ingredients as string[]) ?? [],
+    mealsPerDay: p.meals_per_day as number,
+    avoidLowQuality: Boolean(p.avoid_low_quality),
+    allowFromScratch: Boolean(p.allow_from_scratch),
+    storeIds: (p.preferred_store_ids as string[]) ?? [],
+    locale: profile?.locale ?? "bg",
+  };
+}
+
+export interface StoreInfo {
+  id: string;
+  chain: string;
+  name: string;
+  city: string | null;
+}
+
+export async function loadStores(ids: string[]): Promise<StoreInfo[]> {
+  if (!ids.length) return [];
+  const rows = must(await db().from("stores").select("id, chain_code, name, city").in("id", ids), "load stores") as {
+    id: string; chain_code: string; name: string; city: string | null;
+  }[];
+  return rows.map((r) => ({ id: r.id, chain: r.chain_code, name: r.name, city: r.city }));
+}
+
+export interface OfferSet {
+  byIngredient: Map<string, Offer[]>;
+  staleChains: string[]; // chains priced from baseline because their data is missing or stale
+}
+
+/**
+ * Current offers for the chosen stores. A chain whose scraper has not succeeded in 48 h (layout
+ * change, block, outage) is priced from `baseline_prices` instead, and the plan is flagged
+ * "estimated prices" so the user knows to expect small differences at the till.
+ */
+export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<OfferSet> {
+  const storeIds = stores.map((s) => s.id);
+  const chains = [...new Set(stores.map((s) => s.chain))];
+  const [offersRes, ...freshness] = await Promise.all([
+    db().rpc("current_offers", { p_store_ids: storeIds, p_on: onDate }),
+    ...chains.map((c) => db().rpc("chain_data_fresh", { p_chain: c, p_max_age_hours: 48 })),
+  ]);
+  const rows = must(offersRes, "load offers") as Record<string, unknown>[];
+  const staleChains = chains.filter((_, i) => freshness[i]?.data !== true);
+
+  const byIngredient = new Map<string, Offer[]>();
+  const push = (o: Offer) => byIngredient.set(o.ingredientId, [...(byIngredient.get(o.ingredientId) ?? []), o]);
+  for (const r of rows) {
+    if (r.pack_size === null || Number(r.pack_size) <= 0) continue;
+    if (staleChains.includes(r.chain_code as string)) continue;
+    push({
+      ingredientId: r.ingredient_id as string,
+      productId: r.product_id as string,
+      storeId: r.store_id as string,
+      chain: r.chain_code as string,
+      name: r.raw_name as string,
+      packSize: Number(r.pack_size),
+      price: Number(r.price_eur),
+      promoPrice: r.promo_price_eur === null ? null : Number(r.promo_price_eur),
+      lowQuality: Boolean(r.is_low_quality),
+      qualityScore: (r.quality_score as number | null) ?? null,
+      source: r.source as PriceSource,
+      validTo: (r.valid_to as string | null) ?? null,
+    });
+  }
+
+  if (staleChains.length) {
+    const baseline = must(
+      await db().from("baseline_prices").select("ingredient_id, chain_code, avg_price_per_unit").in("chain_code", staleChains),
+      "load baseline prices",
+    ) as { ingredient_id: string; chain_code: string; avg_price_per_unit: number }[];
+    for (const b of baseline) {
+      const store = stores.find((s) => s.chain === b.chain_code);
+      push({
+        ingredientId: b.ingredient_id,
+        productId: null,
+        storeId: store?.id ?? null,
+        chain: b.chain_code,
+        name: b.ingredient_id,
+        packSize: 1,
+        price: Number(b.avg_price_per_unit),
+        promoPrice: null,
+        lowQuality: false,
+        qualityScore: null,
+        source: "baseline",
+        validTo: null,
+      });
+    }
+  }
+  return { byIngredient, staleChains };
+}

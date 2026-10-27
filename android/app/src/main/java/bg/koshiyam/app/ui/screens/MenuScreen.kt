@@ -1,0 +1,377 @@
+package bg.koshiyam.app.ui.screens
+
+import android.content.Context
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import bg.koshiyam.app.R
+import bg.koshiyam.app.data.MenuRepository
+import bg.koshiyam.app.data.PreferencesRepository
+import bg.koshiyam.app.data.AuthRepository
+import bg.koshiyam.app.data.remote.ApiException
+import bg.koshiyam.app.data.remote.AppJson
+import bg.koshiyam.app.data.remote.MenuDto
+import bg.koshiyam.app.data.remote.MenuError
+import bg.koshiyam.app.data.remote.RecipeJson
+import bg.koshiyam.app.domain.Money
+import bg.koshiyam.app.ui.components.AmountRow
+import bg.koshiyam.app.ui.components.Badge
+import bg.koshiyam.app.ui.components.SectionCard
+import bg.koshiyam.app.ui.components.containerFactory
+import bg.koshiyam.app.ui.theme.Danger
+import bg.koshiyam.app.ui.theme.Promo
+import bg.koshiyam.app.work.WorkScheduler
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+sealed interface GenerateProblem {
+    data class BudgetTooLow(val budget: Double, val days: Int, val minimum: Int, val maxDays: Int) : GenerateProblem
+    data object SubscriptionRequired : GenerateProblem
+    data class Other(val message: String) : GenerateProblem
+}
+
+class MenuViewModel(
+    private val menus: MenuRepository,
+    private val auth: AuthRepository,
+    private val prefs: PreferencesRepository,
+) : ViewModel() {
+    val menu = menus.latestMenu.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    private val _problem = MutableStateFlow<GenerateProblem?>(null)
+    val problem = _problem.asStateFlow()
+    private val _starting = MutableStateFlow(false)
+    val starting = _starting.asStateFlow()
+    private val _offline = MutableStateFlow(false)
+    val offline = _offline.asStateFlow()
+
+    init { refresh() }
+
+    fun refresh() = viewModelScope.launch {
+        _offline.value = runCatching { menus.refresh() }.isFailure
+    }
+
+    fun generate(context: Context) = viewModelScope.launch {
+        _starting.value = true
+        _problem.value = null
+        try {
+            menus.generate()
+            WorkScheduler.pollForPlan(context)
+            pollUntilDone()
+        } catch (e: ApiException) {
+            _problem.value = when (e.code) {
+                "budget_too_low" -> e.details?.jsonObject?.let { d ->
+                    GenerateProblem.BudgetTooLow(
+                        budget = d["budget_eur"]?.jsonPrimitive?.content?.toDoubleOrNull() ?: 0.0,
+                        days = d["requested_days"]?.jsonPrimitive?.int ?: 0,
+                        minimum = d["minimum_budget_eur"]?.jsonPrimitive?.int ?: 0,
+                        maxDays = d["max_days_for_budget"]?.jsonPrimitive?.int ?: 0,
+                    )
+                } ?: GenerateProblem.Other(e.message)
+                "subscription_required" -> GenerateProblem.SubscriptionRequired
+                else -> GenerateProblem.Other(e.message)
+            }
+        } catch (e: Exception) {
+            _problem.value = GenerateProblem.Other(e.message ?: "")
+        } finally {
+            _starting.value = false
+        }
+    }
+
+    private suspend fun pollUntilDone() {
+        repeat(40) {
+            delay(5_000)
+            val m = runCatching { menus.refresh() }.getOrNull()
+            if (m != null && m.status != "generating") return
+        }
+    }
+
+    /** One-tap fixes offered when the budget is impossibly low. */
+    fun applyBudgetFix(context: Context, budget: Double? = null, days: Int? = null) = viewModelScope.launch {
+        val uid = auth.userId ?: return@launch
+        val current = prefs.load(uid) ?: return@launch
+        prefs.save(current.copy(budgetEur = budget ?: current.budgetEur, timeframeDays = days ?: current.timeframeDays))
+        generate(context)
+    }
+
+    fun dismissProblem() = _problem.update { null }
+}
+
+@Composable
+fun mealLabel(type: String) = stringResource(
+    when (type) {
+        "breakfast" -> R.string.meal_breakfast
+        "lunch" -> R.string.meal_lunch
+        "snack" -> R.string.meal_snack
+        else -> R.string.meal_dinner
+    },
+)
+
+private val dayFormat: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+
+@Composable
+fun MenuScreen(onOpenPremium: () -> Unit) {
+    val vm: MenuViewModel = viewModel(factory = containerFactory { MenuViewModel(it.menus, it.auth, it.preferences) })
+    val menu by vm.menu.collectAsStateWithLifecycle()
+    val problem by vm.problem.collectAsStateWithLifecycle()
+    val starting by vm.starting.collectAsStateWithLifecycle()
+    val offline by vm.offline.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (offline) item { Badge(stringResource(R.string.offline_banner), MaterialTheme.colorScheme.secondary) }
+        problem?.let { p -> item { ProblemCard(p, onOpenPremium, onFix = { b, d -> vm.applyBudgetFix(context, b, d) }, onDismiss = vm::dismissProblem) } }
+
+        val m = menu
+        when {
+            starting || m?.status == "generating" -> item { GeneratingCard() }
+            m == null -> item {
+                SectionCard {
+                    Text(stringResource(R.string.no_plan_yet), style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = { vm.generate(context) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.generate_plan)) }
+                }
+            }
+            m.status == "failed" -> item {
+                val err = m.error?.let { runCatching { AppJson.decodeFromString(MenuError.serializer(), it) }.getOrNull() }
+                SectionCard {
+                    Text(stringResource(R.string.plan_failed), color = MaterialTheme.colorScheme.error)
+                    err?.let { Text(it.message, style = MaterialTheme.typography.bodySmall) }
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = { vm.generate(context) }) { Text(stringResource(R.string.retry)) }
+                }
+            }
+            else -> readyMenu(m, onRegenerate = { vm.generate(context) })
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.readyMenu(menu: MenuDto, onRegenerate: () -> Unit) {
+    val plan = menu.plan ?: return
+    val recipes = plan.recipes.associateBy { it.id }
+    item { SummaryCard(menu) }
+    if (menu.priceDataStale) item { Badge(stringResource(R.string.estimated_prices), Promo) }
+    item { DayPlan(menu, recipes) }
+    if (plan.notes.isNotEmpty()) item {
+        SectionCard {
+            Text(stringResource(R.string.tips), style = MaterialTheme.typography.titleMedium)
+            plan.notes.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+    item { CostBreakdownCard(menu) }
+    item { Text(stringResource(R.string.read_labels), style = MaterialTheme.typography.bodySmall) }
+    item { OutlinedButton(onClick = onRegenerate, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.regenerate_plan)) } }
+}
+
+@Composable
+private fun SummaryCard(menu: MenuDto) {
+    val c = menu.costBreakdown ?: return
+    SectionCard {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Stat(stringResource(R.string.total_cost), stringResource(R.string.eur_amount, Money.format(c.totalEur)))
+            Stat(stringResource(R.string.savings), stringResource(R.string.eur_amount, Money.format(c.savingsEur)), MaterialTheme.colorScheme.primary)
+            Stat(stringResource(R.string.remaining), stringResource(R.string.eur_amount, Money.format(c.remainingBudgetEur)))
+        }
+    }
+}
+
+@Composable
+private fun Stat(label: String, value: String, color: androidx.compose.ui.graphics.Color? = null) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium)
+        Text(value, style = MaterialTheme.typography.titleLarge.merge(bg.koshiyam.app.ui.theme.Numbers), color = color ?: MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+private fun DayPlan(menu: MenuDto, recipes: Map<String, RecipeJson>) {
+    val days = menu.plan?.days ?: return
+    val today = LocalDate.now().toString()
+    var selected by rememberSaveable { mutableIntStateOf(days.indexOfFirst { it.date == today }.coerceAtLeast(0)) }
+    var openRecipe by remember { mutableStateOf<RecipeJson?>(null) }
+    SectionCard {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(days.size) { i ->
+                val d = days[i]
+                FilterChip(
+                    selected = i == selected, onClick = { selected = i },
+                    label = { Text("${i + 1}") },
+                    leadingIcon = if (d.cookFirst.isNotEmpty()) ({ Icon(Icons.Default.LocalFireDepartment, null, tint = Danger) }) else null,
+                )
+            }
+        }
+        val day = days.getOrNull(selected) ?: return@SectionCard
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.day_label, selected + 1, runCatching { LocalDate.parse(day.date).format(dayFormat) }.getOrDefault(day.date)),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (day.cookFirst.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Badge(stringResource(R.string.cook_first, day.cookFirst.joinToString(", ")), Danger, Icons.Default.LocalFireDepartment)
+        }
+        day.meals.forEach { meal ->
+            val recipe = recipes[meal.recipeId] ?: return@forEach
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            Row(Modifier.fillMaxWidth().clickable { openRecipe = recipe }, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(mealLabel(meal.mealType), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(recipe.name, style = MaterialTheme.typography.bodyLarge)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(stringResource(R.string.minutes, recipe.prepMinutes), style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.kcal, recipe.kcalPerPortion), style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+    openRecipe?.let { r -> RecipeDialog(r, onClose = { openRecipe = null }) }
+}
+
+@Composable
+private fun RecipeDialog(recipe: RecipeJson, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
+        title = { Text(recipe.name) },
+        text = {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                item { Text(stringResource(R.string.ingredients), style = MaterialTheme.typography.titleSmall) }
+                items(recipe.ingredients) { i ->
+                    AmountRow(i.name, "${formatQty(i.quantityHousehold)} ${i.unit}")
+                }
+                item { Spacer(Modifier.height(8.dp)); Text(stringResource(R.string.steps), style = MaterialTheme.typography.titleSmall) }
+                items(recipe.steps.size) { n -> Text("${n + 1}. ${recipe.steps[n]}", style = MaterialTheme.typography.bodyMedium) }
+            }
+        },
+    )
+}
+
+private fun formatQty(q: Double) = if (q >= 10) q.toInt().toString() else String.format(java.util.Locale.getDefault(), "%.1f", q)
+
+@Composable
+private fun CostBreakdownCard(menu: MenuDto) {
+    val c = menu.costBreakdown ?: return
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    SectionCard {
+        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }, verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.how_math_works), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+        }
+        AmountRow(stringResource(R.string.budget), stringResource(R.string.eur_amount, Money.format(c.budgetEur)))
+        AmountRow(stringResource(R.string.regular_price_total), stringResource(R.string.eur_amount, Money.format(c.regularTotalEur)))
+        AmountRow(stringResource(R.string.savings), "−" + stringResource(R.string.eur_amount, Money.format(c.savingsEur)), valueColor = MaterialTheme.colorScheme.primary)
+        AmountRow(stringResource(R.string.total_cost), stringResource(R.string.eur_amount, Money.format(c.totalEur)), emphasize = true)
+        AmountRow(stringResource(R.string.remaining), stringResource(R.string.eur_amount, Money.format(c.remainingBudgetEur)))
+        if (expanded) {
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            Text(stringResource(R.string.per_store), style = MaterialTheme.typography.titleSmall)
+            c.perStore.forEach { AmountRow(it.name, stringResource(R.string.eur_amount, Money.format(it.totalEur))) }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            c.lines.sortedByDescending { it.costEur }.forEach { line ->
+                Column(Modifier.padding(vertical = 4.dp)) {
+                    AmountRow(line.name, line.formula)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(line.product, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        if (line.savedEur > 0) Badge("−" + stringResource(R.string.eur_amount, Money.format(line.savedEur)), Promo)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GeneratingCard() {
+    SectionCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator()
+            Column(Modifier.padding(start = 16.dp)) {
+                Text(stringResource(R.string.generating_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.generating_body), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProblemCard(problem: GenerateProblem, onOpenPremium: () -> Unit, onFix: (Double?, Int?) -> Unit, onDismiss: () -> Unit) {
+    SectionCard {
+        when (problem) {
+            is GenerateProblem.BudgetTooLow -> {
+                Text(
+                    stringResource(R.string.budget_too_low, Money.format(problem.budget), problem.days, problem.minimum.toString(), problem.maxDays),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { onFix(problem.minimum.toDouble(), null) }) {
+                        Text(stringResource(R.string.use_suggested_budget, problem.minimum.toString()))
+                    }
+                    if (problem.maxDays >= 1) OutlinedButton(onClick = { onFix(null, problem.maxDays) }) {
+                        Text(stringResource(R.string.use_suggested_days, problem.maxDays))
+                    }
+                }
+            }
+            GenerateProblem.SubscriptionRequired -> {
+                Text(stringResource(R.string.free_plan_used))
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = onOpenPremium) { Text(stringResource(R.string.subscribe)) }
+            }
+            is GenerateProblem.Other -> Text(stringResource(R.string.error_generic), color = MaterialTheme.colorScheme.error)
+        }
+        TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+    }
+}

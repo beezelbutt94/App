@@ -1,0 +1,127 @@
+"""Turn raw offers into catalog rows: map to ingredients, parse pack sizes, grade quality."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from statistics import median
+
+from .catalog_data import by_id
+from .db import PriceRow, ProductRow, StoreRow
+from .geo import city_for
+from .matcher import IngredientMatcher
+from .models import RawOffer
+from .normalize import assess_quality, parse_pack_size
+
+_INGREDIENTS = by_id()
+
+
+@dataclass
+class Batch:
+    stores: dict[tuple[str, str], StoreRow] = field(default_factory=dict)
+    products: dict[tuple[str, str], ProductRow] = field(default_factory=dict)
+    prices: list[PriceRow] = field(default_factory=list)
+    offers_seen: int = 0
+    mapped: int = 0
+
+
+def build_batch(offers: Iterable[RawOffer], matcher: IngredientMatcher,
+                known: dict[str, tuple[str | None, float | None, str | None, str | None]] | None = None) -> Batch:
+    """`known` holds mappings already in the database (incl. AI/manual ones) keyed by product code."""
+    known = known or {}
+    offers = list(offers)
+    batch = Batch()
+    for offer in offers:
+        pkey = (offer.chain, offer.product_code)
+        if pkey not in batch.products:
+            batch.products[pkey] = _product_for(offer, matcher, known.get(offer.product_code))
+    _reject_unit_price_outliers(batch, offers)
+
+    for offer in offers:
+        batch.offers_seen += 1
+        if offer.store_external_id:
+            key = (offer.chain, offer.store_external_id)
+            if key not in batch.stores:
+                batch.stores[key] = StoreRow(
+                    chain=offer.chain,
+                    external_id=offer.store_external_id,
+                    name=offer.store_name or offer.store_external_id,
+                    address=offer.store_address,
+                    city=city_for(offer.ekatte, offer.store_name),
+                    ekatte=offer.ekatte,
+                )
+
+        product = batch.products[(offer.chain, offer.product_code)]
+        if product.ingredient_id is None or product.pack_size is None:
+            continue
+        batch.mapped += 1
+        batch.prices.append(
+            PriceRow(
+                chain=offer.chain,
+                product_code=offer.product_code,
+                store_external_id=offer.store_external_id,
+                price_eur=offer.price_eur,
+                promo_price_eur=offer.promo_price_eur,
+                valid_from=offer.valid_from,
+                valid_to=offer.valid_to,
+                source=offer.source,
+            )
+        )
+    return batch
+
+
+def _reject_unit_price_outliers(batch: Batch, offers: list[RawOffer], factor: float = 3.0) -> None:
+    """A mis-parsed pack size ("200-220/100 г" read as 100 g) makes an item look 10x cheaper than it is.
+    Rule-mapped products whose price per base unit is more than `factor` away from the ingredient's
+    median are un-sized, so they get no prices until the AI structurer (or a human) confirms them."""
+    first_price: dict[tuple[str, str], float] = {}
+    for o in offers:
+        first_price.setdefault((o.chain, o.product_code), float(o.price_eur))
+    per_unit: dict[str, list[float]] = {}
+    for key, p in batch.products.items():
+        if p.ingredient_id and p.pack_size and key in first_price:
+            per_unit.setdefault(p.ingredient_id, []).append(first_price[key] / p.pack_size)
+    medians = {k: median(v) for k, v in per_unit.items() if len(v) >= 3}
+    for key, p in batch.products.items():
+        m = medians.get(p.ingredient_id or "")
+        if not m or not p.pack_size or key not in first_price or p.normalized_by_rules is False:
+            continue
+        unit_price = first_price[key] / p.pack_size
+        if unit_price < m / factor or unit_price > m * factor:
+            p.pack_size, p.pack_unit = None, None
+
+
+def _product_for(offer: RawOffer, matcher: IngredientMatcher,
+                 known: tuple[str | None, float | None, str | None, str | None] | None) -> ProductRow:
+    quality = assess_quality(offer.name)
+    by_rules = True
+    if known and known[3] in ("ai", "manual"):
+        ingredient_id, pack_size, pack_unit = known[0], known[1], known[2]
+        by_rules = False
+    else:
+        match = matcher.match(offer.name)
+        ingredient_id = match.ingredient.id if match else None
+        size = parse_pack_size(offer.name, offer.unit_hint)
+        pack_size, pack_unit = (size.quantity, size.unit) if size else (None, None)
+        if ingredient_id and size and size.unit != _INGREDIENTS[ingredient_id].base_unit:
+            pack_size, pack_unit = _convert(size.quantity, size.unit, _INGREDIENTS[ingredient_id].base_unit)
+    return ProductRow(
+        chain=offer.chain,
+        code=offer.product_code,
+        name=offer.name,
+        ingredient_id=ingredient_id,
+        pack_size=pack_size,
+        pack_unit=pack_unit,
+        quality_score=quality.score,
+        is_low_quality=quality.is_low,
+        low_quality_reason=quality.reason,
+        image_url=offer.image_url,
+        normalized_by_rules=by_rules,
+    )
+
+
+def _convert(quantity: float, unit: str, base_unit: str) -> tuple[float | None, str | None]:
+    """kg <-> l at density 1 is close enough for milk, oil and passata; pieces cannot be converted."""
+    if {unit, base_unit} == {"kg", "l"}:
+        return quantity, base_unit
+    return None, None

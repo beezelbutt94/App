@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">КоШиЯм</string>
+    <string name="tagline">Smart menus from this week\'s supermarket offers</string>
+
+    <!-- Common -->
+    <string name="next">Next</string>
+    <string name="back">Back</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="retry">Try again</string>
+    <string name="close">Close</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+    <string name="error_network">No connection. Showing your saved data.</string>
+    <string name="loading">Loading…</string>
+    <string name="eur_amount">€%1$s</string>
+
+    <!-- Auth -->
+    <string name="email">E-mail</string>
+    <string name="password">Password</string>
+    <string name="password_hint">At least 8 characters</string>
+    <string name="sign_in">Sign in</string>
+    <string name="sign_up">Create account</string>
+    <string name="continue_with_google">Continue with Google</string>
+    <string name="or">or</string>
+    <string name="have_account">Already have an account? Sign in</string>
+    <string name="no_account">New here? Create an account</string>
+    <string name="forgot_password">Forgot password?</string>
+    <string name="reset_email_sent">We sent a password reset link to %1$s.</string>
+    <string name="accept_terms">I accept the Terms of Service, the EULA and the Privacy Policy</string>
+    <string name="accept_terms_required">Please accept the terms to continue.</string>
+    <string name="confirm_email_sent">Check %1$s and tap the link to confirm your account.</string>
+    <string name="invalid_credentials">Wrong e-mail or password.</string>
+    <string name="google_not_configured">Google sign-in is not configured in this build.</string>
+
+    <!-- Onboarding -->
+    <string name="onb_diet_title">How do you eat?</string>
+    <string name="onb_household_title">Who are you cooking for?</string>
+    <string name="onb_allergies_title">Allergies</string>
+    <string name="onb_allergies_body">Ingredients with these allergens are removed from every plan, and each plan is checked again before you see it. Always read product labels too.</string>
+    <string name="onb_health_consent">I consent to КоШиЯм processing my allergy and diet information to keep unsafe food out of my plans (GDPR Art. 9(2)(a)). I can withdraw this by removing the allergies.</string>
+    <string name="onb_budget_title">Budget and timeframe</string>
+    <string name="finish">Finish</string>
+    <string name="adults">Adults</string>
+    <string name="children">Children</string>
+    <string name="child_age">Age of child %1$d</string>
+    <string name="budget_eur">Budget (€)</string>
+    <string name="timeframe_days">Days</string>
+    <string name="meals_per_day">Meals per day</string>
+    <string name="calorie_target_optional">Calories per adult per day (optional)</string>
+    <string name="avoid_low_quality">Avoid low-quality products (imitation cheese, vegetable fats, MDM)</string>
+    <string name="allow_from_scratch">Cook from scratch to save (e.g. bread from flour and yeast)</string>
+    <string name="disliked_foods">Foods you don\'t eat (comma separated)</string>
+    <string name="budget_per_day">≈ €%1$s per day for the household</string>
+
+    <string name="diet_omnivore">Everything</string>
+    <string name="diet_vegetarian">Vegetarian</string>
+    <string name="diet_vegan">Vegan</string>
+    <string name="diet_pescatarian">Pescatarian</string>
+    <string name="diet_keto">Keto</string>
+    <string name="diet_low_carb">Low carb</string>
+    <string name="diet_halal">Halal (no pork)</string>
+    <string name="diet_gluten_free">Gluten-free</string>
+
+    <string name="allergen_gluten">Gluten</string>
+    <string name="allergen_crustaceans">Crustaceans</string>
+    <string name="allergen_eggs">Eggs</string>
+    <string name="allergen_fish">Fish</string>
+    <string name="allergen_peanuts">Peanuts</string>
+    <string name="allergen_soy">Soy</string>
+    <string name="allergen_milk">Milk / lactose</string>
+    <string name="allergen_nuts">Tree nuts</string>
+    <string name="allergen_celery">Celery</string>
+    <string name="allergen_mustard">Mustard</string>
+    <string name="allergen_sesame">Sesame</string>
+    <string name="allergen_sulphites">Sulphites</string>
+    <string name="allergen_lupin">Lupin</string>
+    <string name="allergen_molluscs">Molluscs</string>
+
+    <!-- Stores -->
+    <string name="stores_title">Choose your stores</string>
+    <string name="stores_body">Pick up to 3 stores. Prices are exact for these branches.</string>
+    <string name="use_my_location">Use my location</string>
+    <string name="location_rationale">Your location is only used to find the nearest stores.</string>
+    <string name="distance_km">%1$s km</string>
+    <string name="stores_selected">%1$d of 3 selected</string>
+    <string name="no_stores_nearby">No supported stores found nearby yet.</string>
+    <string name="search_city">City (e.g. Varna)</string>
+
+    <!-- Dashboard -->
+    <string name="nav_menu">Menu</string>
+    <string name="nav_grocery">Shopping</string>
+    <string name="nav_premium">Premium</string>
+    <string name="nav_settings">Settings</string>
+    <string name="generate_plan">Create my plan</string>
+    <string name="regenerate_plan">New plan</string>
+    <string name="generating_title">The chef is planning…</string>
+    <string name="generating_body">Checking this week\'s offers, your allergies and the budget. This takes up to a minute.</string>
+    <string name="plan_failed">We could not build a plan that is safe and fits the budget.</string>
+    <string name="budget_too_low">€%1$s is not enough for %2$d days. You need about €%3$s, or your budget covers %4$d days.</string>
+    <string name="use_suggested_budget">Use €%1$s</string>
+    <string name="use_suggested_days">Plan %1$d days</string>
+    <string name="no_plan_yet">No plan yet. Create one from this week\'s offers.</string>
+    <string name="day_label">Day %1$d · %2$s</string>
+    <string name="meal_breakfast">Breakfast</string>
+    <string name="meal_lunch">Lunch</string>
+    <string name="meal_dinner">Dinner</string>
+    <string name="meal_snack">Snack</string>
+    <string name="cook_first">Cook first: %1$s</string>
+    <string name="estimated_prices">Some prices are estimated (store data is being updated).</string>
+    <string name="total_cost">Total</string>
+    <string name="savings">Saved with offers</string>
+    <string name="budget">Budget</string>
+    <string name="remaining">Left over</string>
+    <string name="how_math_works">How the maths works</string>
+    <string name="regular_price_total">Same basket without offers</string>
+    <string name="per_store">Per store</string>
+    <string name="minutes">%1$d min</string>
+    <string name="kcal">%1$d kcal</string>
+    <string name="ingredients">Ingredients</string>
+    <string name="steps">Steps</string>
+    <string name="tips">Tips</string>
+    <string name="free_plan_used">Your free plan has been used. Subscribe for unlimited plans.</string>
+    <string name="offline_banner">Offline — showing your saved plan.</string>
+    <string name="read_labels">Always check product labels for allergens.</string>
+
+    <!-- Grocery -->
+    <string name="grocery_title">Shopping list</string>
+    <string name="trip_label">Shop %1$d · %2$s</string>
+    <string name="badge_cook_by">Cook by %1$s</string>
+    <string name="badge_cook_today">Cook today!</string>
+    <string name="badge_promo">Offer</string>
+    <string name="packs">%1$d ×</string>
+    <string name="progress_bought">%1$d of %2$d bought</string>
+    <string name="cat_meat">Meat</string>
+    <string name="cat_fish">Fish</string>
+    <string name="cat_dairy">Dairy</string>
+    <string name="cat_eggs">Eggs</string>
+    <string name="cat_grains">Grains &amp; baking</string>
+    <string name="cat_bakery">Bakery</string>
+    <string name="cat_legumes">Legumes</string>
+    <string name="cat_produce">Fruit &amp; vegetables</string>
+    <string name="cat_frozen">Frozen</string>
+    <string name="cat_pantry">Pantry</string>
+    <string name="cat_plant_protein">Plant protein</string>
+    <string name="cat_other">Other</string>
+
+    <!-- Subscription -->
+    <string name="premium_title">КоШиЯм Premium</string>
+    <string name="premium_benefits">Unlimited plans · up to 31 days · weekly re-planning with new offers</string>
+    <string name="plan_weekly">Weekly</string>
+    <string name="plan_monthly">Monthly</string>
+    <string name="plan_yearly">Yearly</string>
+    <string name="per_week">€8 / week</string>
+    <string name="per_month">€20 / month</string>
+    <string name="per_year">€200 / year</string>
+    <string name="subscribe">Subscribe</string>
+    <string name="immediate_start_consent">I want the service to start now. I understand I can cancel within 48 hours for a full refund, and within 14 days for a refund minus the days already used.</string>
+    <string name="refund_note">Cancel within 48 hours of your first payment for a full refund.</string>
+    <string name="active_plan">Active: %1$s · renews %2$s</string>
+    <string name="ends_on">Ends on %1$s</string>
+    <string name="cancel_subscription">Cancel subscription</string>
+    <string name="cancel_confirm_refund">Your first payment was less than 48 hours ago. Cancelling now refunds it in full and ends Premium immediately.</string>
+    <string name="cancel_confirm_period_end">Premium stays active until %1$s and will not renew.</string>
+    <string name="refunded_message">Refund of €%1$s is on its way. It may take 5–10 business days to appear.</string>
+    <string name="cancelled_message">Cancelled. Premium is active until the end of the paid period.</string>
+    <string name="manage_billing">Invoices &amp; payment method</string>
+    <string name="payment_success">Payment successful — welcome to Premium!</string>
+    <string name="payment_cancelled">Payment was cancelled.</string>
+
+    <!-- Settings -->
+    <string name="language">Language</string>
+    <string name="language_bg" translatable="false">Български</string>
+    <string name="language_en" translatable="false">English</string>
+    <string name="edit_preferences">Edit diet, budget and allergies</string>
+    <string name="change_stores">Change stores</string>
+    <string name="legal">Legal</string>
+    <string name="doc_terms">Terms of Service</string>
+    <string name="doc_privacy">Privacy Policy</string>
+    <string name="doc_eula">Licence Agreement (EULA)</string>
+    <string name="doc_refund">Refund &amp; Cancellation Policy</string>
+    <string name="doc_disclaimer">Health &amp; Allergy Disclaimer</string>
+    <string name="export_data">Export my data</string>
+    <string name="report_problem">Report a problem</string>
+    <string name="delete_account">Delete account</string>
+    <string name="delete_account_confirm">This permanently deletes your account, plans and preferences and cancels any subscription. Continue?</string>
+    <string name="sign_out">Sign out</string>
+    <string name="version">Version %1$s</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_name">Cooking reminders</string>
+    <string name="notif_cook_today_title">Cook it today</string>
+    <string name="notif_cook_today_body">Cook the %1$s today so it doesn\'t spoil.</string>
+    <string name="notif_plan_ready_title">Your plan is ready</string>
+    <string name="notif_plan_ready_body">%1$d days, €%2$s, saved €%3$s with offers.</string>
+</resources>

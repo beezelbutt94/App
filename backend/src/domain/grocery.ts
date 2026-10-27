@@ -1,0 +1,253 @@
+/**
+ * Deterministic grocery maths: quantities, pack rounding, cheapest-offer selection, shopping
+ * trips, expiration routing ("cook by") and the transparent cost breakdown shown in the app.
+ */
+import { effectivePrice, type Ingredient, type Offer, type PlanDraft, type Perishability, type PriceSource,
+  type RecipeUnit } from "./types.js";
+
+export const TRIP_LENGTH_DAYS = 7;
+const EPS = 1e-9;
+
+export function toBaseQuantity(quantity: number, unit: RecipeUnit): number {
+  return unit === "pc" ? quantity : quantity / 1000; // g -> kg, ml -> l (density 1)
+}
+
+export const addDays = (isoDate: string, days: number): string => {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
+/** Stable items are bought once on the first trip; perishables on the trip that covers the meal. */
+export function tripFor(ing: Ingredient, day: number, totalDays: number): number {
+  const lastsWholePlan = ing.perishability === "stable" || ing.shelfLifeDays >= totalDays + 2;
+  return lastsWholePlan ? 0 : Math.floor(day / TRIP_LENGTH_DAYS);
+}
+
+/**
+ * Expiration routing: inside each shopping trip, reorder days so the ones that use the most
+ * perishable ingredients come first. Whole days move together, so every day stays a coherent
+ * menu. Clearance meat and fresh dairy end up in the first 24-48 hours after shopping.
+ */
+export function frontLoadPerishables(plan: PlanDraft, ingredients: Map<string, Ingredient>): PlanDraft {
+  const recipes = new Map(plan.recipes.map((r) => [r.id, r]));
+  const urgency = (dayIndex: number): number => {
+    const day = plan.days[dayIndex];
+    let min = Number.POSITIVE_INFINITY;
+    for (const meal of day?.meals ?? []) {
+      for (const item of recipes.get(meal.recipeId)?.ingredients ?? []) {
+        const ing = ingredients.get(item.ingredientId);
+        if (ing && ing.perishability !== "stable") min = Math.min(min, ing.shelfLifeDays);
+      }
+    }
+    return min;
+  };
+  const ordered = [...plan.days].sort((a, b) => a.day - b.day);
+  const out: PlanDraft["days"] = [];
+  for (let start = 0; start < ordered.length; start += TRIP_LENGTH_DAYS) {
+    const window = ordered.slice(start, start + TRIP_LENGTH_DAYS).map((d, i) => ({ d, i, u: urgency(plan.days.indexOf(d)) }));
+    window.sort((a, b) => a.u - b.u || a.i - b.i);
+    window.forEach((w, k) => out.push({ ...w.d, day: start + k }));
+  }
+  return { ...plan, days: out };
+}
+
+export interface Need {
+  ingredientId: string;
+  trip: number;
+  quantity: number; // base units, whole household
+  firstDay: number;
+  lastDay: number;
+}
+
+/** Sum the household's need per ingredient and shopping trip. */
+export function computeNeeds(plan: PlanDraft, ingredients: Map<string, Ingredient>, portions: number): Need[] {
+  const recipes = new Map(plan.recipes.map((r) => [r.id, r]));
+  const totalDays = plan.days.length;
+  const needs = new Map<string, Need>();
+  for (const day of plan.days) {
+    for (const meal of day.meals) {
+      for (const item of recipes.get(meal.recipeId)?.ingredients ?? []) {
+        const ing = ingredients.get(item.ingredientId);
+        if (!ing) continue;
+        const trip = tripFor(ing, day.day, totalDays);
+        const key = `${ing.id}:${trip}`;
+        const qty = toBaseQuantity(item.quantityPerPortion, item.unit) * portions;
+        const need = needs.get(key) ?? { ingredientId: ing.id, trip, quantity: 0, firstDay: day.day, lastDay: day.day };
+        need.quantity += qty;
+        need.firstDay = Math.min(need.firstDay, day.day);
+        need.lastDay = Math.max(need.lastDay, day.day);
+        needs.set(key, need);
+      }
+    }
+  }
+  return [...needs.values()];
+}
+
+export interface GroceryLine {
+  ingredientId: string;
+  trip: number;
+  shopOn: string;
+  offer: Offer;
+  packs: number;
+  quantityNeeded: number;
+  unitPrice: number; // per pack actually paid
+  cost: number;
+  regularCost: number;
+  isPromo: boolean;
+  risk: Perishability;
+  cookBy: string | null;
+  leftover: number; // base units bought but not used
+  priceSource: PriceSource;
+}
+
+/**
+ * Cheapest way to cover `quantity` from the available packs: the number of packs is rounded up,
+ * so a 10 kg METRO sack loses to a 1 kg Lidl bag when the household needs 800 g. Low-quality
+ * products are only used when nothing else covers the ingredient and the user allows it.
+ */
+export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: boolean): { offer: Offer; packs: number } | null {
+  let pool = offers.filter((o) => o.packSize > 0 && effectivePrice(o) > 0);
+  if (avoidLowQuality) {
+    const good = pool.filter((o) => !o.lowQuality);
+    if (good.length) pool = good;
+  }
+  let best: { offer: Offer; packs: number; cost: number; waste: number } | null = null;
+  for (const offer of pool) {
+    const packs = Math.max(1, Math.ceil(quantity / offer.packSize - EPS));
+    const cost = packs * effectivePrice(offer);
+    const waste = packs * offer.packSize - quantity;
+    const better =
+      !best ||
+      cost < best.cost - 0.005 ||
+      (Math.abs(cost - best.cost) <= 0.005 &&
+        ((offer.qualityScore ?? 50) > (best.offer.qualityScore ?? 50) || waste < best.waste));
+    if (better) best = { offer, packs, cost, waste };
+  }
+  return best ? { offer: best.offer, packs: best.packs } : null;
+}
+
+export interface GroceryResult {
+  lines: GroceryLine[];
+  missing: string[]; // ingredient ids with no purchasable offer
+  late: { ingredientId: string; day: number; cookBy: string }[]; // used after it would spoil
+  total: number;
+  regularTotal: number;
+  savings: number;
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+export function buildGroceryList(
+  plan: PlanDraft,
+  ingredients: Map<string, Ingredient>,
+  offersByIngredient: Map<string, Offer[]>,
+  portions: number,
+  startDate: string,
+  avoidLowQuality: boolean,
+): GroceryResult {
+  const lines: GroceryLine[] = [];
+  const missing: string[] = [];
+  const late: GroceryResult["late"] = [];
+  for (const need of computeNeeds(plan, ingredients, portions)) {
+    const ing = ingredients.get(need.ingredientId)!;
+    const choice = chooseOffer(need.quantity, offersByIngredient.get(need.ingredientId) ?? [], avoidLowQuality);
+    if (!choice) {
+      missing.push(need.ingredientId);
+      continue;
+    }
+    const tripStart = need.trip * TRIP_LENGTH_DAYS;
+    const shopOn = addDays(startDate, tripStart);
+    const cookByOffset = ing.perishability === "stable" ? null : tripStart + ing.shelfLifeDays - 1;
+    if (cookByOffset !== null && need.lastDay > cookByOffset) {
+      late.push({ ingredientId: ing.id, day: need.lastDay, cookBy: addDays(startDate, cookByOffset) });
+    }
+    const unitPrice = effectivePrice(choice.offer);
+    lines.push({
+      ingredientId: ing.id,
+      trip: need.trip,
+      shopOn,
+      offer: choice.offer,
+      packs: choice.packs,
+      quantityNeeded: need.quantity,
+      unitPrice: round2(unitPrice),
+      cost: round2(choice.packs * unitPrice),
+      regularCost: round2(choice.packs * choice.offer.price),
+      isPromo: choice.offer.promoPrice !== null && choice.offer.promoPrice < choice.offer.price,
+      risk: ing.perishability,
+      // Highly perishable items must be cooked by the last day they are used (never later than spoilage).
+      cookBy: cookByOffset === null ? null : addDays(startDate, Math.min(cookByOffset, need.lastDay)),
+      leftover: choice.packs * choice.offer.packSize - need.quantity,
+      priceSource: choice.offer.source,
+    });
+  }
+  const total = round2(lines.reduce((s, l) => s + l.cost, 0));
+  const regularTotal = round2(lines.reduce((s, l) => s + l.regularCost, 0));
+  return { lines, missing, late, total, regularTotal, savings: round2(regularTotal - total) };
+}
+
+/**
+ * "If the budget allows, favour higher-tier products": after the cheapest list fits the budget,
+ * spend the remaining headroom (minus a safety reserve for price changes at the till) on the
+ * upgrades with the best quality gain per extra euro. Low-quality products are never upgrade
+ * targets; a free or cheaper upgrade (same cost, better product) is always taken.
+ */
+export function upgradeQuality(
+  result: GroceryResult,
+  offersByIngredient: Map<string, Offer[]>,
+  budget: number,
+  reserveShare = 0.05,
+): GroceryResult & { upgrades: number } {
+  const lines = result.lines.map((l) => ({ ...l }));
+  const limit = budget * (1 - reserveShare);
+  let total = lines.reduce((s, l) => s + l.cost, 0);
+  let upgrades = 0;
+  for (;;) {
+    let best: { index: number; offer: Offer; packs: number; cost: number; ratio: number } | null = null;
+    lines.forEach((line, index) => {
+      const currentQ = line.offer.qualityScore ?? 50;
+      for (const o of offersByIngredient.get(line.ingredientId) ?? []) {
+        if (o.lowQuality || o.packSize <= 0 || (o.qualityScore ?? 50) <= currentQ) continue;
+        const packs = Math.max(1, Math.ceil(line.quantityNeeded / o.packSize - EPS));
+        const cost = packs * effectivePrice(o);
+        const extra = cost - line.cost;
+        if (total + extra > limit + 1e-9) continue;
+        const gain = (o.qualityScore ?? 50) - currentQ;
+        const ratio = extra <= 0.005 ? Number.POSITIVE_INFINITY : gain / extra;
+        if (!best || ratio > best.ratio) best = { index, offer: o, packs, cost, ratio };
+      }
+    });
+    if (!best) break;
+    const { index, offer, packs, cost } = best as { index: number; offer: Offer; packs: number; cost: number };
+    const line = lines[index]!;
+    total += cost - line.cost;
+    const unitPrice = effectivePrice(offer);
+    Object.assign(line, {
+      offer, packs, unitPrice: round2(unitPrice), cost: round2(cost), regularCost: round2(packs * offer.price),
+      isPromo: offer.promoPrice !== null && offer.promoPrice < offer.price,
+      leftover: packs * offer.packSize - line.quantityNeeded, priceSource: offer.source,
+    });
+    upgrades++;
+  }
+  const newTotal = round2(lines.reduce((s, l) => s + l.cost, 0));
+  const regularTotal = round2(lines.reduce((s, l) => s + l.regularCost, 0));
+  return { ...result, lines, total: newTotal, regularTotal, savings: round2(regularTotal - newTotal), upgrades };
+}
+
+/** Cheapest price per base unit for each ingredient — the table the Chef agent plans with. */
+export function bestUnitPrices(offersByIngredient: Map<string, Offer[]>, avoidLowQuality: boolean) {
+  const result = new Map<string, { perUnit: number; promo: boolean; estimated: boolean }>();
+  for (const [id, offers] of offersByIngredient) {
+    let pool = offers.filter((o) => o.packSize > 0);
+    if (avoidLowQuality && pool.some((o) => !o.lowQuality)) pool = pool.filter((o) => !o.lowQuality);
+    let best: { perUnit: number; promo: boolean; estimated: boolean } | null = null;
+    for (const o of pool) {
+      const perUnit = effectivePrice(o) / o.packSize;
+      if (!best || perUnit < best.perUnit) {
+        best = { perUnit, promo: o.promoPrice !== null, estimated: o.source === "baseline" };
+      }
+    }
+    if (best) result.set(id, best);
+  }
+  return result;
+}

@@ -1,0 +1,36 @@
+/**
+ * POST /api/billing/cancel
+ *
+ * Asks Stripe to end the subscription at the end of the paid period. The Stripe webhook (Supabase
+ * Edge Function `stripe-webhook`) sees the cancellation and, if it falls within 48 hours of the
+ * initial payment, refunds that payment in full and ends premium access immediately. Cancelling in
+ * the Stripe customer portal goes through exactly the same path.
+ */
+import { PLANS, REFUND_WINDOW_MS, stripe, type PlanCode } from "../../src/billing/stripe.js";
+import { HttpError, handle, json } from "../../src/http.js";
+import { db, must, requireUser } from "../../src/supabase.js";
+
+export const POST = handle(async (request) => {
+  const user = await requireUser(request);
+  const sub = must(
+    await db().from("subscriptions")
+      .select("stripe_subscription_id, plan, initial_paid_at, refunded_at, current_period_end")
+      .eq("user_id", user.id).in("status", ["active", "trialing", "past_due"])
+      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    "subscription",
+  ) as { stripe_subscription_id: string; plan: PlanCode; initial_paid_at: string | null; refunded_at: string | null;
+    current_period_end: string | null } | null;
+  if (!sub) throw new HttpError(404, "no_subscription", "No active subscription");
+
+  // Setting cancel_at_period_end is naturally idempotent; no idempotency key, so cancelling again
+  // after resuming in the portal is not swallowed by a cached response.
+  await stripe().subscriptions.update(sub.stripe_subscription_id, { cancel_at_period_end: true });
+
+  const paidAt = sub.initial_paid_at ? Date.parse(sub.initial_paid_at) : null;
+  const refundDue = paidAt !== null && !sub.refunded_at && Date.now() - paidAt <= REFUND_WINDOW_MS;
+  return json(
+    refundDue
+      ? { outcome: "refund_pending", amount_eur: PLANS[sub.plan].amountCents / 100 }
+      : { outcome: "cancel_at_period_end", access_until: sub.current_period_end },
+  );
+});

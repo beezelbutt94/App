@@ -1,0 +1,254 @@
+/**
+ * The three-agent chain. Each agent has one narrow job and a strict output schema; the
+ * deterministic code around them (safety net, grocery maths) has the final say.
+ *
+ *   1. Data Structurer  — maps raw supermarket product names to ingredient ids + pack sizes.
+ *   2. Nutrition & Safety — reviews the allowed ingredients for this household; may only REMOVE.
+ *   3. Chef — writes the day-by-day menu from the allowed, priced ingredients.
+ */
+import { z } from "zod";
+import { structuredCall } from "./client.js";
+import type { UsageContext } from "../observability.js";
+import type { Ingredient, Locale, PlanDraft, Preferences } from "../domain/types.js";
+
+// ---------------------------------------------------------------------------------------------
+// Agent 1 — Data Structurer
+// ---------------------------------------------------------------------------------------------
+
+export interface RawProduct {
+  index: number;
+  chain: string;
+  name: string;
+  priceEur: number | null;
+}
+
+export interface StructuredProduct {
+  index: number;
+  ingredientId: string | null;
+  packSize: number | null;
+  confidence: number;
+  lowQuality: boolean;
+  qualityScore: number;
+  reason: string;
+}
+
+export async function structureProducts(products: RawProduct[], catalog: Ingredient[]): Promise<StructuredProduct[]> {
+  const usage: UsageContext = { agent: "structurer" };
+  const ids = catalog.map((i) => i.id) as [string, ...string[]];
+  const Schema = z.object({
+    items: z.array(
+      z.object({
+        index: z.number().int(),
+        ingredient_id: z.enum(ids).nullable().describe("null if the product is not one of the listed ingredients"),
+        pack_size: z.number().nullable().describe("pack content in the ingredient's base unit (kg, l or pieces); null if unknown"),
+        confidence: z.number().describe("0..1"),
+        low_quality: z.boolean().describe("imitation product, vegetable fat instead of milk fat, mechanically separated meat, hydrogenated fat"),
+        quality_score: z.number().int().describe("0-100, see the quality rubric"),
+        reason: z.string().describe("one short sentence"),
+      }),
+    ),
+  });
+  const table = catalog.map((i) => `${i.id} | ${i.nameBg} / ${i.nameEn} | base unit: ${i.baseUnit}`).join("\n");
+  const list = products
+    .map((p) => `${p.index} | ${p.chain} | ${p.name} | ${p.priceEur === null ? "?" : `${p.priceEur.toFixed(2)} EUR`}`)
+    .join("\n");
+  const out = await structuredCall({
+    schema: Schema,
+    effort: "low",
+    usage,
+    system:
+      "You normalise Bulgarian supermarket product names (Lidl, Kaufland, BILLA, METRO) into a fixed ingredient " +
+      "dictionary so a budgeting app can compare price per kilogram. Map a product only when it IS the raw " +
+      "ingredient (\"Свинска кайма 500г\" is pork_mince; \"Кюфтета от свинска кайма\" is not). Processed foods, " +
+      "ready meals, drinks, sweets, cosmetics and household goods map to null. Pack size is the net content in " +
+      "the ingredient's base unit: '1000g' and '1кг' are both 1 (kg); '6 бр' eggs is 6 (pc); 'ОНТ' is the drained " +
+      "weight of a can. Loose produce or meat with a price that only makes sense per kilogram ('на кг', or a " +
+      "per-kg-looking price for loose items) has pack_size 1. If the size cannot be known, return null and a " +
+      "confidence below 0.5 — never guess. Mark low_quality for imitation dairy (\"имитиращ\", \"с растителни " +
+      "мазнини\"), МДМ/mechanically separated meat, or heavy fillers.\n\n" +
+      "Quality rubric (quality_score 0-100, start at 70): +15 БДС (Bulgarian state standard), +12 organic " +
+      "(био/bio), +8-10 premium lines (Deluxe, Gourmet, farm, free range, extra virgin); -10 retailer economy " +
+      "lines (e.g. aro, Clever); -5..-15 per concerning additive you know the product contains (nitrites " +
+      "E249-E252, azo colours, BHA/BHT, phosphates in meat, MSG, aspartame), palm oil, glucose-fructose syrup, " +
+      "soy protein or starch fillers, added water. Ultra-processed products score below 45. Use what the name " +
+      "and your knowledge of the brand tell you; when unsure keep 70.",
+    user: `Ingredient dictionary (id | names | base unit):\n${table}\n\nProducts (index | chain | name | price):\n${list}`,
+  });
+  return out.items.map((i) => ({
+    index: i.index,
+    ingredientId: i.ingredient_id,
+    packSize: i.pack_size,
+    confidence: i.confidence,
+    lowQuality: i.low_quality || i.quality_score < 45,
+    qualityScore: Math.max(0, Math.min(100, i.quality_score)),
+    reason: i.reason,
+  }));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Agent 2 — Nutrition & Safety
+// ---------------------------------------------------------------------------------------------
+
+export interface NutritionReview {
+  exclude: { ingredientId: string; reason: string }[];
+  dailyKcalPerAdult: number;
+  guidance: string[];
+}
+
+export async function reviewNutrition(
+  prefs: Preferences,
+  allowed: Ingredient[],
+  allergenNames: Map<string, string>,
+  owner: Omit<UsageContext, "agent"> = {},
+): Promise<NutritionReview> {
+  const ids = allowed.map((i) => i.id) as [string, ...string[]];
+  const Schema = z.object({
+    exclude: z.array(z.object({ ingredient_id: z.enum(ids), reason: z.string() })),
+    daily_kcal_per_adult: z.number().int(),
+    guidance: z.array(z.string()).describe("3-6 short nutrition rules the chef must follow for this household"),
+  });
+  const allergies = prefs.allergies.map((a) => allergenNames.get(a) ?? a).join(", ") || "none";
+  const kids = prefs.children ? `${prefs.children} (ages: ${prefs.childrenAges.join(", ") || "unknown"})` : "none";
+  const out = await structuredCall({
+    schema: Schema,
+    effort: "low",
+    usage: { agent: "nutrition", ...owner },
+    system:
+      "You are the nutrition and food-safety reviewer for a family meal planner. The ingredient list you receive " +
+      "has ALREADY been filtered by code for declared allergens and the diet; you can only remove more items, " +
+      "never add. Remove an ingredient when it is a realistic cross-reactivity or hidden-source risk for the " +
+      "declared allergies, unsafe for the children's ages (choking hazards, honey under 1), or clearly " +
+      "incompatible with the diet's intent. Do not remove items just because they are less healthy — budget " +
+      "matters to this household. Then give the daily calorie need per adult and concise guidance " +
+      `(protein per meal, vegetables daily, child portions). Write guidance in ${prefs.locale === "bg" ? "Bulgarian" : "English"}.`,
+    user:
+      `Diet: ${prefs.diet}\nAllergies: ${allergies}\nAdults: ${prefs.adults}\nChildren: ${kids}\n` +
+      `Calorie target per adult: ${prefs.calorieTargetPerAdult ?? "not set (use a reasonable default)"}\n` +
+      `Disliked: ${prefs.excludedIngredients.join(", ") || "none"}\n\n` +
+      `Ingredients (id | name | allergens):\n${allowed.map((i) => `${i.id} | ${i.nameEn} | ${i.allergens.join(",") || "-"}`).join("\n")}`,
+  });
+  return {
+    exclude: out.exclude.map((e) => ({ ingredientId: e.ingredient_id, reason: e.reason })),
+    dailyKcalPerAdult: out.daily_kcal_per_adult,
+    guidance: out.guidance,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Agent 3 — Chef
+// ---------------------------------------------------------------------------------------------
+
+export interface ChefContext {
+  prefs: Preferences;
+  portions: number;
+  ingredients: Ingredient[]; // allowed only
+  prices: Map<string, { perUnit: number; promo: boolean; estimated: boolean }>;
+  guidance: string[];
+  dailyKcalPerAdult: number;
+  feedback: string[]; // violations from the previous attempt, if any
+  owner?: Omit<UsageContext, "agent">;
+}
+
+const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"] as const;
+
+export function mealTypesFor(mealsPerDay: number): (typeof MEAL_TYPES)[number][] {
+  return (
+    { 1: ["dinner"], 2: ["lunch", "dinner"], 3: ["breakfast", "lunch", "dinner"],
+      4: ["breakfast", "lunch", "snack", "dinner"], 5: ["breakfast", "snack", "lunch", "snack", "dinner"] } as const
+  )[Math.min(5, Math.max(1, mealsPerDay)) as 1 | 2 | 3 | 4 | 5] as unknown as (typeof MEAL_TYPES)[number][];
+}
+
+const unitFor = (i: Ingredient) => (i.baseUnit === "kg" ? "g" : i.baseUnit === "l" ? "ml" : "pc");
+
+function languageName(locale: Locale) {
+  return locale === "bg" ? "Bulgarian" : "English";
+}
+
+export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
+  const ids = ctx.ingredients.map((i) => i.id) as [string, ...string[]];
+  const Schema = z.object({
+    recipes: z.array(
+      z.object({
+        id: z.string().describe("short slug, unique in this plan, e.g. r1"),
+        name: z.string(),
+        meal_type: z.enum(MEAL_TYPES),
+        ingredients: z.array(
+          z.object({
+            ingredient_id: z.enum(ids),
+            quantity_per_portion: z.number().describe("for ONE adult portion"),
+            unit: z.enum(["g", "ml", "pc"]),
+          }),
+        ),
+        steps: z.array(z.string()),
+        prep_minutes: z.number().int(),
+        kcal_per_portion: z.number().int(),
+      }),
+    ),
+    days: z.array(
+      z.object({
+        day: z.number().int().describe("0-based day index"),
+        meals: z.array(z.object({ meal_type: z.enum(MEAL_TYPES), recipe_id: z.string() })),
+      }),
+    ),
+    notes: z.array(z.string()).describe("2-5 short tips: batch cooking, using leftovers, from-scratch savings"),
+  });
+
+  const { prefs } = ctx;
+  const budgetPerDay = prefs.budgetEur / prefs.days;
+  const table = ctx.ingredients
+    .map((i) => {
+      const p = ctx.prices.get(i.id)!;
+      return `${i.id} | ${prefs.locale === "bg" ? i.nameBg : i.nameEn} | unit ${unitFor(i)} | ` +
+        `${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""} | ${i.perishability}, keeps ${i.shelfLifeDays}d | ` +
+        `${i.kcalPerUnit ? Math.round(i.kcalPerUnit / (i.baseUnit === "pc" ? 1 : 10)) : "?"} kcal/${i.baseUnit === "pc" ? "pc" : "100" + unitFor(i)}`;
+    })
+    .join("\n");
+  const meals = mealTypesFor(prefs.mealsPerDay);
+
+  const system = [
+    "You are the head chef of a budget meal-planning app for Bulgarian households. You write practical, " +
+      "tasty home-cooking menus that people actually cook, using ONLY the ingredients in the table (salt, pepper and " +
+      "water are in the table if allowed; do not assume anything else is in the pantry).",
+    "Hard rules:",
+    `- Exactly ${prefs.days} days (day 0..${prefs.days - 1}), each with these meals in order: ${meals.join(", ")}.`,
+    "- Quantities are per ONE adult portion, in the unit given in the table (g, ml or pc). The app scales them " +
+      `to the household (${ctx.portions} adult-portion equivalents) and rounds up to real pack sizes.`,
+    `- The whole plan must cost at most ${prefs.budgetEur.toFixed(2)} EUR (about ${budgetPerDay.toFixed(2)} EUR/day for the household). ` +
+      "Prefer PROMO items and cheap staples; reuse ingredients across recipes so packs are used up and nothing is wasted.",
+    "- Perishability: 'high' items (fresh meat, fish, fresh dairy, ripe produce) must be eaten within their 'keeps' days " +
+      "of shopping. Schedule them in the first 1-2 days of each week; use frozen and stable items later in the week.",
+    "- Shopping happens every 7 days (day 0, 7, 14, ...).",
+    `- Aim for about ${ctx.dailyKcalPerAdult} kcal per adult per day; adjust portion counts, not by adding unlisted foods.`,
+    prefs.allowFromScratch
+      ? "- Cook from scratch when it saves money: bread, pitas and pastry from flour + yeast are cheaper than bakery items."
+      : "- Keep recipes simple; avoid baking from scratch.",
+    "- Recipes may repeat (leftovers, batch cooking), but keep variety across the week.",
+    "- Never mention, suggest or garnish with any food that is not in the table — not in names, not in steps.",
+    `- Write recipe names, steps and notes in ${languageName(prefs.locale)}.`,
+    ctx.guidance.length ? `Nutrition guidance from the dietitian:\n${ctx.guidance.map((g) => `- ${g}`).join("\n")}` : "",
+  ].filter(Boolean).join("\n");
+
+  const user =
+    `Household: ${prefs.adults} adult(s), ${prefs.children} child(ren)${prefs.childrenAges.length ? ` aged ${prefs.childrenAges.join(", ")}` : ""}; diet: ${prefs.diet}.\n` +
+    `Ingredients (id | name | recipe unit | cheapest price | perishability | kcal):\n${table}` +
+    (ctx.feedback.length
+      ? `\n\nYour previous menu was REJECTED by the app's checks. Fix every point:\n${ctx.feedback.map((f) => `- ${f}`).join("\n")}`
+      : "");
+
+  const out = await structuredCall({
+    schema: Schema, system, user, effort: "medium", maxTokens: 20000, usage: { agent: "chef", ...ctx.owner },
+  });
+  return {
+    recipes: out.recipes.map((r) => ({
+      id: r.id,
+      name: r.name,
+      mealType: r.meal_type,
+      ingredients: r.ingredients.map((x) => ({ ingredientId: x.ingredient_id, quantityPerPortion: x.quantity_per_portion, unit: x.unit })),
+      steps: r.steps,
+      prepMinutes: r.prep_minutes,
+      kcalPerPortion: r.kcal_per_portion,
+    })),
+    days: out.days.map((d) => ({ day: d.day, meals: d.meals.map((m) => ({ mealType: m.meal_type, recipeId: m.recipe_id })) })),
+    notes: out.notes,
+  };
+}

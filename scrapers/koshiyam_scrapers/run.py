@@ -1,0 +1,129 @@
+"""Entry point: `python -m koshiyam_scrapers.run [--sources kzp,kaufland,billa] [--dry-run]`.
+
+Each source runs in isolation and records a `scraper_runs` row. A failing source never
+blocks the others; the backend treats a chain without a successful run in the last 48 h
+as stale and falls back to `baseline_prices`, flagging the plan as "estimated prices".
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import sys
+from collections.abc import Callable, Iterable
+
+from . import geo
+from .db import Database
+from .http import PoliteClient
+from .matcher import IngredientMatcher
+from .models import RawOffer
+from .pipeline import build_batch
+from .sources import billa, kaufland, kzp
+
+log = logging.getLogger("koshiyam_scrapers")
+
+# Sanity floor per chain: a run producing fewer mapped prices is "degraded".
+MIN_MAPPED_PRICES = {"lidl": 1000, "metro": 300, "kaufland": 20, "billa": 10}
+
+
+def _ingest(db: Database | None, source: str, chain: str, produce: Callable[[], Iterable[RawOffer]],
+            matcher: IngredientMatcher) -> None:
+    run_id = db.start_run(source, chain) if db else None
+    try:
+        known = db.known_mappings(chain) if db else {}
+        batch = build_batch(produce(), matcher, known)
+        if db:
+            db.upsert_stores(batch.stores.values())
+            db.upsert_products(batch.products.values())
+            inserted = db.insert_prices(batch.prices)
+        else:
+            inserted = len(batch.prices)
+        status = "ok" if batch.mapped >= MIN_MAPPED_PRICES.get(chain, 1) else "degraded"
+        log.info("%s/%s: %d offers, %d products, %d stores, %d mapped prices (%s)", source, chain,
+                 batch.offers_seen, len(batch.products), len(batch.stores), inserted, status)
+        if db and run_id is not None:
+            db.finish_run(run_id, status, inserted)
+    except Exception as exc:
+        log.exception("%s/%s failed", source, chain)
+        if db and run_id is not None:
+            db.finish_run(run_id, "failed", 0, f"{type(exc).__name__}: {exc}")
+        raise
+
+
+def run(sources: list[str], dry_run: bool = False) -> int:
+    dsn = os.getenv("DATABASE_URL")
+    if not dry_run and not dsn:
+        log.error("DATABASE_URL is not set")
+        return 2
+    db = None if dry_run else Database(dsn)
+    matcher = IngredientMatcher()
+    failures = 0
+    with PoliteClient() as client:
+        jobs: list[tuple[str, str, Callable[[], Iterable[RawOffer]]]] = []
+        if "kzp" in sources:
+            # One download feeds every chain present in the archive.
+            try:
+                day, offers = kzp.fetch(client, chains={"lidl", "metro", "kaufland", "billa"})
+                by_chain: dict[str, list[RawOffer]] = {}
+                for offer in offers:
+                    by_chain.setdefault(offer.chain, []).append(offer)
+                log.info("KZP archive %s: chains %s", day, sorted(by_chain))
+                for chain, chain_offers in by_chain.items():
+                    jobs.append(("kzp", chain, lambda o=chain_offers: o))
+            except Exception as exc:
+                log.exception("KZP download failed")
+                failures += 1
+                if db:
+                    for chain in ("lidl", "metro"):
+                        db.finish_run(db.start_run("kzp", chain), "failed", 0, str(exc))
+        if "kaufland" in sources:
+            # Offers are chain-wide, so the store list must come from Kaufland's store finder.
+            try:
+                stores = kaufland.fetch_stores(client)
+                if db:
+                    db.upsert_stores(stores)
+                log.info("Kaufland: %d stores", len(stores))
+            except Exception:
+                log.exception("Kaufland store list failed")
+            jobs.append(("scraper", "kaufland", lambda: list(kaufland.fetch(client))))
+        if "billa" in sources:
+            if billa.permitted():
+                jobs.append(("scraper", "billa", lambda: list(billa.fetch(client))))
+            else:
+                log.warning("BILLA source skipped: no permission (see sources/billa.py)")
+
+        for source, chain, produce in jobs:
+            try:
+                _ingest(db, source, chain, produce, matcher)
+            except Exception:  # noqa: BLE001 — already logged and recorded in scraper_runs
+                failures += 1
+
+    if db:
+        geocoder = geo.Geocoder(max_requests=int(os.getenv("GEOCODE_MAX_PER_RUN", "250")))
+        try:
+            for store_id, chain_name, address, city, _chain in db.stores_missing_location(
+                limit=120, focus_ekatte=os.getenv("FOCUS_EKATTE", geo.VARNA_EKATTE)
+            ):
+                loc = geocoder.locate(chain_name, address, city)
+                if loc:
+                    db.set_store_location(store_id, *loc)
+        finally:
+            geocoder.close()
+        refreshed, pruned = db.refresh_baselines_and_prune()
+        log.info("baseline prices refreshed: %d, old prices pruned: %d", refreshed, pruned)
+        db.close()
+    return 1 if failures else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sources", default=os.getenv("SCRAPER_SOURCES", "kzp,kaufland,billa"))
+    parser.add_argument("--dry-run", action="store_true", help="parse and map, but do not write to the database")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    return run([s.strip() for s in args.sources.split(",") if s.strip()], dry_run=args.dry_run)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

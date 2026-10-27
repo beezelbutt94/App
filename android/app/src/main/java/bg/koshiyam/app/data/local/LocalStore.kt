@@ -1,0 +1,112 @@
+package bg.koshiyam.app.data.local
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
+
+/** The latest plan, kept whole as JSON so the menu works offline in the supermarket. */
+@Entity(tableName = "menus")
+data class MenuEntity(
+    @PrimaryKey val id: String,
+    val status: String,
+    val json: String,
+    val createdAt: String,
+)
+
+@Entity(tableName = "grocery_items", indices = [Index("menuId"), Index("cookBy")])
+data class GroceryItemEntity(
+    @PrimaryKey val id: String,
+    val menuId: String,
+    val ingredientId: String,
+    val displayName: String,
+    val storeName: String?,
+    val trip: Int,
+    val shopOn: String,
+    val packs: Int,
+    val unitPriceEur: Double,
+    val costEur: Double,
+    val regularCostEur: Double,
+    val isPromo: Boolean,
+    val risk: String,
+    val cookBy: String?,
+    val category: String,
+    val checked: Boolean,
+    /** Ticked offline; pushed to Supabase by [bg.koshiyam.app.work.SyncWorker]. */
+    val pendingSync: Boolean = false,
+)
+
+@Dao
+interface MenuDao {
+    @Query("SELECT * FROM menus ORDER BY createdAt DESC LIMIT 1")
+    fun latest(): Flow<MenuEntity?>
+
+    @Query("SELECT * FROM menus ORDER BY createdAt DESC LIMIT 1")
+    suspend fun latestOnce(): MenuEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(menu: MenuEntity)
+
+    @Query("DELETE FROM menus WHERE id != :keepId")
+    suspend fun deleteAllExcept(keepId: String)
+
+    @Query("DELETE FROM menus")
+    suspend fun clear()
+}
+
+@Dao
+interface GroceryDao {
+    @Query("SELECT * FROM grocery_items WHERE menuId = :menuId ORDER BY trip, category, displayName")
+    fun forMenu(menuId: String): Flow<List<GroceryItemEntity>>
+
+    @Query("SELECT * FROM grocery_items WHERE cookBy = :date AND risk = 'high'")
+    suspend fun dueOn(date: String): List<GroceryItemEntity>
+
+    @Query("SELECT * FROM grocery_items WHERE pendingSync = 1")
+    suspend fun pending(): List<GroceryItemEntity>
+
+    @Query("UPDATE grocery_items SET checked = :checked, pendingSync = 1 WHERE id = :id")
+    suspend fun setChecked(id: String, checked: Boolean)
+
+    @Query("UPDATE grocery_items SET pendingSync = 0 WHERE id = :id")
+    suspend fun markSynced(id: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<GroceryItemEntity>)
+
+    @Query("DELETE FROM grocery_items WHERE menuId != :keepMenuId")
+    suspend fun deleteOtherMenus(keepMenuId: String)
+
+    @Query("DELETE FROM grocery_items")
+    suspend fun clear()
+
+    /** Replace the cached list but keep checks the user made offline that are not synced yet. */
+    @Transaction
+    suspend fun replaceForMenu(menuId: String, items: List<GroceryItemEntity>) {
+        val local = pending().associateBy { it.id }
+        upsertAll(items.map { remote -> local[remote.id]?.let { remote.copy(checked = it.checked, pendingSync = true) } ?: remote })
+        deleteOtherMenus(menuId)
+    }
+}
+
+@Database(entities = [MenuEntity::class, GroceryItemEntity::class], version = 1, exportSchema = true)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun menus(): MenuDao
+    abstract fun grocery(): GroceryDao
+
+    companion object {
+        fun create(context: Context): AppDatabase =
+            Room.databaseBuilder(context, AppDatabase::class.java, "koshiyam.db")
+                .fallbackToDestructiveMigration() // it is only a cache of server data
+                .build()
+    }
+}

@@ -1,18 +1,38 @@
-*.iml
-.gradle
-.kotlin
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
+# OS / editors
 .DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
+.idea/
+.vscode/
+*.iml
+
+# Secrets — never commit
 .env
-debug.keystore
+.env.*
+!.env.example
+secrets.properties
+*.jks
+*.keystore
+google-services.json
+
+# Node
+node_modules/
+backend/.vercel/
+
+# Python
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Android / Gradle
+.gradle/
+.kotlin/
+build/
+local.properties
+captures/
+
+# Next.js
+.next/
+next-env.d.ts
+*.tsbuildinfo
+ops-report/

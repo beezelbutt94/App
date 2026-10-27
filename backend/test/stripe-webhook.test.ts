@@ -1,0 +1,108 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  processEvent, REFUND_WINDOW_MS, type Store, type StripeApi, type StripeSubscription, type SubscriptionRow,
+} from "../../supabase/functions/stripe-webhook/logic.ts";
+
+const NOW = Date.parse("2026-11-02T12:00:00Z");
+const PAID_AT = (NOW - 3600_000) / 1000; // paid one hour ago
+
+function makeSub(over: Partial<StripeSubscription> = {}): StripeSubscription {
+  return {
+    id: "sub_1", customer: "cus_1", status: "active", created: PAID_AT, canceled_at: null, cancel_at_period_end: false,
+    metadata: { user_id: "user-1" }, latest_invoice: "in_1",
+    items: { data: [{ price: { lookup_key: "koshiyam_monthly" }, current_period_start: PAID_AT, current_period_end: PAID_AT + 30 * 86400 }] },
+    ...over,
+  };
+}
+
+let sub: StripeSubscription;
+let rows: Map<string, SubscriptionRow>;
+let events: Map<string, { processed: boolean }>;
+const refunds = vi.fn(async (_params: Record<string, unknown>, _opts: { idempotencyKey: string }) => ({ id: "re_1", amount: 2000 }));
+const cancels = vi.fn(async () => ({}));
+
+const stripe: StripeApi = {
+  subscriptions: { retrieve: async () => sub, cancel: cancels },
+  invoices: { retrieve: async (id) => ({ id, billing_reason: "subscription_create", status: "paid", status_transitions: { paid_at: PAID_AT } }) },
+  invoicePayments: { list: async () => ({ data: [{ status: "paid", payment: { type: "payment_intent", payment_intent: "pi_1" } }] }) },
+  refunds: { create: refunds },
+};
+const store: Store = {
+  async recordEvent(id) {
+    const e = events.get(id);
+    if (!e) { events.set(id, { processed: false }); return "new"; }
+    return e.processed ? "processed" : "retry";
+  },
+  async markEvent(id, error) { if (!error) events.get(id)!.processed = true; },
+  async userForCustomer() { return "user-1"; },
+  async getSubscription(id) { return rows.get(id) ?? null; },
+  async upsertSubscription(row) { rows.set(row.stripe_subscription_id, row); },
+};
+
+const evt = (id: string, type: string, object: Record<string, unknown>) => ({ id, type, created: PAID_AT, data: { object } });
+const paid = evt("evt_paid", "invoice.paid", {
+  id: "in_1", billing_reason: "subscription_create", status: "paid", status_transitions: { paid_at: PAID_AT },
+  parent: { subscription_details: { subscription: "sub_1" } },
+});
+
+describe("stripe-webhook edge function logic", () => {
+  beforeEach(() => {
+    sub = makeSub();
+    rows = new Map();
+    events = new Map();
+    refunds.mockClear();
+    cancels.mockClear();
+  });
+
+  it("records the initial payment and plan", async () => {
+    await processEvent(stripe, store, paid, NOW);
+    const row = rows.get("sub_1")!;
+    expect(row).toMatchObject({ plan: "monthly", status: "active", initial_invoice_id: "in_1" });
+    expect(Date.parse(row.initial_paid_at!)).toBe(PAID_AT * 1000);
+  });
+
+  it("refunds in full and revokes access when cancelled within 48 h of the initial payment", async () => {
+    await processEvent(stripe, store, paid, NOW);
+    sub = makeSub({ cancel_at_period_end: true });
+    await processEvent(stripe, store, evt("evt_cancel", "customer.subscription.updated", { id: "sub_1" }), NOW);
+    expect(refunds).toHaveBeenCalledTimes(1);
+    expect(refunds.mock.calls[0]![1]).toEqual({ idempotencyKey: "refund-in_1" });
+    expect(cancels).toHaveBeenCalledTimes(1);
+    const row = rows.get("sub_1")!;
+    expect(row.status).toBe("canceled");
+    expect(row.refunded_at).not.toBeNull();
+    expect(Date.parse(row.current_period_end!)).toBeLessThanOrEqual(NOW);
+  });
+
+  it("never refunds twice: replays and the follow-up deleted event are no-ops", async () => {
+    await processEvent(stripe, store, paid, NOW);
+    sub = makeSub({ cancel_at_period_end: true });
+    const cancel = evt("evt_cancel", "customer.subscription.updated", { id: "sub_1" });
+    await processEvent(stripe, store, cancel, NOW);
+    expect(await processEvent(stripe, store, cancel, NOW)).toEqual({ status: 200, body: { received: true, duplicate: true } });
+    sub = makeSub({ status: "canceled", canceled_at: NOW / 1000 });
+    await processEvent(stripe, store, evt("evt_deleted", "customer.subscription.deleted", { id: "sub_1" }), NOW);
+    expect(refunds).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not refund after the 48 h window; access continues to period end", async () => {
+    await processEvent(stripe, store, paid, NOW);
+    sub = makeSub({ cancel_at_period_end: true });
+    const later = PAID_AT * 1000 + REFUND_WINDOW_MS + 60_000;
+    await processEvent(stripe, store, evt("evt_cancel", "customer.subscription.updated", { id: "sub_1" }), later);
+    expect(refunds).not.toHaveBeenCalled();
+    expect(rows.get("sub_1")).toMatchObject({ status: "active", cancel_at_period_end: true });
+  });
+
+  it("falls back to Stripe when invoice.paid was never received", async () => {
+    sub = makeSub({ cancel_at_period_end: true });
+    await processEvent(stripe, store, evt("evt_cancel", "customer.subscription.updated", { id: "sub_1" }), NOW);
+    expect(refunds).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks a failed event for retry and succeeds on redelivery", async () => {
+    const broken: Store = { ...store, upsertSubscription: vi.fn().mockRejectedValueOnce(new Error("db down")) };
+    expect((await processEvent(stripe, broken, paid, NOW)).status).toBe(500);
+    expect((await processEvent(stripe, store, paid, NOW)).status).toBe(200);
+  });
+});

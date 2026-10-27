@@ -1,0 +1,29 @@
+[project]
+name = "koshiyam-scrapers"
+version = "1.0.0"
+description = "КоШиЯм price ingestion: KZP open data and supermarket offer pages"
+requires-python = ">=3.11"
+dependencies = [
+  "httpx>=0.27,<1",
+  "beautifulsoup4>=4.12,<5",
+  "lxml>=5.2,<7",
+  "psycopg[binary]>=3.2,<4",
+]
+
+[project.optional-dependencies]
+browser = ["playwright>=1.47,<2"]
+dev = ["pytest>=8,<9", "ruff>=0.6"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["koshiyam_scrapers*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
