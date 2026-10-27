@@ -1,0 +1,112 @@
+import { revalidatePath } from "next/cache";
+import { requireAdmin } from "@/lib/admin";
+import { loadDashboard, resolveErrors } from "@/lib/dashboard";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Dashboard" };
+
+const eur = (n: number) => `€${n.toLocaleString("en-IE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const usd = (n: number, digits = 2) => `$${Number(n).toFixed(digits)}`;
+const int = (n: number) => Number(n).toLocaleString("en-IE");
+const when = (iso: string | null) => (iso ? new Date(iso).toISOString().slice(0, 16).replace("T", " ") : "—");
+
+async function resolve(form: FormData) {
+  "use server";
+  await requireAdmin();
+  const fingerprint = String(form.get("fingerprint") ?? "");
+  if (fingerprint) await resolveErrors(fingerprint);
+  revalidatePath("/admin");
+}
+
+function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return <div className="card kpi"><div className="label">{label}</div><div className="value num">{value}</div>{sub && <div className="sub">{sub}</div>}</div>;
+}
+
+export default async function Dashboard() {
+  const { email } = await requireAdmin();
+  const { metrics: m, scrapers, costs, errors, failedEvents, stripe } = await loadDashboard();
+  const plans = Object.entries(m.subscriptions_by_plan).map(([p, n]) => `${p} ${n}`).join(" · ") || "none";
+
+  return (
+    <div className="wrap admin">
+      <div className="bar">
+        <h1>КоШиЯм admin</h1>
+        <form action="/admin/sign-out" method="post"><span className="note">{email} · </span><button className="link" type="submit">Sign out</button></form>
+      </div>
+
+      <div className="kpis">
+        <Kpi label="MRR" value={eur(m.mrr_eur)} sub="active, not cancelling" />
+        <Kpi label="Active subscriptions" value={int(m.active_subscriptions)} sub={plans} />
+        <Kpi label="Users" value={int(m.users_total)} sub={`+${int(m.users_30d)} in 30 days`} />
+        <Kpi label="Refunds (30 d)" value={int(m.refunds_30d)} />
+        <Kpi label="Menus (7 d)" value={int(m.menus_7d)} sub={`${int(m.menus_failed_7d)} failed`} />
+        <Kpi label="AI cost (30 d)" value={usd(m.ai_cost_usd_30d)} sub={`${usd(m.ai_cost_usd_per_menu_30d, 4)} per menu`} />
+        <Kpi label="Open errors (24 h)" value={int(m.open_errors_24h)} />
+        {stripe && <Kpi label="Stripe gross (30 d)" value={eur(stripe.gross_eur)} sub={`${eur(stripe.refunded_eur)} refunded · ${int(stripe.charges)} charges`} />}
+      </div>
+
+      <h2>Scrapers (7 days)</h2>
+      <div className="table-wrap">
+        {scrapers.length === 0 ? <div className="empty">No scraper runs recorded.</div> : (
+          <table className="data">
+            <thead><tr><th>Chain</th><th>Source</th><th className="r">Runs</th><th className="r">OK</th><th className="r">Degraded</th><th className="r">Failed</th><th className="r">Success</th><th>Last OK</th><th>Last error</th></tr></thead>
+            <tbody>{scrapers.map((s) => (
+              <tr key={`${s.source}-${s.chain_code}`}>
+                <td>{s.chain_code}</td><td>{s.source}</td><td className="r">{int(s.runs)}</td><td className="r">{int(s.ok)}</td>
+                <td className="r">{int(s.degraded)}</td><td className="r">{int(s.failed)}</td>
+                <td className={`r ${(s.success_rate ?? 0) >= 90 ? "ok" : "bad"}`}>{s.success_rate ?? 0}%</td>
+                <td>{when(s.last_ok)}</td><td className="mono">{s.last_error ?? ""}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+      </div>
+
+      <h2>AI cost per user (30 days, top 20)</h2>
+      <div className="table-wrap">
+        {costs.length === 0 ? <div className="empty">No AI usage recorded.</div> : (
+          <table className="data">
+            <thead><tr><th>User</th><th className="r">Menus</th><th className="r">Calls</th><th className="r">Input tok.</th><th className="r">Output tok.</th><th className="r">Cost</th></tr></thead>
+            <tbody>{costs.map((c) => (
+              <tr key={c.user_id ?? "none"}>
+                <td>{c.email ?? <span className="note">{c.user_id ?? "system (normalisation)"}</span>}</td>
+                <td className="r">{int(c.menus)}</td><td className="r">{int(c.calls)}</td>
+                <td className="r">{int(c.input_tokens)}</td><td className="r">{int(c.output_tokens)}</td><td className="r">{usd(c.cost_usd, 4)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+      </div>
+
+      <h2>Open errors</h2>
+      <div className="table-wrap">
+        {errors.length === 0 ? <div className="empty">No unresolved errors.</div> : (
+          <table className="data">
+            <thead><tr><th>Last seen</th><th>Source</th><th>Route</th><th>Message</th><th className="r">Count</th><th /></tr></thead>
+            <tbody>{errors.map((e) => (
+              <tr key={e.fingerprint}>
+                <td>{when(e.last_seen)}</td>
+                <td className={e.level === "warning" ? "" : "bad"}>{e.source} · {e.level}</td>
+                <td className="mono">{e.route ?? ""}</td><td className="mono">{e.message}</td>
+                <td className="r">{int(e.count)}</td>
+                <td><form action={resolve}><input type="hidden" name="fingerprint" value={e.fingerprint} /><button className="link" type="submit">Resolve</button></form></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+      </div>
+
+      <h2>Failed Stripe webhook events</h2>
+      <div className="table-wrap">
+        {failedEvents.length === 0 ? <div className="empty">None.</div> : (
+          <table className="data">
+            <thead><tr><th>Received</th><th>Type</th><th>Event</th><th>Error</th></tr></thead>
+            <tbody>{failedEvents.map((ev) => (
+              <tr key={ev.id}><td>{when(ev.received_at)}</td><td>{ev.type}</td><td className="mono">{ev.id}</td><td className="mono">{ev.error}</td></tr>
+            ))}</tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}

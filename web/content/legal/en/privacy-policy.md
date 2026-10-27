@@ -1,6 +1,6 @@
 # КоШиЯм — Privacy Policy
 
-**Version 1.0 · effective [DATE OF LAUNCH]**
+**Version 1.1 · effective [DATE OF LAUNCH]**
 
 This policy explains how **[COMPANY NAME]**, UIC **[NUMBER]**, **[ADDRESS]** ("we"), as data controller, processes your personal data when you use КоШиЯм, in line with the General Data Protection Regulation (EU) 2016/679 ("GDPR") and the Bulgarian Personal Data Protection Act. Contact: **[PRIVACY E-MAIL]**. [Data protection officer, if appointed: NAME, E-MAIL.]
 
@@ -11,17 +11,18 @@ This policy explains how **[COMPANY NAME]**, UIC **[NUMBER]**, **[ADDRESS]** ("w
 | E-mail, name, Google account ID, password hash (stored by our auth provider) | Account and sign-in | Contract (Art. 6(1)(b)) | Until you delete the account |
 | Budget, timeframe, household size, children's ages, diet, calorie target, disliked foods | Creating meal plans | Contract (Art. 6(1)(b)) | Until you change or delete them |
 | **Allergies and diet restrictions** (may reveal health information or religious beliefs) | Excluding unsafe ingredients from your plans | **Your explicit consent (Art. 9(2)(a))**, given in onboarding; you can withdraw it at any time by removing the allergies — the app then cannot protect you from them | Until you remove them or delete the account |
-| Approximate location (GPS, only while you choose stores) and the stores you choose | Finding the nearest supported stores and their exact prices | Contract (Art. 6(1)(b)); location only with your Android permission | Coordinates rounded and kept with your preferences until you change them |
+| Location (GPS) — **only when you actively search for nearby stores**, never tracked in the background — and the stores you choose | Finding the nearest supported stores and their exact prices | Contract (Art. 6(1)(b)); location only with your Android permission | Rounded to about 1 km and kept with your preferences until you change them |
 | Generated menus and grocery lists | Showing your plans, offline access | Contract | Until you delete them or the account |
 | Subscription status, Stripe customer and subscription IDs, payment dates | Billing, the 48-hour refund, tax records | Contract; legal obligation (Art. 6(1)(c)) — Accounting Act | Invoices: 10 years as required by Bulgarian accounting law; the rest until account deletion |
 | Consent records (which version of the terms/privacy policy you accepted and when) | Proving consent | Legal obligation / legitimate interest (Art. 6(1)(c), (f)) | For the life of the account plus 3 years |
-| Technical logs (IP address, device type, error reports) | Security, fraud prevention, fixing bugs | Legitimate interest (Art. 6(1)(f)) | 30 days |
+| Technical logs and crash reports (IP address, device type, error details; no allergy data) | Security, fraud prevention, fixing bugs | Legitimate interest (Art. 6(1)(f)) | 90 days |
+| AI usage records (number of tokens and cost per plan) | Cost control and abuse prevention | Legitimate interest (Art. 6(1)(f)) | 12 months |
 
 We do **not** sell your data, show third-party advertising or build advertising profiles. Card details are collected directly by Stripe; we never receive them.
 
 ## 2. Automated processing and AI
 
-Your preferences (without your name or e-mail) are sent to an AI model provider to draft menus. The AI's output is checked by automatic rules that remove declared allergens and enforce your diet. This processing does not produce legal or similarly significant effects within the meaning of Art. 22 GDPR; you can always change your inputs or regenerate a plan, and you can contact us for human review.
+To draft menus, the AI provider receives only what a recipe needs: ingredient lists with prices, and your diet, allergies, household size and budget. **Your name, e-mail and account identity are never sent to the AI engine.** The AI's output is checked by automatic rules that remove declared allergens and enforce your diet. This processing does not produce legal or similarly significant effects within the meaning of Art. 22 GDPR; you can always change your inputs or regenerate a plan, and you can contact us for human review.
 
 ## 3. Recipients (processors)
 
@@ -33,6 +34,7 @@ Your preferences (without your name or e-mail) are sent to an AI model provider 
 | Stripe Payments Europe, Ltd. | Payments | Ireland / USA — SCCs, DPF |
 | Google Ireland Ltd. | "Sign in with Google" (only if you use it) | Ireland / USA — SCCs, DPF |
 | Railway Corp. | Price data collection (no personal data) | — |
+| Functional Software Inc. (Sentry) | Crash and error reports (no allergy data, no e-mail) | USA — SCCs / DPF |
 
 We may disclose data to authorities when required by law.
 

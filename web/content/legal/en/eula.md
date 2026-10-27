@@ -6,7 +6,7 @@ This End-User Licence Agreement ("EULA") is between you and **[COMPANY NAME]**, 
 
 ## 1. Licence grant
 
-The Licensor grants you a personal, non-exclusive, non-transferable, revocable licence to install and use the App on Android devices that you own or control, for your own personal, non-commercial purposes, in accordance with this EULA and the [Terms of Service](/legal/terms/en).
+The Licensor grants you a personal, non-exclusive, non-transferable, revocable licence to install and use the App on Android devices that you own or control, for your own personal, non-commercial purposes, in accordance with this EULA and the [Terms of Service](/en/terms).
 
 ## 2. Restrictions
 
@@ -22,11 +22,11 @@ The Licensor may provide updates that fix bugs, improve security or add features
 
 ## 5. Data
 
-Use of personal data is described in the [Privacy Policy](/legal/privacy/en).
+Use of personal data is described in the [Privacy Policy](/en/privacy).
 
 ## 6. Disclaimer
 
-The App provides meal suggestions and price estimates; it is not a medical device and does not provide medical, dietetic or allergy advice. See the [Health & Allergy Disclaimer](/legal/disclaimer/en). Your statutory rights as a consumer (including the legal guarantee of conformity for digital content and services) are not affected.
+The App provides meal suggestions and price estimates; it is not a medical device and does not provide medical, dietetic or allergy advice. See the [Health & Allergy Disclaimer](/en/disclaimer). Your statutory rights as a consumer (including the legal guarantee of conformity for digital content and services) are not affected.
 
 ## 7. Liability
 

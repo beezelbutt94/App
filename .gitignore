@@ -30,3 +30,8 @@ __pycache__/
 build/
 local.properties
 captures/
+
+# Next.js
+.next/
+next-env.d.ts
+*.tsbuildinfo

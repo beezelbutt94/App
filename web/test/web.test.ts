@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { groupErrors } from "../lib/dashboard";
+import { isLegalSlug, LEGAL_DOCS, renderLegal } from "../lib/legal";
+import { routeFor } from "../lib/routing";
+
+describe("routeFor", () => {
+  it("serves the admin app at the root of the admin host", () => {
+    expect(routeFor("admin.viraltrending.online", "/")).toEqual({ kind: "rewrite", path: "/admin" });
+    expect(routeFor("admin.viraltrending.online", "/login")).toEqual({ kind: "rewrite", path: "/admin/login" });
+    expect(routeFor("admin.viraltrending.online", "/admin/auth/callback")).toEqual({ kind: "next" });
+  });
+  it("hides /admin on the public site but not in local development", () => {
+    expect(routeFor("viraltrending.online", "/admin")).toEqual({ kind: "not_found" });
+    expect(routeFor("www.viraltrending.online", "/admin/login")).toEqual({ kind: "not_found" });
+    expect(routeFor("localhost:3000", "/admin")).toEqual({ kind: "next" });
+  });
+  it("passes public pages through", () => {
+    expect(routeFor("viraltrending.online", "/terms")).toEqual({ kind: "next" });
+    expect(routeFor("viraltrending.online", "/en/privacy")).toEqual({ kind: "next" });
+  });
+});
+
+describe("legal documents", () => {
+  it("recognises only the published slugs", () => {
+    expect(isLegalSlug("terms")).toBe(true);
+    expect(isLegalSlug("constructor")).toBe(false);
+    expect(isLegalSlug("../secrets")).toBe(false);
+  });
+  it("renders every document in both languages with site-relative links", async () => {
+    for (const lang of ["bg", "en"] as const) {
+      for (const slug of Object.keys(LEGAL_DOCS) as (keyof typeof LEGAL_DOCS)[]) {
+        const { title, html } = await renderLegal(lang, slug);
+        expect(title.length).toBeGreaterThan(3);
+        expect(html).toContain("<h1");
+        for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
+          if (href.startsWith("http") || href.startsWith("mailto:") || href.startsWith("#")) continue;
+          const doc = lang === "en" ? href.replace(/^\/en\//, "") : href.replace(/^\//, "");
+          expect(isLegalSlug(doc), `${lang}/${slug} links to ${href}`).toBe(true);
+          if (lang === "en") expect(href.startsWith("/en/")).toBe(true);
+        }
+      }
+    }
+  });
+});
+
+describe("groupErrors", () => {
+  it("groups by fingerprint and keeps the newest message", () => {
+    const rows = [
+      { id: 3, created_at: "2026-10-27T10:00:00Z", source: "backend", level: "error", route: "/api/plan", message: "new", fingerprint: "a" },
+      { id: 2, created_at: "2026-10-27T09:00:00Z", source: "edge", level: "warning", route: null, message: "other", fingerprint: "b" },
+      { id: 1, created_at: "2026-10-26T09:00:00Z", source: "backend", level: "fatal", route: "/api/plan", message: "old", fingerprint: "a" },
+    ];
+    const groups = groupErrors(rows);
+    expect(groups.map((g) => g.fingerprint)).toEqual(["a", "b"]);
+    expect(groups[0]).toMatchObject({ count: 2, message: "new", level: "fatal", first_seen: "2026-10-26T09:00:00Z", ids: [3, 1] });
+  });
+});

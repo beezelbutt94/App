@@ -1,0 +1,6 @@
+import { Landing } from "@/components/Landing";
+import { SiteShell } from "@/components/SiteShell";
+
+export default function Home() {
+  return <SiteShell lang="bg"><Landing lang="bg" /></SiteShell>;
+}
