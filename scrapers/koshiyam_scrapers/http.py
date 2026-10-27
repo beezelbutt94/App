@@ -40,6 +40,8 @@ class PoliteClient:
             proxy=proxy,
         )
         self._retries = retries
+        self.via_proxy = proxy is not None
+        self.bytes_downloaded = 0  # every response body, robots.txt included (for the admin cost panel)
         self._last_request: dict[str, float] = {}
         self._robots: dict[str, urllib.robotparser.RobotFileParser | None] = {}
 
@@ -59,6 +61,7 @@ class PoliteClient:
             parser = urllib.robotparser.RobotFileParser()
             try:
                 resp = self._client.get(f"{host}/robots.txt", timeout=15)
+                self.bytes_downloaded += len(resp.content)
                 if resp.status_code >= 400:
                     self._robots[host] = None  # no robots.txt => allowed
                 else:
@@ -84,6 +87,7 @@ class PoliteClient:
             self._throttle(url)
             try:
                 resp = self._client.get(url)
+                self.bytes_downloaded += len(resp.content)
                 if resp.status_code in (429, 500, 502, 503, 504):
                     raise FetchError(f"HTTP {resp.status_code} for {url}")
                 resp.raise_for_status()

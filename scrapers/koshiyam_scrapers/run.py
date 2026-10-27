@@ -28,26 +28,34 @@ MIN_MAPPED_PRICES = {"lidl": 1000, "metro": 300, "kaufland": 20, "billa": 10}
 
 
 def _ingest(db: Database | None, source: str, chain: str, produce: Callable[[], Iterable[RawOffer]],
-            matcher: IngredientMatcher) -> None:
+            matcher: IngredientMatcher, client: PoliteClient, prefetched_bytes: int = 0) -> None:
     run_id = db.start_run(source, chain) if db else None
+    before = client.bytes_downloaded
+
+    def traffic() -> int:
+        return prefetched_bytes + client.bytes_downloaded - before
+
     try:
         known = db.known_mappings(chain) if db else {}
         batch = build_batch(produce(), matcher, known)
         if db:
             db.upsert_stores(batch.stores.values())
             db.upsert_products(batch.products.values())
-            inserted = db.insert_prices(batch.prices)
+            written, unchanged = db.insert_prices(batch.prices)
         else:
-            inserted = len(batch.prices)
+            written, unchanged = len(batch.prices), 0
         status = "ok" if batch.mapped >= MIN_MAPPED_PRICES.get(chain, 1) else "degraded"
-        log.info("%s/%s: %d offers, %d products, %d stores, %d mapped prices (%s)", source, chain,
-                 batch.offers_seen, len(batch.products), len(batch.stores), inserted, status)
+        log.info("%s/%s: %d offers, %d products, %d stores, %d prices written, %d unchanged, %.1f MB (%s)", source,
+                 chain, batch.offers_seen, len(batch.products), len(batch.stores), written, unchanged,
+                 traffic() / 1e6, status)
         if db and run_id is not None:
-            db.finish_run(run_id, status, inserted)
+            db.finish_run(run_id, status, written, unchanged=unchanged, bytes_downloaded=traffic(),
+                          via_proxy=client.via_proxy)
     except Exception as exc:
         log.exception("%s/%s failed", source, chain)
         if db and run_id is not None:
-            db.finish_run(run_id, "failed", 0, f"{type(exc).__name__}: {exc}")
+            db.finish_run(run_id, "failed", 0, f"{type(exc).__name__}: {exc}", bytes_downloaded=traffic(),
+                          via_proxy=client.via_proxy)
         raise
 
 
@@ -60,17 +68,20 @@ def run(sources: list[str], dry_run: bool = False) -> int:
     matcher = IngredientMatcher()
     failures = 0
     with PoliteClient() as client:
-        jobs: list[tuple[str, str, Callable[[], Iterable[RawOffer]]]] = []
+        # (source, chain, produce, bytes already downloaded for it)
+        jobs: list[tuple[str, str, Callable[[], Iterable[RawOffer]], int]] = []
         if "kzp" in sources:
-            # One download feeds every chain present in the archive.
+            # One download feeds every chain present in the archive; its size is split across them.
             try:
+                before = client.bytes_downloaded
                 day, offers = kzp.fetch(client, chains={"lidl", "metro", "kaufland", "billa"})
                 by_chain: dict[str, list[RawOffer]] = {}
                 for offer in offers:
                     by_chain.setdefault(offer.chain, []).append(offer)
                 log.info("KZP archive %s: chains %s", day, sorted(by_chain))
+                share = (client.bytes_downloaded - before) // max(1, len(by_chain))
                 for chain, chain_offers in by_chain.items():
-                    jobs.append(("kzp", chain, lambda o=chain_offers: o))
+                    jobs.append(("kzp", chain, lambda o=chain_offers: o, share))
             except Exception as exc:
                 log.exception("KZP download failed")
                 failures += 1
@@ -86,7 +97,7 @@ def run(sources: list[str], dry_run: bool = False) -> int:
                 log.info("Kaufland: %d stores", len(stores))
             except Exception:
                 log.exception("Kaufland store list failed")
-            jobs.append(("scraper", "kaufland", lambda: list(kaufland.fetch(client))))
+            jobs.append(("scraper", "kaufland", lambda: list(kaufland.fetch(client)), 0))
         if "billa" in sources:
             # Store locations are public (billa.bg allows crawling); prices stay gated below.
             try:
@@ -97,13 +108,13 @@ def run(sources: list[str], dry_run: bool = False) -> int:
             except Exception:
                 log.exception("BILLA store list failed")
             if billa.permitted():
-                jobs.append(("scraper", "billa", lambda: list(billa.fetch(client))))
+                jobs.append(("scraper", "billa", lambda: list(billa.fetch(client)), 0))
             else:
                 log.warning("BILLA source skipped: no permission (see sources/billa.py)")
 
-        for source, chain, produce in jobs:
+        for source, chain, produce, prefetched in jobs:
             try:
-                _ingest(db, source, chain, produce, matcher)
+                _ingest(db, source, chain, produce, matcher, client, prefetched)
             except Exception:  # noqa: BLE001 — already logged and recorded in scraper_runs
                 failures += 1
 
