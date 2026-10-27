@@ -210,4 +210,16 @@
     <string name="cuisine_asian">Asian</string>
     <string name="cuisine_mexican">Mexican</string>
     <string name="cuisine_international">International</string>
+    <string name="swap_meal">Swap meal</string>
+    <string name="swap_title">Swap this meal</string>
+    <string name="swap_subtitle">We\'ll use what is already on your shopping list first and stay within your budget.</string>
+    <string name="swap_too_difficult">Too difficult</string>
+    <string name="swap_too_expensive">Too expensive</string>
+    <string name="swap_dislike_taste">Don\'t like the taste</string>
+    <string name="swap_working">Finding another meal…</string>
+    <string name="swap_done_free">Swapped for %1$s — made from what you are already buying.</string>
+    <string name="swap_done_extra">Swapped for %1$s. The shopping list grew by €%2$s.</string>
+    <string name="swap_failed">We could not find a replacement that fits your budget and restrictions. Try another reason.</string>
+    <string name="swap_limit">You have used all swaps for this menu.</string>
+    <string name="swap_limit_free">The free plan includes 3 swaps per menu. Subscribe for more.</string>
 </resources>

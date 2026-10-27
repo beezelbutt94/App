@@ -16,17 +16,26 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Euro
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -76,6 +85,13 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
+sealed interface SwapState {
+    data object Idle : SwapState
+    data object Working : SwapState
+    data class Done(val name: String, val extraEur: Double) : SwapState
+    data class Failed(val code: String, val message: String) : SwapState
+}
+
 sealed interface GenerateProblem {
     data class BudgetTooLow(val budget: Double, val days: Int, val minimum: Int, val maxDays: Int) : GenerateProblem
     data object SubscriptionRequired : GenerateProblem
@@ -94,6 +110,25 @@ class MenuViewModel(
     val starting = _starting.asStateFlow()
     private val _offline = MutableStateFlow(false)
     val offline = _offline.asStateFlow()
+    private val _swap = MutableStateFlow<SwapState>(SwapState.Idle)
+    val swap = _swap.asStateFlow()
+
+    fun swapMeal(menuId: String, day: Int, mealIndex: Int, reason: String) = viewModelScope.launch {
+        _swap.value = SwapState.Working
+        _swap.value = try {
+            val r = menus.swap(menuId, day, mealIndex, reason)
+            SwapState.Done(
+                name = r["recipe"]?.jsonObject?.get("name")?.jsonPrimitive?.content ?: "",
+                extraEur = r["extra_cost_eur"]?.jsonPrimitive?.content?.toDoubleOrNull() ?: 0.0,
+            )
+        } catch (e: ApiException) {
+            SwapState.Failed(e.code, e.message)
+        } catch (e: Exception) {
+            SwapState.Failed("network", e.message ?: "")
+        }
+    }
+
+    fun dismissSwap() { _swap.value = SwapState.Idle }
 
     init { refresh() }
 
@@ -166,6 +201,7 @@ fun MenuScreen(onOpenPremium: () -> Unit) {
     val problem by vm.problem.collectAsStateWithLifecycle()
     val starting by vm.starting.collectAsStateWithLifecycle()
     val offline by vm.offline.collectAsStateWithLifecycle()
+    val swap by vm.swap.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     LazyColumn(
@@ -195,17 +231,29 @@ fun MenuScreen(onOpenPremium: () -> Unit) {
                     Button(onClick = { vm.generate(context) }) { Text(stringResource(R.string.retry)) }
                 }
             }
-            else -> readyMenu(m, onRegenerate = { vm.generate(context) })
+            else -> readyMenu(
+                m, onRegenerate = { vm.generate(context) }, swap = swap,
+                onSwap = { day, meal, reason -> vm.swapMeal(m.id, day, meal, reason) }, onDismissSwap = vm::dismissSwap,
+                onOpenPremium = onOpenPremium,
+            )
         }
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.readyMenu(menu: MenuDto, onRegenerate: () -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.readyMenu(
+    menu: MenuDto,
+    onRegenerate: () -> Unit,
+    swap: SwapState,
+    onSwap: (day: Int, mealIndex: Int, reason: String) -> Unit,
+    onDismissSwap: () -> Unit,
+    onOpenPremium: () -> Unit,
+) {
     val plan = menu.plan ?: return
     val recipes = plan.recipes.associateBy { it.id }
     item { SummaryCard(menu) }
     if (menu.priceDataStale) item { Badge(stringResource(R.string.estimated_prices), Promo) }
-    item { DayPlan(menu, recipes) }
+    item { SwapResult(swap, onDismissSwap, onOpenPremium) }
+    item { DayPlan(menu, recipes, swapping = swap == SwapState.Working, onSwap = onSwap) }
     if (plan.notes.isNotEmpty()) item {
         SectionCard {
             Text(stringResource(R.string.tips), style = MaterialTheme.typography.titleMedium)
@@ -238,11 +286,17 @@ private fun Stat(label: String, value: String, color: androidx.compose.ui.graphi
 }
 
 @Composable
-private fun DayPlan(menu: MenuDto, recipes: Map<String, RecipeJson>) {
+private fun DayPlan(
+    menu: MenuDto,
+    recipes: Map<String, RecipeJson>,
+    swapping: Boolean,
+    onSwap: (day: Int, mealIndex: Int, reason: String) -> Unit,
+) {
     val days = menu.plan?.days ?: return
     val today = LocalDate.now().toString()
     var selected by rememberSaveable { mutableIntStateOf(days.indexOfFirst { it.date == today }.coerceAtLeast(0)) }
     var openRecipe by remember { mutableStateOf<RecipeJson?>(null) }
+    var swapSlot by remember { mutableStateOf<Pair<Int, Int>?>(null) } // (stored day, meal index)
     SectionCard {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(days.size) { i ->
@@ -264,8 +318,8 @@ private fun DayPlan(menu: MenuDto, recipes: Map<String, RecipeJson>) {
             Spacer(Modifier.height(6.dp))
             Badge(stringResource(R.string.cook_first, day.cookFirst.joinToString(", ")), Danger, Icons.Default.LocalFireDepartment)
         }
-        day.meals.forEach { meal ->
-            val recipe = recipes[meal.recipeId] ?: return@forEach
+        day.meals.forEachIndexed { mealIndex, meal ->
+            val recipe = recipes[meal.recipeId] ?: return@forEachIndexed
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Row(Modifier.fillMaxWidth().clickable { openRecipe = recipe }, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -282,10 +336,76 @@ private fun DayPlan(menu: MenuDto, recipes: Map<String, RecipeJson>) {
                     Text(stringResource(R.string.minutes, recipe.prepMinutes), style = MaterialTheme.typography.labelSmall)
                     Text(stringResource(R.string.kcal, recipe.kcalPerPortion), style = MaterialTheme.typography.labelSmall)
                 }
+                IconButton(onClick = { swapSlot = day.day to mealIndex }, enabled = !swapping) {
+                    Icon(Icons.Default.SwapHoriz, contentDescription = stringResource(R.string.swap_meal))
+                }
             }
         }
     }
     openRecipe?.let { r -> RecipeDialog(r, onClose = { openRecipe = null }) }
+    swapSlot?.let { (d, i) ->
+        SwapSheet(onDismiss = { swapSlot = null }, onReason = { reason -> swapSlot = null; onSwap(d, i, reason) })
+    }
+}
+
+/** Bottom sheet: why does the user want a different meal? */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwapSheet(onDismiss: () -> Unit, onReason: (String) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Text(stringResource(R.string.swap_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.swap_subtitle), style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(8.dp))
+            listOf(
+                Triple("too_difficult", R.string.swap_too_difficult, Icons.Default.School),
+                Triple("too_expensive", R.string.swap_too_expensive, Icons.Default.Euro),
+                Triple("dislike_taste", R.string.swap_dislike_taste, Icons.Default.ThumbDown),
+            ).forEach { (code, label, icon) ->
+                ListItem(
+                    headlineContent = { Text(stringResource(label)) },
+                    leadingContent = { Icon(icon, contentDescription = null) },
+                    modifier = Modifier.clickable { onReason(code) },
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun SwapResult(state: SwapState, onDismiss: () -> Unit, onOpenPremium: () -> Unit) {
+    when (state) {
+        SwapState.Idle -> Unit
+        SwapState.Working -> SectionCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.padding(end = 12.dp))
+                Text(stringResource(R.string.swap_working))
+            }
+        }
+        is SwapState.Done -> SectionCard {
+            Text(
+                if (state.extraEur > 0.004) stringResource(R.string.swap_done_extra, state.name, Money.format(state.extraEur))
+                else stringResource(R.string.swap_done_free, state.name),
+                color = MaterialTheme.colorScheme.primary,
+            )
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+        }
+        is SwapState.Failed -> SectionCard {
+            Text(
+                when (state.code) {
+                    "subscription_required" -> stringResource(R.string.swap_limit_free)
+                    "swap_limit", "rate_limited" -> stringResource(R.string.swap_limit)
+                    else -> stringResource(R.string.swap_failed)
+                },
+                color = MaterialTheme.colorScheme.error,
+            )
+            Row {
+                if (state.code == "subscription_required") TextButton(onClick = onOpenPremium) { Text(stringResource(R.string.subscribe)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+            }
+        }
+    }
 }
 
 @Composable

@@ -158,6 +158,21 @@ class MenuRepository(
         return id
     }
 
+    /**
+     * Replace one meal (reason: too_difficult, too_expensive or dislike_taste). The server reuses
+     * leftovers from the shopping list and updates it; the new menu is pulled into Room.
+     */
+    suspend fun swap(menuId: String, day: Int, mealIndex: Int, reason: String): JsonObject {
+        val result = api.post("/api/menus/swap", buildJsonObject {
+            put("menu_id", menuId)
+            put("day", day)
+            put("meal_index", mealIndex)
+            put("reason", reason)
+        })
+        refresh()
+        return result
+    }
+
     /** Pull the newest menu and its grocery list into Room. Returns the menu, if any. */
     suspend fun refresh(): MenuDto? {
         val uid = supabase.auth.currentUserOrNull()?.id ?: return null

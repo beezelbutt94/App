@@ -1,0 +1,61 @@
+/**
+ * POST /api/menus/swap  { menu_id, day, meal_index, reason: "too_difficult" | "too_expensive" | "dislike_taste" }
+ *
+ * Replaces one meal. The Chef reuses leftovers from the existing shopping list first and spends
+ * only the unspent budget; the allergy/diet safety net checks the new recipe; the shopping list,
+ * totals and cost breakdown are updated in place (ticked-off items are never removed).
+ */
+import { z } from "zod";
+import { HttpError, handle, json, readJson } from "../../src/http.js";
+import { PlanningError } from "../../src/planner/generate.js";
+import { swapMeal } from "../../src/planner/swap.js";
+import { db, must, requireUser } from "../../src/supabase.js";
+
+export const config = { maxDuration: 120 };
+
+const SWAPS_PER_MENU = { free: 3, premium: 20 };
+const SWAPS_PER_DAY = 30;
+
+const Body = z.object({
+  menu_id: z.string().uuid(),
+  day: z.number().int().min(0).max(30),
+  meal_index: z.number().int().min(0).max(4),
+  reason: z.enum(["too_difficult", "too_expensive", "dislike_taste"]),
+});
+
+const sofiaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(new Date());
+
+export const POST = handle(async (request) => {
+  const user = await requireUser(request);
+  const body = await readJson(request, Body);
+
+  const [subRes, perMenuRes, todayRes] = await Promise.all([
+    db().rpc("has_active_subscription", { uid: user.id }),
+    db().from("menu_swaps").select("id", { count: "exact", head: true }).eq("menu_id", body.menu_id).eq("user_id", user.id),
+    db().from("menu_swaps").select("id", { count: "exact", head: true }).eq("user_id", user.id)
+      .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString()),
+  ]);
+  const premium = must(subRes, "subscription check") === true;
+  const limit = premium ? SWAPS_PER_MENU.premium : SWAPS_PER_MENU.free;
+  if ((perMenuRes.count ?? 0) >= limit) {
+    throw new HttpError(premium ? 429 : 402, premium ? "swap_limit" : "subscription_required",
+      `This menu has used its ${limit} swaps${premium ? "" : "; subscribe for more"}`);
+  }
+  if ((todayRes.count ?? 0) >= SWAPS_PER_DAY) throw new HttpError(429, "rate_limited", "Daily swap limit reached");
+
+  try {
+    const result = await swapMeal({
+      userId: user.id, menuId: body.menu_id, day: body.day, mealIndex: body.meal_index, reason: body.reason, today: sofiaToday(),
+    });
+    return json({
+      menu_id: body.menu_id,
+      recipe: result.recipe,
+      extra_cost_eur: result.extraCostEur,
+      total_cost_eur: result.totalCostEur,
+      swaps_left: limit - (perMenuRes.count ?? 0) - 1,
+    });
+  } catch (err) {
+    if (err instanceof PlanningError) throw new HttpError(422, "swap_failed", err.message, err.details);
+    throw err;
+  }
+});

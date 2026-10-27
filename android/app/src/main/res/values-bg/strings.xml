@@ -198,4 +198,16 @@
     <string name="cuisine_asian">Азиатска</string>
     <string name="cuisine_mexican">Мексиканска</string>
     <string name="cuisine_international">Международна</string>
+    <string name="swap_meal">Смени ястието</string>
+    <string name="swap_title">Смяна на ястие</string>
+    <string name="swap_subtitle">Първо използваме това, което вече е в списъка ви за пазаруване, и оставаме в рамките на бюджета.</string>
+    <string name="swap_too_difficult">Твърде сложно</string>
+    <string name="swap_too_expensive">Твърде скъпо</string>
+    <string name="swap_dislike_taste">Не ми харесва вкусът</string>
+    <string name="swap_working">Търсим друго ястие…</string>
+    <string name="swap_done_free">Сменено с %1$s — от продукти, които вече купувате.</string>
+    <string name="swap_done_extra">Сменено с %1$s. Списъкът за пазаруване се увеличи с %2$s €.</string>
+    <string name="swap_failed">Не намерихме заместител, който да пасва на бюджета и ограниченията ви. Опитайте с друга причина.</string>
+    <string name="swap_limit">Използвахте всички смени за това меню.</string>
+    <string name="swap_limit_free">Безплатният план включва 3 смени на меню. Абонирайте се за повече.</string>
 </resources>

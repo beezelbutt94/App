@@ -10,7 +10,7 @@ import { z } from "zod";
 import { structuredCall } from "./client.js";
 import type { UsageContext } from "../observability.js";
 import { CUISINES, CUISINE_GUIDE, DIFFICULTIES, DIFFICULTY_GUIDE, normaliseDifficulty } from "../domain/culinary.js";
-import type { Ingredient, Locale, PlanDraft, Preferences } from "../domain/types.js";
+import type { Ingredient, Locale, PlanDraft, Preferences, Recipe } from "../domain/types.js";
 
 // ---------------------------------------------------------------------------------------------
 // Agent 1 — Data Structurer
@@ -260,5 +260,88 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
     })),
     days: out.days.map((d) => ({ day: d.day, meals: d.meals.map((m) => ({ mealType: m.meal_type, recipeId: m.recipe_id })) })),
     notes: out.notes,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Chef, swap mode — one replacement meal inside an existing menu
+// ---------------------------------------------------------------------------------------------
+
+export interface SwapContext {
+  prefs: Preferences;
+  portions: number;
+  ingredients: Ingredient[]; // allowed only
+  prices: Map<string, { perUnit: number; promo: boolean; estimated: boolean }>;
+  mealType: (typeof MEAL_TYPES)[number];
+  day: number;
+  reason: "too_difficult" | "too_expensive" | "dislike_taste";
+  rejected: Recipe;
+  otherMeals: string[]; // names of the other recipes this week, to keep variety
+  leftovers: Map<string, number>; // already-bought base units nobody else uses
+  headroomEur: number; // budget minus the current shopping list
+  feedback: string[];
+  owner?: Omit<UsageContext, "agent">;
+}
+
+const REASON_TEXT = {
+  too_difficult: "it is too difficult to cook. The new meal MUST be an easier difficulty tier (or, if it was novice, quicker).",
+  too_expensive: "it is too expensive. The new meal must not raise the shopping list total: build it from the free " +
+    "leftovers first, then only the cheapest items.",
+  dislike_taste: "they do not like the taste. Make a clearly different dish — a different main ingredient or another cuisine.",
+} as const;
+
+export async function draftReplacement(ctx: SwapContext): Promise<Omit<Recipe, "id">> {
+  const ids = ctx.ingredients.map((i) => i.id) as [string, ...string[]];
+  const Schema = z.object({
+    name: z.string(),
+    ingredients: z.array(z.object({
+      ingredient_id: z.enum(ids),
+      quantity_per_portion: z.number().describe("for ONE adult portion"),
+      unit: z.enum(["g", "ml", "pc"]),
+    })),
+    steps: z.array(z.string()),
+    prep_minutes: z.number().int(),
+    kcal_per_portion: z.number().int(),
+    difficulty: z.enum(DIFFICULTIES),
+    cuisine: z.enum(CUISINES),
+  });
+  const { prefs } = ctx;
+  const name = (i: Ingredient) => (prefs.locale === "bg" ? i.nameBg : i.nameEn);
+  const table = ctx.ingredients.map((i) => {
+    const p = ctx.prices.get(i.id)!;
+    const left = ctx.leftovers.get(i.id) ?? 0;
+    const free = left > 0 ? ` | FREE LEFTOVER ${i.baseUnit === "pc" ? Math.floor(left) : Math.round(left * 1000)} ${unitFor(i)} for the household` : "";
+    return `${i.id} | ${name(i)} | unit ${unitFor(i)} | ${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${free}`;
+  }).join("\n");
+  const rejected = `${ctx.rejected.name} (${ctx.rejected.difficulty}, ${ctx.rejected.cuisine}, ${ctx.rejected.prepMinutes} min; ` +
+    `ingredients: ${ctx.rejected.ingredients.map((x) => x.ingredientId).join(", ")})`;
+
+  const system = [
+    "You are the head chef of a budget meal-planning app for Bulgarian households. The user rejected one meal of " +
+      "their weekly menu; write ONE replacement for that slot, using ONLY the ingredients in the table.",
+    `- The user rejected "${rejected}" because ${REASON_TEXT[ctx.reason]}`,
+    `- It is the ${ctx.mealType} of day ${ctx.day + 1}. Other meals this week: ${ctx.otherMeals.join("; ") || "none"} — do not repeat them.`,
+    "- Use FREE LEFTOVER items first: they are already on the shopping list and cost nothing extra.",
+    `- Anything beyond the leftovers is bought extra and must cost at most ${Math.max(0, ctx.headroomEur).toFixed(2)} EUR ` +
+      `in total for the household (${ctx.portions} adult-portion equivalents).`,
+    "- Quantities are per ONE adult portion in the table's unit (g, ml or pc).",
+    "- Never mention, suggest or garnish with any food that is not in the table — not in the name, not in the steps.",
+    `Difficulty tiers:\n${DIFFICULTY_GUIDE}`,
+    `Cuisines:\n${CUISINE_GUIDE}`,
+    `Write the name and steps in ${languageName(prefs.locale)}.`,
+  ].join("\n");
+  const user = `Ingredients (id | name | recipe unit | cheapest price | leftovers):\n${table}` +
+    (ctx.feedback.length ? `\n\nYour previous suggestion was REJECTED by the app's checks. Fix every point:\n${ctx.feedback.map((f) => `- ${f}`).join("\n")}` : "");
+
+  const out = await structuredCall({ schema: Schema, system, user, effort: "low", maxTokens: 4000, usage: { agent: "chef", ...ctx.owner } });
+  return {
+    name: out.name,
+    mealType: ctx.mealType,
+    ingredients: out.ingredients.map((x) => ({ ingredientId: x.ingredient_id, quantityPerPortion: x.quantity_per_portion, unit: x.unit })),
+    steps: out.steps,
+    prepMinutes: out.prep_minutes,
+    kcalPerPortion: out.kcal_per_portion,
+    difficulty: normaliseDifficulty(out.difficulty, out.prep_minutes),
+    cuisine: out.cuisine,
   };
 }

@@ -4,7 +4,7 @@ import { assessBudget, type Feasibility } from "../domain/feasibility.js";
 import { addDays, bestUnitPrices, buildGroceryList, frontLoadPerishables, upgradeQuality, type GroceryResult } from "../domain/grocery.js";
 import { householdKcalPerDay, householdPortions } from "../domain/household.js";
 import { effectiveAllergies, exclusionReason, validatePlanSafety } from "../domain/safety.js";
-import type { Ingredient, PlanDraft, Preferences } from "../domain/types.js";
+import type { Ingredient, PlanDraft, Preferences, Recipe } from "../domain/types.js";
 import { db, must } from "../supabase.js";
 import { loadIngredients, loadOffers, loadStores, type StoreInfo } from "./data.js";
 
@@ -158,6 +158,27 @@ export async function generatePlan(
   throw lastProblem ?? new PlanningError("ai_failed", "Menu generation failed");
 }
 
+/** A recipe in the shape stored in menus.plan (also used by the swap engine). */
+export function storedRecipe(r: Recipe, name: (ingredientId: string) => string, portions: number) {
+  return {
+    id: r.id,
+    name: r.name,
+    meal_type: r.mealType,
+    prep_minutes: r.prepMinutes,
+    kcal_per_portion: r.kcalPerPortion,
+    difficulty: r.difficulty,
+    cuisine: r.cuisine,
+    steps: r.steps,
+    ingredients: r.ingredients.map((x) => ({
+      ingredient_id: x.ingredientId,
+      name: name(x.ingredientId),
+      quantity_household: Math.round(x.quantityPerPortion * portions * 10) / 10,
+      quantity_per_portion: x.quantityPerPortion,
+      unit: x.unit,
+    })),
+  };
+}
+
 /** Persist a finished plan: the menu row (plan + transparent cost breakdown) and its grocery list. */
 export async function savePlan(menuId: string, userId: string, inputs: PlanInputs, result: PlanResult): Promise<void> {
   const { prefs, startDate, stores, ingredients } = inputs;
@@ -196,23 +217,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
       formula: `${l.packs} × ${l.unitPrice.toFixed(2)} € = ${l.cost.toFixed(2)} €`,
     })),
   };
-  const recipes = plan.recipes.map((r) => ({
-    id: r.id,
-    name: r.name,
-    meal_type: r.mealType,
-    prep_minutes: r.prepMinutes,
-    kcal_per_portion: r.kcalPerPortion,
-    difficulty: r.difficulty,
-    cuisine: r.cuisine,
-    steps: r.steps,
-    ingredients: r.ingredients.map((x) => ({
-      ingredient_id: x.ingredientId,
-      name: name(x.ingredientId),
-      quantity_household: Math.round(x.quantityPerPortion * portions * 10) / 10,
-      quantity_per_portion: x.quantityPerPortion,
-      unit: x.unit,
-    })),
-  }));
+  const recipes = plan.recipes.map((r) => storedRecipe(r, name, portions));
   const cookFirst = (date: string) =>
     grocery.lines.filter((l) => l.risk === "high" && l.cookBy === date).map((l) => name(l.ingredientId));
   const days = plan.days
@@ -234,6 +239,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
         trip: l.trip,
         shop_on: l.shopOn,
         packs: l.packs,
+        pack_size: l.offer.packSize,
         quantity_needed: Math.round(l.quantityNeeded * 10000) / 10000,
         unit: ingredients.get(l.ingredientId)?.baseUnit ?? "kg",
         unit_price_eur: l.unitPrice,
