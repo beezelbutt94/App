@@ -33,9 +33,9 @@ describe("offer selection", () => {
 
 const twoDayPlan: PlanDraft = {
   recipes: [
-    { id: "rice", name: "Ориз", mealType: "dinner", prepMinutes: 20, kcalPerPortion: 400, steps: [],
+    { id: "rice", name: "Ориз", mealType: "dinner", prepMinutes: 20, kcalPerPortion: 400, difficulty: "moderate" as const, cuisine: "bulgarian" as const, steps: [],
       ingredients: [{ ingredientId: "rice", quantityPerPortion: 100, unit: "g" }] },
-    { id: "chicken", name: "Пиле", mealType: "dinner", prepMinutes: 30, kcalPerPortion: 500, steps: [],
+    { id: "chicken", name: "Пиле", mealType: "dinner", prepMinutes: 30, kcalPerPortion: 500, difficulty: "moderate" as const, cuisine: "bulgarian" as const, steps: [],
       ingredients: [{ ingredientId: "chicken_breast", quantityPerPortion: 200, unit: "g" },
         { ingredientId: "potatoes", quantityPerPortion: 250, unit: "g" }] },
   ],
@@ -99,7 +99,7 @@ describe("budget feasibility", () => {
 
 describe("quality upgrades when the budget allows", () => {
   const plan: PlanDraft = {
-    recipes: [{ id: "r", name: "Сирене", mealType: "dinner", prepMinutes: 5, kcalPerPortion: 300, steps: [],
+    recipes: [{ id: "r", name: "Сирене", mealType: "dinner", prepMinutes: 5, kcalPerPortion: 300, difficulty: "moderate" as const, cuisine: "bulgarian" as const, steps: [],
       ingredients: [{ ingredientId: "white_cheese", quantityPerPortion: 200, unit: "g" }] }],
     days: [{ day: 0, meals: [{ mealType: "dinner", recipeId: "r" }] }],
     notes: [],

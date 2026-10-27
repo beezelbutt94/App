@@ -13,6 +13,8 @@ export type Diet =
   | "gluten_free";
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
 export type Locale = "bg" | "en";
+export type Difficulty = "novice" | "moderate" | "test_of_skill" | "master_chef";
+export type Cuisine = "bulgarian" | "mediterranean" | "asian" | "mexican" | "international";
 
 export interface Ingredient {
   id: string;
@@ -78,6 +80,8 @@ export interface Recipe {
   steps: string[];
   prepMinutes: number;
   kcalPerPortion: number;
+  difficulty: Difficulty;
+  cuisine: Cuisine;
 }
 
 export interface PlanDay {

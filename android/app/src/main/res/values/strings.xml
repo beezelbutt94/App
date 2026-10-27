@@ -201,4 +201,13 @@
     <string name="notif_trial_ending_body">On %1$s your Premium trial becomes a paid subscription. Cancel in the app before then if you don\'t want to be charged.</string>
     <string name="notif_plan_ready_title">Your plan is ready</string>
     <string name="notif_plan_ready_body">%1$d days, €%2$s, saved €%3$s with offers.</string>
+    <string name="difficulty_novice">Novice</string>
+    <string name="difficulty_moderate">Moderate</string>
+    <string name="difficulty_test_of_skill">Test of skill</string>
+    <string name="difficulty_master_chef">Master chef</string>
+    <string name="cuisine_bulgarian">Bulgarian</string>
+    <string name="cuisine_mediterranean">Mediterranean</string>
+    <string name="cuisine_asian">Asian</string>
+    <string name="cuisine_mexican">Mexican</string>
+    <string name="cuisine_international">International</string>
 </resources>

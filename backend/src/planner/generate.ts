@@ -202,6 +202,8 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
     meal_type: r.mealType,
     prep_minutes: r.prepMinutes,
     kcal_per_portion: r.kcalPerPortion,
+    difficulty: r.difficulty,
+    cuisine: r.cuisine,
     steps: r.steps,
     ingredients: r.ingredients.map((x) => ({
       ingredient_id: x.ingredientId,

@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,8 +31,13 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import bg.koshiyam.app.AppContainer
 import bg.koshiyam.app.BuildConfig
 import bg.koshiyam.app.KoShiYamApp
+import bg.koshiyam.app.R
 import bg.koshiyam.app.domain.Legal
 import bg.koshiyam.app.ui.theme.Numbers
+import bg.koshiyam.app.ui.theme.TierMaster
+import bg.koshiyam.app.ui.theme.TierModerate
+import bg.koshiyam.app.ui.theme.TierNovice
+import bg.koshiyam.app.ui.theme.TierSkill
 
 /** ViewModel factory that hands each ViewModel the app's dependency container. */
 inline fun <reified VM : ViewModel> containerFactory(crossinline create: (AppContainer) -> VM) =
@@ -69,6 +75,29 @@ fun Badge(text: String, color: Color, icon: ImageVector? = null) {
             Text(text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
         }
     }
+}
+
+/** Colour-coded difficulty tier: novice green, moderate yellow, test of skill orange, master chef red. */
+@Composable
+fun DifficultyBadge(difficulty: String?) {
+    val (label, color) = when (difficulty) {
+        "novice" -> R.string.difficulty_novice to TierNovice
+        "moderate" -> R.string.difficulty_moderate to TierModerate
+        "test_of_skill" -> R.string.difficulty_test_of_skill to TierSkill
+        "master_chef" -> R.string.difficulty_master_chef to TierMaster
+        else -> return
+    }
+    Badge(stringResource(label), color)
+}
+
+@Composable
+fun cuisineLabel(cuisine: String?): String? = when (cuisine) {
+    "bulgarian" -> stringResource(R.string.cuisine_bulgarian)
+    "mediterranean" -> stringResource(R.string.cuisine_mediterranean)
+    "asian" -> stringResource(R.string.cuisine_asian)
+    "mexican" -> stringResource(R.string.cuisine_mexican)
+    "international" -> stringResource(R.string.cuisine_international)
+    else -> null
 }
 
 /** A label/value row with tabular figures, used for the transparent cost breakdown. */

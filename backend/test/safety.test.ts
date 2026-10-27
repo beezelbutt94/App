@@ -4,7 +4,7 @@ import type { PlanDraft } from "../src/domain/types.js";
 import { ING, ingredients, prefs } from "./fixtures.js";
 
 const plan = (ids: string[], steps = ["Сварете."]): PlanDraft => ({
-  recipes: [{ id: "r1", name: "Ястие", mealType: "dinner", prepMinutes: 20, kcalPerPortion: 500, steps,
+  recipes: [{ id: "r1", name: "Ястие", mealType: "dinner", prepMinutes: 20, kcalPerPortion: 500, difficulty: "moderate" as const, cuisine: "bulgarian" as const, steps,
     ingredients: ids.map((id) => ({ ingredientId: id, quantityPerPortion: 100, unit: ING[id]?.baseUnit === "pc" ? "pc" : "g" })) }],
   days: [{ day: 0, meals: [{ mealType: "dinner", recipeId: "r1" }] }],
   notes: [],

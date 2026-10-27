@@ -55,6 +55,8 @@ import bg.koshiyam.app.data.remote.RecipeJson
 import bg.koshiyam.app.domain.Money
 import bg.koshiyam.app.ui.components.AmountRow
 import bg.koshiyam.app.ui.components.Badge
+import bg.koshiyam.app.ui.components.DifficultyBadge
+import bg.koshiyam.app.ui.components.cuisineLabel
 import bg.koshiyam.app.ui.components.SectionCard
 import bg.koshiyam.app.ui.components.containerFactory
 import bg.koshiyam.app.ui.theme.Danger
@@ -269,6 +271,12 @@ private fun DayPlan(menu: MenuDto, recipes: Map<String, RecipeJson>) {
                 Column(Modifier.weight(1f)) {
                     Text(mealLabel(meal.mealType), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Text(recipe.name, style = MaterialTheme.typography.bodyLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        DifficultyBadge(recipe.difficulty)
+                        cuisineLabel(recipe.cuisine)?.let {
+                            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(stringResource(R.string.minutes, recipe.prepMinutes), style = MaterialTheme.typography.labelSmall)
@@ -288,6 +296,15 @@ private fun RecipeDialog(recipe: RecipeJson, onClose: () -> Unit) {
         title = { Text(recipe.name) },
         text = {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        DifficultyBadge(recipe.difficulty)
+                        Text(
+                            listOfNotNull(cuisineLabel(recipe.cuisine), stringResource(R.string.minutes, recipe.prepMinutes)).joinToString(" · "),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
                 item { Text(stringResource(R.string.ingredients), style = MaterialTheme.typography.titleSmall) }
                 items(recipe.ingredients) { i ->
                     AmountRow(i.name, "${formatQty(i.quantityHousehold)} ${i.unit}")

@@ -61,6 +61,9 @@ data class RecipeJson(
     @SerialName("kcal_per_portion") val kcalPerPortion: Int = 0,
     val steps: List<String> = emptyList(),
     val ingredients: List<RecipeIngredientJson> = emptyList(),
+    /** novice, moderate, test_of_skill or master_chef; null for menus made before tiers existed. */
+    val difficulty: String? = null,
+    val cuisine: String? = null,
 )
 
 @Serializable

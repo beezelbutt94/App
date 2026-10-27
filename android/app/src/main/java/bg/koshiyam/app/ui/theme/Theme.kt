@@ -16,6 +16,12 @@ val Promo = Color(0xFFE65100)
 val Danger = Color(0xFFC62828)
 val Warning = Color(0xFFF9A825)
 
+// Recipe difficulty tiers: green, yellow, orange, red (yellow darkened so the label stays readable).
+val TierNovice = Color(0xFF2E7D32)
+val TierModerate = Color(0xFF9A7400)
+val TierSkill = Color(0xFFE65100)
+val TierMaster = Color(0xFFC62828)
+
 private val Light = lightColorScheme(
     primary = Brand,
     onPrimary = Color.White,

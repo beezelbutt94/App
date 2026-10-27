@@ -189,4 +189,13 @@
     <string name="notif_trial_ending_body">На %1$s пробният Premium става платен абонамент. Прекратете в приложението преди това, ако не искате да бъдете таксувани.</string>
     <string name="notif_plan_ready_title">Менюто ви е готово</string>
     <string name="notif_plan_ready_body">%1$d дни, %2$s €, спестени %3$s € от промоции.</string>
+    <string name="difficulty_novice">Начинаещ</string>
+    <string name="difficulty_moderate">Умерено</string>
+    <string name="difficulty_test_of_skill">Изпитание</string>
+    <string name="difficulty_master_chef">Майстор готвач</string>
+    <string name="cuisine_bulgarian">Българска</string>
+    <string name="cuisine_mediterranean">Средиземноморска</string>
+    <string name="cuisine_asian">Азиатска</string>
+    <string name="cuisine_mexican">Мексиканска</string>
+    <string name="cuisine_international">Международна</string>
 </resources>

@@ -9,6 +9,7 @@
 import { z } from "zod";
 import { structuredCall } from "./client.js";
 import type { UsageContext } from "../observability.js";
+import { CUISINES, CUISINE_GUIDE, DIFFICULTIES, DIFFICULTY_GUIDE, normaliseDifficulty } from "../domain/culinary.js";
 import type { Ingredient, Locale, PlanDraft, Preferences } from "../domain/types.js";
 
 // ---------------------------------------------------------------------------------------------
@@ -180,8 +181,10 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
           }),
         ),
         steps: z.array(z.string()),
-        prep_minutes: z.number().int(),
+        prep_minutes: z.number().int().describe("total active + passive time until it can be served"),
         kcal_per_portion: z.number().int(),
+        difficulty: z.enum(DIFFICULTIES),
+        cuisine: z.enum(CUISINES),
       }),
     ),
     days: z.array(
@@ -225,6 +228,11 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
     "- Recipes may repeat (leftovers, batch cooking), but keep variety across the week.",
     "- Never mention, suggest or garnish with any food that is not in the table — not in names, not in steps.",
     `- Write recipe names, steps and notes in ${languageName(prefs.locale)}.`,
+    `Label every recipe with exactly one difficulty tier:\n${DIFFICULTY_GUIDE}\n` +
+      "Most weekday meals should be novice or moderate; use test_of_skill or master_chef at most for a weekend " +
+      "meal or batch-cooking day, unless the household asks for more.",
+    `Label every recipe with its cuisine. Base the menu on Bulgarian home cooking and add variety from the ` +
+      `other profiles, always within the ingredient table:\n${CUISINE_GUIDE}`,
     ctx.guidance.length ? `Nutrition guidance from the dietitian:\n${ctx.guidance.map((g) => `- ${g}`).join("\n")}` : "",
   ].filter(Boolean).join("\n");
 
@@ -247,6 +255,8 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
       steps: r.steps,
       prepMinutes: r.prep_minutes,
       kcalPerPortion: r.kcal_per_portion,
+      difficulty: normaliseDifficulty(r.difficulty, r.prep_minutes),
+      cuisine: r.cuisine,
     })),
     days: out.days.map((d) => ({ day: d.day, meals: d.meals.map((m) => ({ mealType: m.meal_type, recipeId: m.recipe_id })) })),
     notes: out.notes,
