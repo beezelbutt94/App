@@ -1,4 +1,5 @@
 import type { Lang } from "@/lib/legal";
+import { SavingsCalculator } from "./SavingsCalculator";
 import { legalHref } from "./SiteShell";
 
 // Until the app is on Google Play, the button downloads the test APK hosted with the site.
@@ -89,6 +90,8 @@ export function Landing({ lang }: { lang: Lang }) {
           <div style={{ marginTop: 10 }}><span className="badge cook">{c.cook}</span></div>
         </div>
       </section>
+
+      <SavingsCalculator lang={lang} />
 
       <section className="block" id="how">
         <h2>{c.howTitle}</h2>
