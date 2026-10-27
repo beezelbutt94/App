@@ -180,7 +180,7 @@ deletion available in-app), content rating, target audience 16+, screenshots in 
 ## 10. Legal — before going live
 
 - Fill every `[ПОЛЕ]` / `[FIELD]` in `web/content/legal/{bg,en}/*.md` (company, ЕИК, address,
-  e-mails, launch date) and the `[COMPANY NAME]` in the website footer (`web/components/SiteShell.tsx`).
+  e-mails, launch date). The company name (Peshets Ltd) is already filled in.
 - Your clauses were merged into the Terms (v1.1) with three deliberate differences, because EU and
   Bulgarian consumer law would make the original wording unenforceable:
   1. **Refunds:** the 48-hour full refund is kept exactly as you wrote it, *and* the statutory

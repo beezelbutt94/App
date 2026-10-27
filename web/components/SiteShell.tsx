@@ -36,7 +36,7 @@ export function SiteShell({ lang, children, alternate }: { lang: Lang; children:
               ? "КоШиЯм не е свързан с, одобрен или спонсориран от Kaufland, Lidl, BILLA или METRO. Цените са ориентировъчни; винаги проверявайте етикетите за алергени."
               : "КоШиЯм is not affiliated with, endorsed or sponsored by Kaufland, Lidl, BILLA or METRO. Prices are estimates; always check labels for allergens."}
           </p>
-          <p>© {new Date().getFullYear()} [COMPANY NAME] · viraltrending.online</p>
+          <p>© {new Date().getFullYear()} Peshets Ltd · viraltrending.online</p>
         </div>
       </footer>
     </>
