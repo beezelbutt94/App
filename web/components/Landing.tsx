@@ -1,13 +1,16 @@
 import type { Lang } from "@/lib/legal";
 import { legalHref } from "./SiteShell";
 
-const PLAY_URL = process.env.NEXT_PUBLIC_PLAY_STORE_URL ?? "#";
+// Until the app is on Google Play, the button downloads the test APK hosted with the site.
+const PLAY_URL = process.env.NEXT_PUBLIC_PLAY_STORE_URL || "";
+const APK_URL = "/download/koshiyam.apk";
 
 const COPY = {
   bg: {
     title: "Седмично меню от промоциите в твоя магазин",
     lead: "КоШиЯм събира актуалните цени на Lidl, Kaufland, BILLA и METRO близо до теб и съставя меню и списък за пазаруване за твоя бюджет, семейство и алергии.",
     cta: "Изтегли за Android",
+    apkNote: "Тестова версия (APK, 7 MB). При инсталиране разрешете „инсталиране от неизвестни източници“.",
     secondary: "Как работи",
     receipt: "Примерна сметка · 2 възрастни + 1 дете · 7 дни",
     lines: [["Пилешко филе · Lidl Варна", "2 × 5,29 €", "promo"], ["Кромид лук 2 кг · Kaufland", "1,49 €", ""], ["Бяло сирене БДС 400 г", "4,49 €", ""], ["Брашно + мая (домашен хляб)", "1,72 €", ""], ["… още 23 продукта", "34,12 €", ""]],
@@ -35,6 +38,7 @@ const COPY = {
     title: "A weekly menu from the offers in your store",
     lead: "КоШиЯм collects current prices from Lidl, Kaufland, BILLA and METRO near you and builds a menu and shopping list for your budget, family and allergies.",
     cta: "Get it on Android",
+    apkNote: "Test version (APK, 7 MB). When installing, allow \"install unknown apps\".",
     secondary: "How it works",
     receipt: "Example bill · 2 adults + 1 child · 7 days",
     lines: [["Chicken breast · Lidl Varna", "2 × €5.29", "promo"], ["Onions 2 kg · Kaufland", "€1.49", ""], ["БДС white cheese 400 g", "€4.49", ""], ["Flour + yeast (home-made bread)", "€1.72", ""], ["… 23 more items", "€34.12", ""]],
@@ -68,8 +72,9 @@ export function Landing({ lang }: { lang: Lang }) {
         <div>
           <h1>{c.title}</h1>
           <p className="lead">{c.lead}</p>
-          <a className="btn" href={PLAY_URL}>{c.cta}</a>{" "}
+          {PLAY_URL ? <a className="btn" href={PLAY_URL}>{c.cta}</a> : <a className="btn" href={APK_URL} download>{c.cta}</a>}{" "}
           <a className="btn secondary" href="#how">{c.secondary}</a>
+          {!PLAY_URL && <p className="note" style={{ marginTop: 10 }}>{c.apkNote}</p>}
         </div>
         <div className="card receipt" aria-label={c.receipt}>
           <div className="note">{c.receipt}</div>
