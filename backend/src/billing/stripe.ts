@@ -1,11 +1,16 @@
 import Stripe from "stripe";
 import { env } from "../env.js";
+import { HttpError } from "../http.js";
 import { db, must } from "../supabase.js";
 
 let client: Stripe | undefined;
 
 export function stripe(): Stripe {
-  client ??= new Stripe(env().STRIPE_SECRET_KEY, { maxNetworkRetries: 2, appInfo: { name: "koshiyam-backend" } });
+  if (!client) {
+    const key = env().STRIPE_SECRET_KEY;
+    if (!key) throw new HttpError(503, "billing_not_configured", "Payments are not available yet.");
+    client = new Stripe(key, { maxNetworkRetries: 2, appInfo: { name: "koshiyam-backend" } });
+  }
   return client;
 }
 
