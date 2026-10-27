@@ -72,4 +72,17 @@ class LogicTest {
         assertEquals(null, Trial.reminderDelay("trialing", "2026-11-02T09:00:00Z", cancelled = false, now = now)) // already inside 48 h
         assertEquals(null, Trial.reminderDelay("trialing", null, cancelled = false, now = now))
     }
+
+    @Test
+    fun passwordPolicyNeedsEveryCharacterClass() {
+        assertTrue(PasswordPolicy.isStrong("Kashkaval9!"))
+        assertTrue(PasswordPolicy.isStrong("Баница2024#"))
+        assertEquals(setOf(PasswordPolicy.Rule.Symbol), PasswordPolicy.unmet("Kashkaval9"))
+        assertEquals(setOf(PasswordPolicy.Rule.Length), PasswordPolicy.unmet("Ab1!x"))
+        assertEquals(
+            setOf(PasswordPolicy.Rule.Upper, PasswordPolicy.Rule.Digit, PasswordPolicy.Rule.Symbol),
+            PasswordPolicy.unmet("lowercase only"),
+        )
+        assertFalse(PasswordPolicy.isStrong(""))
+    }
 }

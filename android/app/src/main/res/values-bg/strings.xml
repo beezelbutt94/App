@@ -15,7 +15,6 @@
 
     <string name="email">Имейл</string>
     <string name="password">Парола</string>
-    <string name="password_hint">Поне 8 символа</string>
     <string name="sign_in">Вход</string>
     <string name="sign_up">Създай профил</string>
     <string name="continue_with_google">Продължи с Google</string>
@@ -216,4 +215,10 @@
     <string name="store_missing_body">Кажете ни кой магазин липсва и ще го добавим.</string>
     <string name="store_missing_note">Адрес или ориентир (по желание)</string>
     <string name="store_request_sent">Благодарим! Ще добавим магазина и той ще се появи тук.</string>
+    <string name="pw_rule_length">Поне 8 символа</string>
+    <string name="pw_rule_lower">Малка буква</string>
+    <string name="pw_rule_upper">Главна буква</string>
+    <string name="pw_rule_digit">Цифра</string>
+    <string name="pw_rule_symbol">Символ, напр. ! ? # @</string>
+    <string name="password_too_weak">Паролата е твърде слаба или е изтекла при пробив. Изберете друга.</string>
 </resources>

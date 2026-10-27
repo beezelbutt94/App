@@ -18,7 +18,6 @@
     <!-- Auth -->
     <string name="email">E-mail</string>
     <string name="password">Password</string>
-    <string name="password_hint">At least 8 characters</string>
     <string name="sign_in">Sign in</string>
     <string name="sign_up">Create account</string>
     <string name="continue_with_google">Continue with Google</string>
@@ -228,4 +227,10 @@
     <string name="store_missing_body">Tell us which store is missing and we will add it.</string>
     <string name="store_missing_note">Address or landmark (optional)</string>
     <string name="store_request_sent">Thanks! We will add the store and let it appear here.</string>
+    <string name="pw_rule_length">At least 8 characters</string>
+    <string name="pw_rule_lower">A lowercase letter</string>
+    <string name="pw_rule_upper">An uppercase letter</string>
+    <string name="pw_rule_digit">A number</string>
+    <string name="pw_rule_symbol">A symbol, e.g. ! ? # @</string>
+    <string name="password_too_weak">That password is too weak or appears in a data breach. Choose another.</string>
 </resources>
