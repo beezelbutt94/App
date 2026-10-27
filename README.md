@@ -1,6 +1,6 @@
 # КоШиЯм
 
-**Smart weekly menus and grocery lists from the current offers of Lidl, Kaufland, BILLA and METRO —
+**Smart weekly menus and grocery lists from the current offers of Lidl, Kaufland, BILLA, METRO, T Market, Fantastico, CBA and other chains —
 for your budget, your household and your allergies.** Android app in Bulgarian and English.
 
 ```
@@ -11,7 +11,8 @@ backend/    Vercel serverless API at api.viraltrending.online (TypeScript): AI m
 web/        Next.js site: viraltrending.online (landing + legal documents, BG/EN) and
             admin.viraltrending.online (MRR, scraper health, AI cost per user, error log)
 scrapers/   Python price ingestion for Railway: KZP "Колко струва" open data (Lidl, METRO,
-            per store), Kaufland offers + store finder, BILLA (disabled until permitted)
+            BILLA, Fantastico, T Market, CBA, Minimart, Patsoni, Kome — per store), Kaufland
+            offers + store finder, BILLA store locations
 supabase/   Postgres schema, row level security, seed catalogue (68 ingredients, EU-14 allergens),
             Edge Function `stripe-webhook` (subscription sync + automatic 48-hour refunds)
 .github/    CI for every component; daily/weekly maintenance agent (Claude opens fix PRs)

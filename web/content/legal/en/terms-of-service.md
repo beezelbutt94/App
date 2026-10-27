@@ -14,7 +14,7 @@ Supervisory authority for consumer protection: Commission for Consumer Protectio
 
 ## 2. What the Service does
 
-КоШиЯм creates meal plans and grocery lists for a budget and timeframe you choose, using current prices and promotions of supermarkets near you (Lidl, Kaufland, BILLA, METRO). The Service:
+КоШиЯм creates meal plans and grocery lists for a budget and timeframe you choose, using current prices and promotions of supermarkets near you (such as Lidl, Kaufland, BILLA, T Market, Fantastico, CBA and METRO). The Service:
 
 - suggests menus and recipes generated with the help of artificial intelligence (AI);
 - removes ingredients that contain the allergens and diet exclusions you declare, using an automated check that runs on every plan;
@@ -34,7 +34,7 @@ The full [Health & Allergy Disclaimer](/en/disclaimer) forms part of these terms
 
 The App aggregates public price and promotion data from third-party retailers, including the official open data of the Commission for Consumer Protection ("Колко струва"). **We do not guarantee the availability, exact price or quality of any item in your local store.** The amount you pay at the till may differ; when fresh price data is unavailable for a store, the App shows "estimated prices".
 
-**КоШиЯм is not affiliated with, endorsed by or sponsored by Kaufland, Lidl, BILLA, METRO or any other retailer.** Retailer names are used only to identify where products are sold.
+**КоШиЯм is not affiliated with, endorsed by or sponsored by Kaufland, Lidl, BILLA, METRO, T Market, Fantastico, CBA or any other retailer.** Retailer names are used only to identify where products are sold.
 
 ## 5. Account
 

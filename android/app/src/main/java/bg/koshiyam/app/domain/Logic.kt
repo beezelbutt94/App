@@ -71,6 +71,21 @@ object Trial {
     }
 }
 
+/** Sign-up password rules; mirror Supabase Auth "lowercase, uppercase, digits and symbols", min 8. */
+object PasswordPolicy {
+    enum class Rule { Length, Lower, Upper, Digit, Symbol }
+
+    fun unmet(password: String): Set<Rule> = buildSet {
+        if (password.length < 8) add(Rule.Length)
+        if (password.none { it.isLowerCase() }) add(Rule.Lower)
+        if (password.none { it.isUpperCase() }) add(Rule.Upper)
+        if (password.none { it.isDigit() }) add(Rule.Digit)
+        if (password.all { it.isLetterOrDigit() || it.isWhitespace() }) add(Rule.Symbol)
+    }
+
+    fun isStrong(password: String): Boolean = unmet(password).isEmpty()
+}
+
 object Budget {
     fun perDay(budgetEur: Double, days: Int): Double = if (days <= 0) 0.0 else budgetEur / days
 

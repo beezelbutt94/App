@@ -43,10 +43,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import bg.koshiyam.app.BuildConfig
 import bg.koshiyam.app.R
 import bg.koshiyam.app.data.AuthRepository
+import bg.koshiyam.app.domain.PasswordPolicy
 import bg.koshiyam.app.ui.components.containerFactory
 import bg.koshiyam.app.ui.components.legalUrl
 import bg.koshiyam.app.ui.components.openInBrowser
 import io.github.jan.supabase.auth.exception.AuthRestException
+import io.github.jan.supabase.auth.exception.AuthWeakPasswordException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -69,6 +71,8 @@ class AuthViewModel(private val auth: AuthRepository) : ViewModel() {
                 block()
             } catch (e: GetCredentialCancellationException) {
                 // user closed the Google sheet
+            } catch (e: AuthWeakPasswordException) {
+                _state.update { it.copy(message = R.string.password_too_weak) }
             } catch (e: AuthRestException) {
                 _state.update { it.copy(message = if (e.statusCode == 400) R.string.invalid_credentials else R.string.error_generic) }
             } catch (e: Exception) {
@@ -117,7 +121,9 @@ fun AuthScreen(locale: String) {
     var password by rememberSaveable { mutableStateOf("") }
     var accepted by rememberSaveable { mutableStateOf(false) }
     val emailValid = Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
-    val passwordValid = password.length >= 8
+    val unmet = PasswordPolicy.unmet(password)
+    // Existing accounts may predate the policy, so sign-in only needs a password.
+    val passwordValid = if (signUp) unmet.isEmpty() else password.isNotEmpty()
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(24.dp),
@@ -135,7 +141,9 @@ fun AuthScreen(locale: String) {
         )
         OutlinedTextField(
             value = password, onValueChange = { password = it }, label = { Text(stringResource(R.string.password)) },
-            supportingText = { Text(stringResource(R.string.password_hint)) },
+            supportingText = if (signUp) {
+                { PasswordRules(unmet) }
+            } else null,
             singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         )
@@ -193,6 +201,27 @@ fun AuthScreen(locale: String) {
             TextButton(onClick = { vm.resetPassword(email) }, enabled = emailValid && !state.busy) {
                 Text(stringResource(R.string.forgot_password))
             }
+        }
+    }
+}
+
+@Composable
+private fun PasswordRules(unmet: Set<PasswordPolicy.Rule>) {
+    Column {
+        PasswordPolicy.Rule.entries.forEach { rule ->
+            val ok = rule !in unmet
+            Text(
+                (if (ok) "✓ " else "• ") + stringResource(
+                    when (rule) {
+                        PasswordPolicy.Rule.Length -> R.string.pw_rule_length
+                        PasswordPolicy.Rule.Lower -> R.string.pw_rule_lower
+                        PasswordPolicy.Rule.Upper -> R.string.pw_rule_upper
+                        PasswordPolicy.Rule.Digit -> R.string.pw_rule_digit
+                        PasswordPolicy.Rule.Symbol -> R.string.pw_rule_symbol
+                    },
+                ),
+                color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

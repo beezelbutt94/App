@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, groupErrors } from "../lib/dashboard";
+import { formatBytes, groupErrors, ticketCounts } from "../lib/dashboard";
 import { isLegalSlug, LEGAL_DOCS, renderLegal } from "../lib/legal";
 import { routeFor } from "../lib/routing";
+import { estimateSavings, formatEur, PLAN_PER_WEEK } from "../lib/savings";
 
 describe("routeFor", () => {
   it("serves the admin app at the root of the admin host", () => {
@@ -62,5 +63,31 @@ describe("formatBytes", () => {
     expect(formatBytes(1536)).toBe("1.5 KB");
     expect(formatBytes(250 * 1024 * 1024)).toBe("250 MB");
     expect(formatBytes(3.2 * 1024 ** 3)).toBe("3.2 GB");
+  });
+});
+
+describe("ticketCounts", () => {
+  it("lists every tag, billing first, including empty ones", () => {
+    expect(ticketCounts([{ tag: "bad_recipe" }, { tag: "billing" }, { tag: "bad_recipe" }])).toEqual([
+      ["billing", 1], ["bad_recipe", 2], ["store_data", 0], ["app_bug", 0], ["other", 0],
+    ]);
+  });
+});
+
+describe("estimateSavings", () => {
+  it("counts 10–20% of the weekly bill and nets out the yearly plan", () => {
+    const s = estimateSavings(100);
+    expect(s.weeklyLow).toBeCloseTo(10);
+    expect(s.weeklyHigh).toBeCloseTo(20);
+    expect(s.yearlyHigh).toBeCloseTo(1040);
+    expect(s.netWeekly).toBeCloseTo(15 - PLAN_PER_WEEK);
+  });
+  it("is honest about small bills and bad input", () => {
+    expect(estimateSavings(20).netWeekly).toBeLessThan(0);
+    expect(estimateSavings(Number.NaN).weeklyHigh).toBe(0);
+  });
+  it("formats euros per language", () => {
+    expect(formatEur(3.846, "en", 2)).toBe("€3.85");
+    expect(formatEur(1040, "bg")).toBe("1040 €"); // Bulgarian groups digits only from five up
   });
 });

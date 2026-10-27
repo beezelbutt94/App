@@ -29,18 +29,31 @@ log = logging.getLogger(__name__)
 
 BASE_URL = "https://kolkostruva.bg/opendata_files/{day}.zip"
 
-# File-name prefixes inside the archive (case-insensitive) -> chain code.
+# File-name prefixes inside the archive (case-insensitive) -> chain code. Only grocery retailers:
+# the archive also holds drugstores, pharmacies and travel retail, which a meal plan has no use for.
 CHAIN_FILE_PREFIXES: dict[str, tuple[str, ...]] = {
     "lidl": ("лидл", "lidl"),
     "metro": ("метро", "metro"),
     "kaufland": ("кауфланд", "kaufland"),
     "billa": ("билла", "billa"),
+    "fantastico": ("фантастико", "fantastico"),  # two legal entities, one chain
+    "tmarket": ("t market", "т маркет"),
+    "cba": ("бурлекс (цба", "цба", "cba"),
+    "minimart": ("минимарт", "minimart"),
+    "patsoni": ("пацони",),
+    "kome": ("коме сва",),
 }
+
+# Chains priced only from this archive (Kaufland and BILLA also have their own scrapers): when the
+# download fails, these get a failed run so the backend falls back to baseline prices for them.
+KZP_ONLY_CHAINS = tuple(c for c in CHAIN_FILE_PREFIXES if c not in {"kaufland", "billa"})
 
 # A daily snapshot stays the effective price until a newer snapshot supersedes it.
 SNAPSHOT_VALIDITY_DAYS = 2
 
 _STORE_RE = re.compile(r"^\s*(\d+)\s*[-–]?\s*(.*)$")
+# "1001 гр. София ул. ..." -> "гр. София ул. ...": a store number in front confuses the geocoder.
+_LEADING_NUMBER_RE = re.compile(r"^\d+\s+(?=(гр|с|ул|бул|ж\.к|кв)\b)", re.IGNORECASE)
 
 
 def chain_for_file(filename: str) -> str | None:
@@ -61,6 +74,10 @@ def split_store(raw: str) -> tuple[str, str, str | None]:
         address = rest.split("/", 1)[1].strip()
     elif "," in rest:
         address = rest.split(",", 1)[1].strip()
+    elif " - " in rest:  # "Ф13 - УЛ. ШИПЧЕНСКИ ПРОХОД №46", "БУРЛЕКС БАЛЧИК - УЛ. ХР.БОТЕВ 24"
+        address = rest.split(" - ", 1)[1].strip()
+    if address:
+        address = _LEADING_NUMBER_RE.sub("", address) or None
     return external_id, rest or raw, address
 
 

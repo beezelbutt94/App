@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin";
-import { formatBytes, loadDashboard, resolveErrors, resolveStoreRequest } from "@/lib/dashboard";
+import { formatBytes, loadDashboard, resolveErrors, resolveStoreRequest, resolveTicket, ticketCounts } from "@/lib/dashboard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard" };
@@ -27,13 +27,26 @@ async function resolveRequest(form: FormData) {
   revalidatePath("/admin");
 }
 
+async function closeTicket(form: FormData) {
+  "use server";
+  await requireAdmin();
+  const id = Number(form.get("id"));
+  const note = String(form.get("note") ?? "").trim().slice(0, 500) || null;
+  if (Number.isInteger(id) && id > 0) await resolveTicket(id, note);
+  revalidatePath("/admin");
+}
+
+const TAG_LABEL: Record<string, string> = {
+  billing: "Billing", bad_recipe: "Bad recipe", store_data: "Store / price", app_bug: "App bug", other: "Other",
+};
+
 function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return <div className="card kpi"><div className="label">{label}</div><div className="value num">{value}</div>{sub && <div className="sub">{sub}</div>}</div>;
 }
 
 export default async function Dashboard() {
   const { email } = await requireAdmin();
-  const { metrics: m, scrapers, costs, errors, failedEvents, infra, storeRequests, stripe } = await loadDashboard();
+  const { metrics: m, scrapers, costs, errors, failedEvents, infra, storeRequests, tickets, stripe } = await loadDashboard();
   const changedShare = infra.scraper_24h.rows_written + infra.scraper_24h.rows_unchanged > 0
     ? Math.round((100 * infra.scraper_24h.rows_written) / (infra.scraper_24h.rows_written + infra.scraper_24h.rows_unchanged))
     : 0;
@@ -124,6 +137,36 @@ export default async function Dashboard() {
             <tr key={t.name}><td className="mono">{t.name}</td><td className="r">{int(Math.max(0, t.rows))}</td><td className="r">{formatBytes(t.bytes)}</td></tr>
           ))}</tbody>
         </table>
+      </div>
+
+      <h2>Reported issues ({int(tickets.length)} open)</h2>
+      <div className="sub" style={{ marginBottom: 8 }}>
+        {ticketCounts(tickets).map(([tag, n]) => `${TAG_LABEL[tag] ?? tag} ${n}`).join(" · ")}
+      </div>
+      <div className="table-wrap">
+        {tickets.length === 0 ? <div className="empty">No open tickets.</div> : (
+          <table className="data">
+            <thead><tr><th>Received</th><th>Tag</th><th>Message</th><th>Context</th><th /></tr></thead>
+            <tbody>{tickets.map((t) => (
+              <tr key={t.id}>
+                <td>{when(t.created_at)}</td>
+                <td><span className={`tag tag-${t.tag}`}>{TAG_LABEL[t.tag] ?? t.tag}</span></td>
+                <td style={{ whiteSpace: "pre-wrap", maxWidth: 420 }}>{t.message}</td>
+                <td className="mono">
+                  {[t.recipe_name && `recipe: ${t.recipe_name}`, t.menu_id && `menu ${t.menu_id.slice(0, 8)}`,
+                    t.app_version && `v${t.app_version}`, t.device, t.locale, `user ${t.user_id.slice(0, 8)}`].filter(Boolean).join(" · ")}
+                </td>
+                <td>
+                  <form action={closeTicket} style={{ display: "flex", gap: 4 }}>
+                    <input type="hidden" name="id" value={t.id} />
+                    <input name="note" placeholder="note" aria-label="Resolution note" style={{ width: 110 }} />
+                    <button className="link" type="submit">Resolve</button>
+                  </form>
+                </td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
       </div>
 
       <h2>Missing-store requests ({int(infra.open_store_requests)} open)</h2>

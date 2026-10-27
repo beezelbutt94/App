@@ -18,7 +18,6 @@
     <!-- Auth -->
     <string name="email">E-mail</string>
     <string name="password">Password</string>
-    <string name="password_hint">At least 8 characters</string>
     <string name="sign_in">Sign in</string>
     <string name="sign_up">Create account</string>
     <string name="continue_with_google">Continue with Google</string>
@@ -228,4 +227,22 @@
     <string name="store_missing_body">Tell us which store is missing and we will add it.</string>
     <string name="store_missing_note">Address or landmark (optional)</string>
     <string name="store_request_sent">Thanks! We will add the store and let it appear here.</string>
+    <string name="pw_rule_length">At least 8 characters</string>
+    <string name="pw_rule_lower">A lowercase letter</string>
+    <string name="pw_rule_upper">An uppercase letter</string>
+    <string name="pw_rule_digit">A number</string>
+    <string name="pw_rule_symbol">A symbol, e.g. ! ? # @</string>
+    <string name="password_too_weak">That password is too weak or appears in a data breach. Choose another.</string>
+    <string name="report_recipe">Report a problem with this recipe</string>
+    <string name="issue_bad_recipe">Bad recipe</string>
+    <string name="issue_billing">Billing</string>
+    <string name="issue_store_data">Prices or stores</string>
+    <string name="issue_app_bug">App bug</string>
+    <string name="issue_other">Other</string>
+    <string name="issue_message">What went wrong?</string>
+    <string name="issue_about_recipe">About: %1$s</string>
+    <string name="issue_failed">Could not send. Check your connection and try again.</string>
+    <string name="issue_email_instead">E-mail us instead</string>
+    <string name="issue_sent_title">Thank you!</string>
+    <string name="issue_sent_body">We received your report and will look into it. Billing questions get an answer by e-mail.</string>
 </resources>

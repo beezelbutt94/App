@@ -31,6 +31,19 @@ export interface InfraMetrics {
   open_store_requests: number;
 }
 export interface StoreRequest { id: number; chain_code: string | null; city: string; note: string | null; created_at: string }
+export interface SupportTicket {
+  id: number; user_id: string; category: string; tag: string; message: string; menu_id: string | null;
+  recipe_name: string | null; app_version: string | null; device: string | null; locale: string | null; created_at: string;
+}
+
+export const TICKET_TAGS = ["billing", "bad_recipe", "store_data", "app_bug", "other"] as const;
+
+/** Open tickets per tag, billing first: money problems are answered before anything else. */
+export function ticketCounts(tickets: Pick<SupportTicket, "tag">[]): [string, number][] {
+  const counts = new Map<string, number>(TICKET_TAGS.map((t) => [t, 0]));
+  for (const t of tickets) counts.set(t.tag, (counts.get(t.tag) ?? 0) + 1);
+  return [...counts.entries()];
+}
 
 /** Bytes in the largest sensible unit, for the cost panel. */
 export function formatBytes(n: number): string {
@@ -79,7 +92,7 @@ async function stripeTotals(): Promise<StripeTotals | null> {
 
 export async function loadDashboard() {
   const db = serviceClient();
-  const [metrics, scrapers, costs, errors, events, infra, requests, stripe] = await Promise.all([
+  const [metrics, scrapers, costs, errors, events, infra, requests, tickets, stripe] = await Promise.all([
     db.rpc("admin_metrics"),
     db.rpc("admin_scraper_health", { p_days: 7 }),
     db.rpc("admin_ai_cost_by_user", { p_days: 30, p_limit: 20 }),
@@ -90,9 +103,12 @@ export async function loadDashboard() {
     db.rpc("admin_infra_metrics"),
     db.from("store_requests").select("id, chain_code, city, note, created_at")
       .eq("status", "open").order("created_at", { ascending: false }).limit(50),
+    db.from("support_tickets")
+      .select("id, user_id, category, tag, message, menu_id, recipe_name, app_version, device, locale, created_at")
+      .eq("status", "open").order("created_at", { ascending: false }).limit(200),
     stripeTotals().catch(() => null),
   ]);
-  const failure = [metrics, scrapers, costs, errors, events, infra, requests].find((r) => r.error)?.error;
+  const failure = [metrics, scrapers, costs, errors, events, infra, requests, tickets].find((r) => r.error)?.error;
   if (failure) throw new Error(`dashboard query failed: ${failure.message}`);
   return {
     metrics: metrics.data as Metrics,
@@ -102,6 +118,7 @@ export async function loadDashboard() {
     failedEvents: (events.data ?? []) as FailedEvent[],
     infra: infra.data as InfraMetrics,
     storeRequests: (requests.data ?? []) as StoreRequest[],
+    tickets: (tickets.data ?? []) as SupportTicket[],
     stripe,
   };
 }
@@ -109,6 +126,13 @@ export async function loadDashboard() {
 export async function resolveStoreRequest(id: number, status: "added" | "rejected") {
   const { error } = await serviceClient().from("store_requests")
     .update({ status, resolved_at: new Date().toISOString() }).eq("id", id).eq("status", "open");
+  if (error) throw new Error(error.message);
+}
+
+export async function resolveTicket(id: number, note: string | null) {
+  const { error } = await serviceClient().from("support_tickets")
+    .update({ status: "resolved", resolved_at: new Date().toISOString(), admin_note: note })
+    .eq("id", id).eq("status", "open");
   if (error) throw new Error(error.message);
 }
 

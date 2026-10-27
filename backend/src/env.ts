@@ -4,7 +4,8 @@ const EnvSchema = z.object({
   SUPABASE_URL: z.string().url(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
   ANTHROPIC_API_KEY: z.string().min(10),
-  STRIPE_SECRET_KEY: z.string().startsWith("sk_"),
+  // Optional so the rest of the API keeps working before billing is set up; stripe() enforces it.
+  STRIPE_SECRET_KEY: z.string().startsWith("sk_").optional(),
   PUBLIC_BASE_URL: z.string().url(), // e.g. https://api.viraltrending.online
   APP_DEEP_LINK: z.string().default("koshiyam://billing"),
   CRON_SECRET: z.string().min(16),

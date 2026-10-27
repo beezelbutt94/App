@@ -30,12 +30,18 @@ ALLERGENS: list[tuple[str, str, str]] = [
     ("molluscs", "Molluscs", "Мекотели"),
 ]
 
-CHAINS: list[tuple[str, str, str | None, str]] = [
+CHAINS: list[tuple[str, str, str | None, str | None]] = [
     # code, display name, prefix of the retailer's CSV in the KZP daily archive, website
     ("lidl", "Lidl", "Лидл България", "https://www.lidl.bg"),
     ("kaufland", "Kaufland", "Кауфланд", "https://www.kaufland.bg"),
     ("billa", "BILLA", "БИЛЛА", "https://www.billa.bg"),
     ("metro", "METRO", "Метро България", "https://www.metro.bg"),
+    ("fantastico", "Fantastico", "ФАНТАСТИКО", "https://www.fantastico.bg"),
+    ("tmarket", "T Market", "T Market", "https://www.tmarket.bg"),
+    ("cba", "CBA", "Бурлекс (ЦБА", "https://www.cba.bg"),
+    ("minimart", "Минимарт", "МИНИМАРТ", None),
+    ("patsoni", "Пацони", "ПАЦОНИ", None),
+    ("kome", "Коме", "КОМЕ СВА", None),
 ]
 
 # Words that mean the product is a processed derivative, not the raw ingredient
