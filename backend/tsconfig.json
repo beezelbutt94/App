@@ -9,8 +9,17 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "verbatimModuleSyntax": false,
-    "types": ["node"],
-    "outDir": "dist"
+    "types": [
+      "node"
+    ],
+    "outDir": "dist",
+    "allowImportingTsExtensions": true,
+    "noEmit": true
   },
-  "include": ["api", "src", "scripts", "test"]
+  "include": [
+    "api",
+    "src",
+    "scripts",
+    "test"
+  ]
 }

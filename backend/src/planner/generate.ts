@@ -1,7 +1,7 @@
 import { draftMenu, mealTypesFor, reviewNutrition } from "../ai/agents.js";
 import { AiError } from "../ai/client.js";
 import { assessBudget, type Feasibility } from "../domain/feasibility.js";
-import { addDays, bestUnitPrices, buildGroceryList, frontLoadPerishables, type GroceryResult } from "../domain/grocery.js";
+import { addDays, bestUnitPrices, buildGroceryList, frontLoadPerishables, upgradeQuality, type GroceryResult } from "../domain/grocery.js";
 import { householdKcalPerDay, householdPortions } from "../domain/household.js";
 import { effectiveAllergies, exclusionReason, validatePlanSafety } from "../domain/safety.js";
 import type { Ingredient, PlanDraft, Preferences } from "../domain/types.js";
@@ -87,11 +87,15 @@ export interface PlanResult {
  * Generate a plan: Nutrition & Safety agent -> Chef agent -> deterministic validation, retried
  * with precise feedback. Only a plan that passes EVERY check is returned.
  */
-export async function generatePlan(inputs: PlanInputs, allergenNames: Map<string, string>): Promise<PlanResult> {
+export async function generatePlan(
+  inputs: PlanInputs,
+  allergenNames: Map<string, string>,
+  owner: { userId?: string; menuId?: string } = {},
+): Promise<PlanResult> {
   const { prefs } = inputs;
   const { feasibility, prices, allowed: codeAllowed } = checkFeasibility(inputs);
 
-  const review = await reviewNutrition(prefs, codeAllowed, allergenNames);
+  const review = await reviewNutrition(prefs, codeAllowed, allergenNames, owner);
   const aiExcluded = new Set(review.exclude.map((e) => e.ingredientId));
   const allowed = codeAllowed.filter((i) => !aiExcluded.has(i.id));
   const allowedIds = new Set(allowed.map((i) => i.id));
@@ -104,7 +108,7 @@ export async function generatePlan(inputs: PlanInputs, allergenNames: Map<string
     let draft: PlanDraft;
     try {
       draft = await draftMenu({ prefs, portions, ingredients: allowed, prices, guidance: review.guidance,
-        dailyKcalPerAdult: Math.round(dailyKcal), feedback });
+        dailyKcalPerAdult: Math.round(dailyKcal), feedback, owner });
     } catch (err) {
       if (err instanceof AiError) {
         lastProblem = new PlanningError("ai_failed", `Menu generation failed: ${err.message}`);
@@ -142,7 +146,10 @@ export async function generatePlan(inputs: PlanInputs, allergenNames: Map<string
         `${prefs.budgetEur.toFixed(2)} EUR budget. Biggest costs: ${top}. Use cheaper staples and smaller portions of these.`);
     }
     if (!problems.length) {
-      return { plan, grocery, attempts: attempt, guidance: review.guidance, feasibility };
+      const upgraded = prefs.avoidLowQuality
+        ? upgradeQuality(grocery, inputs.offers.byIngredient, prefs.budgetEur)
+        : grocery;
+      return { plan, grocery: upgraded, attempts: attempt, guidance: review.guidance, feasibility };
     }
     lastProblem = new PlanningError(grocery.total > prefs.budgetEur ? "over_budget" : "ai_failed",
       "Generated menu did not fit the budget or freshness rules", { problems, total_eur: grocery.total });

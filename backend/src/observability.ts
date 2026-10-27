@@ -1,0 +1,101 @@
+/**
+ * Error reporting and AI cost tracking. Writes go to Supabase (`app_errors`, `ai_usage`) for the
+ * admin dashboard and the maintenance agent, and to Sentry when SENTRY_DSN is set. Reporting
+ * never throws: losing a log line must not fail the user's request.
+ */
+import { createHash } from "node:crypto";
+import * as Sentry from "@sentry/node";
+import { db } from "./supabase.js";
+
+let sentryReady = false;
+function sentry(): typeof Sentry | null {
+  const dsn = process.env.SENTRY_DSN;
+  if (!dsn) return null;
+  if (!sentryReady) {
+    Sentry.init({ dsn, environment: process.env.VERCEL_ENV ?? "development", tracesSampleRate: 0 });
+    sentryReady = true;
+  }
+  return Sentry;
+}
+
+/** Same error, same fingerprint: the message with numbers and ids stripped, plus the top stack frame. */
+export function fingerprint(err: unknown, route?: string): string {
+  const e = err instanceof Error ? err : new Error(String(err));
+  const message = e.message.replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi, "<id>").replace(/\d+/g, "<n>");
+  const frame = ((e.stack ?? "").split("\n").find((l) => l.includes(" at ") && !l.includes("node_modules")) ?? "")
+    .replace(/:\d+(:\d+)?/g, ""); // same function and file, regardless of line moves
+  return createHash("sha1").update(`${route ?? ""}|${e.name}|${message}|${frame.trim()}`).digest("hex").slice(0, 16);
+}
+
+export async function reportError(
+  err: unknown,
+  context: { route?: string; userId?: string | null; level?: "warning" | "error" | "fatal"; extra?: Record<string, unknown> } = {},
+): Promise<void> {
+  const e = err instanceof Error ? err : new Error(String(err));
+  console.error(context.route ?? "error", e);
+  try {
+    await db().from("app_errors").insert({
+      source: "backend",
+      level: context.level ?? "error",
+      route: context.route ?? null,
+      message: e.message.slice(0, 2000),
+      fingerprint: fingerprint(e, context.route),
+      context: { stack: e.stack?.split("\n").slice(0, 12).join("\n"), ...context.extra },
+      user_id: context.userId ?? null,
+    });
+  } catch (logErr) {
+    console.error("could not record error", logErr);
+  }
+  const s = sentry();
+  if (s) {
+    s.captureException(e, { tags: { route: context.route ?? "unknown" }, user: context.userId ? { id: context.userId } : undefined });
+    await s.flush(2000).catch(() => undefined);
+  }
+}
+
+// USD per million tokens (input, output, cache read). Unknown models are costed as Opus 5.5.
+const PRICES: Record<string, [number, number, number]> = {
+  "claude-opus-5-5": [4, 20, 0.2],
+  "claude-opus-5": [5, 25, 0.5],
+  "claude-opus-4-8": [5, 25, 0.5],
+  "claude-sonnet-5-5": [2, 10, 0.2],
+  "claude-haiku-5-5": [0.1, 0.5, 0.01],
+  "claude-fable-5-1": [10, 50, 0.25],
+};
+
+export function costUsd(model: string, input: number, output: number, cacheRead = 0): number {
+  const [i, o, c] = PRICES[model] ?? PRICES["claude-opus-5-5"]!;
+  return (input * i + output * o + cacheRead * c) / 1_000_000;
+}
+
+export interface UsageContext {
+  agent: "structurer" | "nutrition" | "chef";
+  userId?: string | null;
+  menuId?: string | null;
+}
+
+export async function recordUsage(
+  ctx: UsageContext,
+  model: string,
+  usage: { input_tokens?: number | null; output_tokens?: number | null; cache_read_input_tokens?: number | null },
+  stopReason: string | null,
+): Promise<void> {
+  const input = usage.input_tokens ?? 0;
+  const output = usage.output_tokens ?? 0;
+  const cacheRead = usage.cache_read_input_tokens ?? 0;
+  try {
+    await db().from("ai_usage").insert({
+      agent: ctx.agent,
+      user_id: ctx.userId ?? null,
+      menu_id: ctx.menuId ?? null,
+      model,
+      input_tokens: input,
+      output_tokens: output,
+      cache_read_tokens: cacheRead,
+      cost_usd: Number(costUsd(model, input, output, cacheRead).toFixed(6)),
+      stop_reason: stopReason,
+    });
+  } catch (err) {
+    console.error("could not record AI usage", err);
+  }
+}

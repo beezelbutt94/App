@@ -1,14 +1,16 @@
 /**
  * Idempotently creates the КоШиЯм products, prices and webhook endpoint in YOUR Stripe account.
- *   STRIPE_SECRET_KEY=sk_test_... PUBLIC_BASE_URL=https://<your-api>.vercel.app npm run stripe:setup
+ *   STRIPE_SECRET_KEY=sk_test_... npm run stripe:setup
+ * The webhook targets the Supabase Edge Function `stripe-webhook` (override with WEBHOOK_URL).
  * Run once in test mode, then again with the live key.
  */
 import Stripe from "stripe";
 import { PLANS } from "../src/billing/stripe.js";
 
 const key = process.env.STRIPE_SECRET_KEY ?? "";
-const base = (process.env.PUBLIC_BASE_URL ?? "").replace(/\/$/, "");
-if (!key || !base) throw new Error("Set STRIPE_SECRET_KEY and PUBLIC_BASE_URL");
+const webhookUrl = process.env.WEBHOOK_URL ??
+  `${(process.env.SUPABASE_URL ?? "https://vrmcostsvticqtyqycky.supabase.co").replace(/\/$/, "")}/functions/v1/stripe-webhook`;
+if (!key) throw new Error("Set STRIPE_SECRET_KEY");
 const stripe = new Stripe(key);
 
 const EVENTS: Stripe.WebhookEndpointCreateParams.EnabledEvent[] = [
@@ -49,7 +51,7 @@ async function main() {
     console.log("price created", code, price.id);
   }
 
-  const url = `${base}/api/stripe/webhook`;
+  const url = webhookUrl;
   const hooks = await stripe.webhookEndpoints.list({ limit: 100 });
   const hook = hooks.data.find((h) => h.url === url);
   if (hook) {
@@ -58,7 +60,7 @@ async function main() {
   } else {
     const created = await stripe.webhookEndpoints.create({ url, enabled_events: EVENTS });
     console.log("webhook created", created.id);
-    console.log("STRIPE_WEBHOOK_SECRET =", created.secret, " <- store this in Vercel env vars");
+    console.log("STRIPE_WEBHOOK_SECRET =", created.secret, " <- store as a Supabase Edge Function secret");
   }
 }
 

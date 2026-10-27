@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assessBudget } from "../src/domain/feasibility.js";
-import { bestUnitPrices, buildGroceryList, chooseOffer, frontLoadPerishables, tripFor } from "../src/domain/grocery.js";
+import { bestUnitPrices, buildGroceryList, chooseOffer, frontLoadPerishables, tripFor, upgradeQuality } from "../src/domain/grocery.js";
 import { householdPortions } from "../src/domain/household.js";
 import type { PlanDraft } from "../src/domain/types.js";
 import { ING, ingredients, offer, prefs } from "./fixtures.js";
@@ -94,5 +94,32 @@ describe("budget feasibility", () => {
 
   it("accepts a realistic budget", () => {
     expect(assessBudget(prefs({ budgetEur: 80, days: 7 }), ingredients(), prices).feasible).toBe(true);
+  });
+});
+
+describe("quality upgrades when the budget allows", () => {
+  const plan: PlanDraft = {
+    recipes: [{ id: "r", name: "Сирене", mealType: "dinner", prepMinutes: 5, kcalPerPortion: 300, steps: [],
+      ingredients: [{ ingredientId: "white_cheese", quantityPerPortion: 200, unit: "g" }] }],
+    days: [{ day: 0, meals: [{ mealType: "dinner", recipeId: "r" }] }],
+    notes: [],
+  };
+  const economy = offer({ ingredientId: "white_cheese", packSize: 0.4, price: 3, qualityScore: 60 });
+  const bds = offer({ ingredientId: "white_cheese", packSize: 0.4, price: 4.5, qualityScore: 85 });
+  const fake = offer({ ingredientId: "white_cheese", packSize: 0.4, price: 3.2, qualityScore: 95, lowQuality: true });
+  const offers = new Map([["white_cheese", [economy, bds, fake]]]);
+
+  it("upgrades to the БДС product when there is room in the budget", () => {
+    const base = buildGroceryList(plan, ingredients(), offers, 2, "2026-11-02", true);
+    expect(base.lines[0]?.offer).toBe(economy);
+    const up = upgradeQuality(base, offers, 20);
+    expect(up.lines[0]?.offer).toBe(bds);
+    expect(up.total).toBe(4.5);
+    expect(up.upgrades).toBe(1);
+  });
+
+  it("keeps the cheap product when the budget is tight, and never picks low-quality", () => {
+    const base = buildGroceryList(plan, ingredients(), offers, 2, "2026-11-02", true);
+    expect(upgradeQuality(base, offers, 4).lines[0]?.offer).toBe(economy);
   });
 });

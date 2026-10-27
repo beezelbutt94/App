@@ -12,6 +12,7 @@ import { loadPreferences } from "../../src/planner/data.js";
 import { checkFeasibility, generatePlan, loadInputs, PlanningError, savePlan } from "../../src/planner/generate.js";
 import { householdPortions } from "../../src/domain/household.js";
 import { db, must, requireUser } from "../../src/supabase.js";
+import { reportError } from "../../src/observability.js";
 
 export const config = { maxDuration: 300 };
 
@@ -85,14 +86,14 @@ async function runGeneration(menuId: string, userId: string, inputs: Awaited<Ret
     const allergens = must(await db().from("allergens").select("code, name_en, name_bg"), "allergens") as
       { code: string; name_en: string; name_bg: string }[];
     const names = new Map(allergens.map((a) => [a.code, inputs.prefs.locale === "bg" ? a.name_bg : a.name_en]));
-    const result = await generatePlan(inputs, names);
+    const result = await generatePlan(inputs, names, { userId, menuId });
     await savePlan(menuId, userId, inputs, result);
     if (!premium) {
       await db().rpc("increment_free_plans_used", { uid: userId });
     }
   } catch (err) {
     const planning = err instanceof PlanningError ? err : null;
-    if (!planning) console.error("plan generation crashed", err);
+    if (!planning) await reportError(err, { route: "plan/generate:background", userId, extra: { menuId } });
     await db().from("menus").update({
       status: "failed",
       error: JSON.stringify({ code: planning?.code ?? "internal", message: planning?.message ?? "Generation failed",

@@ -74,7 +74,7 @@ class PremiumViewModel(private val billing: BillingRepository) : ViewModel() {
     fun cancel(refundedText: (String) -> String) = busy {
         val result = billing.cancel()
         val outcome = result["outcome"]?.jsonPrimitive?.content
-        if (outcome == "refunded_and_cancelled") {
+        if (outcome == "refund_pending") {
             val amount = result["amount_eur"]?.jsonPrimitive?.content?.toDoubleOrNull() ?: 0.0
             _state.update { it.copy(message = refundedText(Money.format(amount))) }
         } else {
@@ -135,7 +135,7 @@ fun PremiumScreen(locale: String, billingReturn: String?, onBillingReturnHandled
                 }
             }
             if (confirmCancel) {
-                val refund = Billing.withinRefundWindow(sub.latestPaidAt, sub.refundedAt)
+                val refund = Billing.withinRefundWindow(sub.initialPaidAt, sub.refundedAt)
                 AlertDialog(
                     onDismissRequest = { confirmCancel = false },
                     title = { Text(stringResource(R.string.cancel_subscription)) },

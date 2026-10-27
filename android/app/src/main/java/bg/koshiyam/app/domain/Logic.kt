@@ -39,10 +39,10 @@ object Money {
 object Billing {
     val REFUND_WINDOW: Duration = Duration.ofHours(48)
 
-    /** Mirrors the server rule so the cancel dialog can explain what will happen. */
-    fun withinRefundWindow(latestPaidAt: String?, refundedAt: String?, now: Instant = Instant.now()): Boolean {
-        if (latestPaidAt == null || refundedAt != null) return false
-        val paid = runCatching { Instant.parse(latestPaidAt.replace(" ", "T").let { if (it.endsWith("Z") || it.contains('+')) it else "${it}Z" }) }
+    /** Mirrors the server rule (48 h from the INITIAL payment) so the cancel dialog can explain what happens. */
+    fun withinRefundWindow(initialPaidAt: String?, refundedAt: String?, now: Instant = Instant.now()): Boolean {
+        if (initialPaidAt == null || refundedAt != null) return false
+        val paid = runCatching { Instant.parse(initialPaidAt.replace(" ", "T").let { if (it.endsWith("Z") || it.contains('+')) it else "${it}Z" }) }
             .getOrNull() ?: return false
         return !paid.isAfter(now) && Duration.between(paid, now) <= REFUND_WINDOW
     }

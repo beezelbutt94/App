@@ -156,13 +156,13 @@
     <string name="per_year">€200 / year</string>
     <string name="subscribe">Subscribe</string>
     <string name="immediate_start_consent">I want the service to start now. I understand I can cancel within 48 hours for a full refund, and within 14 days for a refund minus the days already used.</string>
-    <string name="refund_note">Cancel within 48 hours of any payment for a full refund.</string>
+    <string name="refund_note">Cancel within 48 hours of your first payment for a full refund.</string>
     <string name="active_plan">Active: %1$s · renews %2$s</string>
     <string name="ends_on">Ends on %1$s</string>
     <string name="cancel_subscription">Cancel subscription</string>
-    <string name="cancel_confirm_refund">You paid less than 48 hours ago. Cancelling now refunds the full payment and ends Premium immediately.</string>
+    <string name="cancel_confirm_refund">Your first payment was less than 48 hours ago. Cancelling now refunds it in full and ends Premium immediately.</string>
     <string name="cancel_confirm_period_end">Premium stays active until %1$s and will not renew.</string>
-    <string name="refunded_message">Refund of €%1$s issued. It may take 5–10 business days to appear.</string>
+    <string name="refunded_message">Refund of €%1$s is on its way. It may take 5–10 business days to appear.</string>
     <string name="cancelled_message">Cancelled. Premium is active until the end of the paid period.</string>
     <string name="manage_billing">Invoices &amp; payment method</string>
     <string name="payment_success">Payment successful — welcome to Premium!</string>

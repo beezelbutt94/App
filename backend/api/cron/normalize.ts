@@ -7,6 +7,7 @@ import { env } from "../../src/env.js";
 import { json } from "../../src/http.js";
 import { loadIngredients } from "../../src/planner/data.js";
 import { db, must } from "../../src/supabase.js";
+import { reportError } from "../../src/observability.js";
 
 export const config = { maxDuration: 300 };
 
@@ -18,6 +19,15 @@ export async function GET(request: Request): Promise<Response> {
   if (request.headers.get("authorization") !== `Bearer ${env().CRON_SECRET}`) {
     return json({ error: "unauthorized" }, 401);
   }
+  try {
+    return json(await normalizeBatches());
+  } catch (err) {
+    await reportError(err, { route: "cron/normalize" });
+    return json({ error: "normalisation failed" }, 500);
+  }
+}
+
+async function normalizeBatches(): Promise<{ processed: number; mapped: number }> {
   const catalog = [...(await loadIngredients()).values()];
   let processed = 0;
   let mapped = 0;
@@ -38,7 +48,7 @@ export async function GET(request: Request): Promise<Response> {
       await db().from("products").update(
         confident
           ? { ingredient_id: r.ingredientId, pack_size: r.packSize, pack_unit: base, normalized_by: "ai", normalized_at: now,
-              is_low_quality: r.lowQuality, low_quality_reason: r.lowQuality ? r.reason : null }
+              is_low_quality: r.lowQuality, quality_score: r.qualityScore, low_quality_reason: r.lowQuality ? r.reason : null }
           : // Not food, or not sure: park it for 30 days (rules may still map it later).
             { normalized_at: now },
       ).eq("id", row.id);
@@ -46,5 +56,5 @@ export async function GET(request: Request): Promise<Response> {
       if (confident) mapped++;
     }
   }
-  return json({ processed, mapped });
+  return { processed, mapped };
 }

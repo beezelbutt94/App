@@ -164,7 +164,8 @@ class Database:
                                        then public.products.pack_size else excluded.pack_size end,
                       pack_unit = case when public.products.normalized_by in ('ai', 'manual')
                                        then public.products.pack_unit else excluded.pack_unit end,
-                      quality_score = excluded.quality_score,
+                      quality_score = case when public.products.normalized_by in ('ai', 'manual')
+                                           then public.products.quality_score else excluded.quality_score end,
                       is_low_quality = excluded.is_low_quality or public.products.is_low_quality,
                       low_quality_reason = coalesce(excluded.low_quality_reason, public.products.low_quality_reason),
                       normalized_by = case when public.products.normalized_by in ('ai', 'manual')

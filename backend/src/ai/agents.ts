@@ -8,6 +8,7 @@
  */
 import { z } from "zod";
 import { structuredCall } from "./client.js";
+import type { UsageContext } from "../observability.js";
 import type { Ingredient, Locale, PlanDraft, Preferences } from "../domain/types.js";
 
 // ---------------------------------------------------------------------------------------------
@@ -27,10 +28,12 @@ export interface StructuredProduct {
   packSize: number | null;
   confidence: number;
   lowQuality: boolean;
+  qualityScore: number;
   reason: string;
 }
 
 export async function structureProducts(products: RawProduct[], catalog: Ingredient[]): Promise<StructuredProduct[]> {
+  const usage: UsageContext = { agent: "structurer" };
   const ids = catalog.map((i) => i.id) as [string, ...string[]];
   const Schema = z.object({
     items: z.array(
@@ -39,7 +42,8 @@ export async function structureProducts(products: RawProduct[], catalog: Ingredi
         ingredient_id: z.enum(ids).nullable().describe("null if the product is not one of the listed ingredients"),
         pack_size: z.number().nullable().describe("pack content in the ingredient's base unit (kg, l or pieces); null if unknown"),
         confidence: z.number().describe("0..1"),
-        low_quality: z.boolean().describe("imitation product, vegetable fat instead of milk fat, mechanically separated meat, fillers"),
+        low_quality: z.boolean().describe("imitation product, vegetable fat instead of milk fat, mechanically separated meat, hydrogenated fat"),
+        quality_score: z.number().int().describe("0-100, see the quality rubric"),
         reason: z.string().describe("one short sentence"),
       }),
     ),
@@ -51,6 +55,7 @@ export async function structureProducts(products: RawProduct[], catalog: Ingredi
   const out = await structuredCall({
     schema: Schema,
     effort: "low",
+    usage,
     system:
       "You normalise Bulgarian supermarket product names (Lidl, Kaufland, BILLA, METRO) into a fixed ingredient " +
       "dictionary so a budgeting app can compare price per kilogram. Map a product only when it IS the raw " +
@@ -60,7 +65,13 @@ export async function structureProducts(products: RawProduct[], catalog: Ingredi
       "weight of a can. Loose produce or meat with a price that only makes sense per kilogram ('на кг', or a " +
       "per-kg-looking price for loose items) has pack_size 1. If the size cannot be known, return null and a " +
       "confidence below 0.5 — never guess. Mark low_quality for imitation dairy (\"имитиращ\", \"с растителни " +
-      "мазнини\"), МДМ/mechanically separated meat, or heavy fillers.",
+      "мазнини\"), МДМ/mechanically separated meat, or heavy fillers.\n\n" +
+      "Quality rubric (quality_score 0-100, start at 70): +15 БДС (Bulgarian state standard), +12 organic " +
+      "(био/bio), +8-10 premium lines (Deluxe, Gourmet, farm, free range, extra virgin); -10 retailer economy " +
+      "lines (e.g. aro, Clever); -5..-15 per concerning additive you know the product contains (nitrites " +
+      "E249-E252, azo colours, BHA/BHT, phosphates in meat, MSG, aspartame), palm oil, glucose-fructose syrup, " +
+      "soy protein or starch fillers, added water. Ultra-processed products score below 45. Use what the name " +
+      "and your knowledge of the brand tell you; when unsure keep 70.",
     user: `Ingredient dictionary (id | names | base unit):\n${table}\n\nProducts (index | chain | name | price):\n${list}`,
   });
   return out.items.map((i) => ({
@@ -68,7 +79,8 @@ export async function structureProducts(products: RawProduct[], catalog: Ingredi
     ingredientId: i.ingredient_id,
     packSize: i.pack_size,
     confidence: i.confidence,
-    lowQuality: i.low_quality,
+    lowQuality: i.low_quality || i.quality_score < 45,
+    qualityScore: Math.max(0, Math.min(100, i.quality_score)),
     reason: i.reason,
   }));
 }
@@ -83,7 +95,12 @@ export interface NutritionReview {
   guidance: string[];
 }
 
-export async function reviewNutrition(prefs: Preferences, allowed: Ingredient[], allergenNames: Map<string, string>): Promise<NutritionReview> {
+export async function reviewNutrition(
+  prefs: Preferences,
+  allowed: Ingredient[],
+  allergenNames: Map<string, string>,
+  owner: Omit<UsageContext, "agent"> = {},
+): Promise<NutritionReview> {
   const ids = allowed.map((i) => i.id) as [string, ...string[]];
   const Schema = z.object({
     exclude: z.array(z.object({ ingredient_id: z.enum(ids), reason: z.string() })),
@@ -95,6 +112,7 @@ export async function reviewNutrition(prefs: Preferences, allowed: Ingredient[],
   const out = await structuredCall({
     schema: Schema,
     effort: "low",
+    usage: { agent: "nutrition", ...owner },
     system:
       "You are the nutrition and food-safety reviewer for a family meal planner. The ingredient list you receive " +
       "has ALREADY been filtered by code for declared allergens and the diet; you can only remove more items, " +
@@ -128,6 +146,7 @@ export interface ChefContext {
   guidance: string[];
   dailyKcalPerAdult: number;
   feedback: string[]; // violations from the previous attempt, if any
+  owner?: Omit<UsageContext, "agent">;
 }
 
 const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"] as const;
@@ -216,7 +235,9 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
       ? `\n\nYour previous menu was REJECTED by the app's checks. Fix every point:\n${ctx.feedback.map((f) => `- ${f}`).join("\n")}`
       : "");
 
-  const out = await structuredCall({ schema: Schema, system, user, effort: "medium", maxTokens: 20000 });
+  const out = await structuredCall({
+    schema: Schema, system, user, effort: "medium", maxTokens: 20000, usage: { agent: "chef", ...ctx.owner },
+  });
   return {
     recipes: out.recipes.map((r) => ({
       id: r.id,

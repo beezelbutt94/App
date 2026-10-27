@@ -1,4 +1,5 @@
 import { ZodError, type ZodType } from "zod";
+import { reportError } from "./observability.js";
 
 export class HttpError extends Error {
   constructor(
@@ -44,7 +45,7 @@ export function handle(fn: (request: Request) => Promise<Response>): (request: R
       if (err instanceof ZodError) {
         return json({ error: { code: "invalid_request", message: "Validation failed", details: err.issues } }, 400);
       }
-      console.error("unhandled error", err);
+      await reportError(err, { route: new URL(request.url).pathname });
       return json({ error: { code: "internal", message: "Something went wrong. Please try again." } }, 500);
     }
   };

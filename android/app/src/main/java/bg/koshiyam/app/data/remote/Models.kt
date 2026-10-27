@@ -157,6 +157,7 @@ data class SubscriptionDto(
     @SerialName("current_period_end") val currentPeriodEnd: String? = null,
     @SerialName("cancel_at_period_end") val cancelAtPeriodEnd: Boolean = false,
     @SerialName("latest_paid_at") val latestPaidAt: String? = null,
+    @SerialName("initial_paid_at") val initialPaidAt: String? = null,
     @SerialName("refunded_at") val refundedAt: String? = null,
 )
 

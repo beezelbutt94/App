@@ -37,6 +37,8 @@ android {
     buildConfigField("String", "API_BASE_URL", "\"${config("API_BASE_URL", "https://koshiyam-api.vercel.app")}\"")
     // OAuth 2.0 *Web* client ID from Google Cloud (the same one configured in Supabase -> Auth -> Google).
     buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${config("GOOGLE_WEB_CLIENT_ID", "")}\"")
+    // Crash reporting is off unless a Sentry DSN is configured.
+    buildConfigField("String", "SENTRY_DSN", "\"${config("SENTRY_DSN", "")}\"")
   }
 
   signingConfigs {
@@ -109,6 +111,7 @@ dependencies {
   implementation(libs.googleid)
   implementation(libs.play.services.location)
   implementation(libs.osmdroid)
+  implementation(libs.sentry.android)
 
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)

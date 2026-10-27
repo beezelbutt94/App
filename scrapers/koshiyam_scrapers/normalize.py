@@ -78,48 +78,8 @@ def parse_pack_size(name: str, unit_hint: str | None = None) -> PackSize | None:
     return None
 
 
-# --- Quality ------------------------------------------------------------------------------
-
-# Bulgarian labelling rules require imitation dairy and mechanically separated meat to be
-# declared on the pack, so these markers are reliable signals of a low-quality product.
-_STRONG_LOW_QUALITY: list[tuple[str, str]] = [
-    ("имитиращ", "imitation product"),
-    ("растителни мазнини", "contains vegetable fats instead of milk fat"),
-    ("растителна мазнина", "contains vegetable fats instead of milk fat"),
-    ("сирене продукт", "cheese-like product"),
-    ("млечен продукт", "dairy-like product"),
-    ("мдм", "mechanically separated meat"),
-    ("механично обезкостено", "mechanically separated meat"),
-    ("аналог", "analogue product"),
-]
-_SOFT_PENALTIES: list[tuple[str, int, str]] = [
-    ("палмов", 20, "palm oil"),
-    ("соев протеин", 15, "soy protein filler"),
-    ("нишесте", 10, "starch filler"),
-    ("ароматизирано", 5, "flavoured"),
-    ("икономичн", 5, "economy line"),
-]
-
-
-@dataclass(frozen=True)
-class Quality:
-    score: int  # 0-100
-    is_low: bool
-    reason: str | None
-
-
-def assess_quality(name: str) -> Quality:
-    lowered = name.lower()
-    for marker, reason in _STRONG_LOW_QUALITY:
-        if re.search(rf"(?<![а-яa-z]){re.escape(marker)}", lowered):
-            return Quality(score=20, is_low=True, reason=reason)
-    score, reasons = 100, []
-    for marker, penalty, reason in _SOFT_PENALTIES:
-        if marker in lowered:
-            score -= penalty
-            reasons.append(reason)
-    return Quality(score=score, is_low=score < 60, reason=", ".join(reasons) or None)
-
+# Quality grading lives in quality.py; re-exported for existing callers.
+from .quality import Quality, assess_quality  # noqa: F401
 
 # --- Prices -------------------------------------------------------------------------------
 

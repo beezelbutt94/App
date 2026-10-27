@@ -148,13 +148,13 @@
     <string name="per_year">200 € / година</string>
     <string name="subscribe">Абонирай се</string>
     <string name="immediate_start_consent">Искам услугата да започне веднага. Разбирам, че мога да прекратя до 48 часа с пълно възстановяване на сумата, а до 14 дни — с възстановяване след приспадане на използваните дни.</string>
-    <string name="refund_note">Прекратете до 48 часа след всяко плащане за пълно възстановяване.</string>
+    <string name="refund_note">Прекратете до 48 часа след първото плащане за пълно възстановяване.</string>
     <string name="active_plan">Активен: %1$s · подновяване %2$s</string>
     <string name="ends_on">Изтича на %1$s</string>
     <string name="cancel_subscription">Прекрати абонамента</string>
-    <string name="cancel_confirm_refund">Платили сте преди по-малко от 48 часа. При прекратяване сега получавате пълно възстановяване и Premium спира веднага.</string>
+    <string name="cancel_confirm_refund">Първото ви плащане е било преди по-малко от 48 часа. При прекратяване сега получавате пълно възстановяване и Premium спира веднага.</string>
     <string name="cancel_confirm_period_end">Premium остава активен до %1$s и няма да се поднови.</string>
-    <string name="refunded_message">Възстановени са %1$s €. Може да отнеме 5–10 работни дни.</string>
+    <string name="refunded_message">Възстановяването на %1$s € е в процес. Може да отнеме 5–10 работни дни.</string>
     <string name="cancelled_message">Прекратено. Premium е активен до края на платения период.</string>
     <string name="manage_billing">Фактури и начин на плащане</string>
     <string name="payment_success">Плащането е успешно — добре дошли в Premium!</string>

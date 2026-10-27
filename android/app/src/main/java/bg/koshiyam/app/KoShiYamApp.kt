@@ -12,6 +12,7 @@ import bg.koshiyam.app.data.local.AppDatabase
 import bg.koshiyam.app.data.remote.BackendApi
 import bg.koshiyam.app.data.remote.createSupabase
 import bg.koshiyam.app.work.WorkScheduler
+import io.sentry.android.core.SentryAndroid
 import org.osmdroid.config.Configuration
 
 /** Manual dependency container: small app, no DI framework needed. */
@@ -32,6 +33,13 @@ class KoShiYamApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.SENTRY_DSN.isNotBlank()) {
+            SentryAndroid.init(this) { options ->
+                options.dsn = BuildConfig.SENTRY_DSN
+                options.environment = if (BuildConfig.DEBUG) "debug" else "production"
+                options.isSendDefaultPii = false // no e-mail, IP or allergy data in crash reports
+            }
+        }
         container = AppContainer(this)
         Configuration.getInstance().userAgentValue = "KoShiYam/${BuildConfig.VERSION_NAME} (Android)"
         createNotificationChannel()

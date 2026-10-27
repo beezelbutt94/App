@@ -186,6 +186,54 @@ export function buildGroceryList(
   return { lines, missing, late, total, regularTotal, savings: round2(regularTotal - total) };
 }
 
+/**
+ * "If the budget allows, favour higher-tier products": after the cheapest list fits the budget,
+ * spend the remaining headroom (minus a safety reserve for price changes at the till) on the
+ * upgrades with the best quality gain per extra euro. Low-quality products are never upgrade
+ * targets; a free or cheaper upgrade (same cost, better product) is always taken.
+ */
+export function upgradeQuality(
+  result: GroceryResult,
+  offersByIngredient: Map<string, Offer[]>,
+  budget: number,
+  reserveShare = 0.05,
+): GroceryResult & { upgrades: number } {
+  const lines = result.lines.map((l) => ({ ...l }));
+  const limit = budget * (1 - reserveShare);
+  let total = lines.reduce((s, l) => s + l.cost, 0);
+  let upgrades = 0;
+  for (;;) {
+    let best: { index: number; offer: Offer; packs: number; cost: number; ratio: number } | null = null;
+    lines.forEach((line, index) => {
+      const currentQ = line.offer.qualityScore ?? 50;
+      for (const o of offersByIngredient.get(line.ingredientId) ?? []) {
+        if (o.lowQuality || o.packSize <= 0 || (o.qualityScore ?? 50) <= currentQ) continue;
+        const packs = Math.max(1, Math.ceil(line.quantityNeeded / o.packSize - EPS));
+        const cost = packs * effectivePrice(o);
+        const extra = cost - line.cost;
+        if (total + extra > limit + 1e-9) continue;
+        const gain = (o.qualityScore ?? 50) - currentQ;
+        const ratio = extra <= 0.005 ? Number.POSITIVE_INFINITY : gain / extra;
+        if (!best || ratio > best.ratio) best = { index, offer: o, packs, cost, ratio };
+      }
+    });
+    if (!best) break;
+    const { index, offer, packs, cost } = best as { index: number; offer: Offer; packs: number; cost: number };
+    const line = lines[index]!;
+    total += cost - line.cost;
+    const unitPrice = effectivePrice(offer);
+    Object.assign(line, {
+      offer, packs, unitPrice: round2(unitPrice), cost: round2(cost), regularCost: round2(packs * offer.price),
+      isPromo: offer.promoPrice !== null && offer.promoPrice < offer.price,
+      leftover: packs * offer.packSize - line.quantityNeeded, priceSource: offer.source,
+    });
+    upgrades++;
+  }
+  const newTotal = round2(lines.reduce((s, l) => s + l.cost, 0));
+  const regularTotal = round2(lines.reduce((s, l) => s + l.regularCost, 0));
+  return { ...result, lines, total: newTotal, regularTotal, savings: round2(regularTotal - newTotal), upgrades };
+}
+
 /** Cheapest price per base unit for each ingredient — the table the Chef agent plans with. */
 export function bestUnitPrices(offersByIngredient: Map<string, Offer[]>, avoidLowQuality: boolean) {
   const result = new Map<string, { perUnit: number; promo: boolean; estimated: boolean }>();

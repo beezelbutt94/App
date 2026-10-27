@@ -49,7 +49,7 @@ def test_quality_flags_imitation_and_vegetable_fat():
 
 def test_quality_keeps_regular_products():
     q = assess_quality("Краве сирене БДС 400г")
-    assert not q.is_low and q.score == 100
+    assert not q.is_low and q.score == 85  # base 70 + БДС bonus
 
 
 def test_purchase_limit_is_not_a_pack_size():
@@ -61,3 +61,16 @@ def test_purchase_limit_is_not_a_pack_size():
 def test_variable_weight_items_are_priced_per_kg(name):
     size = parse_pack_size(name)
     assert size is not None and (size.quantity, size.unit) == (1.0, "kg")
+
+
+def test_quality_additives_brand_tiers_and_premium_markers():
+    from koshiyam_scrapers.quality import BASE_SCORE
+
+    plain = assess_quality("Кисело мляко 400г")
+    assert plain.score == BASE_SCORE and not plain.is_low
+    assert assess_quality("Кисело мляко БДС 3,6% 400г").score > plain.score
+    assert assess_quality("1КГ БОБ ARO ДРЕБЕН").score < plain.score  # economy line
+    nitrite = assess_quality("Шунка", ingredients="свинско месо, вода, сол, E250, E451, E621")
+    assert nitrite.score < plain.score - 25 and "E250" in nitrite.reason
+    assert assess_quality("Вафла с хидрогенирани мазнини").is_low
+    assert assess_quality("Аронов сок").score == BASE_SCORE  # "aro" only as a whole word
