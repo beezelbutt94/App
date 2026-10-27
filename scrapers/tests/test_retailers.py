@@ -80,3 +80,29 @@ def test_kaufland_store_finder():
     assert len(stores) == 1
     s = stores[0]
     assert (s.chain, s.external_id, s.city, s.lat) == ("kaufland", "BG1000", "София", 42.6453868)
+
+
+def test_billa_store_finder_payload():
+    # Trimmed copy of the Nuxt payload on billa.bg/magazini: values are referenced by index.
+    payload = [
+        {"stores": 1}, ["ShallowReactive", 2], [3, 9],
+        {"storeId": 4, "displayName": 5, "city": 6, "street": 7, "position": 8},
+        "38-546", "VARNA PATSTROY", "Варна", "Ул. Ак. Андрей Сахаров 3", {"lat": 12, "lng": 13},
+        {"storeId": 10, "city": 6, "street": 11, "position": 14},
+        "38-999", "бул. Владислав Варненчик 1", 43.220657, 27.898653, {"lat": 15},
+        "not a number",
+    ]
+    html = ('<html><script type="application/json" id="__NUXT_DATA__">'
+            + __import__("json").dumps(payload, ensure_ascii=False) + "</script></html>")
+    stores = billa.parse_stores(html)
+    assert [s.external_id for s in stores] == ["38-546", "38-999"]
+    first, second = stores
+    assert (first.chain, first.city, first.lat, first.lng) == ("billa", "Варна", 43.220657, 27.898653)
+    assert first.address == "Ул. Ак. Андрей Сахаров 3"
+    assert (second.lat, second.lng) == (None, None)  # broken position is tolerated, not invented
+
+
+def test_billa_store_finder_without_payload_is_a_layout_change():
+    import pytest
+    with pytest.raises(billa.LayoutChanged):
+        billa.parse_stores("<html>maintenance</html>")

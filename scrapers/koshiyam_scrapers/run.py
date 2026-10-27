@@ -88,6 +88,14 @@ def run(sources: list[str], dry_run: bool = False) -> int:
                 log.exception("Kaufland store list failed")
             jobs.append(("scraper", "kaufland", lambda: list(kaufland.fetch(client))))
         if "billa" in sources:
+            # Store locations are public (billa.bg allows crawling); prices stay gated below.
+            try:
+                stores = billa.fetch_stores(client)
+                if db:
+                    db.upsert_stores(stores)
+                log.info("BILLA: %d stores", len(stores))
+            except Exception:
+                log.exception("BILLA store list failed")
             if billa.permitted():
                 jobs.append(("scraper", "billa", lambda: list(billa.fetch(client))))
             else:
