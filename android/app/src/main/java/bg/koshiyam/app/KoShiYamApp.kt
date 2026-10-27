@@ -1,0 +1,49 @@
+package bg.koshiyam.app
+
+import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import bg.koshiyam.app.data.AuthRepository
+import bg.koshiyam.app.data.BillingRepository
+import bg.koshiyam.app.data.MenuRepository
+import bg.koshiyam.app.data.PreferencesRepository
+import bg.koshiyam.app.data.StoreRepository
+import bg.koshiyam.app.data.local.AppDatabase
+import bg.koshiyam.app.data.remote.BackendApi
+import bg.koshiyam.app.data.remote.createSupabase
+import bg.koshiyam.app.work.WorkScheduler
+import org.osmdroid.config.Configuration
+
+/** Manual dependency container: small app, no DI framework needed. */
+class AppContainer(app: Application) {
+    val supabase = createSupabase()
+    val database = AppDatabase.create(app)
+    private val api = BackendApi(supabase)
+    val auth = AuthRepository(supabase)
+    val preferences = PreferencesRepository(supabase)
+    val stores = StoreRepository(supabase)
+    val menus = MenuRepository(supabase, api, database, stores)
+    val billing = BillingRepository(supabase, api)
+}
+
+class KoShiYamApp : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+        Configuration.getInstance().userAgentValue = "KoShiYam/${BuildConfig.VERSION_NAME} (Android)"
+        createNotificationChannel()
+        WorkScheduler.schedule(this)
+    }
+
+    private fun createNotificationChannel() {
+        val channel = NotificationChannel(CHANNEL_REMINDERS, getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_DEFAULT)
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+    }
+
+    companion object {
+        const val CHANNEL_REMINDERS = "cooking_reminders"
+    }
+}

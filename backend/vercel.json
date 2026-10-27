@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["fra1"],
+  "functions": {
+    "api/legal/document.ts": { "includeFiles": "legal/**" }
+  },
+  "crons": [{ "path": "/api/cron/normalize", "schedule": "15 3 * * *" }],
+  "rewrites": [
+    { "source": "/legal/:doc/:lang", "destination": "/api/legal/document?doc=:doc&lang=:lang" }
+  ]
+}

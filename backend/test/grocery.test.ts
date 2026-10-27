@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { assessBudget } from "../src/domain/feasibility.js";
+import { bestUnitPrices, buildGroceryList, chooseOffer, frontLoadPerishables, tripFor } from "../src/domain/grocery.js";
+import { householdPortions } from "../src/domain/household.js";
+import type { PlanDraft } from "../src/domain/types.js";
+import { ING, ingredients, offer, prefs } from "./fixtures.js";
+
+describe("household scaling", () => {
+  it("scales children by age", () => {
+    expect(householdPortions({ adults: 1, children: 0, childrenAges: [] })).toBe(1);
+    expect(householdPortions({ adults: 2, children: 2, childrenAges: [3, 7] })).toBe(3);
+    expect(householdPortions({ adults: 2, children: 1, childrenAges: [] })).toBe(2.6);
+  });
+});
+
+describe("offer selection", () => {
+  it("rounds up to whole packs and prefers the cheaper total, not the cheaper per-kg sack", () => {
+    const small = offer({ ingredientId: "rice", packSize: 1, price: 2.5 });
+    const sack = offer({ ingredientId: "rice", packSize: 10, price: 15 });
+    expect(chooseOffer(0.8, [small, sack], true)?.offer).toBe(small);
+    expect(chooseOffer(8, [small, sack], true)?.offer).toBe(sack);
+    expect(chooseOffer(1.2, [small], true)?.packs).toBe(2);
+  });
+
+  it("uses promotions and avoids low-quality products when an alternative exists", () => {
+    const promo = offer({ ingredientId: "white_cheese", packSize: 0.4, price: 4, promoPrice: 2.9 });
+    const cheapFake = offer({ ingredientId: "white_cheese", packSize: 0.4, price: 1.5, lowQuality: true });
+    expect(chooseOffer(0.4, [promo, cheapFake], true)?.offer).toBe(promo);
+    expect(chooseOffer(0.4, [promo, cheapFake], false)?.offer).toBe(cheapFake);
+    expect(chooseOffer(0.4, [cheapFake], true)?.offer).toBe(cheapFake); // nothing else available
+  });
+});
+
+const twoDayPlan: PlanDraft = {
+  recipes: [
+    { id: "rice", name: "Ориз", mealType: "dinner", prepMinutes: 20, kcalPerPortion: 400, steps: [],
+      ingredients: [{ ingredientId: "rice", quantityPerPortion: 100, unit: "g" }] },
+    { id: "chicken", name: "Пиле", mealType: "dinner", prepMinutes: 30, kcalPerPortion: 500, steps: [],
+      ingredients: [{ ingredientId: "chicken_breast", quantityPerPortion: 200, unit: "g" },
+        { ingredientId: "potatoes", quantityPerPortion: 250, unit: "g" }] },
+  ],
+  days: [
+    { day: 0, meals: [{ mealType: "dinner", recipeId: "rice" }] },
+    { day: 1, meals: [{ mealType: "dinner", recipeId: "rice" }] },
+    { day: 2, meals: [{ mealType: "dinner", recipeId: "chicken" }] },
+  ],
+  notes: [],
+};
+
+describe("expiration routing", () => {
+  it("moves days with highly perishable food to the start of the shopping trip", () => {
+    const reordered = frontLoadPerishables(twoDayPlan, ingredients());
+    expect(reordered.days[0]?.meals[0]?.recipeId).toBe("chicken");
+    expect(reordered.days.map((d) => d.day)).toEqual([0, 1, 2]);
+  });
+
+  it("buys stable food once and perishables per weekly trip", () => {
+    expect(tripFor(ING.rice!, 10, 14)).toBe(0);
+    expect(tripFor(ING.chicken_breast!, 10, 14)).toBe(1);
+  });
+
+  it("computes cook-by dates, flags late use and totals savings", () => {
+    const offers = new Map([
+      ["rice", [offer({ ingredientId: "rice", packSize: 1, price: 2 })]],
+      ["chicken_breast", [offer({ ingredientId: "chicken_breast", packSize: 1, price: 9, promoPrice: 6 })]],
+      ["potatoes", [offer({ ingredientId: "potatoes", packSize: 2, price: 2.4 })]],
+    ]);
+    const late = buildGroceryList(twoDayPlan, ingredients(), offers, 2, "2026-11-02", true);
+    expect(late.late).toEqual([{ ingredientId: "chicken_breast", day: 2, cookBy: "2026-11-03" }]);
+
+    const ok = buildGroceryList(frontLoadPerishables(twoDayPlan, ingredients()), ingredients(), offers, 2, "2026-11-02", true);
+    expect(ok.late).toEqual([]);
+    const chicken = ok.lines.find((l) => l.ingredientId === "chicken_breast")!;
+    expect(chicken).toMatchObject({ packs: 1, cost: 6, regularCost: 9, isPromo: true, risk: "high", cookBy: "2026-11-02" });
+    expect(ok.total).toBe(2 + 6 + 2.4);
+    expect(ok.savings).toBe(3);
+  });
+});
+
+describe("budget feasibility", () => {
+  const offers = new Map([
+    ["rice", [offer({ ingredientId: "rice", packSize: 1, price: 1.8 })]],
+    ["potatoes", [offer({ ingredientId: "potatoes", packSize: 1, price: 0.9 })]],
+    ["flour", [offer({ ingredientId: "flour", packSize: 1, price: 0.95 })]],
+  ]);
+  const prices = bestUnitPrices(offers, true);
+
+  it("rejects an impossibly low budget and suggests what works", () => {
+    const f = assessBudget(prefs({ budgetEur: 3, days: 7 }), ingredients(), prices);
+    expect(f.feasible).toBe(false);
+    expect(f.estimatedMinimumEur).toBeGreaterThan(3);
+    expect(f.maxDaysForBudget).toBeLessThan(7);
+  });
+
+  it("accepts a realistic budget", () => {
+    expect(assessBudget(prefs({ budgetEur: 80, days: 7 }), ingredients(), prices).feasible).toBe(true);
+  });
+});

@@ -1,0 +1,222 @@
+"""Postgres writer (Supabase) using bulk COPY into staging tables, then set-based merges."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
+import psycopg
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class ProductRow:
+    chain: str
+    code: str
+    name: str
+    ingredient_id: str | None
+    pack_size: float | None
+    pack_unit: str | None
+    quality_score: int
+    is_low_quality: bool
+    low_quality_reason: str | None
+    image_url: str | None
+    normalized_by_rules: bool = True  # False when the mapping came from the AI structurer or a human
+
+
+@dataclass
+class StoreRow:
+    chain: str
+    external_id: str
+    name: str
+    address: str | None
+    city: str | None
+    ekatte: str | None
+    lat: float | None = None
+    lng: float | None = None
+
+
+@dataclass
+class PriceRow:
+    chain: str
+    product_code: str
+    store_external_id: str | None
+    price_eur: Decimal
+    promo_price_eur: Decimal | None
+    valid_from: date
+    valid_to: date | None
+    source: str
+
+
+class Database:
+    def __init__(self, dsn: str) -> None:
+        self.conn = psycopg.connect(dsn, autocommit=False)
+
+    def close(self) -> None:
+        self.conn.close()
+
+    # --- runs -----------------------------------------------------------------------------
+    def start_run(self, source: str, chain: str | None) -> int:
+        with self.conn.cursor() as cur:
+            cur.execute("insert into public.scraper_runs (source, chain_code) values (%s, %s) returning id",
+                        (source, chain))
+            run_id = cur.fetchone()[0]
+        self.conn.commit()
+        return run_id
+
+    def finish_run(self, run_id: int, status: str, rows: int, error: str | None = None) -> None:
+        self.conn.rollback()  # discard any half-finished transaction from a failed source
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "update public.scraper_runs set finished_at = now(), status = %s, rows_ingested = %s, error = %s"
+                " where id = %s",
+                (status, rows, (error or "")[:2000] or None, run_id),
+            )
+        self.conn.commit()
+
+    # --- reads ----------------------------------------------------------------------------
+    def known_mappings(self, chain: str) -> dict[str, tuple[str | None, float | None, str | None, str | None]]:
+        """(chain, code) -> (ingredient_id, pack_size, pack_unit, normalized_by) for already-normalised products."""
+        with self.conn.cursor() as cur:
+            cur.execute("select external_code, ingredient_id, pack_size, pack_unit, normalized_by"
+                        " from public.products where chain_code = %s", (chain,))
+            return {r[0]: (r[1], float(r[2]) if r[2] is not None else None, r[3], r[4]) for r in cur.fetchall()}
+
+    def stores_missing_location(self, limit: int) -> list[tuple[str, str, str | None, str | None, str]]:
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "select s.id::text, c.name, s.address, s.city, s.chain_code from public.stores s"
+                " join public.chains c on c.code = s.chain_code"
+                " where s.lat is null and s.is_active order by s.created_at limit %s",
+                (limit,),
+            )
+            return cur.fetchall()
+
+    def set_store_location(self, store_id: str, lat: float, lng: float) -> None:
+        with self.conn.cursor() as cur:
+            cur.execute("update public.stores set lat = %s, lng = %s where id = %s", (lat, lng, store_id))
+        self.conn.commit()
+
+    # --- writes ---------------------------------------------------------------------------
+    def upsert_stores(self, stores: Iterable[StoreRow]) -> int:
+        rows = list({(s.chain, s.external_id): s for s in stores}.values())
+        if not rows:
+            return 0
+        with self.conn.cursor() as cur:
+            cur.execute("create temp table stage_stores (chain text, external_id text, name text, address text,"
+                        " city text, ekatte text, lat double precision, lng double precision) on commit drop")
+            with cur.copy("copy stage_stores from stdin") as copy:
+                for s in rows:
+                    copy.write_row((s.chain, s.external_id, s.name, s.address, s.city, s.ekatte, s.lat, s.lng))
+            cur.execute(
+                """
+                insert into public.stores (chain_code, external_id, name, address, city, ekatte, lat, lng)
+                select chain, external_id, name, address, city, ekatte, lat, lng from stage_stores
+                on conflict (chain_code, external_id) do update
+                  set name = excluded.name,
+                      address = coalesce(excluded.address, public.stores.address),
+                      city = coalesce(excluded.city, public.stores.city),
+                      ekatte = coalesce(excluded.ekatte, public.stores.ekatte),
+                      lat = coalesce(excluded.lat, public.stores.lat),
+                      lng = coalesce(excluded.lng, public.stores.lng),
+                      is_active = true
+                """
+            )
+            count = cur.rowcount
+        self.conn.commit()
+        return count
+
+    def upsert_products(self, products: Iterable[ProductRow]) -> int:
+        rows = list({(p.chain, p.code): p for p in products}.values())
+        if not rows:
+            return 0
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "create temp table stage_products (chain text, code text, name text, ingredient_id text,"
+                " pack_size numeric, pack_unit text, quality_score smallint, is_low_quality boolean,"
+                " low_quality_reason text, image_url text) on commit drop"
+            )
+            with cur.copy("copy stage_products from stdin") as copy:
+                for p in rows:
+                    copy.write_row((p.chain, p.code, p.name, p.ingredient_id, p.pack_size, p.pack_unit,
+                                    p.quality_score, p.is_low_quality, p.low_quality_reason, p.image_url))
+            # Rule-based mapping never overwrites an AI or manual mapping.
+            cur.execute(
+                """
+                insert into public.products (chain_code, external_code, raw_name, ingredient_id, pack_size, pack_unit,
+                                             quality_score, is_low_quality, low_quality_reason, image_url,
+                                             normalized_by, normalized_at)
+                select chain, code, name, ingredient_id, pack_size, pack_unit, quality_score, is_low_quality,
+                       low_quality_reason, image_url,
+                       case when ingredient_id is not null then 'rules' end,
+                       case when ingredient_id is not null then now() end
+                from stage_products
+                on conflict (chain_code, external_code) do update
+                  set raw_name = excluded.raw_name,
+                      image_url = coalesce(excluded.image_url, public.products.image_url),
+                      ingredient_id = case when public.products.normalized_by in ('ai', 'manual')
+                                           then public.products.ingredient_id else excluded.ingredient_id end,
+                      pack_size = case when public.products.normalized_by in ('ai', 'manual')
+                                       then public.products.pack_size else excluded.pack_size end,
+                      pack_unit = case when public.products.normalized_by in ('ai', 'manual')
+                                       then public.products.pack_unit else excluded.pack_unit end,
+                      quality_score = excluded.quality_score,
+                      is_low_quality = excluded.is_low_quality or public.products.is_low_quality,
+                      low_quality_reason = coalesce(excluded.low_quality_reason, public.products.low_quality_reason),
+                      normalized_by = case when public.products.normalized_by in ('ai', 'manual')
+                                           then public.products.normalized_by else excluded.normalized_by end,
+                      normalized_at = coalesce(public.products.normalized_at, excluded.normalized_at)
+                """
+            )
+            count = cur.rowcount
+        self.conn.commit()
+        return count
+
+    def insert_prices(self, prices: Iterable[PriceRow]) -> int:
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "create temp table stage_prices (chain text, product_code text, store_external_id text,"
+                " price_eur numeric, promo_price_eur numeric, valid_from date, valid_to date, source text)"
+                " on commit drop"
+            )
+            n = 0
+            with cur.copy("copy stage_prices from stdin") as copy:
+                for p in prices:
+                    copy.write_row((p.chain, p.product_code, p.store_external_id, p.price_eur, p.promo_price_eur,
+                                    p.valid_from, p.valid_to, p.source))
+                    n += 1
+            if n == 0:
+                self.conn.rollback()
+                return 0
+            cur.execute(
+                """
+                insert into public.prices (product_id, store_id, price_eur, promo_price_eur, valid_from, valid_to, source)
+                select pr.id, st.id, sp.price_eur, sp.promo_price_eur, sp.valid_from, sp.valid_to,
+                       sp.source::public.price_source
+                from stage_prices sp
+                join public.products pr on pr.chain_code = sp.chain and pr.external_code = sp.product_code
+                left join public.stores st on st.chain_code = sp.chain and st.external_id = sp.store_external_id
+                where pr.ingredient_id is not null
+                  and (sp.store_external_id is null or st.id is not null)
+                on conflict (product_id, coalesce(store_id, '00000000-0000-0000-0000-000000000000'::uuid),
+                             valid_from, source)
+                do update set price_eur = excluded.price_eur, promo_price_eur = excluded.promo_price_eur,
+                              valid_to = excluded.valid_to, observed_at = now()
+                """
+            )
+            count = cur.rowcount
+        self.conn.commit()
+        return count
+
+    def refresh_baselines_and_prune(self, keep_days: int = 60) -> tuple[int, int]:
+        with self.conn.cursor() as cur:
+            cur.execute("select public.refresh_baseline_prices(30)")
+            refreshed = cur.fetchone()[0]
+            cur.execute("delete from public.prices where valid_from < current_date - %s", (keep_days,))
+            pruned = cur.rowcount
+        self.conn.commit()
+        return refreshed, pruned

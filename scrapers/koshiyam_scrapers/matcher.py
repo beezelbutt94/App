@@ -1,0 +1,64 @@
+"""Map raw product names to canonical ingredient ids using the alias dictionary."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from .catalog_data import GLOBAL_EXCLUDE, INGREDIENTS, Ingredient
+
+# Latin letters that look Cyrillic; retailer data often mixes them ("Kaшкавал", "OHT").
+_HOMOGLYPHS = str.maketrans("aeopcxkmthby", "аеорсхкмтнву")
+_HAS_CYRILLIC = re.compile(r"[а-я]")
+
+
+def _fix_homoglyphs(word: str) -> str:
+    return word.translate(_HOMOGLYPHS) if _HAS_CYRILLIC.search(word) or word in ("oht",) else word
+
+
+def _norm(text: str) -> str:
+    text = text.lower().replace("ё", "е")
+    text = " ".join(_fix_homoglyphs(w) for w in text.split())
+    text = re.sub(r"[^\w\s%/]", " ", text)
+    return f" {' '.join(text.split())} "
+
+
+@dataclass(frozen=True)
+class Match:
+    ingredient: Ingredient
+    alias: str
+
+
+class IngredientMatcher:
+    """Longest-alias-wins substring matcher with per-ingredient and global exclusions.
+
+    Aliases are matched on word starts so that "лук" matches "жълт лук кг" but not
+    "клуб". Ambiguous or unknown names return None and are left for the AI structurer.
+    """
+
+    def __init__(self, ingredients: list[Ingredient] | None = None) -> None:
+        self._entries: list[tuple[str, Ingredient]] = []
+        for ing in ingredients or INGREDIENTS:
+            for alias in dict.fromkeys([*ing.aliases, ing.name_bg.lower(), ing.name_en.lower()]):
+                self._entries.append((_norm(alias).rstrip(), ing))
+        # Longer aliases first: "кайма смес" must beat "кайма".
+        self._entries.sort(key=lambda e: len(e[0]), reverse=True)
+        self._global_exclude = [_norm(w).strip() for w in GLOBAL_EXCLUDE]
+
+    def match(self, raw_name: str) -> Match | None:
+        """Pick the alias that appears earliest in the name (Bulgarian product names lead with the
+        head noun: "Кашкавал от краве мляко" is cheese, not milk); ties go to the longest alias."""
+        name = _norm(raw_name)
+        if any(f" {w}" in name for w in self._global_exclude):
+            return None
+        best: tuple[int, int, Match] | None = None
+        for alias, ing in self._entries:
+            pos = name.find(f"{alias} ")  # whole words only: "лук" must not match "луканка"
+            if pos < 0:
+                continue
+            if any(f" {_norm(x).strip()}" in name for x in ing.exclude):
+                continue
+            key = (pos, -len(alias))
+            if best is None or key < best[:2]:
+                best = (*key, Match(ing, alias.strip()))
+        return best[2] if best else None

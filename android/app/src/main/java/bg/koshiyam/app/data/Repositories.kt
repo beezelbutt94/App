@@ -1,0 +1,226 @@
+package bg.koshiyam.app.data
+
+import android.content.Context
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import bg.koshiyam.app.BuildConfig
+import bg.koshiyam.app.data.local.AppDatabase
+import bg.koshiyam.app.data.local.GroceryItemEntity
+import bg.koshiyam.app.data.local.MenuEntity
+import bg.koshiyam.app.data.remote.AppJson
+import bg.koshiyam.app.data.remote.BackendApi
+import bg.koshiyam.app.data.remote.ConsentDto
+import bg.koshiyam.app.data.remote.GroceryItemDto
+import bg.koshiyam.app.data.remote.MenuDto
+import bg.koshiyam.app.data.remote.PreferencesDto
+import bg.koshiyam.app.data.remote.StoreDto
+import bg.koshiyam.app.data.remote.SubscriptionDto
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.Google
+import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.providers.builtin.IDToken
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.security.MessageDigest
+import java.util.UUID
+
+const val LEGAL_VERSION = "1.0"
+
+class AuthRepository(private val supabase: SupabaseClient) {
+    val sessionStatus get() = supabase.auth.sessionStatus
+    val userId: String? get() = supabase.auth.currentUserOrNull()?.id
+    val email: String? get() = supabase.auth.currentUserOrNull()?.email
+
+    /** Returns true when a session exists right away, false when the e-mail must be confirmed first. */
+    suspend fun signUp(email: String, password: String, locale: String): Boolean {
+        supabase.auth.signUpWith(Email) {
+            this.email = email
+            this.password = password
+            data = buildJsonObject {
+                put("locale", locale)
+                put("terms_version", LEGAL_VERSION)
+            }
+        }
+        return supabase.auth.currentSessionOrNull() != null
+    }
+
+    suspend fun signIn(email: String, password: String) {
+        supabase.auth.signInWith(Email) {
+            this.email = email
+            this.password = password
+        }
+    }
+
+    suspend fun resetPassword(email: String) = supabase.auth.resetPasswordForEmail(email)
+
+    /**
+     * Google sign-in through Credential Manager. The ID token is exchanged with Supabase; a hashed
+     * nonce binds the token to this request (replay protection).
+     */
+    suspend fun signInWithGoogle(activityContext: Context) {
+        require(BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()) { "GOOGLE_WEB_CLIENT_ID missing" }
+        val rawNonce = UUID.randomUUID().toString()
+        val hashedNonce = MessageDigest.getInstance("SHA-256").digest(rawNonce.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        val option = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(BuildConfig.GOOGLE_WEB_CLIENT_ID)
+            .setNonce(hashedNonce)
+            .build()
+        val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+        val result = CredentialManager.create(activityContext).getCredential(activityContext, request)
+        val google = GoogleIdTokenCredential.createFrom(result.credential.data)
+        supabase.auth.signInWith(IDToken) {
+            idToken = google.idToken
+            provider = Google
+            nonce = rawNonce
+        }
+    }
+
+    /** Records acceptance of the current legal documents once per version (GDPR art. 7(1) evidence). */
+    suspend fun recordConsents(locale: String, documents: List<String> = listOf("terms", "privacy", "eula", "refund")) {
+        val uid = userId ?: return
+        val existing = supabase.from("consents").select {
+            filter {
+                eq("user_id", uid)
+                eq("version", LEGAL_VERSION)
+            }
+        }.decodeList<ConsentDto>().map { it.document }.toSet()
+        val missing = documents.filterNot { it in existing }.map { ConsentDto(uid, it, LEGAL_VERSION, locale) }
+        if (missing.isNotEmpty()) supabase.from("consents").insert(missing)
+    }
+
+    suspend fun setLocale(locale: String) {
+        val uid = userId ?: return
+        supabase.from("profiles").update({ set("locale", locale) }) { filter { eq("id", uid) } }
+    }
+
+    suspend fun signOut() = supabase.auth.signOut()
+}
+
+class PreferencesRepository(private val supabase: SupabaseClient) {
+    suspend fun load(userId: String): PreferencesDto? =
+        supabase.from("preferences").select { filter { eq("user_id", userId) } }.decodeSingleOrNull<PreferencesDto>()
+
+    suspend fun save(prefs: PreferencesDto) {
+        supabase.from("preferences").upsert(prefs) { onConflict = "user_id" }
+    }
+}
+
+class StoreRepository(private val supabase: SupabaseClient) {
+    suspend fun nearest(lat: Double, lng: Double, limit: Int = 25): List<StoreDto> =
+        supabase.postgrest.rpc(
+            "nearest_stores",
+            buildJsonObject {
+                put("p_lat", lat)
+                put("p_lng", lng)
+                put("p_limit", limit)
+            },
+        ).decodeList<StoreDto>()
+
+    suspend fun byCity(city: String): List<StoreDto> =
+        supabase.from("stores").select {
+            filter { ilike("city", "%${city.trim()}%") }
+            limit(60)
+        }.decodeList<StoreDto>()
+
+    suspend fun byIds(ids: List<String>): List<StoreDto> =
+        if (ids.isEmpty()) emptyList() else supabase.from("stores").select { filter { isIn("id", ids) } }.decodeList<StoreDto>()
+}
+
+/** Menus come from Supabase and are mirrored into Room, which the UI reads (offline first). */
+class MenuRepository(
+    private val supabase: SupabaseClient,
+    private val api: BackendApi,
+    private val db: AppDatabase,
+    private val stores: StoreRepository,
+) {
+    val latestMenu: Flow<MenuDto?> = db.menus().latest().map { e -> e?.let { AppJson.decodeFromString(MenuDto.serializer(), it.json) } }
+
+    fun groceryFor(menuId: String): Flow<List<GroceryItemEntity>> = db.grocery().forMenu(menuId)
+
+    /** Starts generation; throws [bg.koshiyam.app.data.remote.ApiException] with e.g. code "budget_too_low". */
+    suspend fun generate(): String {
+        val response = api.post("/api/plan/generate", JsonObject(emptyMap()))
+        val id = response["menu_id"].toString().trim('"')
+        refresh()
+        return id
+    }
+
+    /** Pull the newest menu and its grocery list into Room. Returns the menu, if any. */
+    suspend fun refresh(): MenuDto? {
+        val uid = supabase.auth.currentUserOrNull()?.id ?: return null
+        val menu = supabase.from("menus").select {
+            filter { eq("user_id", uid) }
+            order("created_at", Order.DESCENDING)
+            limit(1)
+        }.decodeList<MenuDto>().firstOrNull() ?: return null
+        db.menus().upsert(MenuEntity(menu.id, menu.status, AppJson.encodeToString(MenuDto.serializer(), menu), menu.createdAt))
+        db.menus().deleteAllExcept(menu.id)
+        if (menu.status == "ready") {
+            val items = supabase.from("grocery_items").select { filter { eq("menu_id", menu.id) } }.decodeList<GroceryItemDto>()
+            val storeNames = stores.byIds(items.mapNotNull { it.storeId }.distinct()).associate { it.id to it.name }
+            db.grocery().replaceForMenu(menu.id, items.map { it.toEntity(storeNames[it.storeId]) })
+        }
+        return menu
+    }
+
+    suspend fun setChecked(itemId: String, checked: Boolean) {
+        db.grocery().setChecked(itemId, checked)
+        runCatching { pushPendingChecks() }
+    }
+
+    suspend fun pushPendingChecks() {
+        for (item in db.grocery().pending()) {
+            supabase.from("grocery_items").update({ set("checked", item.checked) }) { filter { eq("id", item.id) } }
+            db.grocery().markSynced(item.id)
+        }
+    }
+
+    suspend fun clearLocal() {
+        db.menus().clear()
+        db.grocery().clear()
+    }
+
+    private fun GroceryItemDto.toEntity(storeName: String?) = GroceryItemEntity(
+        id = id, menuId = menuId, ingredientId = ingredientId, displayName = displayName, storeName = storeName,
+        trip = trip, shopOn = shopOn, packs = packs, unitPriceEur = unitPriceEur, costEur = costEur,
+        regularCostEur = regularCostEur, isPromo = isPromo, risk = risk, cookBy = cookBy, category = category,
+        checked = checked,
+    )
+}
+
+class BillingRepository(private val supabase: SupabaseClient, private val api: BackendApi) {
+    suspend fun current(): SubscriptionDto? {
+        val uid = supabase.auth.currentUserOrNull()?.id ?: return null
+        return supabase.from("subscriptions").select {
+            filter { eq("user_id", uid) }
+            order("created_at", Order.DESCENDING)
+            limit(1)
+        }.decodeList<SubscriptionDto>().firstOrNull()
+    }
+
+    suspend fun checkoutUrl(plan: String, locale: String): String =
+        api.post("/api/billing/checkout", buildJsonObject {
+            put("plan", plan)
+            put("locale", locale)
+            put("immediate_start_consent", true)
+        })["url"].toString().trim('"')
+
+    suspend fun cancel(): JsonObject = api.post("/api/billing/cancel")
+
+    suspend fun portalUrl(): String = api.post("/api/billing/portal")["url"].toString().trim('"')
+
+    suspend fun deleteAccount() {
+        api.post("/api/account/delete")
+    }
+}

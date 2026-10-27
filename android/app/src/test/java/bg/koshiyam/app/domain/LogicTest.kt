@@ -1,0 +1,51 @@
+package bg.koshiyam.app.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+import java.time.LocalDate
+import java.util.Locale
+
+class LogicTest {
+    private val today = LocalDate.of(2026, 11, 2)
+
+    @Test fun `high risk item due today gets the cook-today badge`() {
+        assertEquals(CookBadge.CookToday, Freshness.badgeFor("high", "2026-11-02", today))
+    }
+
+    @Test fun `high risk item due later shows its date`() {
+        assertEquals(CookBadge.CookBy(LocalDate.of(2026, 11, 3)), Freshness.badgeFor("high", "2026-11-03", today))
+    }
+
+    @Test fun `past cook-by date is overdue`() {
+        assertEquals(CookBadge.Overdue, Freshness.badgeFor("high", "2026-11-01", today))
+    }
+
+    @Test fun `stable and far-away medium items have no badge`() {
+        assertNull(Freshness.badgeFor("stable", "2026-11-02", today))
+        assertNull(Freshness.badgeFor("medium", "2026-11-10", today))
+        assertNull(Freshness.badgeFor("high", null, today))
+    }
+
+    @Test fun `money uses the locale separator`() {
+        assertEquals("12,50", Money.format(12.5, Locale.forLanguageTag("bg")))
+        assertEquals("12.50", Money.format(12.499, Locale.US))
+    }
+
+    @Test fun `refund window is 48 hours and only once`() {
+        val now = Instant.parse("2026-11-02T12:00:00Z")
+        assertTrue(Billing.withinRefundWindow("2026-11-01T12:30:00+00:00", null, now))
+        assertTrue(Billing.withinRefundWindow("2026-10-31T12:00:00Z", null, now))
+        assertFalse(Billing.withinRefundWindow("2026-10-31T11:59:00Z", null, now))
+        assertFalse(Billing.withinRefundWindow("2026-11-02T10:00:00Z", "2026-11-02T11:00:00Z", now))
+        assertFalse(Billing.withinRefundWindow(null, null, now))
+    }
+
+    @Test fun `household portions match the backend`() {
+        assertEquals(3.0, Budget.householdPortions(2, listOf(3, 7)), 1e-9)
+        assertEquals(10.0, Budget.perDay(70.0, 7), 1e-9)
+    }
+}

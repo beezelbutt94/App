@@ -1,0 +1,156 @@
+package bg.koshiyam.app.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Sell
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import bg.koshiyam.app.R
+import bg.koshiyam.app.data.MenuRepository
+import bg.koshiyam.app.data.local.GroceryItemEntity
+import bg.koshiyam.app.domain.CookBadge
+import bg.koshiyam.app.domain.Freshness
+import bg.koshiyam.app.domain.Money
+import bg.koshiyam.app.ui.components.Badge
+import bg.koshiyam.app.ui.components.SectionCard
+import bg.koshiyam.app.ui.components.containerFactory
+import bg.koshiyam.app.ui.theme.Danger
+import bg.koshiyam.app.ui.theme.Numbers
+import bg.koshiyam.app.ui.theme.Promo
+import bg.koshiyam.app.ui.theme.Warning
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class GroceryViewModel(private val menus: MenuRepository) : ViewModel() {
+    val items = menus.latestMenu
+        .flatMapLatest { m -> if (m == null || m.status != "ready") flowOf(emptyList()) else menus.groceryFor(m.id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun toggle(item: GroceryItemEntity) = viewModelScope.launch { menus.setChecked(item.id, !item.checked) }
+}
+
+@Composable
+fun categoryLabel(code: String) = stringResource(
+    when (code) {
+        "meat" -> R.string.cat_meat
+        "fish" -> R.string.cat_fish
+        "dairy" -> R.string.cat_dairy
+        "eggs" -> R.string.cat_eggs
+        "grains" -> R.string.cat_grains
+        "bakery" -> R.string.cat_bakery
+        "legumes" -> R.string.cat_legumes
+        "produce" -> R.string.cat_produce
+        "frozen" -> R.string.cat_frozen
+        "pantry" -> R.string.cat_pantry
+        "plant_protein" -> R.string.cat_plant_protein
+        else -> R.string.cat_other
+    },
+)
+
+private val shortDate: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
+
+@Composable
+fun GroceryScreen() {
+    val vm: GroceryViewModel = viewModel(factory = containerFactory { GroceryViewModel(it.menus) })
+    val items by vm.items.collectAsStateWithLifecycle()
+    val today = remember { LocalDate.now() }
+    val bought = items.count { it.checked }
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Text(stringResource(R.string.grocery_title), style = MaterialTheme.typography.headlineSmall)
+            if (items.isNotEmpty()) {
+                Text(stringResource(R.string.progress_bought, bought, items.size), style = MaterialTheme.typography.bodyMedium)
+                LinearProgressIndicator(progress = { bought.toFloat() / items.size }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+            } else {
+                Text(stringResource(R.string.no_plan_yet))
+            }
+        }
+        items.groupBy { it.trip }.toSortedMap().forEach { (trip, tripItems) ->
+            item {
+                val date = runCatching { LocalDate.parse(tripItems.first().shopOn).format(shortDate) }.getOrDefault(tripItems.first().shopOn)
+                val total = tripItems.sumOf { it.costEur }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.trip_label, trip + 1, date), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.eur_amount, Money.format(total)), style = MaterialTheme.typography.titleMedium.merge(Numbers))
+                }
+            }
+            // Group by store first (the aisle you are in), then by category.
+            tripItems.groupBy { it.storeName ?: "" }.forEach { (store, storeItems) ->
+                item {
+                    SectionCard {
+                        if (store.isNotEmpty()) Text(store, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        storeItems.groupBy { it.category }.forEach { (category, catItems) ->
+                            Text(categoryLabel(category), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
+                            catItems.forEach { GroceryRow(it, today) { vm.toggle(it) } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroceryRow(item: GroceryItemEntity, today: LocalDate, onToggle: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = item.checked, onCheckedChange = { onToggle() })
+        Column(Modifier.weight(1f)) {
+            Text(
+                "${stringResource(R.string.packs, item.packs)} ${item.displayName}",
+                style = MaterialTheme.typography.bodyLarge,
+                textDecoration = if (item.checked) TextDecoration.LineThrough else null,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
+                if (item.isPromo) Badge(stringResource(R.string.badge_promo), Promo, Icons.Default.Sell)
+                when (val badge = Freshness.badgeFor(item.risk, item.cookBy, today)) {
+                    CookBadge.CookToday, CookBadge.Overdue -> Badge(stringResource(R.string.badge_cook_today), Danger, Icons.Default.LocalFireDepartment)
+                    is CookBadge.CookBy -> Badge(stringResource(R.string.badge_cook_by, badge.date.format(shortDate)), Warning)
+                    null -> Unit
+                }
+            }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(stringResource(R.string.eur_amount, Money.format(item.costEur)), style = MaterialTheme.typography.bodyLarge.merge(Numbers))
+            if (item.regularCostEur > item.costEur) {
+                Text(
+                    stringResource(R.string.eur_amount, Money.format(item.regularCostEur)),
+                    style = MaterialTheme.typography.bodySmall, textDecoration = TextDecoration.LineThrough,
+                )
+            }
+        }
+    }
+}

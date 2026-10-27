@@ -1,0 +1,82 @@
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from koshiyam_scrapers.sources import billa, kaufland
+
+TILE = """
+<div class="k-grid__item"><a class="k-product-tile" href="#">
+ <div class="k-product-tile__main"><div class="k-product-tile__image">
+  <img class="k-image k-product-tile__main-image" src="https://media.kaufland.com/images/PPIM/KMO/BG300_0970{n:04d}_P.jpg"></div>
+  <div class="k-product-tile__text"><div class="k-product-tile__title">Жълт лук кг {n}</div>
+  <div class="k-product-tile__subtitle">Клас: I</div><div class="k-product-tile__unit-price">кг</div></div></div>
+ <div class="k-product-tile__bottom"><div class="k-product-tile__pricetags"><div class="k-product-tile__pricetags-normal">
+  <div class="k-price-tag"><div class="k-price-tag__discount">-61%</div><div class="k-price-tag__price">0,33 €</div>
+  <div class="k-price-tag__old-price"><span class="k-price-tag__old-price-line-through">0,85 €</span></div></div>
+ </div></div></div></a></div>
+"""
+
+
+def _kaufland_page(tiles: int) -> str:
+    body = "".join(TILE.format(n=i) for i in range(tiles))
+    return (
+        '<div class="k-product-section"><div class="k-product-section__subheadline">'
+        "Предложенията са валидни на 27.10.</div>"
+        f'<div class="k-product-section__grid">{body}</div></div>'
+    )
+
+
+def test_kaufland_parses_tiles():
+    offers = kaufland.parse_offers(_kaufland_page(60), date(2026, 10, 27))
+    assert len(offers) == 60
+    o = offers[0]
+    assert o.chain == "kaufland" and o.store_external_id is None
+    assert o.price_eur == Decimal("0.85") and o.promo_price_eur == Decimal("0.33")
+    assert o.valid_from == o.valid_to == date(2026, 10, 27)
+    assert o.unit_hint == "кг" and o.product_code == "09700000"
+
+
+def test_kaufland_detects_layout_change():
+    with pytest.raises(kaufland.LayoutChanged):
+        kaufland.parse_offers("<html><body>Нещо се обърка</body></html>", date(2026, 10, 27))
+
+
+BILLA_ROW = """
+<div class="product">
+  <div class="actualProduct">Супер цена - Обичам Кашкавал от краве мляко БДС 800 г {n}</div>
+  <div class="priceText">ПРЕДИШНА<br>ЦЕНА</div>
+  <div><span class="price">10.99</span><span class="currency">€</span><span class="price">18%</span><span class="currency">лв.</span></div>
+  <div class="priceText"></div><div class="discount"></div>
+  <div><span class="price">8.99</span><span class="currency">€</span></div>
+</div>
+"""
+
+
+def test_billa_parses_rows_and_validity():
+    html = ('<div class="productSection"><div class="product"><div class="actualProduct">'
+            "Валидност: от четвъртък 22,10, до сряда 28.10,2026 г.</div></div>"
+            + "".join(BILLA_ROW.format(n=i) for i in range(40)) + "</div>")
+    offers = billa.parse_brochure(html, date(2026, 10, 27))
+    assert len(offers) == 40
+    o = offers[0]
+    assert o.name.startswith("Обичам Кашкавал")
+    assert o.price_eur == Decimal("10.99") and o.promo_price_eur == Decimal("8.99")
+    assert (o.valid_from, o.valid_to) == (date(2026, 10, 22), date(2026, 10, 28))
+
+
+def test_billa_requires_permission(monkeypatch):
+    monkeypatch.delenv("BILLA_SCRAPE_PERMITTED", raising=False)
+    with pytest.raises(billa.SourceNotPermitted):
+        list(billa.fetch(client=None))
+
+
+def test_kaufland_store_finder():
+    stores = kaufland.parse_stores([
+        {"n": "BG1000", "lat": "42.6453868", "lng": "23.3784502", "cn": "Kaufland София-Младост",
+         "sn": "ул. Филип Аврамов 3", "t": "София"},
+        {"n": "", "cn": "broken"},
+    ])
+    assert len(stores) == 1
+    s = stores[0]
+    assert (s.chain, s.external_id, s.city, s.lat) == ("kaufland", "BG1000", "София", 42.6453868)

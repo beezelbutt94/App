@@ -1,0 +1,120 @@
+"""BILLA Bulgaria weekly brochure price list.
+
+BILLA publishes the text version of its weekly brochure (required by the Bulgarian
+price-transparency rules) at ssbbilla.site, which billa.bg links to. That host's
+robots.txt currently disallows all crawlers, so this source is DISABLED unless BILLA has
+granted written permission and the operator sets BILLA_SCRAPE_PERMITTED=1. Until then the
+planner uses baseline prices for BILLA stores and marks the plan as "estimated prices".
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import os
+import re
+from collections.abc import Iterator
+from datetime import date, timedelta
+
+from bs4 import BeautifulSoup
+
+from ..http import PoliteClient
+from ..models import RawOffer
+from ..normalize import clean_name, parse_price
+
+log = logging.getLogger(__name__)
+
+BROCHURE_URL = "https://ssbbilla.site/catalog/sedmichna-broshura"
+MIN_EXPECTED_ROWS = 30
+
+_VALIDITY = re.compile(
+    r"от\s+\w+\s+(\d{1,2})[.,](\d{1,2})[.,]?\s*(?:(\d{4}))?.*?до\s+\w+\s+(\d{1,2})[.,](\d{1,2})[.,]?\s*(\d{4})",
+    re.IGNORECASE | re.DOTALL,
+)
+_NOISE_PREFIXES = ("супер цена - ", "супер цена ", "само с billa card - ", "billa card - ")
+
+
+class SourceNotPermitted(RuntimeError):
+    pass
+
+
+class LayoutChanged(RuntimeError):
+    pass
+
+
+def permitted() -> bool:
+    return os.getenv("BILLA_SCRAPE_PERMITTED") == "1"
+
+
+def parse_validity(text: str, today: date) -> tuple[date, date]:
+    m = _VALIDITY.search(text)
+    if not m:
+        thursday = today - timedelta(days=(today.weekday() - 3) % 7)  # BILLA weeks run Thu-Wed
+        return thursday, thursday + timedelta(days=6)
+    year_end = int(m.group(6))
+    start = date(int(m.group(3) or year_end), int(m.group(2)), int(m.group(1)))
+    end = date(year_end, int(m.group(5)), int(m.group(4)))
+    return start, end
+
+
+def _euro_prices(cell) -> list:
+    """Return the € amounts in a cell, ignoring the leftover 'лв.'/percentage spans."""
+    prices = []
+    for price in cell.select("span.price"):
+        currency = price.find_next_sibling("span", class_="currency")
+        if currency and "€" in currency.get_text():
+            value = parse_price(price.get_text())
+            if value is not None:
+                prices.append(value)
+    return prices
+
+
+def parse_brochure(html: str, today: date) -> list[RawOffer]:
+    soup = BeautifulSoup(html, "lxml")
+    rows = soup.select("div.productSection div.product")
+    valid_from, valid_to = parse_validity(soup.get_text(" "), today)
+    offers: list[RawOffer] = []
+    for row in rows:
+        name_node = row.select_one(".actualProduct")
+        if not name_node:
+            continue
+        name = clean_name(name_node.get_text(" "))
+        cells = row.find_all("div", recursive=False)
+        if len(cells) < 6:
+            continue
+        before, after = _euro_prices(cells[2]), _euro_prices(cells[5])
+        if not after:
+            continue
+        lowered = name.lower()
+        for prefix in _NOISE_PREFIXES:
+            if lowered.startswith(prefix):
+                name, lowered = name[len(prefix):], lowered[len(prefix):]
+        promo = after[0]
+        regular = before[0] if before and before[0] > promo else promo
+        offers.append(
+            RawOffer(
+                chain="billa",
+                source="scraper",
+                product_code=hashlib.sha1(lowered.encode()).hexdigest()[:16],
+                name=name,
+                price_eur=regular,
+                promo_price_eur=promo if regular > promo else None,
+                valid_from=valid_from,
+                valid_to=valid_to,
+            )
+        )
+    if len(offers) < MIN_EXPECTED_ROWS:
+        raise LayoutChanged(f"only {len(offers)} priced rows found")
+    return offers
+
+
+def fetch(client: PoliteClient, today: date | None = None) -> Iterator[RawOffer]:
+    if not permitted():
+        raise SourceNotPermitted("BILLA price list host disallows crawlers; set BILLA_SCRAPE_PERMITTED=1 "
+                                 "only after BILLA has granted written permission")
+    today = today or date.today()
+    # Permission was granted out-of-band, so robots.txt is not consulted for this host.
+    html = client.get(BROCHURE_URL, respect_robots=False).text
+    offers = parse_brochure(html, today)
+    log.info("BILLA: %d offers", len(offers))
+    yield from offers
