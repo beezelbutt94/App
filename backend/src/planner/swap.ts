@@ -132,7 +132,7 @@ export async function swapMeal(req: SwapRequest) {
       continue;
     }
     await saveSwap(menu, req, prefs.locale, ingredients, recipe, rejected, next, reconciled, stores, oldTotal);
-    return { recipe: storedRecipe(recipe, nameFn(ingredients, prefs.locale), portions), extraCostEur: reconciled.extraCost,
+    return { recipe: storedRecipe(recipe, nameFn(ingredients, prefs.locale), portions, ingredients), extraCostEur: reconciled.extraCost,
       totalCostEur: reconciled.total, attempts: attempt };
   }
   throw lastProblem ?? new PlanningError("ai_failed", "Swap failed");
@@ -214,7 +214,7 @@ async function saveSwap(
     rows.filter((r) => r.risk === "high" && r.cook_by === date).map((r) => name(r.ingredient_id));
   const storedPlan = {
     ...menu.plan,
-    recipes: next.recipes.map((r) => storedRecipe(r, name, portions)),
+    recipes: next.recipes.map((r) => storedRecipe(r, name, portions, ingredients)),
     days: next.days.map((d) => {
       const date = addDays(menu.start_date, d.day);
       return { day: d.day, date, meals: d.meals.map((m) => ({ meal_type: m.mealType, recipe_id: m.recipeId })), cook_first: cookFirst(date) };

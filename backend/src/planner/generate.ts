@@ -3,6 +3,7 @@ import { AiError } from "../ai/client.js";
 import { assessBudget, type Feasibility } from "../domain/feasibility.js";
 import { addDays, bestUnitPrices, buildGroceryList, frontLoadPerishables, upgradeQuality, type GroceryResult } from "../domain/grocery.js";
 import { householdKcalPerDay, householdPortions } from "../domain/household.js";
+import { macrosPerPortion } from "../domain/nutrition.js";
 import { effectiveAllergies, exclusionReason, validatePlanSafety } from "../domain/safety.js";
 import type { Ingredient, PlanDraft, Preferences, Recipe } from "../domain/types.js";
 import { db, must } from "../supabase.js";
@@ -159,13 +160,15 @@ export async function generatePlan(
 }
 
 /** A recipe in the shape stored in menus.plan (also used by the swap engine). */
-export function storedRecipe(r: Recipe, name: (ingredientId: string) => string, portions: number) {
+export function storedRecipe(r: Recipe, name: (ingredientId: string) => string, portions: number,
+  ingredients: Map<string, Ingredient>) {
   return {
     id: r.id,
     name: r.name,
     meal_type: r.mealType,
     prep_minutes: r.prepMinutes,
     kcal_per_portion: r.kcalPerPortion,
+    macros_per_portion: macrosPerPortion(r, ingredients),
     difficulty: r.difficulty,
     cuisine: r.cuisine,
     steps: r.steps,
@@ -217,7 +220,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
       formula: `${l.packs} × ${l.unitPrice.toFixed(2)} € = ${l.cost.toFixed(2)} €`,
     })),
   };
-  const recipes = plan.recipes.map((r) => storedRecipe(r, name, portions));
+  const recipes = plan.recipes.map((r) => storedRecipe(r, name, portions, ingredients));
   const cookFirst = (date: string) =>
     grocery.lines.filter((l) => l.risk === "high" && l.cookBy === date).map((l) => name(l.ingredientId));
   const days = plan.days

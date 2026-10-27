@@ -31,6 +31,8 @@ export interface Ingredient {
   isPork: boolean;
   kcalPerUnit: number | null;
   proteinPerUnit: number | null;
+  carbsPerUnit: number | null;
+  fatPerUnit: number | null;
 }
 
 /** One purchasable pack of an ingredient in one store (or chain-wide). Prices in EUR. */
