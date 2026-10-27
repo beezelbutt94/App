@@ -35,3 +35,4 @@ captures/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+ops-report/
