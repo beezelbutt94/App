@@ -1,0 +1,45 @@
+## Vercel Web Analytics Implementation
+
+Successfully implemented Vercel Web Analytics for the koshiyam-api backend project.
+
+### Context
+This is a backend API project using Vercel serverless functions. While primarily serving JSON API endpoints, there is one user-facing HTML page used for Stripe payment redirects (`/api/billing/return`). This page was the appropriate place to add Web Analytics tracking.
+
+### Changes Made
+
+**1. Package Installation**
+- Installed `@vercel/analytics@^2.0.1` as a production dependency
+- Updated `package.json` with the new dependency
+- Generated updated `package-lock.json` with all transitive dependencies
+
+**2. Analytics Integration**
+- Modified `/api/billing/return.ts` to include Vercel Web Analytics
+- Added the analytics inline script: `window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments);};`
+- Added the deferred analytics loader: `<script defer src="/_vercel/insights/script.js"></script>`
+- Both scripts are placed in the `<head>` section following Vercel's official documentation for vanilla JS/HTML implementations
+
+### Implementation Details
+
+The analytics were added to the only HTML page in this backend project - the billing return page that users see after completing Stripe checkout. This page:
+- Displays payment status messages (success/cancelled/portal)
+- Redirects users back to the mobile app via deep link
+- Now tracks page views and user interactions with Web Analytics
+
+Following the official Vercel documentation (fetched from https://vercel.com/docs/analytics/quickstart), I used the vanilla JavaScript/HTML implementation pattern since this is a simple HTML page, not a React/Next.js/Vue component.
+
+### Verification
+
+✅ **Type checking passed**: `npm run typecheck` completed without errors
+✅ **All tests passed**: 33 tests across 5 test files passed successfully
+✅ **Build verified**: No TypeScript compilation errors
+✅ **Lock file updated**: package-lock.json properly reflects the new dependency
+
+### Next Steps
+
+To enable Web Analytics in production:
+1. Navigate to your project in the Vercel dashboard
+2. Go to the Analytics tab
+3. Click "Enable Web Analytics"
+4. Deploy this code to production
+
+Once deployed and enabled, the analytics dashboard will show page views and user interactions for the billing return page.
