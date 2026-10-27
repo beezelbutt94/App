@@ -40,6 +40,13 @@ const store: Store = {
     const { error } = await db.from("subscriptions").upsert(row, { onConflict: "stripe_subscription_id" });
     if (error) throw new Error(`subscriptions: ${error.message}`);
   },
+  async claimTrial(userId, cardHash, deviceHash) {
+    const { data, error } = await db.rpc("claim_trial", {
+      p_user: userId, p_card_hash: cardHash, p_device_hash: deviceHash,
+    });
+    if (error) throw new Error(`claim_trial: ${error.message}`);
+    return data === true;
+  },
 };
 
 const json = (body: unknown, status = 200) =>

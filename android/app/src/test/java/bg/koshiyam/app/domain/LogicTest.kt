@@ -53,4 +53,13 @@ class LogicTest {
         assertEquals("https://viraltrending.online/terms", Legal.url("https://viraltrending.online/", "terms", "bg"))
         assertEquals("https://viraltrending.online/en/refund", Legal.url("https://viraltrending.online", "refund", "en"))
     }
+
+    @Test fun `device hash is stable, hex and never the raw id`() {
+        val h = Trial.deviceHash("9774d56d682e549c")
+        assertEquals(64, h.length)
+        assertTrue(h.all { it in "0123456789abcdef" })
+        assertEquals(h, Trial.deviceHash("9774d56d682e549c"))
+        assertFalse(h == Trial.deviceHash("9774d56d682e549d"))
+        assertFalse(h.contains("9774d56d682e549c"))
+    }
 }

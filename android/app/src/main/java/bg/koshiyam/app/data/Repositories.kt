@@ -15,6 +15,7 @@ import bg.koshiyam.app.data.remote.MenuDto
 import bg.koshiyam.app.data.remote.PreferencesDto
 import bg.koshiyam.app.data.remote.StoreDto
 import bg.koshiyam.app.data.remote.SubscriptionDto
+import bg.koshiyam.app.data.remote.TrialFlag
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import io.github.jan.supabase.SupabaseClient
@@ -24,6 +25,7 @@ import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -199,7 +201,20 @@ class MenuRepository(
     )
 }
 
-class BillingRepository(private val supabase: SupabaseClient, private val api: BackendApi) {
+class BillingRepository(
+    private val supabase: SupabaseClient,
+    private val api: BackendApi,
+    /** SHA-256 of the per-app Android ID: one free trial per device without storing the id. */
+    private val deviceHash: String,
+) {
+    /** Whether this account has not had its free trial yet (the server also checks device and card). */
+    suspend fun trialAvailable(): Boolean {
+        val uid = supabase.auth.currentUserOrNull()?.id ?: return false
+        return supabase.from("profiles").select(Columns.list("has_used_trial")) {
+            filter { eq("id", uid) }
+        }.decodeSingleOrNull<TrialFlag>()?.hasUsedTrial == false
+    }
+
     suspend fun current(): SubscriptionDto? {
         val uid = supabase.auth.currentUserOrNull()?.id ?: return null
         return supabase.from("subscriptions").select {
@@ -214,6 +229,7 @@ class BillingRepository(private val supabase: SupabaseClient, private val api: B
             put("plan", plan)
             put("locale", locale)
             put("immediate_start_consent", true)
+            put("device_hash", deviceHash)
         })["url"].toString().trim('"')
 
     suspend fun cancel(): JsonObject = api.post("/api/billing/cancel")

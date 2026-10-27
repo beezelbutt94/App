@@ -38,6 +38,7 @@ import bg.koshiyam.app.data.BillingRepository
 import bg.koshiyam.app.data.remote.SubscriptionDto
 import bg.koshiyam.app.domain.Billing
 import bg.koshiyam.app.domain.Money
+import bg.koshiyam.app.domain.Trial
 import bg.koshiyam.app.ui.components.SectionCard
 import bg.koshiyam.app.ui.components.containerFactory
 import bg.koshiyam.app.ui.components.legalUrl
@@ -50,6 +51,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 data class PremiumState(
     val subscription: SubscriptionDto? = null,
+    val trialAvailable: Boolean = false,
     val busy: Boolean = false,
     val message: String? = null,
     val messageRes: Int? = null,
@@ -63,6 +65,7 @@ class PremiumViewModel(private val billing: BillingRepository) : ViewModel() {
 
     fun refresh() = viewModelScope.launch {
         runCatching { billing.current() }.onSuccess { s -> _state.update { it.copy(subscription = s) } }
+        runCatching { billing.trialAvailable() }.onSuccess { t -> _state.update { it.copy(trialAvailable = t) } }
     }
 
     fun checkout(plan: String, locale: String, open: (String) -> Unit) = busy {
@@ -77,6 +80,8 @@ class PremiumViewModel(private val billing: BillingRepository) : ViewModel() {
         if (outcome == "refund_pending") {
             val amount = result["amount_eur"]?.jsonPrimitive?.content?.toDoubleOrNull() ?: 0.0
             _state.update { it.copy(message = refundedText(Money.format(amount))) }
+        } else if (outcome == "trial_cancelled") {
+            _state.update { it.copy(messageRes = R.string.trial_cancelled_message) }
         } else {
             _state.update { it.copy(messageRes = R.string.cancelled_message) }
         }
@@ -117,14 +122,19 @@ fun PremiumScreen(locale: String, billingReturn: String?, onBillingReturnHandled
         Text(stringResource(R.string.premium_benefits), style = MaterialTheme.typography.bodyMedium)
         val sub = state.subscription
         if (sub != null && Billing.isActive(sub.status)) {
+            val inTrial = sub.status == "trialing" && sub.initialPaidAt == null
             SectionCard {
                 val until = sub.currentPeriodEnd?.take(10) ?: ""
+                val trialUntil = (sub.trialEnd ?: sub.currentPeriodEnd)?.take(10) ?: ""
                 Text(
-                    if (sub.cancelAtPeriodEnd) stringResource(R.string.ends_on, until)
-                    else stringResource(R.string.active_plan, planLabel(sub.plan), until),
+                    when {
+                        sub.cancelAtPeriodEnd -> stringResource(R.string.ends_on, if (inTrial) trialUntil else until)
+                        inTrial -> stringResource(R.string.trial_active, trialUntil, planLabel(sub.plan))
+                        else -> stringResource(R.string.active_plan, planLabel(sub.plan), until)
+                    },
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Text(stringResource(R.string.refund_note), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(if (inTrial) R.string.trial_note else R.string.refund_note), style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = { vm.portal { openInBrowser(context, it) } }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.manage_billing))
                 }
@@ -140,7 +150,13 @@ fun PremiumScreen(locale: String, billingReturn: String?, onBillingReturnHandled
                     onDismissRequest = { confirmCancel = false },
                     title = { Text(stringResource(R.string.cancel_subscription)) },
                     text = {
-                        Text(if (refund) stringResource(R.string.cancel_confirm_refund) else stringResource(R.string.cancel_confirm_period_end, sub.currentPeriodEnd?.take(10) ?: ""))
+                        Text(
+                            when {
+                                inTrial -> stringResource(R.string.cancel_confirm_trial, (sub.trialEnd ?: sub.currentPeriodEnd)?.take(10) ?: "")
+                                refund -> stringResource(R.string.cancel_confirm_refund)
+                                else -> stringResource(R.string.cancel_confirm_period_end, sub.currentPeriodEnd?.take(10) ?: "")
+                            },
+                        )
                     },
                     confirmButton = {
                         TextButton(onClick = { confirmCancel = false; vm.cancel { refundedTemplate.format(it) } }) { Text(stringResource(R.string.cancel_subscription)) }
@@ -149,6 +165,9 @@ fun PremiumScreen(locale: String, billingReturn: String?, onBillingReturnHandled
                 )
             }
         } else {
+            if (state.trialAvailable) {
+                Text(stringResource(R.string.trial_offer, Trial.DAYS, Trial.DAYS + 1), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            }
             SectionCard {
                 listOf("weekly" to R.string.per_week, "monthly" to R.string.per_month, "yearly" to R.string.per_year).forEach { (code, price) ->
                     Row(
@@ -169,7 +188,7 @@ fun PremiumScreen(locale: String, billingReturn: String?, onBillingReturnHandled
                 onClick = { vm.checkout(plan, locale) { openInBrowser(context, it) } },
                 enabled = consent && !state.busy,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text(stringResource(R.string.subscribe)) }
+            ) { Text(if (state.trialAvailable) stringResource(R.string.start_trial, Trial.DAYS) else stringResource(R.string.subscribe)) }
             Row {
                 TextButton(onClick = { openInBrowser(context, legalUrl("refund", locale)) }) { Text(stringResource(R.string.doc_refund)) }
                 TextButton(onClick = { openInBrowser(context, legalUrl("terms", locale)) }) { Text(stringResource(R.string.doc_terms)) }

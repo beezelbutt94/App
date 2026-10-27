@@ -155,6 +155,12 @@
     <string name="per_month">€20 / month</string>
     <string name="per_year">€200 / year</string>
     <string name="subscribe">Subscribe</string>
+    <string name="start_trial">Start %1$d-day free trial</string>
+    <string name="trial_offer">Try Premium free for %1$d days. Your card is charged on day %2$d unless you cancel before.</string>
+    <string name="trial_active">Free trial until %1$s, then %2$s</string>
+    <string name="trial_note">Cancel before the trial ends and you won\'t be charged. After the first charge you have 48 hours for a full refund.</string>
+    <string name="cancel_confirm_trial">You are in your free trial. If you cancel now you won\'t be charged, and Premium stays on until %1$s.</string>
+    <string name="trial_cancelled_message">Trial cancelled. You won\'t be charged; Premium stays on until the trial ends.</string>
     <string name="immediate_start_consent">I want the service to start now. I understand I can cancel within 48 hours for a full refund, and within 14 days for a refund minus the days already used.</string>
     <string name="refund_note">Cancel within 48 hours of your first payment for a full refund.</string>
     <string name="active_plan">Active: %1$s · renews %2$s</string>

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  processEvent, REFUND_WINDOW_MS, type Store, type StripeApi, type StripeSubscription, type SubscriptionRow,
+  processEvent, REFUND_WINDOW_MS, type Store, type StripeApi, type StripeInvoice, type StripeSubscription, type SubscriptionRow,
 } from "../../supabase/functions/stripe-webhook/logic.ts";
 
 const NOW = Date.parse("2026-11-02T12:00:00Z");
@@ -18,12 +18,16 @@ function makeSub(over: Partial<StripeSubscription> = {}): StripeSubscription {
 let sub: StripeSubscription;
 let rows: Map<string, SubscriptionRow>;
 let events: Map<string, { processed: boolean }>;
+let claims: Map<string, string>; // hash -> user
+let invoice: StripeInvoice;
 const refunds = vi.fn(async (_params: Record<string, unknown>, _opts: { idempotencyKey: string }) => ({ id: "re_1", amount: 2000 }));
 const cancels = vi.fn(async () => ({}));
+const updates = vi.fn(async (_id: string, _params: Record<string, unknown>, _opts: { idempotencyKey: string }) => ({}));
 
 const stripe: StripeApi = {
-  subscriptions: { retrieve: async () => sub, cancel: cancels },
-  invoices: { retrieve: async (id) => ({ id, billing_reason: "subscription_create", status: "paid", status_transitions: { paid_at: PAID_AT } }) },
+  subscriptions: { retrieve: async () => sub, update: updates, cancel: cancels },
+  paymentMethods: { retrieve: async () => ({ card: { fingerprint: "fp_card_1" } }) },
+  invoices: { retrieve: async (id) => ({ ...invoice, id }) },
   invoicePayments: { list: async () => ({ data: [{ status: "paid", payment: { type: "payment_intent", payment_intent: "pi_1" } }] }) },
   refunds: { create: refunds },
 };
@@ -37,11 +41,17 @@ const store: Store = {
   async userForCustomer() { return "user-1"; },
   async getSubscription(id) { return rows.get(id) ?? null; },
   async upsertSubscription(row) { rows.set(row.stripe_subscription_id, row); },
+  async claimTrial(userId, cardHash, deviceHash) {
+    const hashes = [cardHash, deviceHash].filter((h): h is string => !!h);
+    if (hashes.some((h) => claims.has(h) && claims.get(h) !== userId)) return false;
+    for (const h of hashes) claims.set(h, userId);
+    return true;
+  },
 };
 
 const evt = (id: string, type: string, object: Record<string, unknown>) => ({ id, type, created: PAID_AT, data: { object } });
 const paid = evt("evt_paid", "invoice.paid", {
-  id: "in_1", billing_reason: "subscription_create", status: "paid", status_transitions: { paid_at: PAID_AT },
+  id: "in_1", billing_reason: "subscription_create", status: "paid", amount_paid: 2000, status_transitions: { paid_at: PAID_AT },
   parent: { subscription_details: { subscription: "sub_1" } },
 });
 
@@ -50,8 +60,11 @@ describe("stripe-webhook edge function logic", () => {
     sub = makeSub();
     rows = new Map();
     events = new Map();
+    claims = new Map();
+    invoice = { id: "in_1", billing_reason: "subscription_create", status: "paid", amount_paid: 2000, status_transitions: { paid_at: PAID_AT } };
     refunds.mockClear();
     cancels.mockClear();
+    updates.mockClear();
   });
 
   it("records the initial payment and plan", async () => {
@@ -104,5 +117,68 @@ describe("stripe-webhook edge function logic", () => {
     const broken: Store = { ...store, upsertSubscription: vi.fn().mockRejectedValueOnce(new Error("db down")) };
     expect((await processEvent(stripe, broken, paid, NOW)).status).toBe(500);
     expect((await processEvent(stripe, store, paid, NOW)).status).toBe(200);
+  });
+
+  describe("7-day free trial", () => {
+    const TRIAL_START = PAID_AT - 7 * 86400; // trial began a week ago; the first charge was an hour ago
+    const trialing = () => makeSub({
+      status: "trialing", created: TRIAL_START, trial_end: PAID_AT, default_payment_method: "pm_1",
+      metadata: { user_id: "user-1", device_hash: "a".repeat(64) },
+    });
+    const zeroInvoice = evt("evt_trial_inv", "invoice.paid", {
+      id: "in_0", billing_reason: "subscription_create", status: "paid", amount_paid: 0,
+      status_transitions: { paid_at: TRIAL_START }, parent: { subscription_details: { subscription: "sub_1" } },
+    });
+    const firstCharge = evt("evt_day8", "invoice.paid", {
+      id: "in_8", billing_reason: "subscription_cycle", status: "paid", amount_paid: 2000,
+      status_transitions: { paid_at: PAID_AT }, parent: { subscription_details: { subscription: "sub_1" } },
+    });
+
+    it("starts the 48 h window at the first real charge, not at the €0 trial invoice", async () => {
+      sub = trialing();
+      await processEvent(stripe, store, zeroInvoice, TRIAL_START * 1000);
+      expect(rows.get("sub_1")).toMatchObject({ status: "trialing", initial_invoice_id: null });
+      expect(Date.parse(rows.get("sub_1")!.trial_end!)).toBe(PAID_AT * 1000);
+
+      sub = makeSub({ trial_end: PAID_AT });
+      await processEvent(stripe, store, firstCharge, NOW);
+      expect(rows.get("sub_1")).toMatchObject({ initial_invoice_id: "in_8" });
+
+      sub = makeSub({ trial_end: PAID_AT, cancel_at_period_end: true });
+      await processEvent(stripe, store, evt("evt_cancel", "customer.subscription.updated", { id: "sub_1" }), NOW);
+      expect(refunds).toHaveBeenCalledTimes(1);
+      expect(refunds.mock.calls[0]![1]).toEqual({ idempotencyKey: "refund-in_8" });
+    });
+
+    it("cancelling during the trial refunds nothing (there was no charge)", async () => {
+      sub = trialing();
+      invoice = { id: "in_0", billing_reason: "subscription_create", status: "paid", amount_paid: 0, status_transitions: { paid_at: TRIAL_START } };
+      await processEvent(stripe, store, zeroInvoice, TRIAL_START * 1000);
+      sub = { ...trialing(), cancel_at_period_end: true };
+      await processEvent(stripe, store, evt("evt_cancel", "customer.subscription.updated", { id: "sub_1" }), TRIAL_START * 1000 + 3600_000);
+      expect(refunds).not.toHaveBeenCalled();
+      expect(cancels).not.toHaveBeenCalled();
+      expect(rows.get("sub_1")).toMatchObject({ status: "trialing", cancel_at_period_end: true });
+    });
+
+    it("claims the trial once and ends a second trial on the same card immediately", async () => {
+      sub = trialing();
+      await processEvent(stripe, store, evt("evt_created_1", "customer.subscription.created", { id: "sub_1" }), NOW);
+      expect(updates).not.toHaveBeenCalled();
+      expect(claims.size).toBe(2); // card + device
+
+      sub = { ...trialing(), id: "sub_2", metadata: { user_id: "user-2" } }; // new account, same card, no device hash
+      await processEvent(stripe, store, evt("evt_created_2", "customer.subscription.created", { id: "sub_2" }), NOW);
+      expect(updates).toHaveBeenCalledTimes(1);
+      expect(updates.mock.calls[0]!.slice(0, 3)).toEqual(["sub_2", { trial_end: "now", proration_behavior: "none" }, { idempotencyKey: "end-trial-sub_2" }]);
+    });
+
+    it("a replayed subscription.created does not treat the user's own claim as reuse", async () => {
+      sub = trialing();
+      await processEvent(stripe, store, evt("evt_created_1", "customer.subscription.created", { id: "sub_1" }), NOW);
+      events.clear(); // simulate redelivery after a lost acknowledgement
+      await processEvent(stripe, store, evt("evt_created_1", "customer.subscription.created", { id: "sub_1" }), NOW);
+      expect(updates).not.toHaveBeenCalled();
+    });
   });
 });

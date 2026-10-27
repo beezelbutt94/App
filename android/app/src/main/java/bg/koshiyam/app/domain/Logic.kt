@@ -50,6 +50,16 @@ object Billing {
     fun isActive(status: String?): Boolean = status == "active" || status == "trialing"
 }
 
+object Trial {
+    const val DAYS = 7
+
+    /** Hash of the per-app Android ID sent with checkout; the id itself never leaves the phone. */
+    fun deviceHash(androidId: String): String =
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest("koshiyam-trial:$androidId".toByteArray())
+            .joinToString("") { "%02x".format(it) }
+}
+
 object Budget {
     fun perDay(budgetEur: Double, days: Int): Double = if (days <= 0) 0.0 else budgetEur / days
 

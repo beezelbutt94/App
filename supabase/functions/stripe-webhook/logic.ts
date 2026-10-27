@@ -9,6 +9,10 @@
  *  - 48-hour guarantee: a cancellation from ANY channel (app, Stripe customer portal, account
  *    deletion) within 48 h of the INITIAL payment refunds that payment in full and ends premium
  *    access immediately. Refund and cancel calls carry idempotency keys, so they happen once.
+ *    The initial payment is the first invoice that actually charged money: with the 7-day free
+ *    trial that is the day-8 invoice, not the €0 invoice created when the trial starts.
+ *  - One trial per person: a new trial is claimed against the card fingerprint and the device; if
+ *    either already had a trial on another account, the trial ends immediately and billing starts.
  */
 
 export const REFUND_WINDOW_MS = 48 * 3600 * 1000;
@@ -29,6 +33,8 @@ export interface StripeSubscription {
   cancel_at_period_end: boolean;
   metadata: Record<string, string> | null;
   latest_invoice: string | { id: string } | null;
+  trial_end?: number | null;
+  default_payment_method?: string | { id: string } | null;
   items: { data: { price: { lookup_key: string | null }; current_period_start: number; current_period_end: number }[] };
 }
 
@@ -36,6 +42,8 @@ export interface StripeInvoice {
   id: string;
   billing_reason: string | null;
   status: string | null;
+  amount_paid?: number;
+  created?: number;
   status_transitions?: { paid_at: number | null } | null;
   parent?: { subscription_details?: { subscription: string | { id: string } | null } | null } | null;
 }
@@ -50,8 +58,10 @@ export interface StripeEvent {
 export interface StripeApi {
   subscriptions: {
     retrieve(id: string): Promise<StripeSubscription>;
+    update(id: string, params: Record<string, unknown>, opts: { idempotencyKey: string }): Promise<unknown>;
     cancel(id: string, params: Record<string, unknown>, opts: { idempotencyKey: string }): Promise<unknown>;
   };
+  paymentMethods: { retrieve(id: string): Promise<{ card?: { fingerprint?: string | null } | null }> };
   invoices: { retrieve(id: string): Promise<StripeInvoice> };
   invoicePayments: {
     list(params: { invoice: string; limit: number }): Promise<{
@@ -77,6 +87,8 @@ export interface SubscriptionRow {
   initial_invoice_id: string | null;
   initial_paid_at: string | null;
   refunded_at: string | null;
+  trial_end: string | null;
+  trial_reminder_sent_at: string | null;
   stripe_updated_at: string;
 }
 
@@ -87,6 +99,8 @@ export interface Store {
   userForCustomer(customerId: string): Promise<string | null>;
   getSubscription(subscriptionId: string): Promise<SubscriptionRow | null>;
   upsertSubscription(row: SubscriptionRow): Promise<void>;
+  /** Record a trial; false if the card or device already had one on another account. */
+  claimTrial(userId: string, cardHash: string | null, deviceHash: string | null): Promise<boolean>;
 }
 
 const idOf = (ref: string | { id: string } | null | undefined): string | null =>
@@ -97,7 +111,7 @@ export async function syncSubscription(
   stripe: StripeApi,
   store: Store,
   subscriptionId: string,
-  paid?: { invoiceId: string; paidAt: number; initial: boolean },
+  paid?: { invoiceId: string; paidAt: number; amountPaid: number },
 ): Promise<{ sub: StripeSubscription; row: SubscriptionRow }> {
   const sub = await stripe.subscriptions.retrieve(subscriptionId);
   const customerId = idOf(sub.customer)!;
@@ -105,6 +119,8 @@ export async function syncSubscription(
   if (!userId) throw new Error(`no user for Stripe customer ${customerId}`);
   const existing = await store.getSubscription(sub.id);
   const item = sub.items.data[0];
+  // The first invoice that charged money starts the 48-hour window (a trial's €0 invoice does not).
+  const initial = !!paid && paid.amountPaid > 0 && !existing?.initial_invoice_id;
   const row: SubscriptionRow = {
     user_id: userId,
     stripe_subscription_id: sub.id,
@@ -116,9 +132,11 @@ export async function syncSubscription(
     cancel_at_period_end: sub.cancel_at_period_end,
     latest_invoice_id: idOf(sub.latest_invoice),
     latest_paid_at: paid ? iso(paid.paidAt) : existing?.latest_paid_at ?? null,
-    initial_invoice_id: paid?.initial ? paid.invoiceId : existing?.initial_invoice_id ?? null,
-    initial_paid_at: paid?.initial ? iso(paid.paidAt) : existing?.initial_paid_at ?? null,
+    initial_invoice_id: initial ? paid!.invoiceId : existing?.initial_invoice_id ?? null,
+    initial_paid_at: initial ? iso(paid!.paidAt) : existing?.initial_paid_at ?? null,
     refunded_at: existing?.refunded_at ?? null,
+    trial_end: iso(sub.trial_end),
+    trial_reminder_sent_at: existing?.trial_reminder_sent_at ?? null,
     stripe_updated_at: new Date(Math.max(sub.created, item?.current_period_start ?? 0, sub.canceled_at ?? 0) * 1000).toISOString(),
   };
   await store.upsertSubscription(row);
@@ -134,7 +152,11 @@ async function initialPayment(stripe: StripeApi, row: SubscriptionRow, sub: Stri
   if (!latest) return null;
   const invoice = await stripe.invoices.retrieve(latest);
   const paidAt = invoice.status_transitions?.paid_at;
-  if (invoice.billing_reason !== "subscription_create" || invoice.status !== "paid" || !paidAt) return null;
+  if (invoice.status !== "paid" || !paidAt || !(invoice.amount_paid && invoice.amount_paid > 0)) return null;
+  // The first charge is the subscription_create invoice, or after a trial the first cycle invoice.
+  const afterTrial = invoice.billing_reason === "subscription_cycle" && !!sub.trial_end &&
+    Math.abs((invoice.created ?? paidAt) - sub.trial_end) < 2 * 86400;
+  if (invoice.billing_reason !== "subscription_create" && !afterTrial) return null;
   return { invoiceId: invoice.id, paidAt: paidAt * 1000 };
 }
 
@@ -179,6 +201,33 @@ export async function applyRefundWindow(
   return "refunded";
 }
 
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Claim a new trial for its card and device. A card or device that already had a trial on another
+ * account ends this trial now, so Stripe charges the first period immediately.
+ */
+export async function enforceOneTrial(
+  stripe: StripeApi,
+  store: Store,
+  sub: StripeSubscription,
+  row: SubscriptionRow,
+): Promise<"claimed" | "ended_reused" | "not_trialing"> {
+  if (sub.status !== "trialing") return "not_trialing";
+  const pmId = idOf(sub.default_payment_method ?? null);
+  const fingerprint = pmId ? (await stripe.paymentMethods.retrieve(pmId)).card?.fingerprint ?? null : null;
+  const cardHash = fingerprint ? await sha256(`card:${fingerprint}`) : null;
+  const deviceHash = /^[a-f0-9]{64}$/.test(sub.metadata?.device_hash ?? "") ? sub.metadata!.device_hash! : null;
+  if (await store.claimTrial(row.user_id, cardHash, deviceHash)) return "claimed";
+  await stripe.subscriptions.update(sub.id, { trial_end: "now", proration_behavior: "none" }, {
+    idempotencyKey: `end-trial-${sub.id}`,
+  });
+  return "ended_reused";
+}
+
 function subscriptionOfInvoice(invoice: StripeInvoice): string | null {
   return idOf(invoice.parent?.subscription_details?.subscription ?? null);
 }
@@ -198,7 +247,7 @@ export async function handleEvent(stripe: StripeApi, store: Store, event: Stripe
         await syncSubscription(stripe, store, subId, {
           invoiceId: invoice.id,
           paidAt: invoice.status_transitions?.paid_at ?? event.created,
-          initial: invoice.billing_reason === "subscription_create",
+          amountPaid: invoice.amount_paid ?? 0,
         });
       }
       break;
@@ -214,6 +263,11 @@ export async function handleEvent(stripe: StripeApi, store: Store, event: Stripe
     case "customer.subscription.paused":
     case "customer.subscription.resumed": {
       const { sub, row } = await syncSubscription(stripe, store, obj.id as string);
+      if (event.type === "customer.subscription.created") {
+        if ((await enforceOneTrial(stripe, store, sub, row)) === "ended_reused") {
+          await syncSubscription(stripe, store, sub.id);
+        }
+      }
       if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
         await applyRefundWindow(stripe, store, sub, row, now);
       }

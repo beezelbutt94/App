@@ -159,7 +159,11 @@ data class SubscriptionDto(
     @SerialName("latest_paid_at") val latestPaidAt: String? = null,
     @SerialName("initial_paid_at") val initialPaidAt: String? = null,
     @SerialName("refunded_at") val refundedAt: String? = null,
+    @SerialName("trial_end") val trialEnd: String? = null,
 )
+
+@Serializable
+data class TrialFlag(@SerialName("has_used_trial") val hasUsedTrial: Boolean)
 
 @Serializable
 data class ApiErrorBody(val error: ApiErrorDetail)

@@ -147,6 +147,12 @@
     <string name="per_month">20 € / месец</string>
     <string name="per_year">200 € / година</string>
     <string name="subscribe">Абонирай се</string>
+    <string name="start_trial">Започни %1$d дни безплатно</string>
+    <string name="trial_offer">Пробвайте Premium безплатно за %1$d дни. Картата ви се таксува на %2$d-ия ден, освен ако не прекратите преди това.</string>
+    <string name="trial_active">Безплатен пробен период до %1$s, след това %2$s</string>
+    <string name="trial_note">Прекратете преди края на пробния период и няма да бъдете таксувани. След първото плащане имате 48 часа за пълно възстановяване.</string>
+    <string name="cancel_confirm_trial">В безплатния пробен период сте. Ако прекратите сега, няма да бъдете таксувани, а Premium остава активен до %1$s.</string>
+    <string name="trial_cancelled_message">Пробният период е прекратен. Няма да бъдете таксувани; Premium остава активен до края му.</string>
     <string name="immediate_start_consent">Искам услугата да започне веднага. Разбирам, че мога да прекратя до 48 часа с пълно възстановяване на сумата, а до 14 дни — с възстановяване след приспадане на използваните дни.</string>
     <string name="refund_note">Прекратете до 48 часа след първото плащане за пълно възстановяване.</string>
     <string name="active_plan">Активен: %1$s · подновяване %2$s</string>
