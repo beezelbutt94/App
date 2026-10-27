@@ -173,6 +173,12 @@ describe("stripe-webhook edge function logic", () => {
       expect(updates.mock.calls[0]!.slice(0, 3)).toEqual(["sub_2", { trial_end: "now", proration_behavior: "none" }, { idempotencyKey: "end-trial-sub_2" }]);
     });
 
+    it("trial_will_end refreshes the stored trial end", async () => {
+      sub = { ...trialing(), trial_end: PAID_AT + 86400 }; // trial was extended by a day
+      await processEvent(stripe, store, evt("evt_will_end", "customer.subscription.trial_will_end", { id: "sub_1" }), NOW);
+      expect(Date.parse(rows.get("sub_1")!.trial_end!)).toBe((PAID_AT + 86400) * 1000);
+    });
+
     it("a replayed subscription.created does not treat the user's own claim as reuse", async () => {
       sub = trialing();
       await processEvent(stripe, store, evt("evt_created_1", "customer.subscription.created", { id: "sub_1" }), NOW);

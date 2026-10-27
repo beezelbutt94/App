@@ -17,10 +17,12 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import bg.koshiyam.app.KoShiYamApp
 import bg.koshiyam.app.MainActivity
 import bg.koshiyam.app.R
 import bg.koshiyam.app.domain.Money
+import bg.koshiyam.app.domain.Trial
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -31,6 +33,7 @@ object WorkScheduler {
     private const val SYNC = "sync"
     private const val REMINDER = "cook_reminder"
     private const val PLAN_POLL = "plan_poll"
+    private const val TRIAL_REMINDER = "trial_reminder"
 
     fun schedule(context: Context) {
         val wm = WorkManager.getInstance(context)
@@ -55,6 +58,29 @@ object WorkScheduler {
         WorkManager.getInstance(context).enqueueUniqueWork(PLAN_POLL, ExistingWorkPolicy.REPLACE, request)
     }
 
+    /** One sync right away, e.g. after returning from Stripe Checkout (schedules the trial reminder). */
+    fun syncNow(context: Context) {
+        val request = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setInitialDelay(10, TimeUnit.SECONDS) // give the webhook a moment to record the subscription
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork("sync_now", ExistingWorkPolicy.REPLACE, request)
+    }
+
+    /** Schedule (or clear) the local "your trial ends in 48 hours" notification. */
+    fun scheduleTrialReminder(context: Context, delay: Duration?, trialEndDate: String) {
+        val wm = WorkManager.getInstance(context)
+        if (delay == null) {
+            wm.cancelUniqueWork(TRIAL_REMINDER)
+            return
+        }
+        val request = OneTimeWorkRequestBuilder<TrialReminderWorker>()
+            .setInitialDelay(delay.toMinutes(), TimeUnit.MINUTES)
+            .setInputData(workDataOf(TrialReminderWorker.KEY_END to trialEndDate))
+            .build()
+        wm.enqueueUniqueWork(TRIAL_REMINDER, ExistingWorkPolicy.REPLACE, request)
+    }
+
     fun cancelAll(context: Context) = WorkManager.getInstance(context).cancelAllWork()
 
     internal fun delayUntil(time: LocalTime, now: LocalDateTime = LocalDateTime.now()): Duration {
@@ -71,6 +97,13 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         if (container.auth.userId == null) return Result.success()
         return try {
             container.menus.pushPendingChecks()
+            runCatching { container.billing.current() }.getOrNull()?.let { sub ->
+                WorkScheduler.scheduleTrialReminder(
+                    applicationContext,
+                    Trial.reminderDelay(sub.status, sub.trialEnd, sub.cancelAtPeriodEnd),
+                    sub.trialEnd?.take(10) ?: "",
+                )
+            }
             val before = container.database.menus().latestOnce()
             val menu = container.menus.refresh()
             when {
@@ -109,6 +142,24 @@ class CookReminderWorker(context: Context, params: WorkerParameters) : Coroutine
         }
         return Result.success()
     }
+}
+
+/** Local notification 48 hours before the free trial turns into a paid subscription. */
+class TrialReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val container = (applicationContext as KoShiYamApp).container
+        // Re-check: the user may have cancelled or the trial may have ended early since scheduling.
+        val sub = runCatching { container.billing.current() }.getOrNull()
+        if (sub != null && (sub.status != "trialing" || sub.cancelAtPeriodEnd)) return Result.success()
+        notify(
+            applicationContext, 3,
+            applicationContext.getString(R.string.notif_trial_ending_title),
+            applicationContext.getString(R.string.notif_trial_ending_body, inputData.getString(KEY_END) ?: ""),
+        )
+        return Result.success()
+    }
+
+    companion object { const val KEY_END = "trial_end" }
 }
 
 @android.annotation.SuppressLint("MissingPermission") // checked on the first line

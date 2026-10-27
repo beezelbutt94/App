@@ -62,4 +62,14 @@ class LogicTest {
         assertFalse(h == Trial.deviceHash("9774d56d682e549d"))
         assertFalse(h.contains("9774d56d682e549c"))
     }
+
+    @Test fun `trial reminder fires 48 hours before the trial ends, only while trialing`() {
+        val now = Instant.parse("2026-11-01T10:00:00Z")
+        val end = "2026-11-05T10:00:00+00:00"
+        assertEquals(java.time.Duration.ofHours(48), Trial.reminderDelay("trialing", end, cancelled = false, now = now))
+        assertEquals(null, Trial.reminderDelay("trialing", end, cancelled = true, now = now))
+        assertEquals(null, Trial.reminderDelay("active", end, cancelled = false, now = now))
+        assertEquals(null, Trial.reminderDelay("trialing", "2026-11-02T09:00:00Z", cancelled = false, now = now)) // already inside 48 h
+        assertEquals(null, Trial.reminderDelay("trialing", null, cancelled = false, now = now))
+    }
 }

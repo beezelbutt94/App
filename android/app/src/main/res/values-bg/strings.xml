@@ -185,6 +185,8 @@
     <string name="notif_channel_name">Напомняния за готвене</string>
     <string name="notif_cook_today_title">Сгответе днес</string>
     <string name="notif_cook_today_body">Сгответе %1$s днес, за да не се развали.</string>
+    <string name="notif_trial_ending_title">Безплатният ви период изтича след 48 часа</string>
+    <string name="notif_trial_ending_body">На %1$s пробният Premium става платен абонамент. Прекратете в приложението преди това, ако не искате да бъдете таксувани.</string>
     <string name="notif_plan_ready_title">Менюто ви е готово</string>
     <string name="notif_plan_ready_body">%1$d дни, %2$s €, спестени %3$s € от промоции.</string>
 </resources>

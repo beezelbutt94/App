@@ -58,6 +58,17 @@ object Trial {
         java.security.MessageDigest.getInstance("SHA-256")
             .digest("koshiyam-trial:$androidId".toByteArray())
             .joinToString("") { "%02x".format(it) }
+
+    /**
+     * How long until the "trial ends in 48 hours" reminder should fire, or null when no reminder is
+     * due (no trial, trial cancelled, or the reminder time has passed).
+     */
+    fun reminderDelay(status: String?, trialEnd: String?, cancelled: Boolean, now: Instant = Instant.now()): Duration? {
+        if (status != "trialing" || cancelled || trialEnd == null) return null
+        val end = runCatching { java.time.OffsetDateTime.parse(trialEnd).toInstant() }.getOrNull() ?: return null
+        val at = end.minus(Duration.ofHours(48))
+        return if (at.isAfter(now)) Duration.between(now, at) else null
+    }
 }
 
 object Budget {

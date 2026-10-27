@@ -197,6 +197,8 @@
     <string name="notif_channel_name">Cooking reminders</string>
     <string name="notif_cook_today_title">Cook it today</string>
     <string name="notif_cook_today_body">Cook the %1$s today so it doesn\'t spoil.</string>
+    <string name="notif_trial_ending_title">Your free trial ends in 48 hours</string>
+    <string name="notif_trial_ending_body">On %1$s your Premium trial becomes a paid subscription. Cancel in the app before then if you don\'t want to be charged.</string>
     <string name="notif_plan_ready_title">Your plan is ready</string>
     <string name="notif_plan_ready_body">%1$d days, €%2$s, saved €%3$s with offers.</string>
 </resources>

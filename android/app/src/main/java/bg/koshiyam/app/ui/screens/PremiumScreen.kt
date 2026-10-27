@@ -43,6 +43,7 @@ import bg.koshiyam.app.ui.components.SectionCard
 import bg.koshiyam.app.ui.components.containerFactory
 import bg.koshiyam.app.ui.components.legalUrl
 import bg.koshiyam.app.ui.components.openInBrowser
+import bg.koshiyam.app.work.WorkScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -113,6 +114,7 @@ fun PremiumScreen(locale: String, billingReturn: String?, onBillingReturnHandled
     LaunchedEffect(billingReturn) {
         if (billingReturn != null) {
             vm.paymentResult(billingReturn == "success" || billingReturn == "portal")
+            WorkScheduler.syncNow(context)
             onBillingReturnHandled()
         }
     }

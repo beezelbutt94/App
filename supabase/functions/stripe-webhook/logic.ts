@@ -257,6 +257,11 @@ export async function handleEvent(stripe: StripeApi, store: Store, event: Stripe
       if (subId) await syncSubscription(stripe, store, subId);
       break;
     }
+    case "customer.subscription.trial_will_end": {
+      // Sent 3 days before a trial ends: refresh trial_end so the app's 48-hour reminder is exact.
+      await syncSubscription(stripe, store, obj.id as string);
+      break;
+    }
     case "customer.subscription.created":
     case "customer.subscription.updated":
     case "customer.subscription.deleted":
