@@ -88,8 +88,6 @@
     <!-- Dashboard -->
     <string name="nav_menu">Menu</string>
     <string name="nav_grocery">Shopping</string>
-    <string name="nav_premium">Premium</string>
-    <string name="nav_settings">Settings</string>
     <string name="generate_plan">Create my plan</string>
     <string name="regenerate_plan">New plan</string>
     <string name="generating_title">The chef is planning…</string>
@@ -245,4 +243,31 @@
     <string name="issue_email_instead">E-mail us instead</string>
     <string name="issue_sent_title">Thank you!</string>
     <string name="issue_sent_body">We received your report and will look into it. Billing questions get an answer by e-mail.</string>
+    <string name="nav_dashboard">Home</string>
+    <string name="nav_profile">Profile</string>
+    <string name="dashboard_empty">No menu yet. Pick a budget and we will build your week from the offers in your stores.</string>
+    <string name="build_my_menu">Build my menu</string>
+    <string name="eat_within_48h">Eat within 48 h</string>
+    <string name="todays_meals">Today\'s meals</string>
+    <string name="next_meals">Next meals</string>
+    <string name="plan_finished">This menu is finished. Build a new one for the coming days.</string>
+    <string name="open_full_menu">Open the full menu</string>
+    <string name="budget_tracker">Budget</string>
+    <string name="of_budget">of %1$s</string>
+    <string name="left_in_budget">%1$s left in your budget</string>
+    <string name="over_budget_by">%1$s over budget</string>
+    <string name="saved_with_offers">%1$s saved with offers</string>
+    <string name="budget_ring_description">Spent %1$s of a %2$s budget</string>
+    <string name="macros">Protein %1$d g · Carbs %2$d g · Fat %3$d g</string>
+    <string name="per_portion">per portion</string>
+    <string name="subscription">Subscription</string>
+    <string name="subscription_none">Free plan</string>
+    <string name="subscription_trial">%1$s plan · free trial</string>
+    <string name="subscription_ends">%1$s plan · ends at the end of the period</string>
+    <string name="subscription_active">%1$s plan · active</string>
+    <string name="manage_subscription">Manage subscription</string>
+    <string name="go_premium">Go Premium</string>
+    <string name="group_by_day">By shopping trip</string>
+    <string name="group_by_aisle">By aisle</string>
+    <string name="pending_sync">Saved on this phone, syncs when you are online</string>
 </resources>

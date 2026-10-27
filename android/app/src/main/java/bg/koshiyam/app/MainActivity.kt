@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,10 +15,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.RestaurantMenu
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import bg.koshiyam.app.ui.screens.AuthScreen
+import bg.koshiyam.app.ui.screens.DashboardScreen
 import bg.koshiyam.app.ui.screens.GroceryScreen
 import bg.koshiyam.app.ui.screens.MenuScreen
 import bg.koshiyam.app.ui.screens.OnboardingScreen
@@ -85,7 +87,7 @@ fun currentLocale(): String {
 }
 
 private enum class Route { Loading, Auth, Onboarding, Stores, Main }
-private enum class Tab { Menu, Grocery, Premium, Settings }
+private enum class Tab { Dashboard, Menu, Grocery, Profile }
 
 @Composable
 private fun Root(pendingBilling: String?, onBillingHandled: () -> Unit) {
@@ -135,8 +137,11 @@ private fun Root(pendingBilling: String?, onBillingHandled: () -> Unit) {
 
 @Composable
 private fun MainTabs(locale: String, pendingBilling: String?, onBillingHandled: () -> Unit, onEdit: (String) -> Unit) {
-    var tab by rememberSaveable { mutableStateOf(Tab.Menu) }
-    LaunchedEffect(pendingBilling) { if (pendingBilling != null) tab = Tab.Premium }
+    var tab by rememberSaveable { mutableStateOf(Tab.Dashboard) }
+    var premium by rememberSaveable { mutableStateOf(false) } // Premium opens inside the Profile tab
+    val openPremium = { tab = Tab.Profile; premium = true }
+    LaunchedEffect(pendingBilling) { if (pendingBilling != null) openPremium() }
+    BackHandler(enabled = premium && tab == Tab.Profile) { premium = false }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -144,19 +149,22 @@ private fun MainTabs(locale: String, pendingBilling: String?, onBillingHandled: 
     Scaffold(
         bottomBar = {
             NavigationBar {
+                NavItem(tab == Tab.Dashboard, Icons.Default.Home, stringResource(R.string.nav_dashboard)) { tab = Tab.Dashboard }
                 NavItem(tab == Tab.Menu, Icons.Default.RestaurantMenu, stringResource(R.string.nav_menu)) { tab = Tab.Menu }
                 NavItem(tab == Tab.Grocery, Icons.Default.ShoppingCart, stringResource(R.string.nav_grocery)) { tab = Tab.Grocery }
-                NavItem(tab == Tab.Premium, Icons.Default.WorkspacePremium, stringResource(R.string.nav_premium)) { tab = Tab.Premium }
-                NavItem(tab == Tab.Settings, Icons.Default.Settings, stringResource(R.string.nav_settings)) { tab = Tab.Settings }
+                NavItem(tab == Tab.Profile, Icons.Default.Person, stringResource(R.string.nav_profile)) { tab = Tab.Profile; premium = false }
             }
         },
     ) { padding ->
         Box(Modifier.padding(padding)) {
             when (tab) {
-                Tab.Menu -> MenuScreen(onOpenPremium = { tab = Tab.Premium })
+                Tab.Dashboard -> DashboardScreen(onOpenMenu = { tab = Tab.Menu }, onOpenGrocery = { tab = Tab.Grocery })
+                Tab.Menu -> MenuScreen(onOpenPremium = openPremium)
                 Tab.Grocery -> GroceryScreen()
-                Tab.Premium -> PremiumScreen(locale, pendingBilling, onBillingHandled)
-                Tab.Settings -> SettingsScreen(locale, onEditPreferences = { onEdit("prefs") }, onChangeStores = { onEdit("stores") })
+                Tab.Profile -> if (premium) PremiumScreen(locale, pendingBilling, onBillingHandled)
+                else SettingsScreen(
+                    locale, onEditPreferences = { onEdit("prefs") }, onChangeStores = { onEdit("stores") }, onOpenPremium = openPremium,
+                )
             }
         }
     }

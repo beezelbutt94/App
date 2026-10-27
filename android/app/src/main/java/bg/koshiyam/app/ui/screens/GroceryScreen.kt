@@ -11,16 +11,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -88,6 +95,7 @@ fun GroceryScreen() {
     val items by vm.items.collectAsStateWithLifecycle()
     val today = remember { LocalDate.now() }
     val bought = items.count { it.checked }
+    var byAisle by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -98,6 +106,30 @@ fun GroceryScreen() {
             } else {
                 Text(stringResource(R.string.no_plan_yet))
             }
+            if (items.any { it.pendingSync }) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                    Icon(Icons.Default.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.pending_sync), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 6.dp))
+                }
+            }
+            if (items.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    FilterChip(selected = !byAisle, onClick = { byAisle = false }, label = { Text(stringResource(R.string.group_by_day)) })
+                    FilterChip(selected = byAisle, onClick = { byAisle = true }, label = { Text(stringResource(R.string.group_by_aisle)) })
+                }
+            }
+        }
+        if (byAisle) {
+            // One card per aisle across every trip, for a single big shop.
+            items.groupBy { it.category }.toSortedMap().forEach { (category, catItems) ->
+                item {
+                    SectionCard {
+                        Text(categoryLabel(category), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        catItems.sortedBy { it.trip }.forEach { GroceryRow(it, today, showStore = true) { vm.toggle(it) } }
+                    }
+                }
+            }
+            return@LazyColumn
         }
         items.groupBy { it.trip }.toSortedMap().forEach { (trip, tripItems) ->
             item {
@@ -125,7 +157,7 @@ fun GroceryScreen() {
 }
 
 @Composable
-private fun GroceryRow(item: GroceryItemEntity, today: LocalDate, onToggle: () -> Unit) {
+private fun GroceryRow(item: GroceryItemEntity, today: LocalDate, showStore: Boolean = false, onToggle: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = item.checked, onCheckedChange = { onToggle() })
         Column(Modifier.weight(1f)) {
@@ -134,6 +166,9 @@ private fun GroceryRow(item: GroceryItemEntity, today: LocalDate, onToggle: () -
                 style = MaterialTheme.typography.bodyLarge,
                 textDecoration = if (item.checked) TextDecoration.LineThrough else null,
             )
+            if (showStore && item.storeName != null) {
+                Text(item.storeName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
                 if (item.isPromo) Badge(stringResource(R.string.badge_promo), Promo, Icons.Default.Sell)
                 when (val badge = Freshness.badgeFor(item.risk, item.cookBy, today)) {
@@ -142,6 +177,10 @@ private fun GroceryRow(item: GroceryItemEntity, today: LocalDate, onToggle: () -
                     null -> Unit
                 }
             }
+        }
+        if (item.pendingSync) {
+            Icon(Icons.Default.CloudUpload, contentDescription = stringResource(R.string.pending_sync),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 6.dp))
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(stringResource(R.string.eur_amount, Money.format(item.costEur)), style = MaterialTheme.typography.bodyLarge.merge(Numbers))

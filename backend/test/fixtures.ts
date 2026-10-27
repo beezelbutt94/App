@@ -1,6 +1,6 @@
 import type { Ingredient, Offer, Preferences } from "../src/domain/types.js";
 
-const base = { isAnimal: false, isMeat: false, isFish: false, isPork: false, proteinPerUnit: null };
+const base = { isAnimal: false, isMeat: false, isFish: false, isPork: false, proteinPerUnit: null, carbsPerUnit: null, fatPerUnit: null };
 
 export const ING: Record<string, Ingredient> = {
   chicken_breast: { ...base, id: "chicken_breast", nameEn: "Chicken breast fillet", nameBg: "Пилешко филе", category: "meat",

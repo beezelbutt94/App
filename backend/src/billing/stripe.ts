@@ -5,10 +5,18 @@ import { db, must } from "../supabase.js";
 
 let client: Stripe | undefined;
 
+/** A secret (sk_) or restricted (rk_) API key; publishable keys and webhook secrets cannot call the API. */
+export function usableStripeKey(key: string | undefined): key is string {
+  return !!key && /^(sk|rk)_(test|live)_/.test(key);
+}
+
 export function stripe(): Stripe {
   if (!client) {
     const key = env().STRIPE_SECRET_KEY;
-    if (!key) throw new HttpError(503, "billing_not_configured", "Payments are not available yet.");
+    if (!usableStripeKey(key)) {
+      console.error(key ? "STRIPE_SECRET_KEY is not a secret or restricted API key (sk_/rk_)" : "STRIPE_SECRET_KEY is not set");
+      throw new HttpError(503, "billing_not_configured", "Payments are not available yet.");
+    }
     client = new Stripe(key, { maxNetworkRetries: 2, appInfo: { name: "koshiyam-backend" } });
   }
   return client;

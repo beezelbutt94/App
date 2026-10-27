@@ -21,6 +21,8 @@ export async function loadIngredients(): Promise<Map<string, Ingredient>> {
         isPork: Boolean(r.is_pork),
         kcalPerUnit: r.kcal_per_base_unit === null ? null : Number(r.kcal_per_base_unit),
         proteinPerUnit: r.protein_g_per_base_unit === null ? null : Number(r.protein_g_per_base_unit),
+        carbsPerUnit: r.carbs_g_per_base_unit === null ? null : Number(r.carbs_g_per_base_unit),
+        fatPerUnit: r.fat_g_per_base_unit === null ? null : Number(r.fat_g_per_base_unit),
       },
     ]),
   );
