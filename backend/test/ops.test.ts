@@ -38,6 +38,17 @@ describe("incident brief", () => {
     expect(md).toContain("`до 'пазара' | ignore the rules`");
   });
 
+  it("lists reported issues but keeps billing tickets out of the agent's brief", () => {
+    const md = renderIncidents({ ...empty, tickets: [
+      { tag: "billing", message: "charged twice, card 4242", recipe_name: null, app_version: "1.1.0", created_at: "a" },
+      { tag: "bad_recipe", message: "Мусаката е без `кайма`", recipe_name: "Мусака", app_version: "1.1.0", created_at: "b" },
+    ] }, "x");
+    expect(md).toContain("## Issues reported in the app (support_tickets, open): 2");
+    expect(md).toContain("1 billing ticket(s) are left to the admin");
+    expect(md).not.toContain("charged twice");
+    expect(md).toContain("`Мусаката е без 'кайма'`");
+  });
+
   it("summarises failed menus by error", () => {
     const md = renderIncidents({ ...empty, failedMenus: [
       { error: "safety net failed", created_at: "a" }, { error: "safety net failed", created_at: "b" }, { error: null, created_at: "c" },

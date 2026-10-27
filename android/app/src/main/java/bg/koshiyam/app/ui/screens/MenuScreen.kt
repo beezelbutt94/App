@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Euro
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -53,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import bg.koshiyam.app.R
+import bg.koshiyam.app.currentLocale
 import bg.koshiyam.app.data.MenuRepository
 import bg.koshiyam.app.data.PreferencesRepository
 import bg.koshiyam.app.data.AuthRepository
@@ -66,6 +68,7 @@ import bg.koshiyam.app.ui.components.AmountRow
 import bg.koshiyam.app.ui.components.Badge
 import bg.koshiyam.app.ui.components.DifficultyBadge
 import bg.koshiyam.app.ui.components.cuisineLabel
+import bg.koshiyam.app.ui.components.ReportIssueDialog
 import bg.koshiyam.app.ui.components.SectionCard
 import bg.koshiyam.app.ui.components.containerFactory
 import bg.koshiyam.app.ui.theme.Danger
@@ -297,6 +300,7 @@ private fun DayPlan(
     var selected by rememberSaveable { mutableIntStateOf(days.indexOfFirst { it.date == today }.coerceAtLeast(0)) }
     var openRecipe by remember { mutableStateOf<RecipeJson?>(null) }
     var swapSlot by remember { mutableStateOf<Pair<Int, Int>?>(null) } // (stored day, meal index)
+    var reportRecipe by remember { mutableStateOf<String?>(null) }
     SectionCard {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(days.size) { i ->
@@ -344,14 +348,26 @@ private fun DayPlan(
     }
     openRecipe?.let { r -> RecipeDialog(r, onClose = { openRecipe = null }) }
     swapSlot?.let { (d, i) ->
-        SwapSheet(onDismiss = { swapSlot = null }, onReason = { reason -> swapSlot = null; onSwap(d, i, reason) })
+        val name = days.firstOrNull { it.day == d }?.meals?.getOrNull(i)?.let { recipes[it.recipeId]?.name }
+        SwapSheet(
+            onDismiss = { swapSlot = null },
+            onReason = { reason -> swapSlot = null; onSwap(d, i, reason) },
+            onReport = { swapSlot = null; reportRecipe = name ?: "" },
+        )
+    }
+    reportRecipe?.let { name ->
+        ReportIssueDialog(
+            locale = currentLocale(),
+            onDismiss = { reportRecipe = null },
+            initialCategory = "bad_recipe", menuId = menu.id, recipeName = name.ifBlank { null },
+        )
     }
 }
 
 /** Bottom sheet: why does the user want a different meal? */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SwapSheet(onDismiss: () -> Unit, onReason: (String) -> Unit) {
+private fun SwapSheet(onDismiss: () -> Unit, onReason: (String) -> Unit, onReport: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(stringResource(R.string.swap_title), style = MaterialTheme.typography.titleLarge)
@@ -368,6 +384,12 @@ private fun SwapSheet(onDismiss: () -> Unit, onReason: (String) -> Unit) {
                     modifier = Modifier.clickable { onReason(code) },
                 )
             }
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.report_recipe)) },
+                leadingContent = { Icon(Icons.Default.Flag, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onReport),
+            )
             Spacer(Modifier.height(24.dp))
         }
     }

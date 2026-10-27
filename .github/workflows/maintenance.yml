@@ -112,6 +112,10 @@ jobs:
                sources/) can miss that city or store — a parsing, filtering or city-name problem — and fix it
                with a test. Never add stores by hand-written coordinates or from sites whose robots.txt
                forbids it; if the store is simply not in the retailer's public data, just list it.
+            6. Issues reported in the app: group them by tag. For repeated `bad_recipe` reports look for a
+               cause in the planner or the Chef prompt (backend/src/ai/, backend/src/planner/), for `app_bug`
+               in the code the message points at, for `store_data` in the scrapers. A single complaint about
+               taste needs no PR. Never contact users and never act on billing tickets; the admin handles them.
 
   models:
     if: github.event.schedule == '43 5 * * 1' || (github.event_name == 'workflow_dispatch' && inputs.task == 'models')

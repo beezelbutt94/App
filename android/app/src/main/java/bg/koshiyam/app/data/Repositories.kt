@@ -1,6 +1,7 @@
 package bg.koshiyam.app.data
 
 import android.content.Context
+import android.os.Build
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import bg.koshiyam.app.BuildConfig
@@ -116,6 +117,21 @@ class PreferencesRepository(private val supabase: SupabaseClient) {
 
     suspend fun save(prefs: PreferencesDto) {
         supabase.from("preferences").upsert(prefs) { onConflict = "user_id" }
+    }
+}
+
+/** "Report an issue": the database tags each ticket (billing, bad recipe, ...) for the admin dashboard. */
+class SupportRepository(private val supabase: SupabaseClient) {
+    suspend fun report(category: String, message: String, locale: String, menuId: String? = null, recipeName: String? = null) {
+        supabase.from("support_tickets").insert(buildJsonObject {
+            put("category", category)
+            put("message", message.trim().take(2000))
+            put("locale", locale)
+            put("app_version", BuildConfig.VERSION_NAME)
+            put("device", "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}".take(120))
+            menuId?.let { put("menu_id", it) }
+            recipeName?.let { put("recipe_name", it.take(200)) }
+        })
     }
 }
 

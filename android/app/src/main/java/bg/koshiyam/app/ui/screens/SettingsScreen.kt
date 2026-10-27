@@ -1,7 +1,6 @@
 package bg.koshiyam.app.ui.screens
 
 import android.content.Intent
-import android.net.Uri
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +33,7 @@ import bg.koshiyam.app.KoShiYamApp
 import bg.koshiyam.app.R
 import bg.koshiyam.app.data.remote.AppJson
 import bg.koshiyam.app.data.remote.PreferencesDto
+import bg.koshiyam.app.ui.components.ReportIssueDialog
 import bg.koshiyam.app.ui.components.SectionCard
 import bg.koshiyam.app.ui.components.legalUrl
 import bg.koshiyam.app.ui.components.openInBrowser
@@ -43,8 +43,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-const val SUPPORT_EMAIL = "support@koshiyam.app"
-
 @Composable
 fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores: () -> Unit) {
     val context = LocalContext.current
@@ -52,6 +50,7 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
     val scope = rememberCoroutineScope()
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf(false) }
+    var reporting by rememberSaveable { mutableStateOf(false) }
 
     fun setLanguage(tag: String) {
         scope.launch { runCatching { container.auth.setLocale(tag) } }
@@ -103,11 +102,7 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
                     }, null))
                 }
             }
-            Link(stringResource(R.string.report_problem)) {
-                context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$SUPPORT_EMAIL")).apply {
-                    putExtra(Intent.EXTRA_SUBJECT, "КоШиЯм ${BuildConfig.VERSION_NAME}")
-                })
-            }
+            Link(stringResource(R.string.report_problem)) { reporting = true }
             HorizontalDivider()
             Link(stringResource(R.string.sign_out)) { signOutLocally() }
             Link(stringResource(R.string.delete_account), danger = true) { confirmDelete = true }
@@ -115,6 +110,8 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
         }
         Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall)
     }
+
+    if (reporting) ReportIssueDialog(locale, onDismiss = { reporting = false })
 
     if (confirmDelete) {
         AlertDialog(

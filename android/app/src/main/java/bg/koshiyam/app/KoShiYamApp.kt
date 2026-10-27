@@ -10,6 +10,7 @@ import bg.koshiyam.app.data.BillingRepository
 import bg.koshiyam.app.data.MenuRepository
 import bg.koshiyam.app.data.PreferencesRepository
 import bg.koshiyam.app.data.StoreRepository
+import bg.koshiyam.app.data.SupportRepository
 import bg.koshiyam.app.data.local.AppDatabase
 import bg.koshiyam.app.data.remote.BackendApi
 import bg.koshiyam.app.data.remote.createSupabase
@@ -26,6 +27,7 @@ class AppContainer(app: Application) {
     val auth = AuthRepository(supabase)
     val preferences = PreferencesRepository(supabase)
     val stores = StoreRepository(supabase)
+    val support = SupportRepository(supabase)
     val menus = MenuRepository(supabase, api, database, stores)
     val billing = BillingRepository(supabase, api, deviceHash(app))
 }

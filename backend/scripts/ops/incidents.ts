@@ -6,6 +6,7 @@ export interface ScraperRow { source: string; chain_code: string | null; status:
 export interface MenuRow { error: string | null; created_at: string }
 export interface StripeEventRow { id: string; type: string; error: string | null; received_at: string }
 export interface StoreRequestRow { chain_code: string | null; city: string; note: string | null; created_at: string }
+export interface TicketRow { tag: string; message: string; recipe_name: string | null; app_version: string | null; created_at: string }
 export interface SentryIssue { shortId: string; title: string; culprit: string | null; count: string | number; permalink: string; lastSeen: string }
 
 export interface Incidents {
@@ -15,6 +16,7 @@ export interface Incidents {
   stripeEvents: StripeEventRow[];
   sentry: SentryIssue[];
   storeRequests?: StoreRequestRow[];
+  tickets?: TicketRow[];
 }
 
 const clip = (s: string | null | undefined, n = 400) => {
@@ -26,7 +28,7 @@ const quote = (s: string | null | undefined) => "`" + clip(s).replace(/`/g, "'")
 
 export function hasIncidents(i: Incidents): boolean {
   return i.errors.length + i.scrapers.length + i.failedMenus.length + i.stripeEvents.length + i.sentry.length +
-    (i.storeRequests?.length ?? 0) > 0;
+    (i.storeRequests?.length ?? 0) + (i.tickets?.length ?? 0) > 0;
 }
 
 /** One line per error fingerprint with its count and newest occurrence. */
@@ -83,6 +85,18 @@ export function renderIncidents(i: Incidents, since: string): string {
   if (i.storeRequests?.length) {
     out.push("## Missing-store requests from users (store_requests, open)", "", "| Received | Chain | City | Note |", "|---|---|---|---|");
     for (const r of i.storeRequests) out.push(`| ${r.created_at} | ${r.chain_code ?? "any"} | ${quote(r.city)} | ${quote(r.note)} |`);
+    out.push("");
+  }
+  if (i.tickets?.length) {
+    // Billing tickets are for the admin (they involve people's money and accounts); only count them here.
+    const billing = i.tickets.filter((t) => t.tag === "billing").length;
+    const rest = i.tickets.filter((t) => t.tag !== "billing");
+    out.push(`## Issues reported in the app (support_tickets, open): ${i.tickets.length}`, "");
+    if (billing) out.push(`${billing} billing ticket(s) are left to the admin and not listed.`, "");
+    if (rest.length) {
+      out.push("| Received | Tag | App version | Recipe | Message |", "|---|---|---|---|---|");
+      for (const t of rest) out.push(`| ${t.created_at} | ${t.tag} | ${quote(t.app_version)} | ${quote(t.recipe_name)} | ${quote(t.message)} |`);
+    }
     out.push("");
   }
   if (!hasIncidents(i)) out.push("No incidents in the window.");

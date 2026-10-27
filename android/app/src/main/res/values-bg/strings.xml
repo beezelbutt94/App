@@ -221,4 +221,16 @@
     <string name="pw_rule_digit">Цифра</string>
     <string name="pw_rule_symbol">Символ, напр. ! ? # @</string>
     <string name="password_too_weak">Паролата е твърде слаба или е изтекла при пробив. Изберете друга.</string>
+    <string name="report_recipe">Сигнал за проблем с рецептата</string>
+    <string name="issue_bad_recipe">Лоша рецепта</string>
+    <string name="issue_billing">Плащане</string>
+    <string name="issue_store_data">Цени или магазини</string>
+    <string name="issue_app_bug">Грешка в приложението</string>
+    <string name="issue_other">Друго</string>
+    <string name="issue_message">Какво се обърка?</string>
+    <string name="issue_about_recipe">Относно: %1$s</string>
+    <string name="issue_failed">Не успяхме да изпратим. Проверете връзката и опитайте пак.</string>
+    <string name="issue_email_instead">Пишете ни по имейл</string>
+    <string name="issue_sent_title">Благодарим!</string>
+    <string name="issue_sent_body">Получихме сигнала и ще го прегледаме. На въпроси за плащания отговаряме по имейл.</string>
 </resources>

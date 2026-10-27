@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, groupErrors } from "../lib/dashboard";
+import { formatBytes, groupErrors, ticketCounts } from "../lib/dashboard";
 import { isLegalSlug, LEGAL_DOCS, renderLegal } from "../lib/legal";
 import { routeFor } from "../lib/routing";
 
@@ -62,5 +62,13 @@ describe("formatBytes", () => {
     expect(formatBytes(1536)).toBe("1.5 KB");
     expect(formatBytes(250 * 1024 * 1024)).toBe("250 MB");
     expect(formatBytes(3.2 * 1024 ** 3)).toBe("3.2 GB");
+  });
+});
+
+describe("ticketCounts", () => {
+  it("lists every tag, billing first, including empty ones", () => {
+    expect(ticketCounts([{ tag: "bad_recipe" }, { tag: "billing" }, { tag: "bad_recipe" }])).toEqual([
+      ["billing", 1], ["bad_recipe", 2], ["store_data", 0], ["app_bug", 0], ["other", 0],
+    ]);
   });
 });

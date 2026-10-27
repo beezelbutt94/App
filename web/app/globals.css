@@ -97,6 +97,11 @@ table.data tr:last-child td { border-bottom: 0; }
 .bad { color: var(--danger); }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-word; }
 .empty { padding: 14px; color: var(--muted); font-size: 14px; }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  background: var(--surface-2); color: var(--muted); }
+.tag-billing { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.tag-bad_recipe { background: color-mix(in srgb, var(--promo) 14%, transparent); color: var(--promo); }
+.tag-store_data, .tag-app_bug { background: var(--brand-soft); color: var(--brand); }
 button.link { background: none; border: 0; padding: 0; color: var(--brand); cursor: pointer; font: inherit; text-decoration: underline; }
 .form { display: grid; gap: 10px; max-width: 360px; }
 .form input { padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; }
