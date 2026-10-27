@@ -1,5 +1,7 @@
 package bg.koshiyam.app.domain
 
+import bg.koshiyam.app.data.local.GroceryItemEntity
+import bg.koshiyam.app.data.remote.DayJson
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Duration
@@ -84,6 +86,34 @@ object PasswordPolicy {
     }
 
     fun isStrong(password: String): Boolean = unmet(password).isEmpty()
+}
+
+/** Pure helpers behind the Dashboard tab. */
+object Dashboard {
+    /** Filled share of the budget ring, 0..1 (a plan over budget fills the ring). */
+    fun budgetShare(spent: Double, budget: Double): Float =
+        if (budget <= 0 || spent <= 0) 0f else (spent / budget).coerceIn(0.0, 1.0).toFloat()
+
+    /** Today's plan day, or the next one when the plan starts later; null once the plan is over. */
+    fun dayFor(days: List<DayJson>, today: LocalDate): DayJson? {
+        val dated = days.mapNotNull { d -> runCatching { LocalDate.parse(d.date) }.getOrNull()?.let { it to d } }
+        return dated.firstOrNull { it.first == today }?.second
+            ?: dated.filter { it.first.isAfter(today) }.minByOrNull { it.first }?.second
+    }
+
+    /** Perishable items to eat within 48 hours (cook-by today or tomorrow), unique names, at most [limit]. */
+    fun eatSoon(items: List<GroceryItemEntity>, today: LocalDate, limit: Int = 5): List<String> =
+        items.asSequence()
+            .filter { it.risk != "stable" }
+            .filter { item ->
+                val date = item.cookBy?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return@filter false
+                !date.isBefore(today) && !date.isAfter(today.plusDays(1))
+            }
+            .sortedBy { it.cookBy }
+            .map { it.displayName }
+            .distinct()
+            .take(limit)
+            .toList()
 }
 
 object Budget {

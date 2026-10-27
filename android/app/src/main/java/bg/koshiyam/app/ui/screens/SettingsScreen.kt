@@ -18,8 +18,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -33,6 +35,8 @@ import bg.koshiyam.app.KoShiYamApp
 import bg.koshiyam.app.R
 import bg.koshiyam.app.data.remote.AppJson
 import bg.koshiyam.app.data.remote.PreferencesDto
+import bg.koshiyam.app.data.remote.SubscriptionDto
+import bg.koshiyam.app.domain.Billing
 import bg.koshiyam.app.ui.components.ReportIssueDialog
 import bg.koshiyam.app.ui.components.SectionCard
 import bg.koshiyam.app.ui.components.legalUrl
@@ -44,13 +48,23 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 @Composable
-fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores: () -> Unit) {
+fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores: () -> Unit, onOpenPremium: () -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as KoShiYamApp).container
     val scope = rememberCoroutineScope()
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf(false) }
     var reporting by rememberSaveable { mutableStateOf(false) }
+    var city by remember { mutableStateOf<String?>(null) }
+    var subscription by remember { mutableStateOf<SubscriptionDto?>(null) }
+    LaunchedEffect(Unit) {
+        val uid = container.auth.userId ?: return@LaunchedEffect
+        city = runCatching {
+            val ids = container.preferences.load(uid)?.storeIds.orEmpty()
+            container.stores.byIds(ids).mapNotNull { it.city }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+        }.getOrNull()
+        subscription = runCatching { container.billing.current() }.getOrNull()
+    }
 
     fun setLanguage(tag: String) {
         scope.launch { runCatching { container.auth.setLocale(tag) } }
@@ -65,6 +79,24 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionCard {
+            Text(container.auth.email ?: "", style = MaterialTheme.typography.titleMedium)
+            city?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        SectionCard {
+            Text(stringResource(R.string.subscription), style = MaterialTheme.typography.titleMedium)
+            val sub = subscription
+            Text(
+                when {
+                    sub == null || !Billing.isActive(sub.status) -> stringResource(R.string.subscription_none)
+                    sub.status == "trialing" -> stringResource(R.string.subscription_trial, planLabel(sub.plan))
+                    sub.cancelAtPeriodEnd -> stringResource(R.string.subscription_ends, planLabel(sub.plan))
+                    else -> stringResource(R.string.subscription_active, planLabel(sub.plan))
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Link(stringResource(if (sub != null && Billing.isActive(sub.status)) R.string.manage_subscription else R.string.go_premium), onClick = onOpenPremium)
+        }
         SectionCard {
             Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -132,6 +164,15 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
         )
     }
 }
+
+@Composable
+private fun planLabel(plan: String) = stringResource(
+    when (plan) {
+        "weekly" -> R.string.plan_weekly
+        "yearly" -> R.string.plan_yearly
+        else -> R.string.plan_monthly
+    },
+)
 
 @Composable
 private fun Link(text: String, danger: Boolean = false, onClick: () -> Unit) {

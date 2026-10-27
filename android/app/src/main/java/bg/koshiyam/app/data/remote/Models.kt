@@ -73,6 +73,15 @@ data class RecipeJson(
     /** novice, moderate, test_of_skill or master_chef; null for menus made before tiers existed. */
     val difficulty: String? = null,
     val cuisine: String? = null,
+    /** From the ingredient table; null for menus made before macros were stored. */
+    @SerialName("macros_per_portion") val macros: MacrosJson? = null,
+)
+
+@Serializable
+data class MacrosJson(
+    @SerialName("protein_g") val proteinG: Int,
+    @SerialName("carbs_g") val carbsG: Int,
+    @SerialName("fat_g") val fatG: Int,
 )
 
 @Serializable

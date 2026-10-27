@@ -85,4 +85,38 @@ class LogicTest {
         )
         assertFalse(PasswordPolicy.isStrong(""))
     }
+
+    private fun item(name: String, risk: String, cookBy: String?) = bg.koshiyam.app.data.local.GroceryItemEntity(
+        id = name, menuId = "m", ingredientId = name, displayName = name, storeName = null, trip = 0, shopOn = "2026-11-02",
+        packs = 1, unitPriceEur = 1.0, costEur = 1.0, regularCostEur = 1.0, isPromo = false, risk = risk, cookBy = cookBy,
+        category = "meat", checked = false,
+    )
+
+    @Test
+    fun dashboardShowsWhatToEatWithin48Hours() {
+        val today = LocalDate.parse("2026-11-03")
+        val items = listOf(
+            item("Пилешко филе", "high", "2026-11-04"),
+            item("Кайма", "high", "2026-11-03"),
+            item("Кайма", "high", "2026-11-03"),
+            item("Риба", "high", "2026-11-06"),
+            item("Мляко", "medium", "2026-11-02"), // already past
+            item("Ориз", "stable", "2026-11-03"),
+        )
+        assertEquals(listOf("Кайма", "Пилешко филе"), Dashboard.eatSoon(items, today))
+    }
+
+    @Test
+    fun dashboardPicksTodayOrTheNextDay() {
+        val days = listOf(
+            bg.koshiyam.app.data.remote.DayJson(0, "2026-11-02", emptyList()),
+            bg.koshiyam.app.data.remote.DayJson(1, "2026-11-03", emptyList()),
+        )
+        assertEquals(1, Dashboard.dayFor(days, LocalDate.parse("2026-11-03"))?.day)
+        assertEquals(0, Dashboard.dayFor(days, LocalDate.parse("2026-11-01"))?.day)
+        assertNull(Dashboard.dayFor(days, LocalDate.parse("2026-11-04")))
+        assertEquals(1f, Dashboard.budgetShare(80.0, 60.0))
+        assertEquals(0.5f, Dashboard.budgetShare(30.0, 60.0))
+        assertEquals(0f, Dashboard.budgetShare(10.0, 0.0))
+    }
 }

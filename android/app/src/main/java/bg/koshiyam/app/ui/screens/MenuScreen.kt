@@ -431,7 +431,7 @@ private fun SwapResult(state: SwapState, onDismiss: () -> Unit, onOpenPremium: (
 }
 
 @Composable
-private fun RecipeDialog(recipe: RecipeJson, onClose: () -> Unit) {
+fun RecipeDialog(recipe: RecipeJson, onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
@@ -446,6 +446,15 @@ private fun RecipeDialog(recipe: RecipeJson, onClose: () -> Unit) {
                             style = MaterialTheme.typography.labelSmall,
                         )
                     }
+                }
+                item {
+                    Text(
+                        listOfNotNull(
+                            stringResource(R.string.kcal, recipe.kcalPerPortion),
+                            recipe.macros?.let { stringResource(R.string.macros, it.proteinG, it.carbsG, it.fatG) },
+                        ).joinToString(" · ") + " " + stringResource(R.string.per_portion),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
                 item { Text(stringResource(R.string.ingredients), style = MaterialTheme.typography.titleSmall) }
                 items(recipe.ingredients) { i ->

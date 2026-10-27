@@ -82,8 +82,6 @@
 
     <string name="nav_menu">Меню</string>
     <string name="nav_grocery">Пазаруване</string>
-    <string name="nav_premium">Premium</string>
-    <string name="nav_settings">Настройки</string>
     <string name="generate_plan">Създай моето меню</string>
     <string name="regenerate_plan">Ново меню</string>
     <string name="generating_title">Готвачът планира…</string>
@@ -233,4 +231,31 @@
     <string name="issue_email_instead">Пишете ни по имейл</string>
     <string name="issue_sent_title">Благодарим!</string>
     <string name="issue_sent_body">Получихме сигнала и ще го прегледаме. На въпроси за плащания отговаряме по имейл.</string>
+    <string name="nav_dashboard">Начало</string>
+    <string name="nav_profile">Профил</string>
+    <string name="dashboard_empty">Още нямате меню. Задайте бюджет и ще съставим седмицата ви от промоциите в магазините ви.</string>
+    <string name="build_my_menu">Създай моето меню</string>
+    <string name="eat_within_48h">Изяжте до 48 часа</string>
+    <string name="todays_meals">Днешните ястия</string>
+    <string name="next_meals">Следващи ястия</string>
+    <string name="plan_finished">Това меню приключи. Създайте ново за следващите дни.</string>
+    <string name="open_full_menu">Отвори цялото меню</string>
+    <string name="budget_tracker">Бюджет</string>
+    <string name="of_budget">от %1$s</string>
+    <string name="left_in_budget">Остават %1$s от бюджета</string>
+    <string name="over_budget_by">%1$s над бюджета</string>
+    <string name="saved_with_offers">Спестени %1$s от промоции</string>
+    <string name="budget_ring_description">Похарчени %1$s от бюджет %2$s</string>
+    <string name="macros">Белтъчини %1$d г · Въглехидрати %2$d г · Мазнини %3$d г</string>
+    <string name="per_portion">на порция</string>
+    <string name="subscription">Абонамент</string>
+    <string name="subscription_none">Безплатен план</string>
+    <string name="subscription_trial">План %1$s · безплатен пробен период</string>
+    <string name="subscription_ends">План %1$s · изтича в края на периода</string>
+    <string name="subscription_active">План %1$s · активен</string>
+    <string name="manage_subscription">Управление на абонамента</string>
+    <string name="go_premium">Вземи Premium</string>
+    <string name="group_by_day">По пазаруване</string>
+    <string name="group_by_aisle">По щанд</string>
+    <string name="pending_sync">Запазено на телефона, синхронизира се при връзка</string>
 </resources>
