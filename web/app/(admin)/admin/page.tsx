@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin";
-import { loadDashboard, resolveErrors } from "@/lib/dashboard";
+import { formatBytes, loadDashboard, resolveErrors, resolveStoreRequest } from "@/lib/dashboard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard" };
@@ -18,13 +18,25 @@ async function resolve(form: FormData) {
   revalidatePath("/admin");
 }
 
+async function resolveRequest(form: FormData) {
+  "use server";
+  await requireAdmin();
+  const id = Number(form.get("id"));
+  const status = form.get("status") === "added" ? "added" : "rejected";
+  if (Number.isInteger(id) && id > 0) await resolveStoreRequest(id, status);
+  revalidatePath("/admin");
+}
+
 function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return <div className="card kpi"><div className="label">{label}</div><div className="value num">{value}</div>{sub && <div className="sub">{sub}</div>}</div>;
 }
 
 export default async function Dashboard() {
   const { email } = await requireAdmin();
-  const { metrics: m, scrapers, costs, errors, failedEvents, stripe } = await loadDashboard();
+  const { metrics: m, scrapers, costs, errors, failedEvents, infra, storeRequests, stripe } = await loadDashboard();
+  const changedShare = infra.scraper_24h.rows_written + infra.scraper_24h.rows_unchanged > 0
+    ? Math.round((100 * infra.scraper_24h.rows_written) / (infra.scraper_24h.rows_written + infra.scraper_24h.rows_unchanged))
+    : 0;
   const plans = Object.entries(m.subscriptions_by_plan).map(([p, n]) => `${p} ${n}`).join(" · ") || "none";
 
   return (
@@ -90,6 +102,42 @@ export default async function Dashboard() {
                 <td className="mono">{e.route ?? ""}</td><td className="mono">{e.message}</td>
                 <td className="r">{int(e.count)}</td>
                 <td><form action={resolve}><input type="hidden" name="fingerprint" value={e.fingerprint} /><button className="link" type="submit">Resolve</button></form></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+      </div>
+
+      <h2>Infrastructure</h2>
+      <div className="kpis">
+        <Kpi label="Database size" value={formatBytes(infra.database_bytes)} sub="Supabase plan limit applies" />
+        <Kpi label="Scraper traffic (24 h)" value={formatBytes(infra.scraper_24h.bytes)} sub={`${formatBytes(infra.scraper_30d.bytes)} in 30 days`} />
+        <Kpi label="Proxy traffic (30 d)" value={formatBytes(infra.scraper_30d.proxy_bytes)} sub={infra.scraper_30d.proxy_bytes ? "billed by the proxy provider" : "no proxy in use"} />
+        <Kpi label="Prices changed (24 h)" value={`${changedShare}%`} sub={`${int(infra.scraper_24h.rows_written)} written · ${int(infra.scraper_24h.rows_unchanged)} unchanged`} />
+        <Kpi label="Stores" value={int(Object.values(infra.stores_by_chain).reduce((a, b) => a + b, 0))}
+          sub={`${Object.entries(infra.stores_by_chain).map(([c, n]) => `${c} ${n}`).join(" · ")}${infra.stores_without_location ? ` · ${infra.stores_without_location} not on map` : ""}`} />
+      </div>
+      <div className="table-wrap" style={{ marginTop: 12 }}>
+        <table className="data">
+          <thead><tr><th>Largest tables</th><th className="r">Rows</th><th className="r">Size</th></tr></thead>
+          <tbody>{infra.tables.map((t) => (
+            <tr key={t.name}><td className="mono">{t.name}</td><td className="r">{int(Math.max(0, t.rows))}</td><td className="r">{formatBytes(t.bytes)}</td></tr>
+          ))}</tbody>
+        </table>
+      </div>
+
+      <h2>Missing-store requests ({int(infra.open_store_requests)} open)</h2>
+      <div className="table-wrap">
+        {storeRequests.length === 0 ? <div className="empty">No open requests.</div> : (
+          <table className="data">
+            <thead><tr><th>Received</th><th>Chain</th><th>City</th><th>Note</th><th /></tr></thead>
+            <tbody>{storeRequests.map((r) => (
+              <tr key={r.id}>
+                <td>{when(r.created_at)}</td><td>{r.chain_code ?? "any"}</td><td>{r.city}</td><td>{r.note ?? ""}</td>
+                <td>
+                  <form action={resolveRequest} style={{ display: "inline" }}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="added" /><button className="link" type="submit">Added</button></form>{" · "}
+                  <form action={resolveRequest} style={{ display: "inline" }}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="rejected" /><button className="link" type="submit">Reject</button></form>
+                </td>
               </tr>
             ))}</tbody>
           </table>

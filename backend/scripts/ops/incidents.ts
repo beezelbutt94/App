@@ -5,6 +5,7 @@ export interface ErrorRow { source: string; level: string; route: string | null;
 export interface ScraperRow { source: string; chain_code: string | null; status: string; error: string | null; started_at: string }
 export interface MenuRow { error: string | null; created_at: string }
 export interface StripeEventRow { id: string; type: string; error: string | null; received_at: string }
+export interface StoreRequestRow { chain_code: string | null; city: string; note: string | null; created_at: string }
 export interface SentryIssue { shortId: string; title: string; culprit: string | null; count: string | number; permalink: string; lastSeen: string }
 
 export interface Incidents {
@@ -13,6 +14,7 @@ export interface Incidents {
   failedMenus: MenuRow[];
   stripeEvents: StripeEventRow[];
   sentry: SentryIssue[];
+  storeRequests?: StoreRequestRow[];
 }
 
 const clip = (s: string | null | undefined, n = 400) => {
@@ -23,7 +25,8 @@ const clip = (s: string | null | undefined, n = 400) => {
 const quote = (s: string | null | undefined) => "`" + clip(s).replace(/`/g, "'") + "`";
 
 export function hasIncidents(i: Incidents): boolean {
-  return i.errors.length + i.scrapers.length + i.failedMenus.length + i.stripeEvents.length + i.sentry.length > 0;
+  return i.errors.length + i.scrapers.length + i.failedMenus.length + i.stripeEvents.length + i.sentry.length +
+    (i.storeRequests?.length ?? 0) > 0;
 }
 
 /** One line per error fingerprint with its count and newest occurrence. */
@@ -75,6 +78,11 @@ export function renderIncidents(i: Incidents, since: string): string {
   if (i.stripeEvents.length) {
     out.push("## Stripe webhook events that failed (stripe_events)", "", "| Received | Type | Event | Error |", "|---|---|---|---|");
     for (const e of i.stripeEvents) out.push(`| ${e.received_at} | ${e.type} | ${quote(e.id)} | ${quote(e.error)} |`);
+    out.push("");
+  }
+  if (i.storeRequests?.length) {
+    out.push("## Missing-store requests from users (store_requests, open)", "", "| Received | Chain | City | Note |", "|---|---|---|---|");
+    for (const r of i.storeRequests) out.push(`| ${r.created_at} | ${r.chain_code ?? "any"} | ${quote(r.city)} | ${quote(r.note)} |`);
     out.push("");
   }
   if (!hasIncidents(i)) out.push("No incidents in the window.");

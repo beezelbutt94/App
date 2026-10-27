@@ -23,7 +23,7 @@ async function main() {
   const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { persistSession: false },
   });
-  const [errors, scrapers, menus, events, sentry] = await Promise.all([
+  const [errors, scrapers, menus, events, requests, sentry] = await Promise.all([
     db.from("app_errors").select("source, level, route, message, fingerprint, created_at")
       .is("resolved_at", null).gte("created_at", since).limit(1000),
     db.from("scraper_runs").select("source, chain_code, status, error, started_at")
@@ -31,17 +31,19 @@ async function main() {
     db.from("menus").select("error, created_at").eq("status", "failed").gte("created_at", since).limit(200),
     db.from("stripe_events").select("id, type, error, received_at")
       .not("error", "is", null).gte("received_at", since).limit(50),
+    db.from("store_requests").select("chain_code, city, note, created_at")
+      .eq("status", "open").gte("created_at", since).limit(50),
     sentryIssues().catch((e: Error) => {
       console.warn(`Sentry skipped: ${e.message}`);
       return [];
     }),
   ]);
-  const failed = [errors, scrapers, menus, events].find((r) => r.error);
+  const failed = [errors, scrapers, menus, events, requests].find((r) => r.error);
   if (failed?.error) throw new Error(`Supabase query failed: ${failed.error.message}`);
 
   const incidents: Incidents = {
     errors: errors.data ?? [], scrapers: scrapers.data ?? [], failedMenus: menus.data ?? [],
-    stripeEvents: events.data ?? [], sentry,
+    stripeEvents: events.data ?? [], storeRequests: requests.data ?? [], sentry,
   };
   await mkdir("ops-report", { recursive: true });
   await writeFile("ops-report/incidents.md", renderIncidents(incidents, since));

@@ -9,6 +9,7 @@ import bg.koshiyam.app.data.local.GroceryItemEntity
 import bg.koshiyam.app.data.local.MenuEntity
 import bg.koshiyam.app.data.remote.AppJson
 import bg.koshiyam.app.data.remote.BackendApi
+import bg.koshiyam.app.data.remote.CityDto
 import bg.koshiyam.app.data.remote.ConsentDto
 import bg.koshiyam.app.data.remote.GroceryItemDto
 import bg.koshiyam.app.data.remote.MenuDto
@@ -129,11 +130,17 @@ class StoreRepository(private val supabase: SupabaseClient) {
             },
         ).decodeList<StoreDto>()
 
-    suspend fun byCity(city: String): List<StoreDto> =
-        supabase.from("stores").select {
-            filter { ilike("city", "%${city.trim()}%") }
-            limit(60)
-        }.decodeList<StoreDto>()
+    /** Every city with stores, biggest first (the fallback when GPS fails, or to plan for another city). */
+    suspend fun cities(): List<CityDto> = supabase.postgrest.rpc("store_cities").decodeList<CityDto>()
+
+    /** "Can't find your store?" — goes to the admin dashboard and the maintenance agent. */
+    suspend fun requestStore(chain: String?, city: String, note: String?) {
+        supabase.from("store_requests").insert(buildJsonObject {
+            chain?.let { put("chain_code", it) }
+            put("city", city.trim())
+            note?.takeIf { it.isNotBlank() }?.let { put("note", it.trim().take(500)) }
+        })
+    }
 
     suspend fun byIds(ids: List<String>): List<StoreDto> =
         if (ids.isEmpty()) emptyList() else supabase.from("stores").select { filter { isIn("id", ids) } }.decodeList<StoreDto>()

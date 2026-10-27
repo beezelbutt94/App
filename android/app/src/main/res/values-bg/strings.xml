@@ -80,7 +80,6 @@
     <string name="distance_km">%1$s км</string>
     <string name="stores_selected">Избрани %1$d от 3</string>
     <string name="no_stores_nearby">Все още няма поддържани магазини наблизо.</string>
-    <string name="search_city">Град (напр. Варна)</string>
 
     <string name="nav_menu">Меню</string>
     <string name="nav_grocery">Пазаруване</string>
@@ -210,4 +209,11 @@
     <string name="swap_failed">Не намерихме заместител, който да пасва на бюджета и ограниченията ви. Опитайте с друга причина.</string>
     <string name="swap_limit">Използвахте всички смени за това меню.</string>
     <string name="swap_limit_free">Безплатният план включва 3 смени на меню. Абонирайте се за повече.</string>
+    <string name="choose_city">Или изберете град</string>
+    <string name="city">Град</string>
+    <string name="send">Изпрати</string>
+    <string name="store_missing">Не намирате магазина си?</string>
+    <string name="store_missing_body">Кажете ни кой магазин липсва и ще го добавим.</string>
+    <string name="store_missing_note">Адрес или ориентир (по желание)</string>
+    <string name="store_request_sent">Благодарим! Ще добавим магазина и той ще се появи тук.</string>
 </resources>

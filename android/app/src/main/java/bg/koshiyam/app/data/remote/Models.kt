@@ -36,6 +36,15 @@ data class StoreDto(
 )
 
 @Serializable
+data class CityDto(
+    val city: String,
+    val stores: Int,
+    val chains: List<String> = emptyList(),
+    val lat: Double,
+    val lng: Double,
+)
+
+@Serializable
 data class ConsentDto(
     @SerialName("user_id") val userId: String,
     val document: String,

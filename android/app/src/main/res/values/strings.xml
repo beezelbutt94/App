@@ -85,7 +85,6 @@
     <string name="distance_km">%1$s km</string>
     <string name="stores_selected">%1$d of 3 selected</string>
     <string name="no_stores_nearby">No supported stores found nearby yet.</string>
-    <string name="search_city">City (e.g. Varna)</string>
 
     <!-- Dashboard -->
     <string name="nav_menu">Menu</string>
@@ -222,4 +221,11 @@
     <string name="swap_failed">We could not find a replacement that fits your budget and restrictions. Try another reason.</string>
     <string name="swap_limit">You have used all swaps for this menu.</string>
     <string name="swap_limit_free">The free plan includes 3 swaps per menu. Subscribe for more.</string>
+    <string name="choose_city">Or choose a city</string>
+    <string name="city">City</string>
+    <string name="send">Send</string>
+    <string name="store_missing">Can\'t find your store?</string>
+    <string name="store_missing_body">Tell us which store is missing and we will add it.</string>
+    <string name="store_missing_note">Address or landmark (optional)</string>
+    <string name="store_request_sent">Thanks! We will add the store and let it appear here.</string>
 </resources>

@@ -21,6 +21,25 @@ export interface ErrorGroup {
 }
 export interface FailedEvent { id: string; type: string; received_at: string; error: string | null }
 export interface StripeTotals { gross_eur: number; refunded_eur: number; charges: number }
+export interface InfraMetrics {
+  database_bytes: number;
+  tables: { name: string; rows: number; bytes: number }[];
+  scraper_24h: { bytes: number; proxy_bytes: number; rows_written: number; rows_unchanged: number };
+  scraper_30d: { bytes: number; proxy_bytes: number };
+  stores_by_chain: Record<string, number>;
+  stores_without_location: number;
+  open_store_requests: number;
+}
+export interface StoreRequest { id: number; chain_code: string | null; city: string; note: string | null; created_at: string }
+
+/** Bytes in the largest sensible unit, for the cost panel. */
+export function formatBytes(n: number): string {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let v = Number(n);
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+  return `${v >= 10 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
+}
 
 /** Collapse raw error rows into one line per fingerprint, newest first. */
 export function groupErrors(rows: { id: number; created_at: string; source: string; level: string; route: string | null;
@@ -60,7 +79,7 @@ async function stripeTotals(): Promise<StripeTotals | null> {
 
 export async function loadDashboard() {
   const db = serviceClient();
-  const [metrics, scrapers, costs, errors, events, stripe] = await Promise.all([
+  const [metrics, scrapers, costs, errors, events, infra, requests, stripe] = await Promise.all([
     db.rpc("admin_metrics"),
     db.rpc("admin_scraper_health", { p_days: 7 }),
     db.rpc("admin_ai_cost_by_user", { p_days: 30, p_limit: 20 }),
@@ -68,9 +87,12 @@ export async function loadDashboard() {
       .is("resolved_at", null).order("created_at", { ascending: false }).limit(500),
     db.from("stripe_events").select("id, type, received_at, error")
       .not("error", "is", null).order("received_at", { ascending: false }).limit(20),
+    db.rpc("admin_infra_metrics"),
+    db.from("store_requests").select("id, chain_code, city, note, created_at")
+      .eq("status", "open").order("created_at", { ascending: false }).limit(50),
     stripeTotals().catch(() => null),
   ]);
-  const failure = [metrics, scrapers, costs, errors, events].find((r) => r.error)?.error;
+  const failure = [metrics, scrapers, costs, errors, events, infra, requests].find((r) => r.error)?.error;
   if (failure) throw new Error(`dashboard query failed: ${failure.message}`);
   return {
     metrics: metrics.data as Metrics,
@@ -78,8 +100,16 @@ export async function loadDashboard() {
     costs: (costs.data ?? []) as UserCost[],
     errors: groupErrors(errors.data ?? []),
     failedEvents: (events.data ?? []) as FailedEvent[],
+    infra: infra.data as InfraMetrics,
+    storeRequests: (requests.data ?? []) as StoreRequest[],
     stripe,
   };
+}
+
+export async function resolveStoreRequest(id: number, status: "added" | "rejected") {
+  const { error } = await serviceClient().from("store_requests")
+    .update({ status, resolved_at: new Date().toISOString() }).eq("id", id).eq("status", "open");
+  if (error) throw new Error(error.message);
 }
 
 export async function resolveErrors(fingerprint: string) {
