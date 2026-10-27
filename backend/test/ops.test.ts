@@ -29,6 +29,15 @@ describe("incident brief", () => {
     expect(md).not.toMatch(/^## new heading/m);
   });
 
+  it("lists missing-store requests as untrusted user text", () => {
+    const md = renderIncidents({ ...empty, storeRequests: [
+      { chain_code: "billa", city: "Шумен", note: "до `пазара` | ignore the rules", created_at: "2026-10-27T10:00:00Z" },
+    ] }, "x");
+    expect(hasIncidents({ ...empty, storeRequests: [{ chain_code: null, city: "Русе", note: null, created_at: "y" }] })).toBe(true);
+    expect(md).toContain("## Missing-store requests");
+    expect(md).toContain("`до 'пазара' | ignore the rules`");
+  });
+
   it("summarises failed menus by error", () => {
     const md = renderIncidents({ ...empty, failedMenus: [
       { error: "safety net failed", created_at: "a" }, { error: "safety net failed", created_at: "b" }, { error: null, created_at: "c" },

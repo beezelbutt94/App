@@ -80,7 +80,6 @@
     <string name="distance_km">%1$s км</string>
     <string name="stores_selected">Избрани %1$d от 3</string>
     <string name="no_stores_nearby">Все още няма поддържани магазини наблизо.</string>
-    <string name="search_city">Град (напр. Варна)</string>
 
     <string name="nav_menu">Меню</string>
     <string name="nav_grocery">Пазаруване</string>
@@ -147,6 +146,12 @@
     <string name="per_month">20 € / месец</string>
     <string name="per_year">200 € / година</string>
     <string name="subscribe">Абонирай се</string>
+    <string name="start_trial">Започни %1$d дни безплатно</string>
+    <string name="trial_offer">Пробвайте Premium безплатно за %1$d дни. Картата ви се таксува на %2$d-ия ден, освен ако не прекратите преди това.</string>
+    <string name="trial_active">Безплатен пробен период до %1$s, след това %2$s</string>
+    <string name="trial_note">Прекратете преди края на пробния период и няма да бъдете таксувани. След първото плащане имате 48 часа за пълно възстановяване.</string>
+    <string name="cancel_confirm_trial">В безплатния пробен период сте. Ако прекратите сега, няма да бъдете таксувани, а Premium остава активен до %1$s.</string>
+    <string name="trial_cancelled_message">Пробният период е прекратен. Няма да бъдете таксувани; Premium остава активен до края му.</string>
     <string name="immediate_start_consent">Искам услугата да започне веднага. Разбирам, че мога да прекратя до 48 часа с пълно възстановяване на сумата, а до 14 дни — с възстановяване след приспадане на използваните дни.</string>
     <string name="refund_note">Прекратете до 48 часа след първото плащане за пълно възстановяване.</string>
     <string name="active_plan">Активен: %1$s · подновяване %2$s</string>
@@ -179,6 +184,36 @@
     <string name="notif_channel_name">Напомняния за готвене</string>
     <string name="notif_cook_today_title">Сгответе днес</string>
     <string name="notif_cook_today_body">Сгответе %1$s днес, за да не се развали.</string>
+    <string name="notif_trial_ending_title">Безплатният ви период изтича след 48 часа</string>
+    <string name="notif_trial_ending_body">На %1$s пробният Premium става платен абонамент. Прекратете в приложението преди това, ако не искате да бъдете таксувани.</string>
     <string name="notif_plan_ready_title">Менюто ви е готово</string>
     <string name="notif_plan_ready_body">%1$d дни, %2$s €, спестени %3$s € от промоции.</string>
+    <string name="difficulty_novice">Начинаещ</string>
+    <string name="difficulty_moderate">Умерено</string>
+    <string name="difficulty_test_of_skill">Изпитание</string>
+    <string name="difficulty_master_chef">Майстор готвач</string>
+    <string name="cuisine_bulgarian">Българска</string>
+    <string name="cuisine_mediterranean">Средиземноморска</string>
+    <string name="cuisine_asian">Азиатска</string>
+    <string name="cuisine_mexican">Мексиканска</string>
+    <string name="cuisine_international">Международна</string>
+    <string name="swap_meal">Смени ястието</string>
+    <string name="swap_title">Смяна на ястие</string>
+    <string name="swap_subtitle">Първо използваме това, което вече е в списъка ви за пазаруване, и оставаме в рамките на бюджета.</string>
+    <string name="swap_too_difficult">Твърде сложно</string>
+    <string name="swap_too_expensive">Твърде скъпо</string>
+    <string name="swap_dislike_taste">Не ми харесва вкусът</string>
+    <string name="swap_working">Търсим друго ястие…</string>
+    <string name="swap_done_free">Сменено с %1$s — от продукти, които вече купувате.</string>
+    <string name="swap_done_extra">Сменено с %1$s. Списъкът за пазаруване се увеличи с %2$s €.</string>
+    <string name="swap_failed">Не намерихме заместител, който да пасва на бюджета и ограниченията ви. Опитайте с друга причина.</string>
+    <string name="swap_limit">Използвахте всички смени за това меню.</string>
+    <string name="swap_limit_free">Безплатният план включва 3 смени на меню. Абонирайте се за повече.</string>
+    <string name="choose_city">Или изберете град</string>
+    <string name="city">Град</string>
+    <string name="send">Изпрати</string>
+    <string name="store_missing">Не намирате магазина си?</string>
+    <string name="store_missing_body">Кажете ни кой магазин липсва и ще го добавим.</string>
+    <string name="store_missing_note">Адрес или ориентир (по желание)</string>
+    <string name="store_request_sent">Благодарим! Ще добавим магазина и той ще се появи тук.</string>
 </resources>

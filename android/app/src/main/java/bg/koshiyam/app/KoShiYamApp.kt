@@ -1,8 +1,10 @@
 package bg.koshiyam.app
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.provider.Settings
 import bg.koshiyam.app.data.AuthRepository
 import bg.koshiyam.app.data.BillingRepository
 import bg.koshiyam.app.data.MenuRepository
@@ -11,6 +13,7 @@ import bg.koshiyam.app.data.StoreRepository
 import bg.koshiyam.app.data.local.AppDatabase
 import bg.koshiyam.app.data.remote.BackendApi
 import bg.koshiyam.app.data.remote.createSupabase
+import bg.koshiyam.app.domain.Trial
 import bg.koshiyam.app.work.WorkScheduler
 import io.sentry.android.core.SentryAndroid
 import org.osmdroid.config.Configuration
@@ -24,8 +27,13 @@ class AppContainer(app: Application) {
     val preferences = PreferencesRepository(supabase)
     val stores = StoreRepository(supabase)
     val menus = MenuRepository(supabase, api, database, stores)
-    val billing = BillingRepository(supabase, api)
+    val billing = BillingRepository(supabase, api, deviceHash(app))
 }
+
+// ANDROID_ID is scoped to this app's signing key and the user, so it cannot track people across apps.
+@SuppressLint("HardwareIds")
+private fun deviceHash(app: Application): String =
+    Trial.deviceHash(Settings.Secure.getString(app.contentResolver, Settings.Secure.ANDROID_ID) ?: "")
 
 class KoShiYamApp : Application() {
     lateinit var container: AppContainer

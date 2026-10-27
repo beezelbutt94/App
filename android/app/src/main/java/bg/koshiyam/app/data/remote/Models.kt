@@ -36,6 +36,15 @@ data class StoreDto(
 )
 
 @Serializable
+data class CityDto(
+    val city: String,
+    val stores: Int,
+    val chains: List<String> = emptyList(),
+    val lat: Double,
+    val lng: Double,
+)
+
+@Serializable
 data class ConsentDto(
     @SerialName("user_id") val userId: String,
     val document: String,
@@ -61,6 +70,9 @@ data class RecipeJson(
     @SerialName("kcal_per_portion") val kcalPerPortion: Int = 0,
     val steps: List<String> = emptyList(),
     val ingredients: List<RecipeIngredientJson> = emptyList(),
+    /** novice, moderate, test_of_skill or master_chef; null for menus made before tiers existed. */
+    val difficulty: String? = null,
+    val cuisine: String? = null,
 )
 
 @Serializable
@@ -159,7 +171,11 @@ data class SubscriptionDto(
     @SerialName("latest_paid_at") val latestPaidAt: String? = null,
     @SerialName("initial_paid_at") val initialPaidAt: String? = null,
     @SerialName("refunded_at") val refundedAt: String? = null,
+    @SerialName("trial_end") val trialEnd: String? = null,
 )
+
+@Serializable
+data class TrialFlag(@SerialName("has_used_trial") val hasUsedTrial: Boolean)
 
 @Serializable
 data class ApiErrorBody(val error: ApiErrorDetail)

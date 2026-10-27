@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupErrors } from "../lib/dashboard";
+import { formatBytes, groupErrors } from "../lib/dashboard";
 import { isLegalSlug, LEGAL_DOCS, renderLegal } from "../lib/legal";
 import { routeFor } from "../lib/routing";
 
@@ -53,5 +53,14 @@ describe("groupErrors", () => {
     const groups = groupErrors(rows);
     expect(groups.map((g) => g.fingerprint)).toEqual(["a", "b"]);
     expect(groups[0]).toMatchObject({ count: 2, message: "new", level: "fatal", first_seen: "2026-10-26T09:00:00Z", ids: [3, 1] });
+  });
+});
+
+describe("formatBytes", () => {
+  it("uses the largest sensible unit", () => {
+    expect(formatBytes(0)).toBe("0 B");
+    expect(formatBytes(1536)).toBe("1.5 KB");
+    expect(formatBytes(250 * 1024 * 1024)).toBe("250 MB");
+    expect(formatBytes(3.2 * 1024 ** 3)).toBe("3.2 GB");
   });
 });

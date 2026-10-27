@@ -108,6 +108,10 @@ jobs:
                a test, never edit migrations that are already applied (add a new one instead), and
                never commit secrets. External outages (Stripe, Supabase, a retailer's site being down)
                and incidents you cannot root-cause need no PR: list them in your final summary.
+            5. Missing-store requests: check whether the chain's store loader (scrapers/koshiyam_scrapers/
+               sources/) can miss that city or store — a parsing, filtering or city-name problem — and fix it
+               with a test. Never add stores by hand-written coordinates or from sites whose robots.txt
+               forbids it; if the store is simply not in the retailer's public data, just list it.
 
   models:
     if: github.event.schedule == '43 5 * * 1' || (github.event_name == 'workflow_dispatch' && inputs.task == 'models')

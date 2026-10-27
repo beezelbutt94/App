@@ -68,13 +68,14 @@ class Database:
         self.conn.commit()
         return run_id
 
-    def finish_run(self, run_id: int, status: str, rows: int, error: str | None = None) -> None:
+    def finish_run(self, run_id: int, status: str, rows: int, error: str | None = None, *,
+                   unchanged: int = 0, bytes_downloaded: int = 0, via_proxy: bool = False) -> None:
         self.conn.rollback()  # discard any half-finished transaction from a failed source
         with self.conn.cursor() as cur:
             cur.execute(
-                "update public.scraper_runs set finished_at = now(), status = %s, rows_ingested = %s, error = %s"
-                " where id = %s",
-                (status, rows, (error or "")[:2000] or None, run_id),
+                "update public.scraper_runs set finished_at = now(), status = %s, rows_ingested = %s, error = %s,"
+                " rows_unchanged = %s, bytes_downloaded = %s, via_proxy = %s where id = %s",
+                (status, rows, (error or "")[:2000] or None, unchanged, bytes_downloaded, via_proxy, run_id),
             )
         self.conn.commit()
 
@@ -181,7 +182,8 @@ class Database:
         self.conn.commit()
         return count
 
-    def insert_prices(self, prices: Iterable[PriceRow]) -> int:
+    def insert_prices(self, prices: Iterable[PriceRow]) -> tuple[int, int]:
+        """Upsert prices; returns (rows written, rows unchanged). Identical rows are not rewritten."""
         with self.conn.cursor() as cur:
             cur.execute(
                 "create temp table stage_prices (chain text, product_code text, store_external_id text,"
@@ -196,7 +198,16 @@ class Database:
                     n += 1
             if n == 0:
                 self.conn.rollback()
-                return 0
+                return 0, 0
+            cur.execute(
+                """
+                select count(*) from stage_prices sp
+                join public.products pr on pr.chain_code = sp.chain and pr.external_code = sp.product_code
+                left join public.stores st on st.chain_code = sp.chain and st.external_id = sp.store_external_id
+                where pr.ingredient_id is not null and (sp.store_external_id is null or st.id is not null)
+                """
+            )
+            eligible = cur.fetchone()[0]
             cur.execute(
                 """
                 insert into public.prices (product_id, store_id, price_eur, promo_price_eur, valid_from, valid_to, source)
@@ -211,11 +222,14 @@ class Database:
                              valid_from, source)
                 do update set price_eur = excluded.price_eur, promo_price_eur = excluded.promo_price_eur,
                               valid_to = excluded.valid_to, observed_at = now()
+                -- Diff check: an offer that has not changed is not rewritten (saves writes and WAL).
+                where (prices.price_eur, prices.promo_price_eur, prices.valid_to)
+                      is distinct from (excluded.price_eur, excluded.promo_price_eur, excluded.valid_to)
                 """
             )
-            count = cur.rowcount
+            written = cur.rowcount
         self.conn.commit()
-        return count
+        return written, max(0, eligible - written)
 
     def refresh_baselines_and_prune(self, keep_days: int = 60) -> tuple[int, int]:
         with self.conn.cursor() as cur:

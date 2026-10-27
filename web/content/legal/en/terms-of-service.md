@@ -1,12 +1,12 @@
 # КоШиЯм — Terms of Service and End-User Licence
 
-**Version 1.1 · effective [DATE OF LAUNCH]**
+**Version 1.2 · effective [DATE OF LAUNCH]**
 
 > Template prepared for the КоШиЯм app. Items in [square brackets] must be completed, and the full text should be reviewed by a lawyer qualified in Bulgarian and EU consumer law before launch.
 
 ## 1. Acceptance of terms
 
-The КоШиЯм mobile application and related services (the "App" or "Service") are operated via **viraltrending.online** by **[COMPANY NAME]**, UIC/EIK **[NUMBER]**, registered office **[ADDRESS]**, Bulgaria, e-mail **[SUPPORT E-MAIL]**, phone **[PHONE]** ("we", "us"). VAT number: **[VAT NUMBER, if registered]**.
+The КоШиЯм mobile application and related services (the "App" or "Service") are operated via **viraltrending.online** by **Peshets Ltd**, UIC/EIK **[NUMBER]**, registered office **[ADDRESS]**, Bulgaria, e-mail **[SUPPORT E-MAIL]**, phone **[PHONE]** ("we", "us"). VAT number: **[VAT NUMBER, if registered]**.
 
 By downloading or using the App you agree to these terms and to the [End-User Licence Agreement](/en/eula). If you do not agree, do not use the App.
 
@@ -51,14 +51,15 @@ You may register with an e-mail address and password or with your Google account
 | Monthly | €20 | every month |
 | Yearly | €200 | every 12 months |
 
+- **7-day free trial.** If you have not had a trial before, your subscription starts with **7 days free**. You enter a card at checkout, but it is **first charged on day 8**; cancel before then and you pay nothing. We remind you in the App 48 hours before the trial ends. There is **one trial per person**: a trial is linked to your account, your card and your device (we store only one-way hashes of the card fingerprint and of an app-specific device identifier). If the card or device has already been used for a trial, the subscription starts without a trial and the first period is charged straight away.
 - Payments are processed securely by **Stripe Payments Europe, Ltd.** (Ireland). We never see or store your card number.
 - The subscription **renews automatically** for the same period at the then-current price until you cancel. We will tell you about any price change at least 30 days in advance; you may cancel before it applies.
 
 ## 7. Cancellation and the 48-hour refund
 
-1. **48-hour full refund.** If you cancel within **48 hours of your initial purchase**, we refund that payment **in full** and premium access ends immediately. The refund is issued automatically when you cancel — in the App or in the Stripe billing portal.
+1. **48-hour full refund.** If you cancel within **48 hours of your initial purchase** — the first payment actually charged, which after a free trial is the charge on day 8 — we refund that payment **in full** and premium access ends immediately. The refund is issued automatically when you cancel — in the App or in the Stripe billing portal.
 2. **After 48 hours** you can still cancel at any time. We do not refund the current period; you keep premium access until the end of the billing cycle you have paid for, and the subscription does not renew. Renewal payments are not covered by the 48-hour refund.
-3. **Your statutory right of withdrawal is not affected.** Under Art. 50 et seq. of the Bulgarian Consumer Protection Act (Directive 2011/83/EU) you may withdraw from the contract within **14 days** of first subscribing without giving a reason. Because you ask us at checkout to start the Service immediately, a withdrawal after the 48-hour window but within those 14 days is refunded **minus an amount proportionate to the days already provided**. See the [Refund & Cancellation Policy](/en/refund) for the model withdrawal form.
+3. **Your statutory right of withdrawal is not affected.** Under Art. 50 et seq. of the Bulgarian Consumer Protection Act (Directive 2011/83/EU) you may withdraw from the contract within **14 days** of first subscribing without giving a reason. Because you ask us at checkout to start the Service immediately, a withdrawal after the 48-hour window but within those 14 days is refunded **minus an amount proportionate to the paid days already provided** (free trial days are not counted). See the [Refund & Cancellation Policy](/en/refund) for the model withdrawal form.
 4. Refunds go to the original payment method; banks usually need 5–10 business days to show them.
 
 ## 8. Acceptable use and termination
@@ -83,4 +84,4 @@ We may update the Service. We may change these terms for valid reasons (legal ch
 
 Contact us first at **[SUPPORT E-MAIL]**; we reply within 14 days. You may also turn to the Commission for Consumer Protection or the conciliation committees under the Consumer Protection Act. These terms are governed by Bulgarian law; the mandatory consumer protections of your EU country of residence still apply. Disputes go to the competent Bulgarian court, without prejudice to your right as a consumer to sue in your home courts.
 
-**[COMPANY NAME]**, **[ADDRESS]**, **[SUPPORT E-MAIL]** · viraltrending.online
+**Peshets Ltd**, **[ADDRESS]**, **[SUPPORT E-MAIL]** · viraltrending.online

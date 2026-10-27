@@ -19,6 +19,8 @@ export type PlanCode = keyof typeof PLANS;
 // Webhook handling and the 48-hour refund live in the Supabase Edge Function
 // (supabase/functions/stripe-webhook); this module only starts checkouts and cancellations.
 export const REFUND_WINDOW_MS = 48 * 3600 * 1000;
+/** New subscribers who have never had a trial get this many days before the first charge. */
+export const TRIAL_DAYS = 7;
 
 export function planForLookupKey(key: string | null | undefined): PlanCode | null {
   const entry = Object.entries(PLANS).find(([, p]) => p.lookupKey === key);

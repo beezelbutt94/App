@@ -9,12 +9,14 @@ import bg.koshiyam.app.data.local.GroceryItemEntity
 import bg.koshiyam.app.data.local.MenuEntity
 import bg.koshiyam.app.data.remote.AppJson
 import bg.koshiyam.app.data.remote.BackendApi
+import bg.koshiyam.app.data.remote.CityDto
 import bg.koshiyam.app.data.remote.ConsentDto
 import bg.koshiyam.app.data.remote.GroceryItemDto
 import bg.koshiyam.app.data.remote.MenuDto
 import bg.koshiyam.app.data.remote.PreferencesDto
 import bg.koshiyam.app.data.remote.StoreDto
 import bg.koshiyam.app.data.remote.SubscriptionDto
+import bg.koshiyam.app.data.remote.TrialFlag
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import io.github.jan.supabase.SupabaseClient
@@ -24,6 +26,7 @@ import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -127,11 +130,17 @@ class StoreRepository(private val supabase: SupabaseClient) {
             },
         ).decodeList<StoreDto>()
 
-    suspend fun byCity(city: String): List<StoreDto> =
-        supabase.from("stores").select {
-            filter { ilike("city", "%${city.trim()}%") }
-            limit(60)
-        }.decodeList<StoreDto>()
+    /** Every city with stores, biggest first (the fallback when GPS fails, or to plan for another city). */
+    suspend fun cities(): List<CityDto> = supabase.postgrest.rpc("store_cities").decodeList<CityDto>()
+
+    /** "Can't find your store?" — goes to the admin dashboard and the maintenance agent. */
+    suspend fun requestStore(chain: String?, city: String, note: String?) {
+        supabase.from("store_requests").insert(buildJsonObject {
+            chain?.let { put("chain_code", it) }
+            put("city", city.trim())
+            note?.takeIf { it.isNotBlank() }?.let { put("note", it.trim().take(500)) }
+        })
+    }
 
     suspend fun byIds(ids: List<String>): List<StoreDto> =
         if (ids.isEmpty()) emptyList() else supabase.from("stores").select { filter { isIn("id", ids) } }.decodeList<StoreDto>()
@@ -154,6 +163,21 @@ class MenuRepository(
         val id = response["menu_id"].toString().trim('"')
         refresh()
         return id
+    }
+
+    /**
+     * Replace one meal (reason: too_difficult, too_expensive or dislike_taste). The server reuses
+     * leftovers from the shopping list and updates it; the new menu is pulled into Room.
+     */
+    suspend fun swap(menuId: String, day: Int, mealIndex: Int, reason: String): JsonObject {
+        val result = api.post("/api/menus/swap", buildJsonObject {
+            put("menu_id", menuId)
+            put("day", day)
+            put("meal_index", mealIndex)
+            put("reason", reason)
+        })
+        refresh()
+        return result
     }
 
     /** Pull the newest menu and its grocery list into Room. Returns the menu, if any. */
@@ -199,7 +223,20 @@ class MenuRepository(
     )
 }
 
-class BillingRepository(private val supabase: SupabaseClient, private val api: BackendApi) {
+class BillingRepository(
+    private val supabase: SupabaseClient,
+    private val api: BackendApi,
+    /** SHA-256 of the per-app Android ID: one free trial per device without storing the id. */
+    private val deviceHash: String,
+) {
+    /** Whether this account has not had its free trial yet (the server also checks device and card). */
+    suspend fun trialAvailable(): Boolean {
+        val uid = supabase.auth.currentUserOrNull()?.id ?: return false
+        return supabase.from("profiles").select(Columns.list("has_used_trial")) {
+            filter { eq("id", uid) }
+        }.decodeSingleOrNull<TrialFlag>()?.hasUsedTrial == false
+    }
+
     suspend fun current(): SubscriptionDto? {
         val uid = supabase.auth.currentUserOrNull()?.id ?: return null
         return supabase.from("subscriptions").select {
@@ -214,6 +251,7 @@ class BillingRepository(private val supabase: SupabaseClient, private val api: B
             put("plan", plan)
             put("locale", locale)
             put("immediate_start_consent", true)
+            put("device_hash", deviceHash)
         })["url"].toString().trim('"')
 
     suspend fun cancel(): JsonObject = api.post("/api/billing/cancel")

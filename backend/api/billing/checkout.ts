@@ -1,9 +1,13 @@
 /**
- * POST /api/billing/checkout  { "plan": "weekly" | "monthly" | "yearly" }
+ * POST /api/billing/checkout  { "plan": "weekly" | "monthly" | "yearly", "device_hash"?: sha256 hex }
  * Returns a Stripe Checkout URL that the app opens in a Custom Tab.
+ *
+ * Accounts that have never had a trial (on this device) get 7 days free: the card is collected
+ * now and first charged on day 8. The webhook also checks the card itself, so a second account
+ * with the same card gets no second trial.
  */
 import { z } from "zod";
-import { PLANS, ensureCustomer, priceIdFor, stripe } from "../../src/billing/stripe.js";
+import { PLANS, TRIAL_DAYS, ensureCustomer, priceIdFor, stripe } from "../../src/billing/stripe.js";
 import { env } from "../../src/env.js";
 import { HttpError, handle, json, readJson } from "../../src/http.js";
 import { db, must, requireUser } from "../../src/supabase.js";
@@ -13,6 +17,8 @@ const Body = z.object({
   locale: z.enum(["bg", "en"]).default("bg"),
   // The user ticked "start now" (EU Directive 2011/83 art. 16): required before the service begins.
   immediate_start_consent: z.literal(true),
+  // SHA-256 of the per-app Android ID; lets us offer one trial per device without storing the id.
+  device_hash: z.string().regex(/^[a-f0-9]{64}$/).optional(),
 });
 
 export const POST = handle(async (request) => {
@@ -28,14 +34,21 @@ export const POST = handle(async (request) => {
     throw new HttpError(409, "already_subscribed", "You already have an active subscription");
   }
 
+  const trial = (await db().rpc("trial_available", { p_user: user.id, p_device_hash: body.device_hash ?? "" })).data === true;
   const customer = await ensureCustomer(user.id, user.email);
   const price = await priceIdFor(body.plan);
   const base = env().PUBLIC_BASE_URL;
   // Same user + plan within the same 10 minutes => the same Checkout Session (double taps are harmless).
   const bucket = Math.floor(Date.now() / 600_000);
+  const amount = PLANS[body.plan].amountCents / 100;
   const refundNote = body.locale === "bg"
-    ? "Можете да анулирате в рамките на 48 часа след плащането и да получите пълно възстановяване."
-    : "You can cancel within 48 hours of payment for a full refund.";
+    ? trial
+      ? `${TRIAL_DAYS} дни безплатно, после ${amount.toFixed(2).replace(".", ",")} €. Анулирайте преди края на пробния период и няма да бъдете таксувани; след първото плащане имате 48 часа за пълно възстановяване.`
+      : "Можете да анулирате в рамките на 48 часа след плащането и да получите пълно възстановяване."
+    : trial
+      ? `${TRIAL_DAYS} days free, then €${amount.toFixed(2)}. Cancel before the trial ends and you won't be charged; after the first charge you have 48 hours for a full refund.`
+      : "You can cancel within 48 hours of payment for a full refund.";
+  const metadata = { user_id: user.id, plan: body.plan, ...(body.device_hash ? { device_hash: body.device_hash } : {}) };
 
   const session = await stripe().checkout.sessions.create(
     {
@@ -43,8 +56,15 @@ export const POST = handle(async (request) => {
       customer,
       client_reference_id: user.id,
       line_items: [{ price, quantity: 1 }],
-      subscription_data: { metadata: { user_id: user.id, plan: body.plan } },
-      metadata: { user_id: user.id, plan: body.plan, immediate_start_consent: "true" },
+      subscription_data: {
+        metadata,
+        ...(trial
+          ? { trial_period_days: TRIAL_DAYS, trial_settings: { end_behavior: { missing_payment_method: "cancel" as const } } }
+          : {}),
+      },
+      // The card is always collected, also for a trial, so the trial cannot be farmed without one.
+      payment_method_collection: "always",
+      metadata: { ...metadata, immediate_start_consent: "true", trial: String(trial) },
       locale: body.locale,
       allow_promotion_codes: true,
       automatic_tax: { enabled: false },
@@ -53,7 +73,7 @@ export const POST = handle(async (request) => {
       ...(env().STRIPE_REQUIRE_TOS === "1" ? { consent_collection: { terms_of_service: "required" as const } } : {}),
       custom_text: { submit: { message: refundNote } },
     },
-    { idempotencyKey: `checkout-${user.id}-${body.plan}-${bucket}` },
+    { idempotencyKey: `checkout-${user.id}-${body.plan}-${trial ? "trial" : "paid"}-${bucket}` },
   );
-  return json({ url: session.url, session_id: session.id, amount_eur: PLANS[body.plan].amountCents / 100 });
+  return json({ url: session.url, session_id: session.id, amount_eur: amount, trial_days: trial ? TRIAL_DAYS : 0 });
 });

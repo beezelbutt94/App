@@ -19,15 +19,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,10 +56,13 @@ import bg.koshiyam.app.R
 import bg.koshiyam.app.data.AuthRepository
 import bg.koshiyam.app.data.PreferencesRepository
 import bg.koshiyam.app.data.StoreRepository
+import bg.koshiyam.app.data.remote.CityDto
 import bg.koshiyam.app.data.remote.StoreDto
 import bg.koshiyam.app.ui.components.containerFactory
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -63,8 +72,6 @@ import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
-import java.util.Locale
-import kotlin.math.roundToInt
 
 const val MAX_STORES = 3
 
@@ -75,6 +82,8 @@ data class StoreUiState(
     val loading: Boolean = false,
     val searched: Boolean = false,
     val error: Boolean = false,
+    val cities: List<CityDto> = emptyList(),
+    val requestSent: Boolean = false,
 )
 
 class StorePickerViewModel(
@@ -87,6 +96,9 @@ class StorePickerViewModel(
 
     init {
         viewModelScope.launch {
+            runCatching { storeRepo.cities() }.onSuccess { c -> _state.update { it.copy(cities = c) } }
+        }
+        viewModelScope.launch {
             val prefs = auth.userId?.let { runCatching { prefsRepo.load(it) }.getOrNull() } ?: return@launch
             _state.update { it.copy(selected = prefs.storeIds.toSet()) }
             val stores = runCatching { storeRepo.byIds(prefs.storeIds) }.getOrDefault(emptyList())
@@ -98,7 +110,13 @@ class StorePickerViewModel(
 
     fun nearby(lat: Double, lng: Double) = load(lat to lng) { storeRepo.nearest(lat, lng) }
 
-    fun searchCity(city: String) = load(null) { storeRepo.byCity(city) }
+    /** Plan for a chosen city: the stores nearest to its centre. */
+    fun pickCity(city: CityDto) = load(city.lat to city.lng) { storeRepo.nearest(city.lat, city.lng) }
+
+    fun requestStore(chain: String?, city: String, note: String) = viewModelScope.launch {
+        val ok = runCatching { storeRepo.requestStore(chain, city, note) }.isSuccess
+        _state.update { it.copy(requestSent = ok, error = !ok) }
+    }
 
     private fun load(center: Pair<Double, Double>?, fetch: suspend () -> List<StoreDto>) {
         viewModelScope.launch {
@@ -147,7 +165,7 @@ fun StorePickerScreen(onDone: () -> Unit) {
     val vm: StorePickerViewModel = viewModel(factory = containerFactory { StorePickerViewModel(it.auth, it.preferences, it.stores) })
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var city by rememberSaveable { mutableStateOf("") }
+    var askMissing by rememberSaveable { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val locate = { scope.launch { currentLocation(context)?.let { (lat, lng) -> vm.nearby(lat, lng) } } }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
@@ -165,16 +183,24 @@ fun StorePickerScreen(onDone: () -> Unit) {
             Text("  " + stringResource(R.string.use_my_location))
         }
         Text(stringResource(R.string.location_rationale), style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(
-            value = city, onValueChange = { city = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.search_city)) },
-            trailingIcon = { IconButton(onClick = { if (city.isNotBlank()) vm.searchCity(city) }) { Icon(Icons.Default.Search, null) } },
-        )
+        CitySelector(state.cities, onPick = vm::pickCity)
 
         StoreMap(state.stores, state.selected, state.center, Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(16.dp)))
 
         Text(stringResource(R.string.stores_selected, state.selected.size), style = MaterialTheme.typography.labelLarge)
         if (state.searched && state.stores.isEmpty() && !state.loading) Text(stringResource(R.string.no_stores_nearby))
+        if (state.requestSent) {
+            Text(stringResource(R.string.store_request_sent), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+        } else {
+            TextButton(onClick = { askMissing = true }) { Text(stringResource(R.string.store_missing)) }
+        }
+        if (askMissing) {
+            MissingStoreDialog(
+                cities = state.cities,
+                onDismiss = { askMissing = false },
+                onSend = { chain, city, note -> askMissing = false; vm.requestStore(chain, city, note) },
+            )
+        }
         if (state.error) Text(stringResource(R.string.error_generic), color = MaterialTheme.colorScheme.error)
         LazyColumn(Modifier.weight(1f)) {
             items(state.stores, key = { it.id }) { store ->
@@ -197,6 +223,63 @@ fun StorePickerScreen(onDone: () -> Unit) {
             Text(stringResource(R.string.save))
         }
     }
+}
+
+/** Searchable dropdown of every city that has stores. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CitySelector(cities: List<CityDto>, onPick: (CityDto) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var open by remember { mutableStateOf(false) }
+    val matches = cities.filter { query.isBlank() || it.city.contains(query.trim(), ignoreCase = true) }.take(12)
+    ExposedDropdownMenuBox(expanded = open && matches.isNotEmpty(), onExpandedChange = { open = it }) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it; open = true },
+            singleLine = true,
+            label = { Text(stringResource(R.string.choose_city)) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
+            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryEditable),
+        )
+        ExposedDropdownMenu(expanded = open && matches.isNotEmpty(), onDismissRequest = { open = false }) {
+            matches.forEach { c ->
+                DropdownMenuItem(
+                    text = { Text("${c.city} · ${c.chains.joinToString(", ") { chainName(it) }}") },
+                    onClick = { query = c.city; open = false; onPick(c) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MissingStoreDialog(cities: List<CityDto>, onDismiss: () -> Unit, onSend: (String?, String, String) -> Unit) {
+    var chain by rememberSaveable { mutableStateOf<String?>(null) }
+    var city by rememberSaveable { mutableStateOf(cities.firstOrNull()?.city ?: "") }
+    var note by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.store_missing)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.store_missing_body), style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("lidl", "kaufland", "billa", "metro").forEach { code ->
+                        FilterChip(selected = chain == code, onClick = { chain = if (chain == code) null else code },
+                            label = { Text(chainName(code)) })
+                    }
+                }
+                OutlinedTextField(value = city, onValueChange = { city = it }, singleLine = true,
+                    label = { Text(stringResource(R.string.city)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = note, onValueChange = { note = it.take(500) },
+                    label = { Text(stringResource(R.string.store_missing_note)) }, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSend(chain, city, note) }, enabled = city.trim().length >= 2) { Text(stringResource(R.string.send)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
+    )
 }
 
 fun chainName(code: String) = when (code) {

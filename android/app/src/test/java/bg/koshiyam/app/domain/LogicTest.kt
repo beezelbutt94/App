@@ -53,4 +53,23 @@ class LogicTest {
         assertEquals("https://viraltrending.online/terms", Legal.url("https://viraltrending.online/", "terms", "bg"))
         assertEquals("https://viraltrending.online/en/refund", Legal.url("https://viraltrending.online", "refund", "en"))
     }
+
+    @Test fun `device hash is stable, hex and never the raw id`() {
+        val h = Trial.deviceHash("9774d56d682e549c")
+        assertEquals(64, h.length)
+        assertTrue(h.all { it in "0123456789abcdef" })
+        assertEquals(h, Trial.deviceHash("9774d56d682e549c"))
+        assertFalse(h == Trial.deviceHash("9774d56d682e549d"))
+        assertFalse(h.contains("9774d56d682e549c"))
+    }
+
+    @Test fun `trial reminder fires 48 hours before the trial ends, only while trialing`() {
+        val now = Instant.parse("2026-11-01T10:00:00Z")
+        val end = "2026-11-05T10:00:00+00:00"
+        assertEquals(java.time.Duration.ofHours(48), Trial.reminderDelay("trialing", end, cancelled = false, now = now))
+        assertEquals(null, Trial.reminderDelay("trialing", end, cancelled = true, now = now))
+        assertEquals(null, Trial.reminderDelay("active", end, cancelled = false, now = now))
+        assertEquals(null, Trial.reminderDelay("trialing", "2026-11-02T09:00:00Z", cancelled = false, now = now)) // already inside 48 h
+        assertEquals(null, Trial.reminderDelay("trialing", null, cancelled = false, now = now))
+    }
 }
