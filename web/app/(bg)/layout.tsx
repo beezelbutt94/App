@@ -5,7 +5,7 @@ import "../globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://viraltrending.online"),
   title: { default: "КоШиЯм — меню от промоциите в магазина", template: "%s · КоШиЯм" },
-  description: "Седмично меню и списък за пазаруване от актуалните промоции на Lidl, Kaufland, BILLA и METRO — за твоя бюджет, семейство и алергии.",
+  description: "Седмично меню и списък за пазаруване от актуалните промоции на Lidl, Kaufland, BILLA, T Market, Fantastico, CBA и други вериги — за твоя бюджет, семейство и алергии.",
   alternates: { languages: { bg: "/", en: "/en" } },
 };
 

@@ -9,7 +9,7 @@ const APK_URL = "/download/koshiyam.apk";
 const COPY = {
   bg: {
     title: "Седмично меню от промоциите в твоя магазин",
-    lead: "КоШиЯм събира актуалните цени на Lidl, Kaufland, BILLA и METRO близо до теб и съставя меню и списък за пазаруване за твоя бюджет, семейство и алергии.",
+    lead: "КоШиЯм събира актуалните цени на Lidl, Kaufland, BILLA, T Market, Fantastico, CBA, METRO и други вериги близо до теб и съставя меню и списък за пазаруване за твоя бюджет, семейство и алергии.",
     cta: "Изтегли за Android",
     apkNote: "Тестова версия (APK, 7 MB). При инсталиране разрешете „инсталиране от неизвестни източници“.",
     secondary: "Как работи",
@@ -37,7 +37,7 @@ const COPY = {
   },
   en: {
     title: "A weekly menu from the offers in your store",
-    lead: "КоШиЯм collects current prices from Lidl, Kaufland, BILLA and METRO near you and builds a menu and shopping list for your budget, family and allergies.",
+    lead: "КоШиЯм collects current prices from Lidl, Kaufland, BILLA, T Market, Fantastico, CBA, METRO and more chains near you and builds a menu and shopping list for your budget, family and allergies.",
     cta: "Get it on Android",
     apkNote: "Test version (APK, 7 MB). When installing, allow \"install unknown apps\".",
     secondary: "How it works",

@@ -82,6 +82,8 @@ EKATTE_CITIES: dict[str, str] = {
 
 _CITY_IN_NAME = re.compile(r"(?:гр\.\s*|^)([А-Я][а-я]+(?:\s[А-Я][а-я]+)?)\s*/")
 _GR_CITY = re.compile(r"гр\.\s*([А-Я][а-я]+(?:\s[А-Я][а-я]+)?)")
+# Smaller chains name stores after the town in capitals: "КУБРАТ - ул. ...", "БУРЛЕКС ДЕВНЯ - БУЛ. ...", "БАНКЯ".
+_UPPER_TOWN = re.compile(r"^(?:БУРЛЕКС\s+)?([А-Я]{3,}(?:\s[А-Я]{2,})?)(?:\s+-\s|\s*$)")
 
 
 def city_for(ekatte: str | None, store_name: str | None) -> str | None:
@@ -92,6 +94,9 @@ def city_for(ekatte: str | None, store_name: str | None) -> str | None:
             m = pattern.search(store_name)
             if m:
                 return m.group(1)
+        m = _UPPER_TOWN.match(store_name.strip())
+        if m:
+            return m.group(1).title()
     return None
 
 

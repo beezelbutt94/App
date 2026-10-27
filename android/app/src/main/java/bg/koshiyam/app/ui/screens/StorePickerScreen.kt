@@ -9,6 +9,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -252,6 +254,7 @@ private fun CitySelector(cities: List<CityDto>, onPick: (CityDto) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MissingStoreDialog(cities: List<CityDto>, onDismiss: () -> Unit, onSend: (String?, String, String) -> Unit) {
     var chain by rememberSaveable { mutableStateOf<String?>(null) }
@@ -263,8 +266,8 @@ private fun MissingStoreDialog(cities: List<CityDto>, onDismiss: () -> Unit, onS
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.store_missing_body), style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("lidl", "kaufland", "billa", "metro").forEach { code ->
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CHAINS.forEach { code ->
                         FilterChip(selected = chain == code, onClick = { chain = if (chain == code) null else code },
                             label = { Text(chainName(code)) })
                     }
@@ -282,11 +285,20 @@ private fun MissingStoreDialog(cities: List<CityDto>, onDismiss: () -> Unit, onS
     )
 }
 
+/** Chains with price data (public.chains), largest first. */
+val CHAINS = listOf("lidl", "kaufland", "billa", "tmarket", "fantastico", "cba", "minimart", "metro", "patsoni", "kome")
+
 fun chainName(code: String) = when (code) {
     "lidl" -> "Lidl"
     "kaufland" -> "Kaufland"
     "billa" -> "BILLA"
     "metro" -> "METRO"
+    "fantastico" -> "Fantastico"
+    "tmarket" -> "T Market"
+    "cba" -> "CBA"
+    "minimart" -> "Минимарт"
+    "patsoni" -> "Пацони"
+    "kome" -> "Коме"
     else -> code
 }
 

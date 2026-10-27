@@ -24,7 +24,10 @@ from .sources import billa, kaufland, kzp
 log = logging.getLogger("koshiyam_scrapers")
 
 # Sanity floor per chain: a run producing fewer mapped prices is "degraded".
-MIN_MAPPED_PRICES = {"lidl": 1000, "metro": 300, "kaufland": 20, "billa": 10}
+MIN_MAPPED_PRICES = {
+    "lidl": 1000, "metro": 300, "kaufland": 20, "billa": 10,
+    "fantastico": 300, "tmarket": 300, "cba": 200, "minimart": 300, "patsoni": 100, "kome": 100,
+}
 
 
 def _ingest(db: Database | None, source: str, chain: str, produce: Callable[[], Iterable[RawOffer]],
@@ -74,7 +77,7 @@ def run(sources: list[str], dry_run: bool = False) -> int:
             # One download feeds every chain present in the archive; its size is split across them.
             try:
                 before = client.bytes_downloaded
-                day, offers = kzp.fetch(client, chains={"lidl", "metro", "kaufland", "billa"})
+                day, offers = kzp.fetch(client, chains=set(kzp.CHAIN_FILE_PREFIXES))
                 by_chain: dict[str, list[RawOffer]] = {}
                 for offer in offers:
                     by_chain.setdefault(offer.chain, []).append(offer)
@@ -86,7 +89,7 @@ def run(sources: list[str], dry_run: bool = False) -> int:
                 log.exception("KZP download failed")
                 failures += 1
                 if db:
-                    for chain in ("lidl", "metro"):
+                    for chain in kzp.KZP_ONLY_CHAINS:
                         db.finish_run(db.start_run("kzp", chain), "failed", 0, str(exc))
         if "kaufland" in sources:
             # Offers are chain-wide, so the store list must come from Kaufland's store finder.

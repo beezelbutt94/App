@@ -56,3 +56,35 @@ def test_chain_for_file():
     assert kzp.chain_for_file("Лидл България_131071587.csv") == "lidl"
     assert kzp.chain_for_file("Метро България_1.csv") == "metro"
     assert kzp.chain_for_file("БИАНЧИ (Бианчи Трейдинг ЕООД)_205946095.csv") is None
+    assert kzp.chain_for_file("ФАНТАСТИКО (ДАР Г.Н.)_831556063.csv") == "fantastico"
+    assert kzp.chain_for_file("ФАНТАСТИКО (ФАНТАСТИКО ГРУП ООД)_206255903.csv") == "fantastico"
+    assert kzp.chain_for_file("T Market (Максима България ЕООД)_131324923.csv") == "tmarket"
+    assert kzp.chain_for_file("Бурлекс (ЦБА ЕАД)_202420609.csv") == "cba"
+    assert kzp.chain_for_file("МИНИМАРТ (БГК АД)_207064349.csv") == "minimart"
+    assert kzp.chain_for_file("ПАЦОНИ (Пацони Маркет ООД)_117650936.csv") == "patsoni"
+    assert kzp.chain_for_file("КОМЕ СВА (КОМЕ ООД)_030466961.csv") == "kome"
+    # Drugstores and pharmacies are not grocery chains
+    assert kzp.chain_for_file("ДМ България (ДМ България ЕООД)_200150888.csv") is None
+    assert kzp.chain_for_file("Lilly Drogerie (Лили Дрогерие ЕООД)_201035329.csv") is None
+
+
+def test_split_store_formats_of_the_other_chains():
+    assert kzp.split_store("Ф13 - УЛ. ШИПЧЕНСКИ ПРОХОД №46") == (
+        "Ф13 - УЛ. ШИПЧЕНСКИ ПРОХОД №46", "Ф13 - УЛ. ШИПЧЕНСКИ ПРОХОД №46", "УЛ. ШИПЧЕНСКИ ПРОХОД №46")
+    assert kzp.split_store("БУРЛЕКС БАЛЧИК - Ж.К. В.ЛЕВСКИ УЛ. ХР.БОТЕВ 24")[2] == "Ж.К. В.ЛЕВСКИ УЛ. ХР.БОТЕВ 24"
+    assert kzp.split_store("Минимарт, 1001 гр. София ул. Ярослав Вешин 41")[2] == "гр. София ул. Ярослав Вешин 41"
+    assert kzp.split_store("гр. Варна, ж.к. Чайка, бл. 20")[2] == "ж.к. Чайка, бл. 20"
+    assert kzp.split_store("СЛАТИНА") == ("СЛАТИНА", "СЛАТИНА", None)
+    # Lidl's numbered format is unchanged
+    assert kzp.split_store("107 - София/бул. Райко Даскалов 2") == ("107", "София/бул. Райко Даскалов 2", "бул. Райко Даскалов 2")
+
+
+def test_city_from_capitalised_store_names():
+    from koshiyam_scrapers.geo import city_for
+
+    assert city_for("40422", "КУБРАТ - ул. Цар Освободител 20") == "Кубрат"
+    assert city_for("15829", "ГОЛЯМО ВРАНОВО - ул. Христо Ботев 13") == "Голямо Враново"
+    assert city_for("20482", "БУРЛЕКС ДЕВНЯ - БУЛ. СЪЕДИНЕНИЕ 109") == "Девня"
+    assert city_for("02659", "БАНКЯ") == "Банкя"
+    assert city_for("68134", "СЛАТИНА") == "София"  # a known EKATTE code wins over the name
+    assert city_for(None, "Ф13 - УЛ. ШИПЧЕНСКИ ПРОХОД №46") is None
