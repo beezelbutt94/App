@@ -5,7 +5,6 @@ const EnvSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
   ANTHROPIC_API_KEY: z.string().min(10),
   STRIPE_SECRET_KEY: z.string().startsWith("sk_"),
-  STRIPE_WEBHOOK_SECRET: z.string().startsWith("whsec_"),
   PUBLIC_BASE_URL: z.string().url(), // e.g. https://api.viraltrending.online
   APP_DEEP_LINK: z.string().default("koshiyam://billing"),
   CRON_SECRET: z.string().min(16),

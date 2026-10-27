@@ -6,11 +6,15 @@ for your budget, your household and your allergies.** Android app in Bulgarian a
 ```
 android/    Kotlin + Jetpack Compose app (Supabase Auth: e-mail & Google, Room offline cache,
             WorkManager reminders, osmdroid map, Stripe Checkout, BG/EN)
-backend/    Vercel serverless API (TypeScript): AI meal planning, Stripe billing & webhooks,
-            GDPR account deletion, legal pages (backend/legal/{bg,en})
+backend/    Vercel serverless API at api.viraltrending.online (TypeScript): AI meal planning,
+            Stripe Checkout/portal/cancel, GDPR account deletion, maintenance-agent scripts
+web/        Next.js site: viraltrending.online (landing + legal documents, BG/EN) and
+            admin.viraltrending.online (MRR, scraper health, AI cost per user, error log)
 scrapers/   Python price ingestion for Railway: KZP "Колко струва" open data (Lidl, METRO,
             per store), Kaufland offers + store finder, BILLA (disabled until permitted)
-supabase/   Postgres schema, row level security, seed catalogue (68 ingredients, EU-14 allergens)
+supabase/   Postgres schema, row level security, seed catalogue (68 ingredients, EU-14 allergens),
+            Edge Function `stripe-webhook` (subscription sync + automatic 48-hour refunds)
+.github/    CI for every component; daily/weekly maintenance agent (Claude opens fix PRs)
 docs/       Setup and launch guide
 ```
 
@@ -29,14 +33,23 @@ docs/       Setup and launch guide
    trips, perishables front-loaded into the first 24–48 h with "cook by" warnings, and a full,
    transparent cost breakdown (`packs × price = cost`, savings per item).
 
+## Billing and the 48-hour guarantee
+
+Stripe webhooks go to the Supabase Edge Function `stripe-webhook`, which is idempotent (every event
+id is recorded once). When a subscription is cancelled within 48 hours of its first payment, the
+function refunds that payment in full and ends Premium immediately; later cancellations keep access
+until the end of the paid period. The app shows which case applies before the user confirms.
+
 ## Status
 
 | Part | State |
 |---|---|
-| Supabase project `koshiyam` (Frankfurt) | Created; all migrations applied; catalogue seeded |
-| Backend | Builds, 20 tests (safety net, grocery maths, feasibility, webhook idempotency) |
-| Scrapers | 56 tests; verified end-to-end against a real Postgres with live KZP + Kaufland data |
-| Android | Debug and minified release APKs build; 7 unit tests |
-| Legal | Terms, EULA, Privacy (GDPR), Refund (48 h + 14-day withdrawal), Health & allergy disclaimer — BG + EN, **need company details and a lawyer's review** |
+| Supabase project `koshiyam` (Frankfurt) | Created; all migrations applied; catalogue seeded; `stripe-webhook` deployed (waits for Stripe secrets) |
+| Backend | Type-checks; 33 tests (safety net, grocery maths incl. quality upgrades, webhook + refund window, observability, maintenance scripts) |
+| Web | Builds; landing, legal pages and admin dashboard; 6 tests (host routing, legal links, error grouping) |
+| Scrapers | 57 tests; verified end-to-end against a real Postgres with live KZP + Kaufland data |
+| Android | Debug and minified release builds; 8 unit tests |
+| Maintenance agent | Workflow ready; needs the GitHub secrets in `docs/SETUP.md` step 7 |
+| Legal | Terms v1.1 (your clauses merged), EULA, Privacy (GDPR), Refund (48 h + 14-day withdrawal), Health & allergy disclaimer — BG + EN, **need company details and a lawyer's review** |
 
-**Next steps (accounts and keys only you can create):** see [`docs/SETUP.md`](docs/SETUP.md).
+**Next steps (accounts, keys and DNS only you can create):** see [`docs/SETUP.md`](docs/SETUP.md).
