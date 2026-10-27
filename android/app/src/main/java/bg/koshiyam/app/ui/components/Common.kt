@@ -30,6 +30,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import bg.koshiyam.app.AppContainer
 import bg.koshiyam.app.BuildConfig
 import bg.koshiyam.app.KoShiYamApp
+import bg.koshiyam.app.domain.Legal
 import bg.koshiyam.app.ui.theme.Numbers
 
 /** ViewModel factory that hands each ViewModel the app's dependency container. */
@@ -46,7 +47,7 @@ fun openInBrowser(context: Context, url: String) {
     CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, Uri.parse(url))
 }
 
-fun legalUrl(doc: String, locale: String) = "${BuildConfig.API_BASE_URL}/legal/$doc/$locale"
+fun legalUrl(doc: String, locale: String) = Legal.url(BuildConfig.WEBSITE_URL, doc, locale)
 
 @Composable
 fun SectionCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {

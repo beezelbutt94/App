@@ -86,13 +86,17 @@ class Database:
                         " from public.products where chain_code = %s", (chain,))
             return {r[0]: (r[1], float(r[2]) if r[2] is not None else None, r[3], r[4]) for r in cur.fetchall()}
 
-    def stores_missing_location(self, limit: int) -> list[tuple[str, str, str | None, str | None, str]]:
+    def stores_missing_location(
+        self, limit: int, focus_ekatte: str | None = None
+    ) -> list[tuple[str, str, str | None, str | None, str]]:
+        """Stores still without coordinates; those in the focus settlement (launch city) come first."""
         with self.conn.cursor() as cur:
             cur.execute(
                 "select s.id::text, c.name, s.address, s.city, s.chain_code from public.stores s"
                 " join public.chains c on c.code = s.chain_code"
-                " where s.lat is null and s.is_active order by s.created_at limit %s",
-                (limit,),
+                " where s.lat is null and s.is_active"
+                " order by (s.ekatte is not distinct from %s) desc, s.created_at limit %s",
+                (focus_ekatte, limit),
             )
             return cur.fetchall()
 

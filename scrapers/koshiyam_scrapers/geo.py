@@ -12,6 +12,9 @@ from .http import USER_AGENT
 
 log = logging.getLogger(__name__)
 
+# Launch city: its stores are geocoded first (override with FOCUS_EKATTE).
+VARNA_EKATTE = "10135"
+
 # EKATTE settlement codes seen in the KZP archive (derived from the Lidl/METRO store lists).
 EKATTE_CITIES: dict[str, str] = {
     "00151": "Айтос",

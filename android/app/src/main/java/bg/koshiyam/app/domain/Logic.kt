@@ -63,3 +63,11 @@ object Budget {
 
     fun householdPortions(adults: Int, childrenAges: List<Int>): Double = adults + childrenAges.sumOf { childPortion(it) }
 }
+
+/** Legal documents are published on the website: BG at the root, EN under /en. */
+object Legal {
+    fun url(website: String, doc: String, locale: String): String {
+        val base = website.trimEnd('/')
+        return if (locale.startsWith("en")) "$base/en/$doc" else "$base/$doc"
+    }
+}

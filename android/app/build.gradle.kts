@@ -34,7 +34,9 @@ android {
       "String", "SUPABASE_ANON_KEY",
       "\"${config("SUPABASE_ANON_KEY", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZybWNvc3RzdnRpY3F0eXF5Y2t5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwNjEzNjIsImV4cCI6MjEwODYzNzM2Mn0.-uyD6cL7unxzS75QtJITX2jplpo38gKE-5QrZipHf4w")}\"",
     )
-    buildConfigField("String", "API_BASE_URL", "\"${config("API_BASE_URL", "https://koshiyam-api.vercel.app")}\"")
+    buildConfigField("String", "API_BASE_URL", "\"${config("API_BASE_URL", "https://api.viraltrending.online")}\"")
+    // Landing page and legal documents.
+    buildConfigField("String", "WEBSITE_URL", "\"${config("WEBSITE_URL", "https://viraltrending.online")}\"")
     // OAuth 2.0 *Web* client ID from Google Cloud (the same one configured in Supabase -> Auth -> Google).
     buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${config("GOOGLE_WEB_CLIENT_ID", "")}\"")
     // Crash reporting is off unless a Sentry DSN is configured.

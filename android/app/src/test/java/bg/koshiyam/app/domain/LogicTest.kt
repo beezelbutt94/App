@@ -48,4 +48,9 @@ class LogicTest {
         assertEquals(3.0, Budget.householdPortions(2, listOf(3, 7)), 1e-9)
         assertEquals(10.0, Budget.perDay(70.0, 7), 1e-9)
     }
+
+    @Test fun `legal links point at the website in the app language`() {
+        assertEquals("https://viraltrending.online/terms", Legal.url("https://viraltrending.online/", "terms", "bg"))
+        assertEquals("https://viraltrending.online/en/refund", Legal.url("https://viraltrending.online", "refund", "en"))
+    }
 }

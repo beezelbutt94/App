@@ -6,7 +6,7 @@ const EnvSchema = z.object({
   ANTHROPIC_API_KEY: z.string().min(10),
   STRIPE_SECRET_KEY: z.string().startsWith("sk_"),
   STRIPE_WEBHOOK_SECRET: z.string().startsWith("whsec_"),
-  PUBLIC_BASE_URL: z.string().url(), // e.g. https://koshiyam-api.vercel.app
+  PUBLIC_BASE_URL: z.string().url(), // e.g. https://api.viraltrending.online
   APP_DEEP_LINK: z.string().default("koshiyam://billing"),
   CRON_SECRET: z.string().min(16),
   STRIPE_REQUIRE_TOS: z.enum(["0", "1"]).default("1"),
