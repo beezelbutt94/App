@@ -85,6 +85,9 @@ data class StoreUiState(
     val searched: Boolean = false,
     val error: Boolean = false,
     val cities: List<CityDto> = emptyList(),
+    val citiesFailed: Boolean = false,
+    val locationFailed: Boolean = false,
+    val saving: Boolean = false,
     val requestSent: Boolean = false,
 )
 
@@ -97,9 +100,7 @@ class StorePickerViewModel(
     val state = _state.asStateFlow()
 
     init {
-        viewModelScope.launch {
-            runCatching { storeRepo.cities() }.onSuccess { c -> _state.update { it.copy(cities = c) } }
-        }
+        loadCities()
         viewModelScope.launch {
             val prefs = auth.userId?.let { runCatching { prefsRepo.load(it) }.getOrNull() } ?: return@launch
             _state.update { it.copy(selected = prefs.storeIds.toSet()) }
@@ -110,7 +111,18 @@ class StorePickerViewModel(
         }
     }
 
-    fun nearby(lat: Double, lng: Double) = load(lat to lng) { storeRepo.nearest(lat, lng) }
+    fun loadCities() = viewModelScope.launch {
+        val result = runCatching { storeRepo.cities() }
+        _state.update { it.copy(cities = result.getOrDefault(it.cities), citiesFailed = result.isFailure) }
+    }
+
+    fun nearby(lat: Double, lng: Double) {
+        _state.update { it.copy(locationFailed = false) }
+        load(lat to lng) { storeRepo.nearest(lat, lng) }
+    }
+
+    /** No GPS fix (location off, indoors, emulator): point the user at the city list instead of doing nothing. */
+    fun locationUnavailable() = _state.update { it.copy(locationFailed = true) }
 
     /** Plan for a chosen city: the stores nearest to its centre. */
     fun pickCity(city: CityDto) = load(city.lat to city.lng) { storeRepo.nearest(city.lat, city.lng) }
@@ -140,17 +152,21 @@ class StorePickerViewModel(
     }
 
     fun save(onDone: () -> Unit) {
+        if (_state.value.saving) return
         viewModelScope.launch {
-            val uid = auth.userId ?: return@launch
-            val prefs = prefsRepo.load(uid) ?: return@launch
+            _state.update { it.copy(saving = true, error = false) }
             val center = _state.value.center
             // Coordinates are rounded to ~1 km before they are stored (data minimisation).
             fun round(v: Double) = (v * 100).roundToInt() / 100.0
+            // A network error here used to escape the coroutine (crash) or return silently (a dead Save button).
             val ok = runCatching {
+                val uid = checkNotNull(auth.userId) { "signed out" }
+                val prefs = checkNotNull(prefsRepo.load(uid)) { "no preferences" }
                 prefsRepo.save(prefs.copy(storeIds = _state.value.selected.toList(),
                     homeLat = center?.first?.let(::round) ?: prefs.homeLat, homeLng = center?.second?.let(::round) ?: prefs.homeLng))
             }.isSuccess
-            if (ok) onDone() else _state.update { it.copy(error = true) }
+            _state.update { it.copy(saving = false, error = !ok) }
+            if (ok) onDone()
         }
     }
 }
@@ -169,9 +185,14 @@ fun StorePickerScreen(onDone: () -> Unit) {
     val context = LocalContext.current
     var askMissing by rememberSaveable { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val locate = { scope.launch { currentLocation(context)?.let { (lat, lng) -> vm.nearby(lat, lng) } } }
+    val locate = {
+        scope.launch {
+            val here = runCatching { currentLocation(context) }.getOrNull()
+            if (here != null) vm.nearby(here.first, here.second) else vm.locationUnavailable()
+        }
+    }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted.values.any { it }) locate()
+        if (granted.values.any { it }) locate() else vm.locationUnavailable()
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -185,7 +206,13 @@ fun StorePickerScreen(onDone: () -> Unit) {
             Text("  " + stringResource(R.string.use_my_location))
         }
         Text(stringResource(R.string.location_rationale), style = MaterialTheme.typography.bodySmall)
+        if (state.locationFailed) {
+            Text(stringResource(R.string.location_unavailable), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
         CitySelector(state.cities, onPick = vm::pickCity)
+        if (state.citiesFailed && state.cities.isEmpty()) {
+            TextButton(onClick = { vm.loadCities() }) { Text(stringResource(R.string.retry)) }
+        }
 
         StoreMap(state.stores, state.selected, state.center, Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(16.dp)))
 
@@ -221,7 +248,7 @@ fun StorePickerScreen(onDone: () -> Unit) {
                 }
             }
         }
-        Button(onClick = { vm.save(onDone) }, enabled = state.selected.isNotEmpty(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
+        Button(onClick = { vm.save(onDone) }, enabled = state.selected.isNotEmpty() && !state.saving, modifier = Modifier.fillMaxWidth().height(52.dp)) {
             Text(stringResource(R.string.save))
         }
     }

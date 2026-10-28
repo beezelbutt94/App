@@ -30,8 +30,11 @@ Every new app version also goes on the website: bump `versionCode`/`versionName`
    leaked-password protection on.
 4. `[!]` **Google sign-in**: an OAuth *Web* client ID in Google Cloud, added to Supabase Auth → Google
    and to the app as `GOOGLE_WEB_CLIENT_ID`.
-5. `[!]` **GoDaddy DNS**: `CNAME api` and `CNAME admin` (values in `docs/HANDOFF-domains-and-directive.md`),
-   then move the apex from `viraltrending-landing` to `koshiyam-web`.
+5. `[~]` **GoDaddy DNS**: `CNAME api` and `CNAME admin` are in and verified; their TLS certificates were
+   issued on 28 Oct, so `https://api.viraltrending.online` and `https://admin.viraltrending.online` answer.
+   Still open: the apex `viraltrending.online` (and `www`) point at GoDaddy parking (`160.153.0.183`, 404).
+   Set the apex `A` record to `216.198.79.1` and `www` to `CNAME cname.vercel-dns.com`, then move the apex
+   from the `viraltrending-landing` project to `koshiyam-web`.
 6. `[!]` **Apply three migrations** (each needs a confirmation in the Supabase connector, which asks before
    anything with `drop` in it; the questions timed out unanswered):
    - `20261027001500_own_daily_counts.sql`: drops and recreates two policies.
@@ -51,8 +54,10 @@ sections below.
 
 My queue:
 
-1. Production seed: import the uploaded batches, remove the temporary upload function and schema, then
-   apply the three waiting migrations. Each `drop` needs the owner's "approve" in the Supabase prompt.
+1. `[~]` Production seed: imported on 28 Oct (1030 stores, 472 with coordinates in 93 cities; 9375
+   products; 68213 prices; 219 baseline prices; 8 scraper runs). Still open: drop the temporary
+   `public.seed_upload_put` function and the `seed_upload` schema, then apply the three waiting
+   migrations. Each `drop` needs the owner's "approve" in the Supabase prompt.
 2. PR #10 (pantry barcode scanner): CI green, merged.
 3. `[x]` App 1.3.0 (versionCode 4): a signed APK with everything since 1.2.0 (encrypted session, card-price badge,
    pantry check and scanner, holiday message) on the download page; `/api/version` reports it as latest.
@@ -64,7 +69,7 @@ My queue:
    live after blocker 2).
 8. PostGIS: indexed nearest-store lookup.
 9. Weekly social post and SEO page made from real menus and prices.
-10. Certificate pinning, once `api.viraltrending.online` is live (blocker 5).
+10. Certificate pinning for `api.viraltrending.online` (live since 28 Oct).
 
 Fixed 28 Oct: nobody could get into the app. Supabase's built-in mailer sends about two e-mails an hour,
 so most sign-ups never got their confirmation link (`429 over_email_send_rate_limit`), and Google sign-in
@@ -73,6 +78,18 @@ created confirmed, 5 per address per hour), a stuck unconfirmed sign-up can simp
 the Google button only shows when the build has `GOOGLE_WEB_CLIENT_ID` (blocker 4). App 1.3.1.
 `[!]` To bring back e-mail confirmation and password-reset e-mails at volume: custom SMTP in Supabase
 Auth (e.g. Resend or Brevo, a sender on viraltrending.online).
+
+Fixed 28 Oct: stores did not load on the map, so nobody could get past the location step. Two causes:
+production had no stores (the seed had never been imported; it is now), and `api.viraltrending.online`,
+the app's API address, had no TLS certificate, so every API call from the app failed (now issued). The
+store step also no longer stalls quietly: "Use my location" says when there is no fix and points to the
+city list, the city list has a retry, and Save shows an error instead of doing nothing or crashing on a
+network error. App 1.3.2.
+
+The API verifies sign-ins with `@supabase/server` (`verifyAuth`, ES256 keys from `SUPABASE_JWKS_URL`).
+It accepts the new `SUPABASE_SECRET_KEY` (`sb_secret_…`) or the legacy `SUPABASE_SERVICE_ROLE_KEY`;
+`koshiyam-api` has the legacy key today. To switch, add `SUPABASE_SECRET_KEY` (Sensitive, Production
+and Preview) in Vercel and remove the legacy key later.
 
 Waiting on the owner: blockers 1-7 above, plus:
 
