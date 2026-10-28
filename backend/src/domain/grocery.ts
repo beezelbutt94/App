@@ -145,11 +145,13 @@ export function buildGroceryList(
   portions: number,
   startDate: string,
   avoidLowQuality: boolean,
+  atHome: Set<string> = new Set(),
 ): GroceryResult {
   const lines: GroceryLine[] = [];
   const missing: string[] = [];
   const late: GroceryResult["late"] = [];
   for (const need of computeNeeds(plan, ingredients, portions)) {
+    if (atHome.has(need.ingredientId)) continue; // already in the pantry
     const ing = ingredients.get(need.ingredientId)!;
     const choice = chooseOffer(need.quantity, offersByIngredient.get(need.ingredientId) ?? [], avoidLowQuality);
     if (!choice) {
@@ -235,12 +237,19 @@ export function upgradeQuality(
 }
 
 /** Cheapest price per base unit for each ingredient — the table the Chef agent plans with. */
+export interface UnitPrice {
+  perUnit: number;
+  promo: boolean;
+  estimated: boolean;
+  atHome?: boolean; // a pantry staple the household already has (0 EUR)
+}
+
 export function bestUnitPrices(offersByIngredient: Map<string, Offer[]>, avoidLowQuality: boolean) {
-  const result = new Map<string, { perUnit: number; promo: boolean; estimated: boolean }>();
+  const result = new Map<string, UnitPrice>();
   for (const [id, offers] of offersByIngredient) {
     let pool = offers.filter((o) => o.packSize > 0);
     if (avoidLowQuality && pool.some((o) => !o.lowQuality)) pool = pool.filter((o) => !o.lowQuality);
-    let best: { perUnit: number; promo: boolean; estimated: boolean } | null = null;
+    let best: UnitPrice | null = null;
     for (const o of pool) {
       const perUnit = effectivePrice(o) / o.packSize;
       if (!best || perUnit < best.perUnit) {

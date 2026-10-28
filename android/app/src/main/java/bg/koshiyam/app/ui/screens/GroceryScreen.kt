@@ -1,12 +1,10 @@
 package bg.koshiyam.app.ui.screens
 
-import bg.koshiyam.app.ui.theme.Brand
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +15,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material3.Checkbox
@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,14 +43,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import bg.koshiyam.app.R
+import bg.koshiyam.app.data.AuthRepository
 import bg.koshiyam.app.data.MenuRepository
+import bg.koshiyam.app.data.PantryRepository
 import bg.koshiyam.app.data.local.GroceryItemEntity
 import bg.koshiyam.app.domain.CookBadge
 import bg.koshiyam.app.domain.Freshness
 import bg.koshiyam.app.domain.Money
+import bg.koshiyam.app.domain.Pantry
 import bg.koshiyam.app.ui.components.Badge
 import bg.koshiyam.app.ui.components.SectionCard
 import bg.koshiyam.app.ui.components.containerFactory
+import bg.koshiyam.app.ui.theme.Brand
 import bg.koshiyam.app.ui.theme.Danger
 import bg.koshiyam.app.ui.theme.Numbers
 import bg.koshiyam.app.ui.theme.Promo
@@ -65,12 +70,23 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class GroceryViewModel(private val menus: MenuRepository) : ViewModel() {
+class GroceryViewModel(
+    private val menus: MenuRepository,
+    private val pantry: PantryRepository,
+    private val auth: AuthRepository,
+) : ViewModel() {
     val items = menus.latestMenu
         .flatMapLatest { m -> if (m == null || m.status != "ready") flowOf(emptyList()) else menus.groceryFor(m.id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun toggle(item: GroceryItemEntity) = viewModelScope.launch { menus.setChecked(item.id, !item.checked) }
+
+    /** "I have it": off this list now (works offline) and remembered so future menus use it for free. */
+    fun haveAtHome(item: GroceryItemEntity) = viewModelScope.launch {
+        if (!item.checked) menus.setChecked(item.id, true)
+        val uid = auth.userId ?: return@launch
+        runCatching { pantry.add(uid, item.ingredientId) }
+    }
 }
 
 @Composable
@@ -95,11 +111,13 @@ private val shortDate: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(For
 
 @Composable
 fun GroceryScreen() {
-    val vm: GroceryViewModel = viewModel(factory = containerFactory { GroceryViewModel(it.menus) })
+    val vm: GroceryViewModel = viewModel(factory = containerFactory { GroceryViewModel(it.menus, it.pantry, it.auth) })
     val items by vm.items.collectAsStateWithLifecycle()
     val today = remember { LocalDate.now() }
     val bought = items.count { it.checked }
     var byAisle by rememberSaveable { mutableStateOf(false) }
+    var pantryChecked by rememberSaveable(items.firstOrNull()?.menuId) { mutableStateOf(false) }
+    val staples = Pantry.candidates(items)
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -122,6 +140,9 @@ fun GroceryScreen() {
                     FilterChip(selected = byAisle, onClick = { byAisle = true }, label = { Text(stringResource(R.string.group_by_aisle)) })
                 }
             }
+        }
+        if (!pantryChecked && staples.isNotEmpty()) {
+            item { PantryCheckCard(staples, onHave = vm::haveAtHome, onDone = { pantryChecked = true }) }
         }
         if (byAisle) {
             // One card per aisle across every trip, for a single big shop.
@@ -156,6 +177,27 @@ fun GroceryScreen() {
                     }
                 }
             }
+        }
+    }
+}
+
+/** "Check your pantry" before shopping: staples already at home come off the list and are remembered. */
+@Composable
+private fun PantryCheckCard(staples: List<GroceryItemEntity>, onHave: (GroceryItemEntity) -> Unit, onDone: () -> Unit) {
+    SectionCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Kitchen, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.pantry_check_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp))
+        }
+        Text(stringResource(R.string.pantry_check_body), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 4.dp))
+        staples.forEach { staple ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(staple.displayName, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                TextButton(onClick = { onHave(staple) }) { Text(stringResource(R.string.pantry_have_it)) }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDone) { Text(stringResource(R.string.pantry_check_done)) }
         }
     }
 }

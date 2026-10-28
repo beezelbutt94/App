@@ -4,6 +4,7 @@ import { assessBudget, type Feasibility } from "../domain/feasibility.js";
 import { addDays, bestUnitPrices, buildGroceryList, frontLoadPerishables, upgradeQuality, type GroceryResult } from "../domain/grocery.js";
 import { householdKcalPerDay, householdPortions } from "../domain/household.js";
 import { macrosPerPortion } from "../domain/nutrition.js";
+import { atHome, withPantry } from "../domain/pantry.js";
 import { effectiveAllergies, exclusionReason, validatePlanSafety } from "../domain/safety.js";
 import { loyaltyColumn, type Ingredient, type PlanDraft, type Preferences, type Recipe } from "../domain/types.js";
 import { db, must } from "../supabase.js";
@@ -44,7 +45,9 @@ export function allowedIngredients(inputs: PlanInputs, prices: ReturnType<typeof
 
 export function checkFeasibility(inputs: PlanInputs): { feasibility: Feasibility; prices: ReturnType<typeof bestUnitPrices>; allowed: Ingredient[] } {
   const prices = bestUnitPrices(inputs.offers.byIngredient, inputs.prefs.avoidLowQuality);
-  const allowed = allowedIngredients(inputs, prices);
+  // Pantry staples are free for the Chef and allowed even when no chosen store sells them.
+  const chefPrices = withPantry(prices, atHome(inputs.prefs, inputs.ingredients));
+  const allowed = allowedIngredients(inputs, chefPrices);
   if (allowed.length < 8) {
     throw new PlanningError("no_prices", "Not enough priced ingredients for these stores and restrictions yet", {
       allowed: allowed.length,
@@ -60,7 +63,7 @@ export function checkFeasibility(inputs: PlanInputs): { feasibility: Feasibility
       budget_eur: inputs.prefs.budgetEur,
     });
   }
-  return { feasibility, prices, allowed };
+  return { feasibility, prices: chefPrices, allowed };
 }
 
 /** Structural checks the schema cannot express: day count and meal slots. */
@@ -134,7 +137,7 @@ export async function generatePlan(
 
     const plan = frontLoadPerishables(draft, inputs.ingredients);
     const grocery = buildGroceryList(plan, inputs.ingredients, inputs.offers.byIngredient, portions, inputs.startDate,
-      prefs.avoidLowQuality);
+      prefs.avoidLowQuality, atHome(prefs, inputs.ingredients));
     const problems: string[] = [];
     if (grocery.missing.length) problems.push(`These ingredients cannot be bought in the chosen stores: ${grocery.missing.join(", ")}.`);
     for (const l of grocery.late) {

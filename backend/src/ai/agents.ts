@@ -10,6 +10,7 @@ import { z } from "zod";
 import { structuredCall } from "./client.js";
 import type { UsageContext } from "../observability.js";
 import { CUISINES, CUISINE_GUIDE, DIFFICULTIES, DIFFICULTY_GUIDE, normaliseDifficulty } from "../domain/culinary.js";
+import type { UnitPrice } from "../domain/grocery.js";
 import type { Ingredient, Locale, PlanDraft, Preferences, Recipe } from "../domain/types.js";
 import { seasonalContext } from "../domain/season.js";
 
@@ -144,7 +145,7 @@ export interface ChefContext {
   prefs: Preferences;
   portions: number;
   ingredients: Ingredient[]; // allowed only
-  prices: Map<string, { perUnit: number; promo: boolean; estimated: boolean }>;
+  prices: Map<string, UnitPrice>;
   guidance: string[];
   dailyKcalPerAdult: number;
   feedback: string[]; // violations from the previous attempt, if any
@@ -204,7 +205,7 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
     .map((i) => {
       const p = ctx.prices.get(i.id)!;
       return `${i.id} | ${prefs.locale === "bg" ? i.nameBg : i.nameEn} | unit ${unitFor(i)} | ` +
-        `${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""} | ${i.perishability}, keeps ${i.shelfLifeDays}d | ` +
+        `${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""} | ${i.perishability}, keeps ${i.shelfLifeDays}d | ` +
         `${i.kcalPerUnit ? Math.round(i.kcalPerUnit / (i.baseUnit === "pc" ? 1 : 10)) : "?"} kcal/${i.baseUnit === "pc" ? "pc" : "100" + unitFor(i)}`;
     })
     .join("\n");
@@ -220,6 +221,7 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
       `to the household (${ctx.portions} adult-portion equivalents) and rounds up to real pack sizes.`,
     `- The whole plan must cost at most ${prefs.budgetEur.toFixed(2)} EUR (about ${budgetPerDay.toFixed(2)} EUR/day for the household). ` +
       "Prefer PROMO items and cheap staples; reuse ingredients across recipes so packs are used up and nothing is wasted.",
+    "- AT HOME items are already in the household's pantry and cost nothing; use them in normal home-cooking amounts.",
     "- Perishability: 'high' items (fresh meat, fish, fresh dairy, ripe produce) must be eaten within their 'keeps' days " +
       "of shopping. Schedule them in the first 1-2 days of each week; use frozen and stable items later in the week.",
     "- Shopping happens every 7 days (day 0, 7, 14, ...).",
@@ -278,7 +280,7 @@ export interface SwapContext {
   prefs: Preferences;
   portions: number;
   ingredients: Ingredient[]; // allowed only
-  prices: Map<string, { perUnit: number; promo: boolean; estimated: boolean }>;
+  prices: Map<string, UnitPrice>;
   mealType: (typeof MEAL_TYPES)[number];
   day: number;
   reason: "too_difficult" | "too_expensive" | "dislike_taste";
@@ -318,7 +320,7 @@ export async function draftReplacement(ctx: SwapContext): Promise<Omit<Recipe, "
     const p = ctx.prices.get(i.id)!;
     const left = ctx.leftovers.get(i.id) ?? 0;
     const free = left > 0 ? ` | FREE LEFTOVER ${i.baseUnit === "pc" ? Math.floor(left) : Math.round(left * 1000)} ${unitFor(i)} for the household` : "";
-    return `${i.id} | ${name(i)} | unit ${unitFor(i)} | ${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${free}`;
+    return `${i.id} | ${name(i)} | unit ${unitFor(i)} | ${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""}${free}`;
   }).join("\n");
   const rejected = `${ctx.rejected.name} (${ctx.rejected.difficulty}, ${ctx.rejected.cuisine}, ${ctx.rejected.prepMinutes} min; ` +
     `ingredients: ${ctx.rejected.ingredients.map((x) => x.ingredientId).join(", ")})`;

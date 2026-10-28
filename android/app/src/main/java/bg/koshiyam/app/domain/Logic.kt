@@ -110,6 +110,15 @@ object Updates {
 }
 
 /** Pure helpers behind the Dashboard tab. */
+object Pantry {
+    private val STAPLE_CATEGORIES = setOf("pantry", "grains", "legumes")
+
+    /** Items on the list that people often already have at home: shelf-stable staples not yet ticked off. */
+    fun candidates(items: List<GroceryItemEntity>): List<GroceryItemEntity> =
+        items.filter { !it.checked && it.risk == "stable" && it.category in STAPLE_CATEGORIES }
+            .distinctBy { it.ingredientId }
+}
+
 object Dashboard {
     /** Filled share of the budget ring, 0..1 (a plan over budget fills the ring). */
     fun budgetShare(spent: Double, budget: Double): Float =

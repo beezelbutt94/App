@@ -119,6 +119,14 @@
     <string name="badge_cook_by">Сгответе до %1$s</string>
     <string name="badge_cook_today">Сгответе днес!</string>
     <string name="badge_promo">Промоция</string>
+    <string name="pantry_check_title">Проверете килера</string>
+    <string name="pantry_check_body">Имате ли някое от тези у дома? Натиснете „Имам го“: махаме го от списъка, а следващите менюта ползват вашето.</string>
+    <string name="pantry_have_it">Имам го</string>
+    <string name="pantry_check_done">Готово</string>
+    <string name="my_pantry">Моят килер</string>
+    <string name="my_pantry_body">Менютата ги ползват безплатно и не ги слагат в списъка за пазаруване. Махнете продукт, когато свърши.</string>
+    <string name="my_pantry_empty">Още нищо. Натиснете „Имам го“ в списъка за пазаруване за продуктите, които винаги имате.</string>
+    <string name="remove_from_pantry">Махни от килера</string>
     <string name="badge_loyalty">С карта на магазина: %1$s</string>
     <string name="packs">%1$d ×</string>
     <string name="progress_bought">Купени %1$d от %2$d</string>

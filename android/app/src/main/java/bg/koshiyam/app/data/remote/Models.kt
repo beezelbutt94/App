@@ -24,6 +24,16 @@ data class PreferencesDto(
 )
 
 @Serializable
+data class PantryDto(val pantry: List<String> = emptyList())
+
+@Serializable
+data class IngredientNameDto(
+    val id: String,
+    @SerialName("name_bg") val nameBg: String,
+    @SerialName("name_en") val nameEn: String,
+)
+
+@Serializable
 data class StoreDto(
     val id: String,
     @SerialName("chain_code") val chain: String,

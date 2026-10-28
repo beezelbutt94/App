@@ -51,6 +51,7 @@ export async function loadPreferences(userId: string): Promise<Preferences | nul
     allowFromScratch: Boolean(p.allow_from_scratch),
     storeIds: (p.preferred_store_ids as string[]) ?? [],
     locale: profile?.locale ?? "bg",
+    pantry: (p.pantry as string[] | undefined) ?? [],
   };
 }
 

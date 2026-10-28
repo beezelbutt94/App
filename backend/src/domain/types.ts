@@ -67,6 +67,8 @@ export interface Preferences {
   allowFromScratch: boolean;
   storeIds: string[];
   locale: Locale;
+  /** Ingredient ids the household keeps at home (oil, salt, spices...): used for free, not bought. */
+  pantry?: string[];
 }
 
 export interface RecipeIngredient {

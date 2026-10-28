@@ -126,6 +126,14 @@
     <string name="badge_cook_by">Cook by %1$s</string>
     <string name="badge_cook_today">Cook today!</string>
     <string name="badge_promo">Offer</string>
+    <string name="pantry_check_title">Check your pantry</string>
+    <string name="pantry_check_body">Already have any of these at home? Tap “I have it”: it comes off this list, and future menus use yours first.</string>
+    <string name="pantry_have_it">I have it</string>
+    <string name="pantry_check_done">Done</string>
+    <string name="my_pantry">My pantry</string>
+    <string name="my_pantry_body">Menus use these for free and leave them off the shopping list. Remove one when it runs out.</string>
+    <string name="my_pantry_empty">Nothing yet. Tap “I have it” on the shopping list for staples you keep at home.</string>
+    <string name="remove_from_pantry">Remove from pantry</string>
     <string name="badge_loyalty">With store card: %1$s</string>
     <string name="packs">%1$d ×</string>
     <string name="progress_bought">%1$d of %2$d bought</string>

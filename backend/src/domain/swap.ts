@@ -118,6 +118,7 @@ export function reconcileGrocery(
   portions: number,
   startDate: string,
   avoidLowQuality: boolean,
+  atHome: Set<string> = new Set(),
 ): Reconciled {
   const bought = purchasedByKey(existing);
   const needs = computeNeeds(plan, ingredients, portions);
@@ -127,6 +128,7 @@ export function reconcileGrocery(
   const late: Reconciled["late"] = [];
 
   for (const need of needs) {
+    if (atHome.has(need.ingredientId)) continue; // already in the pantry
     const ing = ingredients.get(need.ingredientId)!;
     const tripStart = need.trip * TRIP_LENGTH_DAYS;
     const cookByOffset = ing.perishability === "stable" ? null : tripStart + ing.shelfLifeDays - 1;

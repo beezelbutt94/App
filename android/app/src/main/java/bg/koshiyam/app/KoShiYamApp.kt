@@ -8,6 +8,7 @@ import android.provider.Settings
 import bg.koshiyam.app.data.AuthRepository
 import bg.koshiyam.app.data.BillingRepository
 import bg.koshiyam.app.data.MenuRepository
+import bg.koshiyam.app.data.PantryRepository
 import bg.koshiyam.app.data.PreferencesRepository
 import bg.koshiyam.app.data.StoreRepository
 import bg.koshiyam.app.data.SupportRepository
@@ -30,6 +31,7 @@ class AppContainer(app: Application) {
     private val api = BackendApi(supabase)
     val auth = AuthRepository(supabase)
     val preferences = PreferencesRepository(supabase)
+    val pantry = PantryRepository(supabase)
     val stores = StoreRepository(supabase)
     val support = SupportRepository(supabase)
     val menus = MenuRepository(supabase, api, database, stores)

@@ -93,6 +93,17 @@ class LogicTest {
     )
 
     @Test
+    fun pantryCheckOffersOnlyUntickedShelfStableStaples() {
+        val oil = item("Олио", "stable", null).copy(category = "pantry")
+        val rice = item("Ориз", "stable", null).copy(category = "grains")
+        val riceTrip2 = rice.copy(id = "rice-2", trip = 1)
+        val salt = item("Сол", "stable", null).copy(category = "pantry", checked = true)
+        val potatoes = item("Картофи", "stable", null).copy(category = "produce")
+        val chicken = item("Пилешко", "high", "2026-11-03")
+        assertEquals(listOf("Олио", "Ориз"), Pantry.candidates(listOf(oil, rice, riceTrip2, salt, potatoes, chicken)).map { it.displayName })
+    }
+
+    @Test
     fun dashboardShowsWhatToEatWithin48Hours() {
         val today = LocalDate.parse("2026-11-03")
         val items = listOf(
