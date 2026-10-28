@@ -163,3 +163,108 @@ class Geocoder:
             if self._remaining <= 0:
                 break
         return None
+
+
+# How each chain can appear in a Google place name (Latin and Cyrillic spellings), lower case.
+CHAIN_ALIASES: dict[str, tuple[str, ...]] = {
+    "lidl": ("lidl", "лидл"),
+    "kaufland": ("kaufland", "кауфланд"),
+    "billa": ("billa", "била"),
+    "metro": ("metro", "метро"),
+    "fantastico": ("fantastico", "фантастико"),
+    "tmarket": ("t market", "t-market", "tmarket", "т маркет", "т-маркет"),
+    "cba": ("cba", "сба"),
+    "minimart": ("minimart", "минимарт"),
+    "patsoni": ("patsoni", "пацони"),
+    "kome": ("kome", "коме"),
+}
+
+# Place types of a shop selling groceries ("Метро" is also an underground station).
+GROCERY_TYPES = frozenset({
+    "supermarket", "grocery_store", "convenience_store", "discount_store", "hypermarket", "wholesaler",
+    "warehouse_store", "food_store", "market", "store", "department_store",
+})
+
+# Google Maps Platform terms: coordinates may be cached for 30 days; refresh a little before that.
+PLACES_REFRESH_DAYS = 25
+PLACES_MAX_CACHE_DAYS = 30
+
+
+def _folded(text: str) -> str:
+    return re.sub(r"\s+", " ", text.lower().replace("ё", "е")).strip()
+
+
+def place_matches(chain: str, city: str | None, place: dict) -> bool:
+    """The place is this chain's grocery shop in this city, still open."""
+    if place.get("businessStatus") == "CLOSED_PERMANENTLY":
+        return False
+    name = _folded((place.get("displayName") or {}).get("text", ""))
+    if not any(re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", name) for alias in CHAIN_ALIASES.get(chain, (chain,))):
+        return False
+    if not GROCERY_TYPES.intersection(place.get("types") or ()):
+        return False
+    if city and _folded(city) not in _folded(place.get("formattedAddress", "")):
+        return False
+    loc = place.get("location") or {}
+    return "latitude" in loc and "longitude" in loc
+
+
+class PlacesLocator:
+    """Google Places API (New): finds a store's place and refreshes cached coordinates.
+
+    Only the official API is used (Google's terms forbid scraping Maps pages). Each lookup is one Text
+    Search, each refresh one Place Details call asking for the location alone; both stop at `max_requests`.
+    """
+
+    SEARCH_URL = "https://places.googleapis.com/v1/places:searchText"
+    DETAILS_URL = "https://places.googleapis.com/v1/places/{place_id}"
+    SEARCH_FIELDS = "places.id,places.displayName,places.formattedAddress,places.location,places.types,places.businessStatus"
+
+    def __init__(self, api_key: str, max_requests: int = 300, transport: httpx.BaseTransport | None = None) -> None:
+        self._client = httpx.Client(timeout=30, headers={"X-Goog-Api-Key": api_key}, transport=transport)
+        self.remaining = max_requests
+
+    def close(self) -> None:
+        self._client.close()
+
+    def locate(self, chain: str, chain_name: str, address: str | None, city: str | None) -> tuple[str, float, float] | None:
+        """(place_id, lat, lng) of the chain's shop at this address, or None when Google has no confident match."""
+        if self.remaining <= 0 or not (address or city):
+            return None
+        where = ", ".join(p for p in (clean_address(address) or address, city) if p)
+        self.remaining -= 1
+        try:
+            resp = self._client.post(
+                self.SEARCH_URL,
+                headers={"X-Goog-FieldMask": self.SEARCH_FIELDS},
+                json={"textQuery": f"{chain_name} {where}", "languageCode": "bg", "regionCode": "BG", "pageSize": 5},
+            )
+            resp.raise_for_status()
+            places = resp.json().get("places", [])
+        except (httpx.HTTPError, ValueError) as exc:
+            log.warning("Places search for %s %s failed: %s", chain_name, where, exc)
+            return None
+        for place in places:
+            if place_matches(chain, city, place):
+                return place["id"], place["location"]["latitude"], place["location"]["longitude"]
+        return None
+
+    def refresh(self, place_id: str) -> tuple[float, float] | None | bool:
+        """Current coordinates; False when the place is gone or closed for good; None when the call failed."""
+        if self.remaining <= 0:
+            return None
+        self.remaining -= 1
+        try:
+            resp = self._client.get(self.DETAILS_URL.format(place_id=place_id),
+                                    headers={"X-Goog-FieldMask": "location,businessStatus"})
+            if resp.status_code == 404:
+                return False
+            resp.raise_for_status()
+            place = resp.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            log.warning("Places refresh of %s failed: %s", place_id, exc)
+            return None
+        loc = place.get("location") or {}
+        if place.get("businessStatus") == "CLOSED_PERMANENTLY" or "latitude" not in loc:
+            return False
+        return loc["latitude"], loc["longitude"]

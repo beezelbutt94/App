@@ -56,6 +56,8 @@ class PriceRow:
 class Database:
     def __init__(self, dsn: str) -> None:
         self.conn = psycopg.connect(dsn, autocommit=False)
+        # Set once the 20261028000500_store_places migration is in: points then record their source and age.
+        self.tracks_locations = False
 
     def close(self) -> None:
         self.conn.close()
@@ -118,19 +120,67 @@ class Database:
         self.conn.rollback()
         return [f"{col} ({migration})" for col, migration in required.items() if col not in present]
 
-    def set_store_location(self, store_id: str, lat: float, lng: float) -> bool:
+    def set_store_location(self, store_id: str, lat: float, lng: float, source: str = "nominatim",
+                           place_id: str | None = None) -> bool:
         """Saves the point unless another store of the same chain already sits on it (a street or town centroid,
-        not this store); returns whether it was saved."""
+        not this store), or another store already has this Google place; returns whether it was saved."""
         with self.conn.cursor() as cur:
-            cur.execute(
-                "update public.stores s set lat = %s, lng = %s where s.id = %s and not exists ("
-                " select 1 from public.stores o where o.chain_code = s.chain_code and o.id <> s.id"
-                " and o.lat = %s and o.lng = %s)",
-                (lat, lng, store_id, lat, lng),
-            )
+            if self.tracks_locations:
+                cur.execute(
+                    "update public.stores s set lat = %s, lng = %s, location_source = %s, located_at = now(),"
+                    " google_place_id = coalesce(%s, s.google_place_id)"
+                    " where s.id = %s and not exists ("
+                    "  select 1 from public.stores o where o.id <> s.id and ((o.chain_code = s.chain_code"
+                    "  and o.lat = %s and o.lng = %s) or (%s::text is not null and o.google_place_id = %s)))",
+                    (lat, lng, source, place_id, store_id, lat, lng, place_id, place_id),
+                )
+            else:
+                cur.execute(
+                    "update public.stores s set lat = %s, lng = %s where s.id = %s and not exists ("
+                    " select 1 from public.stores o where o.chain_code = s.chain_code and o.id <> s.id"
+                    " and o.lat = %s and o.lng = %s)",
+                    (lat, lng, store_id, lat, lng),
+                )
             saved = cur.rowcount == 1
         self.conn.commit()
         return saved
+
+    def google_points_due(self, limit: int, refresh_days: int) -> list[tuple[str, str]]:
+        """(store id, place id) of Google points about to pass the cache limit, and of places whose point was
+        cleared; a Place Details call is cheaper than searching again."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "select id::text, google_place_id from public.stores where is_active and google_place_id is not null"
+                " and (lat is null or (location_source = 'google' and located_at < now() - make_interval(days => %s)))"
+                " order by located_at nulls first limit %s",
+                (refresh_days, limit),
+            )
+            return cur.fetchall()
+
+    def forget_google_place(self, store_id: str) -> None:
+        """The place is gone or closed: drop it and any point it gave."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "update public.stores set google_place_id = null,"
+                " lat = case when location_source = 'google' then null else lat end,"
+                " lng = case when location_source = 'google' then null else lng end,"
+                " location_source = case when location_source = 'google' then null else location_source end"
+                " where id = %s",
+                (store_id,),
+            )
+        self.conn.commit()
+
+    def clear_expired_google_points(self, max_days: int) -> int:
+        """Google points older than the terms allow (30 days); the place ID stays so the next run can refresh it."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "update public.stores set lat = null, lng = null, location_source = null, located_at = null"
+                " where location_source = 'google' and located_at < now() - make_interval(days => %s)",
+                (max_days,),
+            )
+            cleared = cur.rowcount
+        self.conn.commit()
+        return cleared
 
     # --- writes ---------------------------------------------------------------------------
     def upsert_stores(self, stores: Iterable[StoreRow]) -> int:
@@ -158,6 +208,13 @@ class Database:
                 """
             )
             count = cur.rowcount
+            if self.tracks_locations:
+                # The retailer's own point wins over any looked-up one.
+                cur.execute(
+                    "update public.stores s set location_source = 'retailer', located_at = now()"
+                    " from stage_stores st where s.chain_code = st.chain and s.external_id = st.external_id"
+                    " and st.lat is not null and s.location_source is distinct from 'retailer'"
+                )
         self.conn.commit()
         return count
 

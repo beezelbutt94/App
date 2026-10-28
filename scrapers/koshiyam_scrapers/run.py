@@ -67,6 +67,12 @@ REQUIRED_COLUMNS = {
     "prices.quarantined": "20261027001600_glitch_prices.sql",
     "prices.loyalty_price_eur": "20261028000100_loyalty_prices.sql",
 }
+# Needed only to keep Google Places points (their age is tracked for Google's 30-day cache limit).
+PLACES_COLUMNS = {
+    "stores.google_place_id": "20261028000500_store_places.sql",
+    "stores.location_source": "20261028000500_store_places.sql",
+    "stores.located_at": "20261028000500_store_places.sql",
+}
 
 
 def run(sources: list[str], dry_run: bool = False) -> int:
@@ -81,6 +87,7 @@ def run(sources: list[str], dry_run: bool = False) -> int:
             log.error("the database is missing %s; apply the migrations in supabase/migrations first", ", ".join(missing))
             db.close()
             return 2
+        db.tracks_locations = not db.missing_columns(PLACES_COLUMNS)
     matcher = IngredientMatcher()
     failures = 0
     with PoliteClient() as client:
@@ -135,16 +142,7 @@ def run(sources: list[str], dry_run: bool = False) -> int:
                 failures += 1
 
     if db:
-        geocoder = geo.Geocoder(max_requests=int(os.getenv("GEOCODE_MAX_PER_RUN", "250")))
-        try:
-            for store_id, chain_name, address, city, _chain, same_city in db.stores_missing_location(
-                limit=int(os.getenv("GEOCODE_STORES_PER_RUN", "120")), focus_ekatte=os.getenv("FOCUS_EKATTE", geo.VARNA_EKATTE)
-            ):
-                loc = geocoder.locate(chain_name, address, city, chain_stores_in_city=same_city)
-                if loc and not db.set_store_location(store_id, *loc):
-                    log.info("geocoding %s, %s gave a point another %s store already has; left empty", address, city, chain_name)
-        finally:
-            geocoder.close()
+        locate_stores(db)
         quarantined = db.quarantine_glitch_prices()
         if quarantined:
             log.warning("quarantined %d glitch prices (>80%% below their 30-day average)", quarantined)
@@ -152,6 +150,55 @@ def run(sources: list[str], dry_run: bool = False) -> int:
         log.info("baseline prices refreshed: %d, old prices pruned: %d", refreshed, pruned)
         db.close()
     return 1 if failures else 0
+
+
+def locate_stores(db: Database) -> None:
+    """Puts stores on the map: Google Places when GOOGLE_MAPS_API_KEY is set, OpenStreetMap otherwise."""
+    places = None
+    key = os.getenv("GOOGLE_MAPS_API_KEY", "").strip()
+    if key and not db.tracks_locations:
+        log.error("GOOGLE_MAPS_API_KEY is set but the database is missing %s; Google Places skipped",
+                  ", ".join(db.missing_columns(PLACES_COLUMNS)))
+    elif key:
+        places = geo.PlacesLocator(key, max_requests=int(os.getenv("GOOGLE_PLACES_MAX_PER_RUN", "400")))
+    geocoder = geo.Geocoder(max_requests=int(os.getenv("GEOCODE_MAX_PER_RUN", "250")))
+    try:
+        if places:
+            refreshed = gone = 0
+            for store_id, place_id in db.google_points_due(places.remaining, geo.PLACES_REFRESH_DAYS):
+                result = places.refresh(place_id)
+                if result is False:
+                    db.forget_google_place(store_id)
+                    gone += 1
+                elif result and db.set_store_location(store_id, *result, source="google", place_id=place_id):
+                    refreshed += 1
+            log.info("Google Places: %d points refreshed, %d places gone", refreshed, gone)
+        found = 0
+        for store_id, chain_name, address, city, chain, same_city in db.stores_missing_location(
+            limit=int(os.getenv("GEOCODE_STORES_PER_RUN", "120")), focus_ekatte=os.getenv("FOCUS_EKATTE", geo.VARNA_EKATTE)
+        ):
+            hit = places.locate(chain, chain_name, address, city) if places else None
+            if hit:
+                place_id, lat, lng = hit
+                if db.set_store_location(store_id, lat, lng, source="google", place_id=place_id):
+                    found += 1
+                    continue
+                log.info("Google place %s for %s, %s already belongs to another store", place_id, address, city)
+            loc = geocoder.locate(chain_name, address, city, chain_stores_in_city=same_city)
+            if loc and not db.set_store_location(store_id, *loc):
+                log.info("geocoding %s, %s gave a point another %s store already has; left empty", address, city, chain_name)
+        if places:
+            log.info("Google Places: %d stores placed, %d requests left", found, places.remaining)
+    finally:
+        geocoder.close()
+        if places:
+            places.close()
+    if db.tracks_locations:
+        # Google's terms: no cached coordinates older than 30 days, whether or not a key is still configured.
+        cleared = db.clear_expired_google_points(geo.PLACES_MAX_CACHE_DAYS)
+        if cleared:
+            log.warning("cleared %d Google points older than %d days (could not refresh them)", cleared,
+                        geo.PLACES_MAX_CACHE_DAYS)
 
 
 def main(argv: list[str] | None = None) -> int:
