@@ -8,6 +8,7 @@ import bg.koshiyam.app.BuildConfig
 import bg.koshiyam.app.data.local.AppDatabase
 import bg.koshiyam.app.data.local.GroceryItemEntity
 import bg.koshiyam.app.data.local.MenuEntity
+import bg.koshiyam.app.data.remote.ApiException
 import bg.koshiyam.app.data.remote.AppJson
 import bg.koshiyam.app.data.remote.BackendApi
 import bg.koshiyam.app.data.remote.CityDto
@@ -41,6 +42,7 @@ import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.decodeRecord
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
@@ -48,6 +50,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.security.MessageDigest
@@ -249,6 +253,8 @@ class MenuRepository(
     private val db: AppDatabase,
     private val stores: StoreRepository,
     private val household: HouseholdRepository,
+    /** Asks WorkManager to push queued ticks as soon as there is a connection. */
+    private val schedulePush: () -> Unit,
 ) {
     val latestMenu: Flow<MenuDto?> = db.menus().latest().map { e -> e?.let { AppJson.decodeFromString(MenuDto.serializer(), it.json) } }
 
@@ -257,7 +263,8 @@ class MenuRepository(
     /** Starts generation; throws [bg.koshiyam.app.data.remote.ApiException] with e.g. code "budget_too_low". */
     suspend fun generate(): String {
         val response = api.post("/api/plan/generate", JsonObject(emptyMap()))
-        val id = response["menu_id"].toString().trim('"')
+        val id = (response["menu_id"] as? JsonPrimitive)?.contentOrNull
+            ?: throw ApiException(502, "bad_response", "The server did not return a menu id", null)
         refresh()
         return id
     }
@@ -317,15 +324,23 @@ class MenuRepository(
         }
     }
 
+    /** Saved in Room first (works offline); pushed now, or by WorkManager once the phone is back online. */
     suspend fun setChecked(itemId: String, checked: Boolean) {
         db.grocery().setChecked(itemId, checked)
-        runCatching { pushPendingChecks() }
+        try {
+            pushPendingChecks()
+        } catch (e: CancellationException) {
+            schedulePush()
+            throw e
+        } catch (_: Exception) {
+            schedulePush()
+        }
     }
 
     suspend fun pushPendingChecks() {
         for (item in db.grocery().pending()) {
             supabase.from("grocery_items").update({ set("checked", item.checked) }) { filter { eq("id", item.id) } }
-            db.grocery().markSynced(item.id)
+            db.grocery().markSynced(item.id, item.checked)
         }
     }
 

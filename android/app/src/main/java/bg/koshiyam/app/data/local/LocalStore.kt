@@ -80,8 +80,9 @@ interface GroceryDao {
     @Query("UPDATE grocery_items SET checked = :checked, pendingSync = 1 WHERE id = :id")
     suspend fun setChecked(id: String, checked: Boolean)
 
-    @Query("UPDATE grocery_items SET pendingSync = 0 WHERE id = :id")
-    suspend fun markSynced(id: String)
+    /** Clears the flag only if the row still holds the pushed value: a tick made while the push ran stays queued. */
+    @Query("UPDATE grocery_items SET pendingSync = 0 WHERE id = :id AND checked = :checked")
+    suspend fun markSynced(id: String, checked: Boolean)
 
     /** A tick made on another phone in the household; a local tick not synced yet wins. */
     @Query("UPDATE grocery_items SET checked = :checked WHERE id = :id AND pendingSync = 0")

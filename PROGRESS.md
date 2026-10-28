@@ -218,7 +218,8 @@ Waiting on the owner: blockers 1-8 above, plus:
 - `[x]` Dependabot: backend `npm audit` clean (unused `@vercel/node` removed, zod pinned by override).
 - `[x]` R8 shrinking and obfuscation in release builds.
 - `[x]` Cleartext traffic blocked by network security config; backups and device transfer exclude all app data.
-- `[ ]` Certificate pinning with backup pins and an expiry date (network security config).
+- `[x]` Certificate pinning (CA root keys, expiry 2027-10-28) for the API and Supabase; checked daily by `pins.yml`.
+- `[x]` Production audit (app 1.3.7): see `AUDIT_REPORT.md`.
 - `[x]` Session tokens encrypted with AES-256-GCM under an Android Keystore key
   (`data/secure/KeystoreSessionManager.kt`; the deprecated `security-crypto` library is not used). A
   session saved by an older version is moved over on first launch. The Room cache (menus and the shopping

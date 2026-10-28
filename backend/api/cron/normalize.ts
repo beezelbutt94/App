@@ -45,13 +45,18 @@ async function normalizeBatches(): Promise<{ processed: number; mapped: number }
       const r = byIndex.get(index);
       const confident = r && r.confidence >= MIN_CONFIDENCE && r.ingredientId && r.packSize && r.packSize > 0;
       const base = catalog.find((c) => c.id === r?.ingredientId)?.baseUnit ?? null;
-      await db().from("products").update(
+      const { error } = await db().from("products").update(
         confident
           ? { ingredient_id: r.ingredientId, pack_size: r.packSize, pack_unit: base, normalized_by: "ai", normalized_at: now,
               is_low_quality: r.lowQuality, quality_score: r.qualityScore, low_quality_reason: r.lowQuality ? r.reason : null }
           : // Not food, or not sure: park it for 30 days (rules may still map it later).
             { normalized_at: now },
       ).eq("id", row.id);
+      if (error) {
+        // Left unnormalized: the next run picks the product up again.
+        await reportError(error, { route: "cron/normalize:update", extra: { productId: row.id } });
+        continue;
+      }
       processed++;
       if (confident) mapped++;
     }

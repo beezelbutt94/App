@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -23,6 +24,7 @@ import bg.koshiyam.app.MainActivity
 import bg.koshiyam.app.R
 import bg.koshiyam.app.domain.Money
 import bg.koshiyam.app.domain.Trial
+import kotlinx.coroutines.CancellationException
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -34,6 +36,7 @@ object WorkScheduler {
     private const val REMINDER = "cook_reminder"
     private const val PLAN_POLL = "plan_poll"
     private const val TRIAL_REMINDER = "trial_reminder"
+    private const val PUSH_CHECKS = "push_checks"
 
     fun schedule(context: Context) {
         val wm = WorkManager.getInstance(context)
@@ -47,6 +50,15 @@ object WorkScheduler {
             .setInitialDelay(delayUntil(LocalTime.of(9, 0)).toMinutes(), TimeUnit.MINUTES)
             .build()
         wm.enqueueUniquePeriodicWork(REMINDER, ExistingPeriodicWorkPolicy.UPDATE, reminder)
+    }
+
+    /** Ticks made offline: pushed by a [CheckSyncWorker] as soon as the phone has a connection again. */
+    fun pushChecksWhenOnline(context: Context) {
+        val request = OneTimeWorkRequestBuilder<CheckSyncWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(PUSH_CHECKS, ExistingWorkPolicy.KEEP, request)
     }
 
     /** After starting a generation: check back once a minute until the plan is ready, then notify. */
@@ -123,6 +135,22 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             }
         } catch (e: Exception) {
             if (runAttemptCount < 5) Result.retry() else Result.failure()
+        }
+    }
+}
+
+/** Pushes shopping-list ticks made offline; retries with backoff until Supabase accepts them. */
+class CheckSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val container = (applicationContext as KoShiYamApp).container
+        if (container.auth.userId == null) return Result.success()
+        return try {
+            container.menus.pushPendingChecks()
+            Result.success()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.retry()
         }
     }
 }

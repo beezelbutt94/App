@@ -9,6 +9,13 @@ permissions:
   contents: read
 
 jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: No secret keys in the repository
+        run: python3 .github/scripts/check-secrets.py
+
   backend:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: backend } }

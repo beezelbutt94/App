@@ -27,11 +27,18 @@ export function fingerprint(err: unknown, route?: string): string {
   return createHash("sha1").update(`${route ?? ""}|${e.name}|${message}|${frame.trim()}`).digest("hex").slice(0, 16);
 }
 
+/** Supabase returns plain { message, code } objects, not Error instances; keep their message. */
+export function toError(err: unknown): Error {
+  if (err instanceof Error) return err;
+  if (err && typeof err === "object" && "message" in err) return new Error(String((err as { message: unknown }).message));
+  return new Error(String(err));
+}
+
 export async function reportError(
   err: unknown,
   context: { route?: string; userId?: string | null; level?: "warning" | "error" | "fatal"; extra?: Record<string, unknown> } = {},
 ): Promise<void> {
-  const e = err instanceof Error ? err : new Error(String(err));
+  const e = toError(err);
   console.error(context.route ?? "error", e);
   try {
     await db().from("app_errors").insert({
