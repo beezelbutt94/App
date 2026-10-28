@@ -106,6 +106,18 @@ class Database:
             )
             return cur.fetchall()
 
+    def missing_columns(self, required: dict[str, str]) -> list[str]:
+        """Entries of {"table.column": migration} absent from the public schema, as "table.column (migration)"."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "select table_name || '.' || column_name from information_schema.columns where table_schema = 'public'"
+                " and table_name || '.' || column_name = any(%s)",
+                (list(required),),
+            )
+            present = {row[0] for row in cur.fetchall()}
+        self.conn.rollback()
+        return [f"{col} ({migration})" for col, migration in required.items() if col not in present]
+
     def set_store_location(self, store_id: str, lat: float, lng: float) -> bool:
         """Saves the point unless another store of the same chain already sits on it (a street or town centroid,
         not this store); returns whether it was saved."""

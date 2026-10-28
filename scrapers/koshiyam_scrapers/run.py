@@ -62,12 +62,25 @@ def _ingest(db: Database | None, source: str, chain: str, produce: Callable[[], 
         raise
 
 
+# Columns this version writes, with the migration that adds each one.
+REQUIRED_COLUMNS = {
+    "prices.quarantined": "20261027001600_glitch_prices.sql",
+    "prices.loyalty_price_eur": "20261028000100_loyalty_prices.sql",
+}
+
+
 def run(sources: list[str], dry_run: bool = False) -> int:
     dsn = os.getenv("DATABASE_URL")
     if not dry_run and not dsn:
         log.error("DATABASE_URL is not set")
         return 2
     db = None if dry_run else Database(dsn)
+    if db:
+        missing = db.missing_columns(REQUIRED_COLUMNS)
+        if missing:
+            log.error("the database is missing %s; apply the migrations in supabase/migrations first", ", ".join(missing))
+            db.close()
+            return 2
     matcher = IngredientMatcher()
     failures = 0
     with PoliteClient() as client:

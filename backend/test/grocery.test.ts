@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { assessBudget } from "../src/domain/feasibility.js";
 import { bestUnitPrices, buildGroceryList, chooseOffer, frontLoadPerishables, tripFor, upgradeQuality } from "../src/domain/grocery.js";
 import { householdPortions } from "../src/domain/household.js";
-import { loyaltyPrice, type PlanDraft } from "../src/domain/types.js";
+import { loyaltyColumn, loyaltyPrice, type PlanDraft } from "../src/domain/types.js";
 import { ING, ingredients, offer, prefs } from "./fixtures.js";
 
 describe("household scaling", () => {
@@ -132,5 +132,7 @@ describe("loyalty-card prices", () => {
     expect(loyaltyPrice(promoBetter)).toBeNull();
     expect(loyaltyPrice(offer({ ingredientId: "rice", packSize: 1, price: 2 }))).toBeNull();
     expect(chooseOffer(1, [card], true)?.offer.price).toBe(2.07);
+    expect(loyaltyColumn(card)).toEqual({ loyalty_unit_price_eur: 1.38 });
+    expect(loyaltyColumn(promoBetter)).toEqual({});
   });
 });

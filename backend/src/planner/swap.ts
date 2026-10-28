@@ -11,7 +11,7 @@ import {
   applySwap, freshRecipeId, leftovers, planFromStored, reasonProblems, reconcileGrocery, withoutSlot,
   type ExistingLine, type StoredPlan, type SwapReason,
 } from "../domain/swap.js";
-import { loyaltyPrice, type Recipe } from "../domain/types.js";
+import { loyaltyColumn, type Recipe } from "../domain/types.js";
 import { HttpError } from "../http.js";
 import { db, must } from "../supabase.js";
 import { loadIngredients, loadOffers, loadPreferences, loadStores } from "./data.js";
@@ -168,7 +168,7 @@ async function saveSwap(
       cost_eur: l.cost,
       regular_cost_eur: l.regularCost,
       is_promo: l.isPromo,
-      loyalty_unit_price_eur: loyaltyPrice(l.offer),
+      ...loyaltyColumn(l.offer),
       risk: l.risk,
       cook_by: l.cookBy,
       category: ingredients.get(l.ingredientId)?.category ?? "other",
