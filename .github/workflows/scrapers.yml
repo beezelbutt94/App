@@ -29,7 +29,7 @@ jobs:
         working-directory: scrapers
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      GEOCODE_MAX_PER_RUN: "600"
+      GEOCODE_MAX_PER_RUN: "900"  # OpenStreetMap lookups at 1 per second, shop matching included
       GEOCODE_STORES_PER_RUN: "300"
       # Optional: Google Places API key (Places API (New) enabled). Without it stores are placed with OpenStreetMap.
       GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}

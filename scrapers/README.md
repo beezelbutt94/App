@@ -20,7 +20,15 @@ Steps per run (`python -m koshiyam_scrapers.run`):
 4. Bulk-load stores, products and prices; record a `scraper_runs` row with `ok`, `degraded`
    or `failed`.
 5. Put stores without coordinates on the map, refresh `baseline_prices` from the last 30 days and
-   prune prices older than 60 days. With `GOOGLE_MAPS_API_KEY` each store is looked up with the
+   prune prices older than 60 days. First OpenStreetMap (`osm.py`): one Overpass query returns every
+   shop of our chains in Bulgaria (by `brand:wikidata`, or the chain's name as a whole word); shops
+   without a street tag that could still place a store get one Nominatim reverse lookup each
+   (`OSM_REVERSE_PER_RUN`, 1 req/s). A shop places a store only when the pairing is unique both ways:
+   same chain and street and house number near the store's city; same tagged street in the same city
+   when one side has no number; or the chain's last unplaced store and last free shop in a city, and
+   only when OpenStreetMap has exactly as many of the chain's shops there as we have stores. Shops that
+   match nothing are never added as stores (a store needs KZP prices). Then, with
+   `GOOGLE_MAPS_API_KEY`, each remaining store is looked up with the
    Google Places API (New) Text Search ("<chain> <street>, <city>"); a hit counts only when the place
    name is the chain (Latin or Cyrillic), it is a grocery shop, it is in the store's city and it is
    not closed for good. Otherwise, and without a key, OpenStreetMap Nominatim (1 req/s) is used.

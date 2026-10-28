@@ -121,6 +121,7 @@ class Geocoder:
     """Nominatim client that respects the 1 request/second usage policy."""
 
     URL = "https://nominatim.openstreetmap.org/search"
+    REVERSE_URL = "https://nominatim.openstreetmap.org/reverse"
 
     def __init__(self, max_requests: int = 50) -> None:
         self._client = httpx.Client(timeout=30, headers={"User-Agent": USER_AGENT})
@@ -163,6 +164,25 @@ class Geocoder:
             if self._remaining <= 0:
                 break
         return None
+
+    def reverse(self, lat: float, lng: float) -> tuple[str | None, str | None] | None:
+        """(street, house number) at a point, from the same budget; None when out of budget or on error."""
+        if self._remaining <= 0:
+            return None
+        self._remaining -= 1
+        wait = 1.1 - (time.monotonic() - self._last)
+        if wait > 0:
+            time.sleep(wait)
+        self._last = time.monotonic()
+        try:
+            resp = self._client.get(self.REVERSE_URL, params={"lat": lat, "lon": lng, "format": "jsonv2", "zoom": 18,
+                                                              "addressdetails": 1, "accept-language": "bg"})
+            resp.raise_for_status()
+            address = resp.json().get("address") or {}
+        except (httpx.HTTPError, ValueError) as exc:
+            log.warning("reverse geocoding %.5f,%.5f failed: %s", lat, lng, exc)
+            return None
+        return address.get("road") or address.get("pedestrian"), address.get("house_number")
 
 
 # How each chain can appear in a Google place name (Latin and Cyrillic spellings), lower case.

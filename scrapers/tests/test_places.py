@@ -173,6 +173,7 @@ def test_nightly_run_prefers_google_then_falls_back(db, monkeypatch):
     monkeypatch.setattr(run.geo, "PlacesLocator", FakePlaces)
     monkeypatch.setattr(run.geo, "Geocoder", FakeGeocoder)
     monkeypatch.setenv("GOOGLE_MAPS_API_KEY", "k")
+    monkeypatch.setenv("OSM_STORES", "0")
     monkeypatch.setattr(db, "stores_missing_location",
                         lambda limit, focus_ekatte: [(a, "ZZ", "ул. А 1", "Варна", "zz_test", 2),
                                                      (b, "ZZ", "ул. Б 2", "Варна", "zz_test", 2)])
