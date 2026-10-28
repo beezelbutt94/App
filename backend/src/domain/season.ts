@@ -56,3 +56,23 @@ export function seasonalContext(startDate: string, days: number): string[] {
       : []),
   ];
 }
+
+/** Bulgarian official public holidays of a year (Labour Code art. 154), Easter Friday to Monday included. */
+export function publicHolidays(year: number): string[] {
+  const easter = toUtc(orthodoxEaster(year));
+  const fixed = ["01-01", "03-03", "05-01", "05-06", "05-24", "09-06", "09-22", "12-24", "12-25", "12-26"];
+  return [...fixed.map((d) => `${year}-${d}`), ...[-2, -1, 0, 1].map((offset) => iso(easter + offset * DAY_MS))].sort();
+}
+
+/**
+ * The public holiday among `day` and the `lookbackDays` days before it, if any. Shops and the KZP open data
+ * often publish nothing on and right after a holiday, so missing prices then are expected, not a fault.
+ */
+export function recentPublicHoliday(day: string, lookbackDays = 2): string | null {
+  const end = toUtc(day);
+  for (let back = 0; back <= lookbackDays; back++) {
+    const date = iso(end - back * DAY_MS);
+    if (publicHolidays(Number(date.slice(0, 4))).includes(date)) return date;
+  }
+  return null;
+}

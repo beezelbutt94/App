@@ -97,6 +97,7 @@
     <string name="meal_dinner">Вечеря</string>
     <string name="meal_snack">Междинно</string>
     <string name="cook_first">Сгответе първо: %1$s</string>
+    <string name="estimated_prices_holiday">Магазините не публикуваха нови цени през празника, затова някои цени са ориентировъчни по последните 30 дни.</string>
     <string name="estimated_prices">Някои цени са ориентировъчни (данните на магазина се обновяват).</string>
     <string name="total_cost">Общо</string>
     <string name="savings">Спестено от промоции</string>

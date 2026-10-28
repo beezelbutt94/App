@@ -6,6 +6,7 @@ import { householdKcalPerDay, householdPortions } from "../domain/household.js";
 import { macrosPerPortion } from "../domain/nutrition.js";
 import { atHome, withPantry } from "../domain/pantry.js";
 import { effectiveAllergies, exclusionReason, validatePlanSafety } from "../domain/safety.js";
+import { recentPublicHoliday } from "../domain/season.js";
 import { loyaltyColumn, type Ingredient, type PlanDraft, type Preferences, type Recipe } from "../domain/types.js";
 import { db, must } from "../supabase.js";
 import { loadIngredients, loadOffers, loadStores, loadSwapLessons, type StoreInfo } from "./data.js";
@@ -215,6 +216,8 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
     household_portions: portions,
     per_store: [...perStore].map(([id, total]) => ({ store_id: id, name: storeName.get(id) ?? id, total_eur: Math.round(total * 100) / 100 })),
     estimated_price_chains: inputs.offers.staleChains,
+    // Why some prices are estimates: right after a public holiday shops publish nothing, which is expected.
+    estimate_reason: !inputs.offers.staleChains.length ? null : recentPublicHoliday(inputs.startDate) ? "holiday" : "stale_data",
     lines: grocery.lines.map((l) => ({
       ingredient_id: l.ingredientId,
       name: name(l.ingredientId),

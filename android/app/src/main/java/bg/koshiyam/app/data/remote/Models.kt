@@ -140,6 +140,8 @@ data class CostBreakdown(
     @SerialName("household_portions") val householdPortions: Double,
     @SerialName("per_store") val perStore: List<StoreTotal> = emptyList(),
     @SerialName("estimated_price_chains") val estimatedPriceChains: List<String> = emptyList(),
+    /** "holiday" when shops published no prices over a public holiday, "stale_data" otherwise. */
+    @SerialName("estimate_reason") val estimateReason: String? = null,
     val lines: List<CostLine> = emptyList(),
 )
 

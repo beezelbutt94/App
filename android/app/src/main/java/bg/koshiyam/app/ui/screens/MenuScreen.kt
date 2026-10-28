@@ -259,7 +259,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.readyMenu(
     val plan = menu.plan ?: return
     val recipes = plan.recipes.associateBy { it.id }
     item { SummaryCard(menu) }
-    if (menu.priceDataStale) item { Badge(stringResource(R.string.estimated_prices), Promo) }
+    if (menu.priceDataStale) item {
+        val holiday = menu.costBreakdown?.estimateReason == "holiday"
+        Badge(stringResource(if (holiday) R.string.estimated_prices_holiday else R.string.estimated_prices), Promo)
+    }
     item { SwapResult(swap, onDismissSwap, onOpenPremium) }
     item { DayPlan(menu, recipes, swapping = swap == SwapState.Working, onSwap = onSwap) }
     if (plan.notes.isNotEmpty()) item {

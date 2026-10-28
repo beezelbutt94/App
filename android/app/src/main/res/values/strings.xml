@@ -103,6 +103,7 @@
     <string name="meal_dinner">Dinner</string>
     <string name="meal_snack">Snack</string>
     <string name="cook_first">Cook first: %1$s</string>
+    <string name="estimated_prices_holiday">Shops published no new prices over the holiday, so some prices are estimated from the last 30 days.</string>
     <string name="estimated_prices">Some prices are estimated (store data is being updated).</string>
     <string name="total_cost">Total</string>
     <string name="savings">Saved with offers</string>

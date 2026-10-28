@@ -175,8 +175,9 @@ endpoints); fix failing builds from their logs; tick this file as items land.
   Supabase user (everything else cascades).
 - `[x]` First-launch consent for crash reporting (Sentry), off unless accepted, switch in Profile.
   Analytics will use the same opt-in once a provider is chosen.
-- `[~]` Empty-scrape fallback: chains without a fresh run are priced from `baseline_prices` and the menu
-  says "estimated prices"; a clearer holiday message is still open.
+- `[x]` Empty-scrape fallback: chains without a fresh run are priced from `baseline_prices` (30-day
+  averages). When a Bulgarian public holiday (Easter Friday–Monday included) fell in the last two days, the
+  menu says shops published no prices over the holiday; otherwise "store data is being updated".
 
 ## Growth and operations (earlier phases 7–10)
 
