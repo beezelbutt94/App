@@ -1,6 +1,8 @@
 package bg.koshiyam.app.data.remote
 
+import android.content.Context
 import bg.koshiyam.app.BuildConfig
+import bg.koshiyam.app.data.secure.KeystoreSessionManager
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
@@ -28,11 +30,12 @@ val AppJson = Json {
     encodeDefaults = true
 }
 
-fun createSupabase(): SupabaseClient = createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY) {
+fun createSupabase(context: Context): SupabaseClient = createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY) {
     defaultSerializer = io.github.jan.supabase.serializer.KotlinXSerializer(AppJson)
     install(Auth) {
         scheme = "koshiyam"
         host = "auth"
+        sessionManager = KeystoreSessionManager(context, AppJson)
     }
     install(Postgrest)
 }

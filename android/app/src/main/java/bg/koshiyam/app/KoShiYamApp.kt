@@ -25,7 +25,7 @@ import org.osmdroid.config.Configuration
 
 /** Manual dependency container: small app, no DI framework needed. */
 class AppContainer(app: Application) {
-    val supabase = createSupabase()
+    val supabase = createSupabase(app)
     val database = AppDatabase.create(app)
     private val api = BackendApi(supabase)
     val auth = AuthRepository(supabase)
