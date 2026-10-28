@@ -70,6 +70,7 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
     var reporting by rememberSaveable { mutableStateOf(false) }
     var city by remember { mutableStateOf<String?>(null) }
     var subscription by remember { mutableStateOf<SubscriptionDto?>(null) }
+    var admin by remember { mutableStateOf(false) }
     var pantry by remember { mutableStateOf<List<IngredientNameDto>>(emptyList()) }
     var scanning by rememberSaveable { mutableStateOf(false) }
     var lookingUp by remember { mutableStateOf(false) }
@@ -82,6 +83,7 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
             container.stores.byIds(ids).mapNotNull { it.city }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
         }.getOrNull()
         subscription = runCatching { container.billing.current() }.getOrNull()
+        admin = runCatching { container.billing.isAdmin() }.getOrDefault(false)
     }
 
     fun setLanguage(tag: String) {
@@ -106,6 +108,7 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
             val sub = subscription
             Text(
                 when {
+                    admin && (sub == null || !Billing.isActive(sub.status)) -> stringResource(R.string.admin_access)
                     sub == null || !Billing.isActive(sub.status) -> stringResource(R.string.subscription_none)
                     sub.status == "trialing" -> stringResource(R.string.subscription_trial, planLabel(sub.plan))
                     sub.cancelAtPeriodEnd -> stringResource(R.string.subscription_ends, planLabel(sub.plan))

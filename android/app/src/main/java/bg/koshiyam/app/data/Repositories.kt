@@ -356,6 +356,9 @@ class BillingRepository(
         }.decodeSingleOrNull<TrialFlag>()?.hasUsedTrial == false
     }
 
+    /** Administrators get every Premium feature without a subscription (public.app_admins). */
+    suspend fun isAdmin(): Boolean = supabase.postgrest.rpc("am_i_admin").decodeAs<Boolean>()
+
     suspend fun current(): SubscriptionDto? {
         val uid = supabase.auth.currentUserOrNull()?.id ?: return null
         return supabase.from("subscriptions").select {

@@ -18,6 +18,8 @@
     <!-- Auth -->
     <string name="email">E-mail</string>
     <string name="password">Password</string>
+    <string name="repeat_password">Repeat password</string>
+    <string name="passwords_differ">The passwords do not match.</string>
     <string name="sign_in">Sign in</string>
     <string name="sign_up">Create account</string>
     <string name="continue_with_google">Continue with Google</string>
@@ -288,6 +290,8 @@
     <string name="per_portion">per portion</string>
     <string name="subscription">Subscription</string>
     <string name="subscription_none">Free plan</string>
+    <string name="admin_access">Administrator: all Premium features included</string>
+    <string name="admin_access_note">No subscription needed. You can still try a checkout to test payments.</string>
     <string name="subscription_trial">%1$s plan · free trial</string>
     <string name="subscription_ends">%1$s plan · ends at the end of the period</string>
     <string name="subscription_active">%1$s plan · active</string>

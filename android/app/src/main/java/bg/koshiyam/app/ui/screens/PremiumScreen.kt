@@ -54,6 +54,7 @@ import kotlinx.serialization.json.jsonPrimitive
 data class PremiumState(
     val subscription: SubscriptionDto? = null,
     val trialAvailable: Boolean = false,
+    val admin: Boolean = false,
     val busy: Boolean = false,
     val message: String? = null,
     val messageRes: Int? = null,
@@ -68,6 +69,7 @@ class PremiumViewModel(private val billing: BillingRepository) : ViewModel() {
     fun refresh() = viewModelScope.launch {
         runCatching { billing.current() }.onSuccess { s -> _state.update { it.copy(subscription = s) } }
         runCatching { billing.trialAvailable() }.onSuccess { t -> _state.update { it.copy(trialAvailable = t) } }
+        runCatching { billing.isAdmin() }.onSuccess { a -> _state.update { it.copy(admin = a) } }
     }
 
     fun checkout(plan: String, locale: String, open: (String) -> Unit) = busy {
@@ -131,6 +133,12 @@ fun PremiumScreen(locale: String, billingReturn: String?, onBillingReturnHandled
         Text(stringResource(R.string.premium_title), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.premium_benefits), style = MaterialTheme.typography.bodyMedium)
         val sub = state.subscription
+        if (state.admin && (sub == null || !Billing.isActive(sub.status))) {
+            SectionCard {
+                Text(stringResource(R.string.admin_access), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.admin_access_note), style = MaterialTheme.typography.bodySmall)
+            }
+        }
         if (sub != null && Billing.isActive(sub.status)) {
             val inTrial = sub.status == "trialing" && sub.initialPaidAt == null
             SectionCard {
