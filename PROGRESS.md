@@ -22,6 +22,12 @@ workflow checks the live chain and fails 60 days before it expires).
 
 ## Blockers for the owner (nothing else gets the app working end to end)
 
+0. `[!]` **Anthropic API credit** (28 Oct, 11:40): every menu fails because the API key's account is out of
+   credit ("Your credit balance is too low to access the Anthropic API"). Top up at console.anthropic.com →
+   Plans & Billing (the workspace of the key in Vercel `koshiyam-api` → `ANTHROPIC_API_KEY`), ideally with
+   auto-reload. The app now says "the menu service is temporarily unavailable" for this instead of blaming
+   the budget, and a failed menu does not use up the free plan.
+
 1. `[!]` **`DATABASE_URL` GitHub secret** (Supabase → Connect → *Session pooler* URI). Without it the
    nightly scraper cannot write, and production has no prices after the one-off seed goes stale (48 h).
 2. `[!]` **`STRIPE_SECRET_KEY` in Vercel `koshiyam-api`** must be the Stripe *secret* key (`sk_…`); the
@@ -70,16 +76,19 @@ My queue:
 3. `[x]` App 1.3.0 (versionCode 4): a signed APK with everything since 1.2.0 (encrypted session, card-price badge,
    pantry check and scanner, holiday message) on the download page; `/api/version` reports it as latest.
 4. `[x]` Mixed-diet households (shared base + add-ons per diet group).
-5. Household sharing: invite someone to the household; one shopping list ticked live on both phones
-   (Supabase Realtime).
+5. `[~]` Household sharing (app 1.3.3): Profile → Household → "Invite someone" makes an 8-character code
+   (48 hours, once); "Join with a code" on the other phone. Members see the owner's menu and shopping
+   list, ticks reach every phone live (Supabase Realtime), members cannot generate their own menu (409
+   `household_member`). Migration `20261028000700_household_sharing.sql` waits for the owner's "approve" in
+   the Supabase prompt; until then the Household card shows an error and everything else works as before.
 6. Offline swaps: a swap requested without a connection waits in a queue and is sent when back online.
 7. Referral programme: invite link and code; a free month for both once the friend pays (Stripe coupon;
    live after blocker 2).
 8. PostGIS: indexed nearest-store lookup.
 9. Weekly social post and SEO page made from real menus and prices.
-10. `[~]` Certificate pinning for `api.viraltrending.online`: pins on the Let's Encrypt and Google Trust
-    Services root keys (survive certificate renewals), expiring 2027-10-28; the "Certificate pins" workflow
-    checks the live chain. Ships in the next APK once that check is green on GitHub.
+10. `[x]` Certificate pinning for `api.viraltrending.online` (app 1.3.3): pins on the Let's Encrypt (X1, X2,
+    YR, YE) and Google Trust Services (R1, R3, R4) root keys, expiring 2027-10-28. The live chain (YR1 →
+    Root YR → ISRG Root X1) matched on GitHub; the "Certificate pins" workflow re-checks it daily.
 
 Fixed 28 Oct: nobody could get into the app. Supabase's built-in mailer sends about two e-mails an hour,
 so most sign-ups never got their confirmation link (`429 over_email_send_rate_limit`), and Google sign-in
