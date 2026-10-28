@@ -15,6 +15,8 @@
 
     <string name="email">Имейл</string>
     <string name="password">Парола</string>
+    <string name="repeat_password">Повторете паролата</string>
+    <string name="passwords_differ">Паролите не съвпадат.</string>
     <string name="sign_in">Вход</string>
     <string name="sign_up">Създай профил</string>
     <string name="continue_with_google">Продължи с Google</string>
@@ -276,6 +278,8 @@
     <string name="per_portion">на порция</string>
     <string name="subscription">Абонамент</string>
     <string name="subscription_none">Безплатен план</string>
+    <string name="admin_access">Администратор: всички Premium функции са включени</string>
+    <string name="admin_access_note">Не е нужен абонамент. Можете да опитате плащане, за да тествате абонаментите.</string>
     <string name="subscription_trial">План %1$s · безплатен пробен период</string>
     <string name="subscription_ends">План %1$s · изтича в края на периода</string>
     <string name="subscription_active">План %1$s · активен</string>

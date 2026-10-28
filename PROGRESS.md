@@ -211,6 +211,11 @@ Waiting on the owner: blockers 1-8 above, plus:
 - `[!]` Google Play Billing: Play policy requires Play Billing for subscriptions bought inside an app
   installed from Play (the EEA allows "alternative billing" through Play's programme). Stripe stays for
   the web and direct APK. Decide before the Play listing.
+- `[x]` Administrators (`public.app_admins`, migration 1000, applied): every Premium feature without a
+  subscription and an "Administrator" line in Profile and Premium; bigar1234@gmail.com is one. The web
+  dashboard keeps its own allowlist, `ADMIN_EMAILS` in Vercel `koshiyam-web`.
+- `[x]` Registration asks for the password twice (app 1.3.6).
+- `[x]` Dependabot: backend `npm audit` clean (unused `@vercel/node` removed, zod pinned by override).
 - `[x]` R8 shrinking and obfuscation in release builds.
 - `[x]` Cleartext traffic blocked by network security config; backups and device transfer exclude all app data.
 - `[ ]` Certificate pinning with backup pins and an expiry date (network security config).

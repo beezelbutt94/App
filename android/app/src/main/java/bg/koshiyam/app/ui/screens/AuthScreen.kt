@@ -139,11 +139,13 @@ fun AuthScreen(locale: String) {
     var signUp by rememberSaveable { mutableStateOf(true) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    var repeat by rememberSaveable { mutableStateOf("") }
     var accepted by rememberSaveable { mutableStateOf(false) }
     val emailValid = Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
     val unmet = PasswordPolicy.unmet(password)
     // Existing accounts may predate the policy, so sign-in only needs a password.
-    val passwordValid = if (signUp) unmet.isEmpty() else password.isNotEmpty()
+    val passwordsMatch = repeat == password
+    val passwordValid = if (signUp) unmet.isEmpty() && passwordsMatch else password.isNotEmpty()
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(24.dp),
@@ -167,6 +169,19 @@ fun AuthScreen(locale: String) {
             singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         )
+        // Registration asks twice, so a typo cannot lock the new account behind an unknown password.
+        if (signUp) {
+            val mismatch = repeat.isNotEmpty() && !passwordsMatch
+            OutlinedTextField(
+                value = repeat, onValueChange = { repeat = it }, label = { Text(stringResource(R.string.repeat_password)) },
+                isError = mismatch,
+                supportingText = if (mismatch) {
+                    { Text(stringResource(R.string.passwords_differ)) }
+                } else null,
+                singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            )
+        }
 
         // Shown in both modes: "Continue with Google" can create a new account too.
         run {
