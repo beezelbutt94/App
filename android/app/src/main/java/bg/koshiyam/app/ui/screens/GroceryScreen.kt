@@ -1,5 +1,9 @@
 package bg.koshiyam.app.ui.screens
 
+import bg.koshiyam.app.ui.theme.Brand
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -156,6 +160,7 @@ fun GroceryScreen() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GroceryRow(item: GroceryItemEntity, today: LocalDate, showStore: Boolean = false, onToggle: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -169,8 +174,18 @@ private fun GroceryRow(item: GroceryItemEntity, today: LocalDate, showStore: Boo
             if (showStore && item.storeName != null) {
                 Text(item.storeName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(top = 2.dp),
+            ) {
                 if (item.isPromo) Badge(stringResource(R.string.badge_promo), Promo, Icons.Default.Sell)
+                item.loyaltyUnitPriceEur?.let { card ->
+                    Badge(
+                        stringResource(R.string.badge_loyalty, stringResource(R.string.eur_amount, Money.format(card * item.packs))),
+                        Brand, Icons.Default.CreditCard,
+                    )
+                }
                 when (val badge = Freshness.badgeFor(item.risk, item.cookBy, today)) {
                     CookBadge.CookToday, CookBadge.Overdue -> Badge(stringResource(R.string.badge_cook_today), Danger, Icons.Default.LocalFireDepartment)
                     is CookBadge.CookBy -> Badge(stringResource(R.string.badge_cook_by, badge.date.format(shortDate)), Warning)

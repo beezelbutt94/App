@@ -45,6 +45,7 @@ export interface Offer {
   packSize: number; // in the ingredient's base unit
   price: number; // regular shelf price per pack
   promoPrice: number | null; // promotional price per pack
+  loyaltyPrice?: number | null; // per pack with the chain's loyalty card (Kaufland Card); never used in totals
   lowQuality: boolean;
   qualityScore: number | null;
   source: PriceSource;
@@ -98,3 +99,7 @@ export interface PlanDraft {
 }
 
 export const effectivePrice = (o: Offer): number => o.promoPrice ?? o.price;
+
+/** Card-holder price per pack for the shopping-list badge, only when it beats what everyone pays. */
+export const loyaltyPrice = (o: Offer): number | null =>
+  o.loyaltyPrice != null && o.loyaltyPrice > 0 && o.loyaltyPrice < effectivePrice(o) ? o.loyaltyPrice : null;

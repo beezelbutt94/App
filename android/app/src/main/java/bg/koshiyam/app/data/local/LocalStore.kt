@@ -12,6 +12,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** The latest plan, kept whole as JSON so the menu works offline in the supermarket. */
@@ -43,6 +45,7 @@ data class GroceryItemEntity(
     val checked: Boolean,
     /** Ticked offline; pushed to Supabase by [bg.koshiyam.app.work.SyncWorker]. */
     val pendingSync: Boolean = false,
+    val loyaltyUnitPriceEur: Double? = null,
 )
 
 @Dao
@@ -98,7 +101,7 @@ interface GroceryDao {
     }
 }
 
-@Database(entities = [MenuEntity::class, GroceryItemEntity::class], version = 1, exportSchema = true)
+@Database(entities = [MenuEntity::class, GroceryItemEntity::class], version = 2, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun menus(): MenuDao
     abstract fun grocery(): GroceryDao
@@ -106,7 +109,15 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "koshiyam.db")
+                .addMigrations(MIGRATION_1_2) // keeps ticks made offline that are not synced yet
                 .fallbackToDestructiveMigration() // it is only a cache of server data
                 .build()
+    }
+}
+
+/** 1 → 2: loyalty-card price per pack on shopping-list items. */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE grocery_items ADD COLUMN loyaltyUnitPriceEur REAL")
     }
 }

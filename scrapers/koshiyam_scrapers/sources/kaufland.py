@@ -70,15 +70,20 @@ def parse_offers(html: str, today: date) -> list[RawOffer]:
         title = _text(tile, ".k-product-tile__title")
         subtitle = _text(tile, ".k-product-tile__subtitle")
         unit = _text(tile, ".k-product-tile__unit-price")
-        price = parse_price(_text(tile, ".k-price-tag__price"))
-        old_price = parse_price(_text(tile, ".k-price-tag__old-price"))
+        normal = tile.select_one(".k-product-tile__pricetags-normal")
+        loyalty = tile.select_one(".k-product-tile__pricetags-loyalty")
+        if normal is not None:
+            price = parse_price(_text(normal, ".k-price-tag__price"))
+            old_price = parse_price(_text(normal, ".k-price-tag__old-price"))
+        elif loyalty is not None:
+            # K-Card-only offer: everyone else pays the struck-through price, so that is the price used.
+            price, old_price = parse_price(_text(loyalty, ".k-price-tag__old-price")), None
+        else:
+            price = parse_price(_text(tile, ".k-price-tag__price"))
+            old_price = parse_price(_text(tile, ".k-price-tag__old-price"))
         if not title or price is None:
             continue
-        # Loyalty-card-only prices (K-Card) are not available to every shopper; keep the normal price.
-        if tile.select_one(".k-product-tile__pricetags-loyalty") and not tile.select_one(
-            ".k-product-tile__pricetags-normal"
-        ):
-            continue
+        card_price = parse_price(_text(loyalty, ".k-price-tag__price")) if loyalty is not None else None
         section = tile.find_parent(class_="k-product-section")
         validity_text = _text(section, ".k-product-section__subheadline") if section else ""
         valid_from, valid_to = parse_validity(validity_text, today)
@@ -94,6 +99,8 @@ def parse_offers(html: str, today: date) -> list[RawOffer]:
         seen.add(key)
 
         regular, promo = (old_price, price) if old_price and old_price > price else (price, None)
+        paid = promo if promo is not None else regular
+        loyalty_price = card_price if card_price is not None and 0 < card_price < paid else None
         offers.append(
             RawOffer(
                 chain="kaufland",
@@ -106,6 +113,7 @@ def parse_offers(html: str, today: date) -> list[RawOffer]:
                 valid_to=valid_to,
                 unit_hint=unit or None,
                 image_url=image_url,
+                loyalty_price_eur=loyalty_price,
             )
         )
     return offers

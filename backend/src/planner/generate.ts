@@ -5,7 +5,7 @@ import { addDays, bestUnitPrices, buildGroceryList, frontLoadPerishables, upgrad
 import { householdKcalPerDay, householdPortions } from "../domain/household.js";
 import { macrosPerPortion } from "../domain/nutrition.js";
 import { effectiveAllergies, exclusionReason, validatePlanSafety } from "../domain/safety.js";
-import type { Ingredient, PlanDraft, Preferences, Recipe } from "../domain/types.js";
+import { loyaltyPrice, type Ingredient, type PlanDraft, type Preferences, type Recipe } from "../domain/types.js";
 import { db, must } from "../supabase.js";
 import { loadIngredients, loadOffers, loadStores, type StoreInfo } from "./data.js";
 
@@ -249,6 +249,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
         cost_eur: l.cost,
         regular_cost_eur: l.regularCost,
         is_promo: l.isPromo,
+        loyalty_unit_price_eur: loyaltyPrice(l.offer),
         risk: l.risk,
         cook_by: l.cookBy,
         category: ingredients.get(l.ingredientId)?.category ?? "other",

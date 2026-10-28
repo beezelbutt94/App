@@ -65,6 +65,7 @@ def build_batch(offers: Iterable[RawOffer], matcher: IngredientMatcher,
                 valid_from=offer.valid_from,
                 valid_to=offer.valid_to,
                 source=offer.source,
+                loyalty_price_eur=offer.loyalty_price_eur,
             )
         )
     return batch

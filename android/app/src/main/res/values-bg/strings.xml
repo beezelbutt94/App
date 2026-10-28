@@ -119,6 +119,7 @@
     <string name="badge_cook_by">Сгответе до %1$s</string>
     <string name="badge_cook_today">Сгответе днес!</string>
     <string name="badge_promo">Промоция</string>
+    <string name="badge_loyalty">С карта на магазина: %1$s</string>
     <string name="packs">%1$d ×</string>
     <string name="progress_bought">Купени %1$d от %2$d</string>
     <string name="cat_meat">Месо</string>

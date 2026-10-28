@@ -103,6 +103,7 @@ export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<O
       packSize: Number(r.pack_size),
       price: Number(r.price_eur),
       promoPrice: r.promo_price_eur === null ? null : Number(r.promo_price_eur),
+      loyaltyPrice: r.loyalty_price_eur == null ? null : Number(r.loyalty_price_eur),
       lowQuality: Boolean(r.is_low_quality),
       qualityScore: (r.quality_score as number | null) ?? null,
       source: r.source as PriceSource,

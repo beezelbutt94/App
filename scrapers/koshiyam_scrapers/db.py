@@ -50,6 +50,7 @@ class PriceRow:
     valid_from: date
     valid_to: date | None
     source: str
+    loyalty_price_eur: Decimal | None = None
 
 
 class Database:
@@ -200,14 +201,15 @@ class Database:
         with self.conn.cursor() as cur:
             cur.execute(
                 "create temp table stage_prices (chain text, product_code text, store_external_id text,"
-                " price_eur numeric, promo_price_eur numeric, valid_from date, valid_to date, source text)"
+                " price_eur numeric, promo_price_eur numeric, valid_from date, valid_to date, source text,"
+                " loyalty_price_eur numeric)"
                 " on commit drop"
             )
             n = 0
             with cur.copy("copy stage_prices from stdin") as copy:
                 for p in prices:
                     copy.write_row((p.chain, p.product_code, p.store_external_id, p.price_eur, p.promo_price_eur,
-                                    p.valid_from, p.valid_to, p.source))
+                                    p.valid_from, p.valid_to, p.source, p.loyalty_price_eur))
                     n += 1
             if n == 0:
                 self.conn.rollback()
@@ -223,9 +225,10 @@ class Database:
             eligible = cur.fetchone()[0]
             cur.execute(
                 """
-                insert into public.prices (product_id, store_id, price_eur, promo_price_eur, valid_from, valid_to, source)
+                insert into public.prices (product_id, store_id, price_eur, promo_price_eur, valid_from, valid_to, source,
+                                           loyalty_price_eur)
                 select pr.id, st.id, sp.price_eur, sp.promo_price_eur, sp.valid_from, sp.valid_to,
-                       sp.source::public.price_source
+                       sp.source::public.price_source, sp.loyalty_price_eur
                 from stage_prices sp
                 join public.products pr on pr.chain_code = sp.chain and pr.external_code = sp.product_code
                 left join public.stores st on st.chain_code = sp.chain and st.external_id = sp.store_external_id
@@ -234,10 +237,12 @@ class Database:
                 on conflict (product_id, coalesce(store_id, '00000000-0000-0000-0000-000000000000'::uuid),
                              valid_from, source)
                 do update set price_eur = excluded.price_eur, promo_price_eur = excluded.promo_price_eur,
-                              valid_to = excluded.valid_to, observed_at = now()
+                              valid_to = excluded.valid_to, loyalty_price_eur = excluded.loyalty_price_eur,
+                              observed_at = now()
                 -- Diff check: an offer that has not changed is not rewritten (saves writes and WAL).
-                where (prices.price_eur, prices.promo_price_eur, prices.valid_to)
-                      is distinct from (excluded.price_eur, excluded.promo_price_eur, excluded.valid_to)
+                where (prices.price_eur, prices.promo_price_eur, prices.valid_to, prices.loyalty_price_eur)
+                      is distinct from (excluded.price_eur, excluded.promo_price_eur, excluded.valid_to,
+                                        excluded.loyalty_price_eur)
                 """
             )
             written = cur.rowcount

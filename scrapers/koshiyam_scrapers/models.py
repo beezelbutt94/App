@@ -23,6 +23,8 @@ class RawOffer:
     ekatte: str | None = None
     unit_hint: str | None = None
     image_url: str | None = None
+    # Price only for holders of the chain's loyalty card (Kaufland Card); never used in totals.
+    loyalty_price_eur: Decimal | None = None
 
     @property
     def effective_price(self) -> Decimal:
