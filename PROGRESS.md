@@ -26,12 +26,19 @@ workflow checks the live chain and fails 60 days before it expires).
    credit ("Your credit balance is too low to access the Anthropic API"). Top up at console.anthropic.com →
    Plans & Billing (the workspace of the key in Vercel `koshiyam-api` → `ANTHROPIC_API_KEY`), ideally with
    auto-reload. The app now says "the menu service is temporarily unavailable" for this instead of blaming
-   the budget, and a failed menu does not use up the free plan.
+   the budget, and a failed menu does not use up the free plan. Still failing at 15:59 on 28 Oct: the key
+   belongs to organisation `eaf34fec-8905-44b6-a130-0560b36e7850`, workspace `wrkspc_01MChdkxd7bDzL7okC1zJQ77`;
+   the credit must be on that organisation.
 
 1. `[!]` **`DATABASE_URL` GitHub secret** (Supabase → Connect → *Session pooler* URI). Without it the
    nightly scraper cannot write, and production has no prices after the one-off seed goes stale (48 h).
-2. `[!]` **`STRIPE_SECRET_KEY` in Vercel `koshiyam-api`** must be the Stripe *secret* key (`sk_…`); the
-   current value is something else, so payments answer "not available".
+2. `[!]` **`STRIPE_SECRET_KEY` in Vercel `koshiyam-api`** must be the Stripe *secret* key (`sk_test_…` or
+   `sk_live_…`); the current value is something else (confirmed 28 Oct, 15:59: "not a secret or restricted API
+   key"), so payments answer "not available". That is the only Stripe setting needed now: on the first checkout
+   the API creates the product, the three prices, the customer-portal configuration and the webhook endpoint,
+   and stores the key and the webhook signing secret in Supabase Vault (migration `20261028000900`, applied),
+   where the `stripe-webhook` function (v4, deployed) reads them. If Stripe has no terms-of-service URL,
+   checkout goes on without the terms checkbox. After changing the variable, redeploy `koshiyam-api`.
 3. `[!]` **Supabase Auth → URL configuration**: Site URL `https://viraltrending.online`, redirect URLs
    `koshiyam://auth` and `https://admin.viraltrending.online/auth/callback` (fixes the `localhost:3000`
    e-mail confirmation link). Password policy: min 8, "lowercase, uppercase, digits and symbols",
