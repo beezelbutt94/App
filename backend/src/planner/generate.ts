@@ -109,7 +109,7 @@ export async function generatePlan(
     let draft: PlanDraft;
     try {
       draft = await draftMenu({ prefs, portions, ingredients: allowed, prices, guidance: review.guidance,
-        dailyKcalPerAdult: Math.round(dailyKcal), feedback, owner });
+        dailyKcalPerAdult: Math.round(dailyKcal), feedback, startDate: inputs.startDate, owner });
     } catch (err) {
       if (err instanceof AiError) {
         lastProblem = new PlanningError("ai_failed", `Menu generation failed: ${err.message}`);

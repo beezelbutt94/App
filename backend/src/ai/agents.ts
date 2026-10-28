@@ -11,6 +11,7 @@ import { structuredCall } from "./client.js";
 import type { UsageContext } from "../observability.js";
 import { CUISINES, CUISINE_GUIDE, DIFFICULTIES, DIFFICULTY_GUIDE, normaliseDifficulty } from "../domain/culinary.js";
 import type { Ingredient, Locale, PlanDraft, Preferences, Recipe } from "../domain/types.js";
+import { seasonalContext } from "../domain/season.js";
 
 // ---------------------------------------------------------------------------------------------
 // Agent 1 — Data Structurer
@@ -147,6 +148,7 @@ export interface ChefContext {
   guidance: string[];
   dailyKcalPerAdult: number;
   feedback: string[]; // violations from the previous attempt, if any
+  startDate?: string; // ISO date of day 0, for the season and holidays
   owner?: Omit<UsageContext, "agent">;
 }
 
@@ -223,7 +225,11 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
     "- Shopping happens every 7 days (day 0, 7, 14, ...).",
     `- Aim for about ${ctx.dailyKcalPerAdult} kcal per adult per day; adjust portion counts, not by adding unlisted foods.`,
     prefs.allowFromScratch
-      ? "- Cook from scratch when it saves money: bread, pitas and pastry from flour + yeast are cheaper than bakery items."
+      ? "- Cook from scratch when it saves money: bread, pitas and pastry from flour + yeast are cheaper than bakery items.\n" +
+        "- Doughs (bread, pita, milinki, kozunak, banitsa dough) follow baker's percentages of the flour weight, not " +
+        "guesswork: total liquid (water, milk, eggs) 60-68 % for bread and 50-60 % for sweet enriched doughs, salt " +
+        "1.8-2 %, fresh yeast 2-3 % (up to 5 % for sweet doughs; dry yeast is a third of the fresh amount), sugar and " +
+        "fat up to 20 % in enriched doughs. Give the flour first and keep every other quantity consistent with it."
       : "- Keep recipes simple; avoid baking from scratch.",
     "- Recipes may repeat (leftovers, batch cooking), but keep variety across the week.",
     "- Never mention, suggest or garnish with any food that is not in the table — not in names, not in steps.",
@@ -233,6 +239,7 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
       "meal or batch-cooking day, unless the household asks for more.",
     `Label every recipe with its cuisine. Base the menu on Bulgarian home cooking and add variety from the ` +
       `other profiles, always within the ingredient table:\n${CUISINE_GUIDE}`,
+    ...(ctx.startDate ? seasonalContext(ctx.startDate, prefs.days) : []),
     ctx.guidance.length ? `Nutrition guidance from the dietitian:\n${ctx.guidance.map((g) => `- ${g}`).join("\n")}` : "",
   ].filter(Boolean).join("\n");
 
