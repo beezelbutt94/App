@@ -119,4 +119,11 @@ class LogicTest {
         assertEquals(0.5f, Dashboard.budgetShare(30.0, 60.0))
         assertEquals(0f, Dashboard.budgetShare(10.0, 0.0))
     }
+
+    @Test
+    fun updateIsRequiredOnlyBelowTheMinimum() {
+        assertTrue(Updates.required(versionCode = 2, minVersionCode = 3))
+        assertFalse(Updates.required(versionCode = 3, minVersionCode = 3))
+        assertFalse(Updates.required(versionCode = 4, minVersionCode = 1))
+    }
 }

@@ -270,4 +270,7 @@
     <string name="group_by_day">By shopping trip</string>
     <string name="group_by_aisle">By aisle</string>
     <string name="pending_sync">Saved on this phone, syncs when you are online</string>
+    <string name="update_required_title">Update required</string>
+    <string name="update_required_body">This version of КоШиЯм no longer works with our servers. Install version %1$s to keep planning your meals; your menus and lists stay in your account.</string>
+    <string name="update_now">Update now</string>
 </resources>

@@ -195,3 +195,12 @@ data class ApiErrorDetail(val code: String, val message: String, val details: ko
 /** `menus.error` is a JSON string written by the backend when generation fails. */
 @Serializable
 data class MenuError(val code: String, val message: String)
+
+/** GET /api/version: the forced-update policy. */
+@Serializable
+data class VersionPolicyDto(
+    @SerialName("min_version_code") val minVersionCode: Int = 1,
+    @SerialName("latest_version_code") val latestVersionCode: Int = 1,
+    @SerialName("latest_version_name") val latestVersionName: String = "",
+    @SerialName("download_url") val downloadUrl: String = "",
+)

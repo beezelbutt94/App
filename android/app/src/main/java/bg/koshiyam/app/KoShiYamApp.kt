@@ -12,7 +12,9 @@ import bg.koshiyam.app.data.PreferencesRepository
 import bg.koshiyam.app.data.StoreRepository
 import bg.koshiyam.app.data.SupportRepository
 import bg.koshiyam.app.data.local.AppDatabase
+import bg.koshiyam.app.data.remote.AppJson
 import bg.koshiyam.app.data.remote.BackendApi
+import bg.koshiyam.app.data.remote.VersionPolicyDto
 import bg.koshiyam.app.data.remote.createSupabase
 import bg.koshiyam.app.domain.Trial
 import bg.koshiyam.app.work.WorkScheduler
@@ -30,6 +32,11 @@ class AppContainer(app: Application) {
     val support = SupportRepository(supabase)
     val menus = MenuRepository(supabase, api, database, stores)
     val billing = BillingRepository(supabase, api, deviceHash(app))
+
+    /** Forced-update policy from GET /api/version; null when offline (never block an offline user). */
+    suspend fun versionPolicy(): VersionPolicyDto? = runCatching {
+        AppJson.decodeFromJsonElement(VersionPolicyDto.serializer(), api.getPublic("/api/version"))
+    }.getOrNull()
 }
 
 // ANDROID_ID is scoped to this app's signing key and the user, so it cannot track people across apps.

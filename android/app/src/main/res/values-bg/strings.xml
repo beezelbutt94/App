@@ -258,4 +258,7 @@
     <string name="group_by_day">По пазаруване</string>
     <string name="group_by_aisle">По щанд</string>
     <string name="pending_sync">Запазено на телефона, синхронизира се при връзка</string>
+    <string name="update_required_title">Нужна е актуализация</string>
+    <string name="update_required_body">Тази версия на КоШиЯм вече не работи с нашите сървъри. Инсталирайте версия %1$s, за да продължите; менютата и списъците ви остават в профила ви.</string>
+    <string name="update_now">Актуализирай</string>
 </resources>

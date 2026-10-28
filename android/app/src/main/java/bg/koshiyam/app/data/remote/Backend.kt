@@ -10,6 +10,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -47,6 +48,14 @@ class BackendApi(private val supabase: SupabaseClient) {
             connectTimeoutMillis = 15_000
         }
         expectSuccess = false
+    }
+
+    /** Public endpoints that need no session (e.g. the version check). */
+    suspend fun getPublic(path: String): JsonObject {
+        val response: HttpResponse = http.get("${BuildConfig.API_BASE_URL}$path")
+        val text = response.bodyAsText()
+        if (!response.status.isSuccess()) throw ApiException(response.status.value, "http_${response.status.value}", text, null)
+        return AppJson.parseToJsonElement(text) as JsonObject
     }
 
     suspend fun post(path: String, body: JsonObject = JsonObject(emptyMap())): JsonObject {

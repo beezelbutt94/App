@@ -88,6 +88,11 @@ object PasswordPolicy {
     fun isStrong(password: String): Boolean = unmet(password).isEmpty()
 }
 
+object Updates {
+    /** True when this build is older than the oldest version the backend still supports. */
+    fun required(versionCode: Int, minVersionCode: Int): Boolean = versionCode < minVersionCode
+}
+
 /** Pure helpers behind the Dashboard tab. */
 object Dashboard {
     /** Filled share of the budget ring, 0..1 (a plan over budget fills the ring). */
