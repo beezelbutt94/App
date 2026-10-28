@@ -308,4 +308,25 @@
     <string name="consent_body">If КоШиЯм crashes, it can send an anonymous technical report (device model, Android version, where in the app it failed). It never includes your e-mail, allergies, menus or location. You can change this any time in Profile.</string>
     <string name="consent_yes">Allow</string>
     <string name="consent_no">No, thanks</string>
+    <string name="household_title">Household</string>
+    <string name="household_body">Plan once for everyone: people you invite see this menu and shopping list, and what they tick off is ticked on your phone too.</string>
+    <string name="household_invite">Invite someone</string>
+    <string name="household_code">Code: %1$s</string>
+    <string name="household_share">Share the code (valid 48 hours, once)</string>
+    <string name="household_share_text">Join my КоШиЯм household to see our menu and shopping list: Profile → Household → Join with a code, code %1$s</string>
+    <string name="household_join">Join with a code</string>
+    <string name="household_join_body">Enter the 8-character code someone in your household shared. You will see their menu and shopping list instead of yours.</string>
+    <string name="household_code_label">Code</string>
+    <string name="household_join_confirm">Join</string>
+    <string name="household_member_of">You see %1$s\'s menu and shopping list; your ticks show on their phone too.</string>
+    <string name="household_members">In your household</string>
+    <string name="household_leave">Leave household</string>
+    <string name="household_remove">Remove %1$s</string>
+    <string name="household_invalid_code">That code is wrong, expired or already used.</string>
+    <string name="household_own_code">That code is for your own household.</string>
+    <string name="household_has_members">Others have joined your household. Remove them before you join another.</string>
+    <string name="household_too_many_codes">Too many unused codes today. Share one you already made.</string>
+    <string name="household_member_generate">Your household\'s planner makes the menu. To plan your own, leave the household in Profile.</string>
+    <string name="plan_failed_service">The menu service is temporarily unavailable. We know about it; please try again later.</string>
+    <string name="plan_failed_internal">Something went wrong on our side while making your menu. Please try again in a few minutes.</string>
 </resources>

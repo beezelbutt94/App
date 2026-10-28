@@ -6,4 +6,28 @@
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+
+    <!--
+      Certificate pinning for our own API. Vercel renews the leaf certificate every few months, so the pins are
+      the root CA keys Vercel issues from (SHA-256 of the SubjectPublicKeyInfo): a renewed certificate still
+      matches, a certificate from any other CA (an intercepting proxy, a mis-issued certificate) does not.
+      Let's Encrypt ISRG Root X1 / X2 and the newer Root YR / YE (Vercel's chain today runs YR1 -> Root YR, cross-signed
+      by X1; a phone that trusts Root YR itself ends the chain there, so both keys are pinned), and Google Trust
+      Services Root R1 / R3 / R4.
+
+      After the expiration date Android stops enforcing the pins rather than locking old installs out; every
+      release moves it a year ahead (release checklist in PROGRESS.md).
+    -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">api.viraltrending.online</domain>
+        <pin-set expiration="2027-10-28">
+            <pin digest="SHA-256">C5+lpZ7tcVwmwQIMcRtPbsQtWLABXhQzejna0wHFr8M=</pin>
+            <pin digest="SHA-256">diGVwiVYbubAI3RW4hB9xU8e/CH2GnkuvVFZE8zmgzI=</pin>
+            <pin digest="SHA-256">fk6IOKit1ild5647BH06ujSIq5XbCgqlbYl6ANhhi88=</pin>
+            <pin digest="SHA-256">sCkq5UWXjg+7mKu9lMhhYF5bGLsy7VI/UNW3tccdR7w=</pin>
+            <pin digest="SHA-256">hxqRlPTu1bMS/0DITB1SSu0vd4u/8l8TjPgfaAp63Gc=</pin>
+            <pin digest="SHA-256">QXnt2YHvdHR3tJYmQIr0Paosp6t/nggsEGD4QJZ3Q0g=</pin>
+            <pin digest="SHA-256">mEflZT5enoR1FuXLgYYGqnVEoZvmf9c2bVBpiOjYQ0c=</pin>
+        </pin-set>
+    </domain-config>
 </network-security-config>

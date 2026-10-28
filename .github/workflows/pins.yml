@@ -1,0 +1,25 @@
+# Certificate pins: the app only talks to api.viraltrending.online when the server's chain contains one of the
+# pinned CA keys. This checks the live chain every day and on every change to the pins, so a CA change at Vercel
+# (or a pin set about to expire) is caught long before it locks users out.
+name: Certificate pins
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  pull_request:
+    paths:
+      - android/app/src/main/res/xml/network_security_config.xml
+      - .github/scripts/check-pins.sh
+      - .github/workflows/pins.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash .github/scripts/check-pins.sh

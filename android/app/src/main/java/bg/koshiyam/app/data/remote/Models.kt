@@ -237,3 +237,19 @@ data class VersionPolicyDto(
     @SerialName("latest_version_name") val latestVersionName: String = "",
     @SerialName("download_url") val downloadUrl: String = "",
 )
+
+/** One person in the signed-in user's household (owner first), from the my_household() function. */
+@Serializable
+data class HouseholdPersonDto(
+    @SerialName("user_id") val userId: String,
+    @SerialName("display_name") val displayName: String? = null,
+    val email: String? = null,
+    @SerialName("is_owner") val isOwner: Boolean,
+)
+
+@Serializable
+data class HouseholdMembershipDto(@SerialName("owner_id") val ownerId: String)
+
+/** A shopping-list row as Realtime sends it: only what a tick changes. */
+@Serializable
+data class GroceryCheckDto(val id: String, val checked: Boolean)

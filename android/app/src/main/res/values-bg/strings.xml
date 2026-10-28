@@ -296,4 +296,25 @@
     <string name="consent_body">Ако КоШиЯм се срине, може да изпрати анонимен технически доклад (модел на телефона, версия на Android, къде в приложението е грешката). Никога не включва имейла, алергиите, менютата или местоположението ви. Можете да промените това по всяко време в Профил.</string>
     <string name="consent_yes">Разреши</string>
     <string name="consent_no">Не, благодаря</string>
+    <string name="household_title">Домакинство</string>
+    <string name="household_body">Планирайте веднъж за всички: поканените виждат това меню и списъка за пазаруване, а отметнатото от тях се отмята и на вашия телефон.</string>
+    <string name="household_invite">Покани някого</string>
+    <string name="household_code">Код: %1$s</string>
+    <string name="household_share">Сподели кода (валиден 48 часа, еднократно)</string>
+    <string name="household_share_text">Присъедини се към моето домакинство в КоШиЯм, за да виждаш менюто и списъка ни за пазаруване: Профил → Домакинство → Присъедини се с код, код %1$s</string>
+    <string name="household_join">Присъедини се с код</string>
+    <string name="household_join_body">Въведете кода от 8 знака, който ви е изпратил някой от домакинството. Ще виждате неговото меню и списък за пазаруване вместо вашите.</string>
+    <string name="household_code_label">Код</string>
+    <string name="household_join_confirm">Присъедини се</string>
+    <string name="household_member_of">Виждате менюто и списъка за пазаруване на %1$s; отметнатото от вас се вижда и при тях.</string>
+    <string name="household_members">Във вашето домакинство</string>
+    <string name="household_leave">Напусни домакинството</string>
+    <string name="household_remove">Премахни %1$s</string>
+    <string name="household_invalid_code">Кодът е грешен, изтекъл или вече използван.</string>
+    <string name="household_own_code">Това е код за вашето собствено домакинство.</string>
+    <string name="household_has_members">Други вече са се присъединили към вашето домакинство. Премахнете ги, преди да се присъедините към друго.</string>
+    <string name="household_too_many_codes">Твърде много неизползвани кодове днес. Изпратете някой от вече създадените.</string>
+    <string name="household_member_generate">Менюто се прави от планиращия във вашето домакинство. За да планирате свое, напуснете домакинството от Профил.</string>
+    <string name="plan_failed_service">Услугата за менюта временно не работи. Знаем за проблема; моля, опитайте по-късно.</string>
+    <string name="plan_failed_internal">Нещо се обърка при нас, докато съставяхме менюто ви. Моля, опитайте отново след няколко минути.</string>
 </resources>

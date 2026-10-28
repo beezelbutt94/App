@@ -1,4 +1,5 @@
 import { ZodError, type ZodType } from "zod";
+import { aiUnavailable } from "./ai/client.js";
 import { reportError } from "./observability.js";
 
 export class HttpError extends Error {
@@ -46,6 +47,9 @@ export function handle(fn: (request: Request) => Promise<Response>): (request: R
         return json({ error: { code: "invalid_request", message: "Validation failed", details: err.issues } }, 400);
       }
       await reportError(err, { route: new URL(request.url).pathname });
+      if (aiUnavailable(err)) {
+        return json({ error: { code: "ai_unavailable", message: "The menu service is temporarily unavailable." } }, 503);
+      }
       return json({ error: { code: "internal", message: "Something went wrong. Please try again." } }, 500);
     }
   };

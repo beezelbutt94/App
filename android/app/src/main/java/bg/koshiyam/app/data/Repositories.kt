@@ -12,10 +12,13 @@ import bg.koshiyam.app.data.remote.AppJson
 import bg.koshiyam.app.data.remote.BackendApi
 import bg.koshiyam.app.data.remote.CityDto
 import bg.koshiyam.app.data.remote.ConsentDto
+import bg.koshiyam.app.data.remote.GroceryCheckDto
 import bg.koshiyam.app.data.remote.GroceryItemDto
+import bg.koshiyam.app.data.remote.HouseholdMembershipDto
+import bg.koshiyam.app.data.remote.HouseholdPersonDto
 import bg.koshiyam.app.data.remote.IngredientNameDto
-import bg.koshiyam.app.data.remote.PantryDto
 import bg.koshiyam.app.data.remote.MenuDto
+import bg.koshiyam.app.data.remote.PantryDto
 import bg.koshiyam.app.data.remote.PreferencesDto
 import bg.koshiyam.app.data.remote.StoreDto
 import bg.koshiyam.app.data.remote.SubscriptionDto
@@ -31,8 +34,19 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
+import io.github.jan.supabase.postgrest.rpc
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.decodeRecord
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.realtime.realtime
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -195,12 +209,42 @@ class StoreRepository(private val supabase: SupabaseClient) {
         if (ids.isEmpty()) emptyList() else supabase.from("stores").select { filter { isIn("id", ids) } }.decodeList<StoreDto>()
 }
 
+/**
+ * Household sharing: the owner plans; members see the owner's menu and shopping list and tick items off.
+ * Joining is by an 8-character code that is valid for 48 hours and works once.
+ */
+class HouseholdRepository(private val supabase: SupabaseClient) {
+    /** The owner whose menus this user sees: their household's owner, or themselves. */
+    suspend fun planOwner(userId: String): String =
+        runCatching {
+            supabase.from("household_members").select(Columns.list("owner_id")) { filter { eq("member_id", userId) } }
+                .decodeSingleOrNull<HouseholdMembershipDto>()?.ownerId
+        }.getOrNull() ?: userId
+
+    /** Everyone in the household, owner first; empty when nobody has joined. */
+    suspend fun people(): List<HouseholdPersonDto> =
+        supabase.postgrest.rpc("my_household").decodeList<HouseholdPersonDto>().sortedByDescending { it.isOwner }
+
+    suspend fun createInvite(): String = supabase.postgrest.rpc("create_household_invite").decodeAs<String>()
+
+    /** Throws with the database's hint (invalid_code, own_household, has_members) in the message. */
+    suspend fun join(code: String) {
+        supabase.postgrest.rpc("join_household", buildJsonObject { put("p_code", code.trim().uppercase()) })
+    }
+
+    /** A member leaves; the owner removes one member, or everyone when [memberId] is null. */
+    suspend fun leave(memberId: String? = null) {
+        supabase.postgrest.rpc("leave_household", buildJsonObject { memberId?.let { put("p_member", it) } })
+    }
+}
+
 /** Menus come from Supabase and are mirrored into Room, which the UI reads (offline first). */
 class MenuRepository(
     private val supabase: SupabaseClient,
     private val api: BackendApi,
     private val db: AppDatabase,
     private val stores: StoreRepository,
+    private val household: HouseholdRepository,
 ) {
     val latestMenu: Flow<MenuDto?> = db.menus().latest().map { e -> e?.let { AppJson.decodeFromString(MenuDto.serializer(), it.json) } }
 
@@ -232,8 +276,9 @@ class MenuRepository(
     /** Pull the newest menu and its grocery list into Room. Returns the menu, if any. */
     suspend fun refresh(): MenuDto? {
         val uid = supabase.auth.currentUserOrNull()?.id ?: return null
+        val owner = household.planOwner(uid)
         val menu = supabase.from("menus").select {
-            filter { eq("user_id", uid) }
+            filter { eq("user_id", owner) }
             order("created_at", Order.DESCENDING)
             limit(1)
         }.decodeList<MenuDto>().firstOrNull() ?: return null
@@ -245,6 +290,27 @@ class MenuRepository(
             db.grocery().replaceForMenu(menu.id, items.map { it.toEntity(storeNames[it.storeId]) })
         }
         return menu
+    }
+
+    /**
+     * Applies ticks made on other phones in the household while the list is open. Suspends until cancelled;
+     * without a connection it simply ends (the next refresh brings the list up to date).
+     */
+    suspend fun followChecks(menuId: String) {
+        val channel = supabase.channel("grocery-$menuId")
+        val changes = channel.postgresChangeFlow<PostgresAction.Update>(schema = "public") {
+            table = "grocery_items"
+            filter("menu_id", FilterOperator.EQ, menuId)
+        }
+        try {
+            channel.subscribe()
+            changes.onEach { change ->
+                val row = change.decodeRecord<GroceryCheckDto>()
+                db.grocery().applyRemoteCheck(row.id, row.checked)
+            }.collect()
+        } finally {
+            withContext(NonCancellable) { runCatching { supabase.realtime.removeChannel(channel) } }
+        }
     }
 
     suspend fun setChecked(itemId: String, checked: Boolean) {

@@ -145,6 +145,20 @@ class Database:
         self.conn.commit()
         return saved
 
+    def stores_for_matching(self) -> list[tuple[str, str, str | None, str | None, float | None, float | None]]:
+        """(id, chain, city, address, lat, lng) of every active store: placed ones claim their shop, the rest wait."""
+        with self.conn.cursor() as cur:
+            cur.execute("select id::text, chain_code, city, address, lat, lng from public.stores where is_active")
+            return cur.fetchall()
+
+    def allows_location_source(self, source: str) -> bool:
+        """Whether stores.location_source accepts this value (20261028000600 adds 'osm')."""
+        with self.conn.cursor() as cur:
+            cur.execute("select pg_get_constraintdef(oid) from pg_constraint"
+                        " where conrelid = 'public.stores'::regclass and conname = 'stores_location_source_check'")
+            row = cur.fetchone()
+        return bool(row) and f"'{source}'" in row[0]
+
     def google_points_due(self, limit: int, refresh_days: int) -> list[tuple[str, str]]:
         """(store id, place id) of Google points about to pass the cache limit, and of places whose point was
         cleared; a Place Details call is cheaper than searching again."""

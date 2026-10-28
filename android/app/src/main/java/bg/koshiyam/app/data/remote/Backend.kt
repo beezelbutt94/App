@@ -8,6 +8,7 @@ import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.realtime.Realtime
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -38,6 +39,7 @@ fun createSupabase(context: Context): SupabaseClient = createSupabaseClient(Buil
         sessionManager = KeystoreSessionManager(context, AppJson)
     }
     install(Postgrest)
+    install(Realtime) // live shopping list shared by a household
 }
 
 /** A structured error from the КоШиЯм API, e.g. code = "budget_too_low" with details. */

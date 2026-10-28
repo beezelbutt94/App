@@ -16,9 +16,17 @@ endpoints); fix failing builds from their logs; tick this file as items land.
 Every new app version also goes on the website: bump `versionCode`/`versionName`
 (`android/app/build.gradle.kts`), `LATEST` (`backend/src/version.ts`) and `APK_VERSION`/`APK_SIZE_MB`
 (`web/components/Landing.tsx`), sign with the same key as the previous APK, and replace
-`web/public/download/koshiyam.apk`.
+`web/public/download/koshiyam.apk`. Keep the certificate pins alive: if `pin-set expiration` in
+`network_security_config.xml` is less than a year away, move it a year ahead (the daily "Certificate pins"
+workflow checks the live chain and fails 60 days before it expires).
 
 ## Blockers for the owner (nothing else gets the app working end to end)
+
+0. `[!]` **Anthropic API credit** (28 Oct, 11:40): every menu fails because the API key's account is out of
+   credit ("Your credit balance is too low to access the Anthropic API"). Top up at console.anthropic.com →
+   Plans & Billing (the workspace of the key in Vercel `koshiyam-api` → `ANTHROPIC_API_KEY`), ideally with
+   auto-reload. The app now says "the menu service is temporarily unavailable" for this instead of blaming
+   the budget, and a failed menu does not use up the free plan.
 
 1. `[!]` **`DATABASE_URL` GitHub secret** (Supabase → Connect → *Session pooler* URI). Without it the
    nightly scraper cannot write, and production has no prices after the one-off seed goes stale (48 h).
@@ -46,9 +54,9 @@ Every new app version also goes on the website: bump `versionCode`/`versionName`
    The API and app keep working without them (the new columns are only written when there is data). The
    nightly scraper refuses to start until the first two are applied and names the missing migration.
 7. `[!]` **Google Play**: Play Console account, then the billing decision below.
-8. `[!]` **Google Maps (Places API) key** for the store map: 558 stores with prices (Minimart 332, T Market
-   71, Lidl 58, Kome 36, CBA 34, Fantastico 26, METRO 1) have no coordinates, and the app only shows stores
-   with a point. The nightly scraper looks each one up with Google Places once a key is set: Google Cloud
+8. `[!]` **Google Maps (Places API) key** for the store map: 469 stores with prices (Minimart 294, T Market
+   62, Kome 36, Lidl 35, CBA 32, Fantastico 9, METRO 1) still have no coordinates, and the app only shows
+   stores with a point (561 do, after the OpenStreetMap matching below). The nightly scraper looks each one up with Google Places once a key is set: Google Cloud
    → a project with billing → enable "Places API (New)" → Credentials → API key restricted to that API →
    GitHub repository secret `GOOGLE_MAPS_API_KEY`. Without it OpenStreetMap places them, more slowly and
    less often.
@@ -68,14 +76,19 @@ My queue:
 3. `[x]` App 1.3.0 (versionCode 4): a signed APK with everything since 1.2.0 (encrypted session, card-price badge,
    pantry check and scanner, holiday message) on the download page; `/api/version` reports it as latest.
 4. `[x]` Mixed-diet households (shared base + add-ons per diet group).
-5. Household sharing: invite someone to the household; one shopping list ticked live on both phones
-   (Supabase Realtime).
+5. `[~]` Household sharing (app 1.3.3): Profile → Household → "Invite someone" makes an 8-character code
+   (48 hours, once); "Join with a code" on the other phone. Members see the owner's menu and shopping
+   list, ticks reach every phone live (Supabase Realtime), members cannot generate their own menu (409
+   `household_member`). Migration `20261028000700_household_sharing.sql` waits for the owner's "approve" in
+   the Supabase prompt; until then the Household card shows an error and everything else works as before.
 6. Offline swaps: a swap requested without a connection waits in a queue and is sent when back online.
 7. Referral programme: invite link and code; a free month for both once the friend pays (Stripe coupon;
    live after blocker 2).
 8. PostGIS: indexed nearest-store lookup.
 9. Weekly social post and SEO page made from real menus and prices.
-10. Certificate pinning for `api.viraltrending.online` (live since 28 Oct).
+10. `[x]` Certificate pinning for `api.viraltrending.online` (app 1.3.3): pins on the Let's Encrypt (X1, X2,
+    YR, YE) and Google Trust Services (R1, R3, R4) root keys, expiring 2027-10-28. The live chain (YR1 →
+    Root YR → ISRG Root X1) matched on GitHub; the "Certificate pins" workflow re-checks it daily.
 
 Fixed 28 Oct: nobody could get into the app. Supabase's built-in mailer sends about two e-mails an hour,
 so most sign-ups never got their confirmation link (`429 over_email_send_rate_limit`), and Google sign-in
@@ -103,6 +116,14 @@ place is the chain's grocery shop in the store's city. Google allows caching coo
 points record their source and age, are refreshed after 25 days and cleared after 30; the place ID is
 kept. New stores are not imported from Google: a store needs KZP prices to be useful, and every priced
 store is already in the database. Migration `20261028000500_store_places.sql` is applied. Needs blocker 8.
+
+Stores from OpenStreetMap (28 Oct): the nightly run pulls every shop of our chains in Bulgaria from Overpass
+(797 shops) and places a store when one shop matches it beyond doubt (same chain, street and number, or the
+city's last unplaced store when OSM and KZP count the same number of shops); shops without a street tag get
+one Nominatim reverse lookup. First run done by hand: 89 stores placed in production (Minimart 38, Lidl 23,
+Fantastico 17, T Market 9, CBA 2), 561 of 1030 on the map, 93 cities. Points are tagged
+`location_source = 'osm'` (migration `20261028000600_store_osm_source.sql`, applied). Google Maps pages are
+not scraped (Google's terms forbid it; their data comes only through the Places API, blocker 8).
 
 Waiting on the owner: blockers 1-8 above, plus:
 

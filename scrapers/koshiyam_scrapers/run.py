@@ -13,7 +13,7 @@ import os
 import sys
 from collections.abc import Callable, Iterable
 
-from . import geo
+from . import geo, osm
 from .db import Database
 from .http import PoliteClient
 from .matcher import IngredientMatcher
@@ -152,6 +152,24 @@ def run(sources: list[str], dry_run: bool = False) -> int:
     return 1 if failures else 0
 
 
+def place_from_openstreetmap(db: Database, geocoder: geo.Geocoder) -> None:
+    """Stores without a point take the coordinates of their shop on OpenStreetMap (see osm.match)."""
+    if os.getenv("OSM_STORES", "1") == "0":
+        return
+    try:
+        shops = osm.fetch_shops()
+    except RuntimeError:
+        log.exception("OpenStreetMap shops unavailable; stores are placed by address only")
+        return
+    stores = [osm.StoreRef(*row) for row in db.stores_for_matching()]
+    shops = osm.add_streets(stores, shops, geocoder.reverse, limit=int(os.getenv("OSM_REVERSE_PER_RUN", "300")))
+    source = "osm" if db.allows_location_source("osm") else "nominatim"
+    placed = 0
+    for store_id, shop, _rule in osm.match(stores, shops):
+        placed += db.set_store_location(store_id, shop.lat, shop.lng, source=source)
+    log.info("OpenStreetMap: %d chain shops, %d stores placed", len(shops), placed)
+
+
 def locate_stores(db: Database) -> None:
     """Puts stores on the map: Google Places when GOOGLE_MAPS_API_KEY is set, OpenStreetMap otherwise."""
     places = None
@@ -163,6 +181,7 @@ def locate_stores(db: Database) -> None:
         places = geo.PlacesLocator(key, max_requests=int(os.getenv("GOOGLE_PLACES_MAX_PER_RUN", "400")))
     geocoder = geo.Geocoder(max_requests=int(os.getenv("GEOCODE_MAX_PER_RUN", "250")))
     try:
+        place_from_openstreetmap(db, geocoder)
         if places:
             refreshed = gone = 0
             for store_id, place_id in db.google_points_due(places.remaining, geo.PLACES_REFRESH_DAYS):

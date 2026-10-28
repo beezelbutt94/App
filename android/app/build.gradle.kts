@@ -25,8 +25,8 @@ android {
     applicationId = "bg.koshiyam.app"
     minSdk = 26
     targetSdk = 35
-    versionCode = 6
-    versionName = "1.3.2"
+    versionCode = 7
+    versionName = "1.3.3"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     buildConfigField("String", "SUPABASE_URL", "\"${config("SUPABASE_URL", "https://vrmcostsvticqtyqycky.supabase.co")}\"")
@@ -103,6 +103,7 @@ dependencies {
   implementation(platform(libs.supabase.bom))
   implementation(libs.supabase.auth)
   implementation(libs.supabase.postgrest)
+  implementation(libs.supabase.realtime)
   implementation(libs.ktor.client.okhttp)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.kotlinx.coroutines.android)

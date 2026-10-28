@@ -83,6 +83,10 @@ interface GroceryDao {
     @Query("UPDATE grocery_items SET pendingSync = 0 WHERE id = :id")
     suspend fun markSynced(id: String)
 
+    /** A tick made on another phone in the household; a local tick not synced yet wins. */
+    @Query("UPDATE grocery_items SET checked = :checked WHERE id = :id AND pendingSync = 0")
+    suspend fun applyRemoteCheck(id: String, checked: Boolean)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<GroceryItemEntity>)
 
