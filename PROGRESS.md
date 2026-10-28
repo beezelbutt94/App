@@ -33,6 +33,8 @@ endpoints); fix failing builds from their logs; tick this file as items land.
    - `20261028000100_loyalty_prices.sql`: adds the card-price columns and recreates `current_offers`.
    - `20261028000200_pantry.sql`: adds `preferences.pantry`.
 
+   - The production seed import and its clean-up (see Phase 2).
+
    The API and app keep working without them (the new columns are only written when there is data). The
    nightly scraper refuses to start until the first two are applied and names the missing migration.
 7. `[!]` **Google Play**: Play Console account, then the billing decision below.
@@ -73,8 +75,11 @@ endpoints); fix failing builds from their logs; tick this file as items land.
   first pass had stacked up to 68 stores on one point. Stores whose address cannot be found (many Minimart
   addresses read "кв. Чайка до бл. 68") stay without a point and are chosen by city.
 - `[x]` Nightly run at 02:00 Sofia time (`.github/workflows/scrapers.yml`, 00:00 UTC) → needs blocker 1.
-- `[~]` One-off production seed from a local run (stores, products, prices); stale after 48 h until
-  blocker 1 is done.
+- `[~]` One-off production seed from a real local run of 28 Oct (1,030 stores, 472 with a checked map point;
+  9,375 products, 2,132 mapped; 68,213 prices; 219 baseline rows). The batches are uploaded to the private
+  `seed_upload` schema in production and verified; the import and the clean-up (drop the temporary upload
+  function and the schema) wait for one confirmation in the Supabase connector (blocker 6). Prices count as
+  fresh until 30 Oct 06:00 UTC; after that menus use 30-day baselines until blocker 1 is done.
 
 ## Phase 3 — AI pipeline
 
