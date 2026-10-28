@@ -63,8 +63,6 @@ import bg.koshiyam.app.data.remote.StoreDto
 import bg.koshiyam.app.ui.components.containerFactory
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
-import java.util.Locale
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -74,6 +72,8 @@ import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
+import java.util.Locale
+import kotlin.math.roundToInt
 
 const val MAX_STORES = 3
 
@@ -89,6 +89,9 @@ data class StoreUiState(
     val locationFailed: Boolean = false,
     val saving: Boolean = false,
     val requestSent: Boolean = false,
+    /** The city the search landed in, and its stores that have prices but no map pin yet (listed by address). */
+    val area: String? = null,
+    val unpinned: List<StoreDto> = emptyList(),
 )
 
 class StorePickerViewModel(
@@ -118,29 +121,39 @@ class StorePickerViewModel(
 
     fun nearby(lat: Double, lng: Double) {
         _state.update { it.copy(locationFailed = false) }
-        load(lat to lng) { storeRepo.nearest(lat, lng) }
+        load(lat to lng, city = null) { storeRepo.nearest(lat, lng) }
     }
 
     /** No GPS fix (location off, indoors, emulator): point the user at the city list instead of doing nothing. */
     fun locationUnavailable() = _state.update { it.copy(locationFailed = true) }
 
     /** Plan for a chosen city: the stores nearest to its centre. */
-    fun pickCity(city: CityDto) = load(city.lat to city.lng) { storeRepo.nearest(city.lat, city.lng) }
+    fun pickCity(city: CityDto) = load(city.lat to city.lng, city = city.city) { storeRepo.nearest(city.lat, city.lng) }
 
     fun requestStore(chain: String?, city: String, note: String) = viewModelScope.launch {
         val ok = runCatching { storeRepo.requestStore(chain, city, note) }.isSuccess
         _state.update { it.copy(requestSent = ok, error = !ok) }
     }
 
-    private fun load(center: Pair<Double, Double>?, fetch: suspend () -> List<StoreDto>) {
+    /**
+     * Nearest stores with a pin, then every store of the same city that has prices but no pin yet ([city] when
+     * the user picked one, otherwise the city most of the nearest stores are in).
+     */
+    private fun load(center: Pair<Double, Double>?, city: String?, fetch: suspend () -> List<StoreDto>) {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = false, center = center ?: it.center) }
             val result = runCatching { fetch() }
+            val found = result.getOrDefault(emptyList())
+            val area = city ?: found.take(10).mapNotNull { it.city }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+            val unpinned = area?.let { a -> runCatching { storeRepo.inCity(a) }.getOrDefault(emptyList()) }
+                .orEmpty().filter { it.lat == null || it.lng == null }
             _state.update {
-                val keep = it.stores.filter { s -> s.id in it.selected }
+                // Chosen stores stay on the list, including ones without a pin from an earlier search.
+                val keep = (it.stores + it.unpinned).filter { s -> s.id in it.selected }
                 it.copy(
                     loading = false, searched = true, error = result.isFailure,
-                    stores = (keep + result.getOrDefault(emptyList())).distinctBy { s -> s.id },
+                    stores = (keep + found).distinctBy { s -> s.id },
+                    area = area, unpinned = unpinned,
                 )
             }
         }
@@ -231,19 +244,37 @@ fun StorePickerScreen(onDone: () -> Unit) {
             )
         }
         if (state.error) Text(stringResource(R.string.error_generic), color = MaterialTheme.colorScheme.error)
+        var showUnpinned by rememberSaveable(state.area) { mutableStateOf(false) }
+        var unpinnedQuery by rememberSaveable(state.area) { mutableStateOf("") }
+        val shownIds = state.stores.map { it.id }.toSet()
+        val unpinned = state.unpinned.filter { it.id !in shownIds }
+        val area = state.area
         LazyColumn(Modifier.weight(1f)) {
             items(state.stores, key = { it.id }) { store ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { vm.toggle(store.id) }.padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(checked = store.id in state.selected, onCheckedChange = { vm.toggle(store.id) })
-                    Column(Modifier.weight(1f)) {
-                        Text("${chainName(store.chain)} · ${store.name}", style = MaterialTheme.typography.bodyLarge)
-                        Text(listOfNotNull(store.address, store.city).joinToString(", "), style = MaterialTheme.typography.bodySmall)
+                StoreRow(store, store.id in state.selected) { vm.toggle(store.id) }
+            }
+            if (unpinned.isNotEmpty() && area != null) {
+                item(key = "unpinned-header") {
+                    TextButton(onClick = { showUnpinned = !showUnpinned }) {
+                        Text(stringResource(if (showUnpinned) R.string.stores_unpinned_hide else R.string.stores_unpinned_show, unpinned.size, area))
                     }
-                    store.distanceKm?.let {
-                        Text(stringResource(R.string.distance_km, String.format(Locale.getDefault(), "%.1f", it)), style = MaterialTheme.typography.labelMedium)
+                }
+                if (showUnpinned) {
+                    item(key = "unpinned-search") {
+                        Text(stringResource(R.string.stores_unpinned_body), style = MaterialTheme.typography.bodySmall)
+                        if (unpinned.size > 12) OutlinedTextField(
+                            value = unpinnedQuery,
+                            onValueChange = { unpinnedQuery = it },
+                            label = { Text(stringResource(R.string.stores_unpinned_search)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    val q = unpinnedQuery.trim().lowercase()
+                    items(unpinned.filter { s ->
+                        q.isEmpty() || listOfNotNull(chainName(s.chain), s.name, s.address).any { it.lowercase().contains(q) }
+                    }, key = { "u-" + it.id }) { store ->
+                        StoreRow(store, store.id in state.selected) { vm.toggle(store.id) }
                     }
                 }
             }
@@ -357,4 +388,21 @@ private fun StoreMap(stores: List<StoreDto>, selected: Set<String>, center: Pair
         }
         view.invalidate()
     })
+}
+
+@Composable
+private fun StoreRow(store: StoreDto, selected: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = selected, onCheckedChange = { onToggle() })
+        Column(Modifier.weight(1f)) {
+            Text("${chainName(store.chain)} · ${store.name}", style = MaterialTheme.typography.bodyLarge)
+            Text(listOfNotNull(store.address, store.city).joinToString(", "), style = MaterialTheme.typography.bodySmall)
+        }
+        store.distanceKm?.let {
+            Text(stringResource(R.string.distance_km, String.format(Locale.getDefault(), "%.1f", it)), style = MaterialTheme.typography.labelMedium)
+        }
+    }
 }

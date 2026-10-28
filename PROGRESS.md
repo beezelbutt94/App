@@ -125,6 +125,13 @@ Fantastico 17, T Market 9, CBA 2), 561 of 1030 on the map, 93 cities. Points are
 `location_source = 'osm'` (migration `20261028000600_store_osm_source.sql`, applied). Google Maps pages are
 not scraped (Google's terms forbid it; their data comes only through the Places API, blocker 8).
 
+Store step (28 Oct, app 1.3.4): after "Use my location" or picking a city, the list also offers every store
+of that city that has prices but no map pin yet ("Show N more stores in <city>", with a search box), via
+`stores_in_city()` (migration `20261028000800_stores_in_city.sql`, applied). Every priced store can be chosen
+now; pins keep arriving from the nightly matching. A live area search on Google/OpenStreetMap was
+considered and not built: the limit is prices (KZP), not discovery, so it would surface stores the app cannot
+price, add seconds to the step and break the Overpass/Nominatim usage policies at app scale.
+
 Waiting on the owner: blockers 1-8 above, plus:
 
 - `google-services.json` for push notifications (FCM);
