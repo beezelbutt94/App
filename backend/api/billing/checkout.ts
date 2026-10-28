@@ -7,7 +7,8 @@
  * with the same card gets no second trial.
  */
 import { z } from "zod";
-import { PLANS, TRIAL_DAYS, ensureCustomer, priceIdFor, stripe } from "../../src/billing/stripe.js";
+import type Stripe from "stripe";
+import { PLANS, TRIAL_DAYS, ensureBilling, ensureCustomer, priceIdFor, stripe } from "../../src/billing/stripe.js";
 import { env } from "../../src/env.js";
 import { HttpError, handle, json, readJson } from "../../src/http.js";
 import { db, must, requireUser } from "../../src/supabase.js";
@@ -34,6 +35,7 @@ export const POST = handle(async (request) => {
     throw new HttpError(409, "already_subscribed", "You already have an active subscription");
   }
 
+  await ensureBilling();
   const trial = (await db().rpc("trial_available", { p_user: user.id, p_device_hash: body.device_hash ?? "" })).data === true;
   const customer = await ensureCustomer(user.id, user.email);
   const price = await priceIdFor(body.plan);
@@ -50,8 +52,7 @@ export const POST = handle(async (request) => {
       : "You can cancel within 48 hours of payment for a full refund.";
   const metadata = { user_id: user.id, plan: body.plan, ...(body.device_hash ? { device_hash: body.device_hash } : {}) };
 
-  const session = await stripe().checkout.sessions.create(
-    {
+  const params: Stripe.Checkout.SessionCreateParams = {
       mode: "subscription",
       customer,
       client_reference_id: user.id,
@@ -70,10 +71,21 @@ export const POST = handle(async (request) => {
       automatic_tax: { enabled: false },
       success_url: `${base}/api/billing/return?status=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${base}/api/billing/return?status=cancelled`,
-      ...(env().STRIPE_REQUIRE_TOS === "1" ? { consent_collection: { terms_of_service: "required" as const } } : {}),
       custom_text: { submit: { message: refundNote } },
-    },
-    { idempotencyKey: `checkout-${user.id}-${body.plan}-${trial ? "trial" : "paid"}-${bucket}` },
-  );
+  };
+  const key = `checkout-${user.id}-${body.plan}-${trial ? "trial" : "paid"}-${bucket}`;
+  let session: Stripe.Checkout.Session;
+  try {
+    session = await stripe().checkout.sessions.create(
+      env().STRIPE_REQUIRE_TOS === "1" ? { ...params, consent_collection: { terms_of_service: "required" } } : params,
+      { idempotencyKey: `${key}-tos` },
+    );
+  } catch (err) {
+    // Stripe refuses the terms checkbox until a terms URL is set in its Dashboard (Settings > Public details).
+    // The app already records acceptance of our terms at sign-up, so checkout goes on without the checkbox.
+    if (!(err instanceof Error && /terms of service/i.test(err.message))) throw err;
+    console.warn("Stripe has no terms of service URL; checkout without the terms checkbox");
+    session = await stripe().checkout.sessions.create(params, { idempotencyKey: key });
+  }
   return json({ url: session.url, session_id: session.id, amount_eur: amount, trial_days: trial ? TRIAL_DAYS : 0 });
 });

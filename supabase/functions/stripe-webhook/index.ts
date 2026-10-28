@@ -1,19 +1,33 @@
 // Supabase Edge Function: Stripe webhook receiver (deploy with verify_jwt = false; Stripe signs
-// requests itself). Secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET. SUPABASE_URL and
-// SUPABASE_SERVICE_ROLE_KEY are provided by the platform.
+// requests itself). The Stripe key and the endpoint's signing secret come from Supabase Vault, where the API
+// stores them on the first checkout (public.billing_secret); function secrets STRIPE_SECRET_KEY and
+// STRIPE_WEBHOOK_SECRET are the fallback. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by the platform.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import Stripe from "npm:stripe@23";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { processEvent, type Store, type StripeApi, type StripeEvent, type SubscriptionRow } from "./logic.ts";
 
 const cryptoProvider = Stripe.createSubtleCryptoProvider();
-let stripeClient: Stripe | undefined;
-// Created on first use: the SDK throws on an empty key, which would crash the worker at boot
-// before the secrets are configured.
-const stripe = () => (stripeClient ??= new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, { httpClient: Stripe.createFetchHttpClient() }));
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
 });
+
+async function vaultSecret(name: string): Promise<string | undefined> {
+  const { data, error } = await db.rpc("billing_secret", { p_name: name });
+  if (error) console.error("billing_secret", name, error.message);
+  return typeof data === "string" && data ? data : undefined;
+}
+
+// Read per request until both are known (the API writes them on the first checkout), then kept for the worker.
+let config: { key: string; webhookSecret: string; stripe: Stripe } | undefined;
+async function billingConfig() {
+  if (config) return config;
+  const key = (await vaultSecret("stripe_secret_key")) ?? Deno.env.get("STRIPE_SECRET_KEY");
+  const webhookSecret = (await vaultSecret("stripe_webhook_secret")) ?? Deno.env.get("STRIPE_WEBHOOK_SECRET");
+  if (!key || !webhookSecret) return undefined;
+  config = { key, webhookSecret, stripe: new Stripe(key, { httpClient: Stripe.createFetchHttpClient() }) };
+  return config;
+}
 
 const store: Store = {
   async recordEvent(id, type) {
@@ -54,23 +68,23 @@ const json = (body: unknown, status = 200) =>
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
-  const webhookSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET");
-  if (!Deno.env.get("STRIPE_SECRET_KEY") || !webhookSecret) {
-    return json({ error: "billing not configured" }, 503); // Stripe keeps retrying until it is
-  }
+  const billing = await billingConfig();
+  if (!billing) return json({ error: "billing not configured" }, 503); // Stripe keeps retrying until it is
   const signature = req.headers.get("stripe-signature");
   if (!signature) return json({ error: "missing signature" }, 400);
   const raw = await req.text();
   let event: StripeEvent;
   try {
-    event = (await stripe().webhooks.constructEventAsync(
-      raw, signature, webhookSecret, undefined, cryptoProvider,
+    event = (await billing.stripe.webhooks.constructEventAsync(
+      raw, signature, billing.webhookSecret, undefined, cryptoProvider,
     )) as unknown as StripeEvent;
   } catch {
+    // The key or secret may have been rotated since this worker cached them: read them again next time.
+    config = undefined;
     return json({ error: "invalid signature" }, 400);
   }
   try {
-    const result = await processEvent(stripe() as unknown as StripeApi, store, event);
+    const result = await processEvent(billing.stripe as unknown as StripeApi, store, event);
     return json(result.body, result.status);
   } catch (err) {
     console.error("webhook failed", event.type, err);

@@ -333,4 +333,6 @@
     <string name="stores_unpinned_hide">Hide the %1$d stores in %2$s without a map pin</string>
     <string name="stores_unpinned_body">These stores have current prices; only their location on the map is still missing. Pick yours by its address.</string>
     <string name="stores_unpinned_search">Search by street or chain</string>
+    <string name="payments_unavailable">Payments are not available yet. We are setting them up; please try again later.</string>
+    <string name="already_subscribed">You already have an active subscription. Manage it below.</string>
 </resources>

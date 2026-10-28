@@ -2,6 +2,8 @@ import Stripe from "stripe";
 import { env } from "../env.js";
 import { HttpError } from "../http.js";
 import { db, must } from "../supabase.js";
+import { PLANS, type PlanCode } from "./plans.js";
+import { ensureCatalog, ensurePortal, ensureWebhook, webhookUrlFor } from "./setup.js";
 
 let client: Stripe | undefined;
 
@@ -22,12 +24,7 @@ export function stripe(): Stripe {
   return client;
 }
 
-export const PLANS = {
-  weekly: { lookupKey: "koshiyam_weekly", amountCents: 800, interval: "week" },
-  monthly: { lookupKey: "koshiyam_monthly", amountCents: 2000, interval: "month" },
-  yearly: { lookupKey: "koshiyam_yearly", amountCents: 20000, interval: "year" },
-} as const;
-export type PlanCode = keyof typeof PLANS;
+export { PLANS, type PlanCode } from "./plans.js";
 
 // Webhook handling and the 48-hour refund live in the Supabase Edge Function
 // (supabase/functions/stripe-webhook); this module only starts checkouts and cancellations.
@@ -40,10 +37,53 @@ export function planForLookupKey(key: string | null | undefined): PlanCode | nul
   return entry ? (entry[0] as PlanCode) : null;
 }
 
+let ready: Promise<void> | undefined;
+
+/**
+ * Makes payments work from STRIPE_SECRET_KEY alone, once per server instance: creates the prices if missing,
+ * creates the webhook endpoint for the stripe-webhook Edge Function and stores the key and the endpoint's signing
+ * secret in Supabase Vault, where the function reads them.
+ */
+export function ensureBilling(): Promise<void> {
+  ready ??= (async () => {
+    const s = stripe();
+    await ensureCatalog(s);
+    await ensurePortal(s);
+    await storeSecret("stripe_secret_key", env().STRIPE_SECRET_KEY!);
+    const hook = await ensureWebhook(s, webhookUrlFor(env().SUPABASE_URL));
+    if (hook.secret) {
+      try {
+        await storeSecret("stripe_webhook_secret", hook.secret);
+      } catch (err) {
+        // Without its secret the new endpoint could never be verified: remove it so the next attempt recreates it.
+        await s.webhookEndpoints.del(hook.id).catch(() => undefined);
+        throw err;
+      }
+    } else if (!(await hasSecret("stripe_webhook_secret"))) {
+      console.warn(`Stripe webhook ${hook.id} exists but its signing secret is not in Vault; ` +
+        "the stripe-webhook function needs STRIPE_WEBHOOK_SECRET set by hand, or delete the endpoint in Stripe");
+    }
+  })().catch((err) => {
+    ready = undefined;
+    throw err;
+  });
+  return ready;
+}
+
+async function storeSecret(name: "stripe_secret_key" | "stripe_webhook_secret", value: string): Promise<void> {
+  const { error } = await db().rpc("billing_secret_put", { p_name: name, p_value: value });
+  if (error) throw new Error(`storing ${name}: ${error.message}`);
+}
+
+async function hasSecret(name: string): Promise<boolean> {
+  const { data, error } = await db().rpc("billing_secret", { p_name: name });
+  return !error && typeof data === "string" && data.length > 0;
+}
+
 export async function priceIdFor(plan: PlanCode): Promise<string> {
   const prices = await stripe().prices.list({ lookup_keys: [PLANS[plan].lookupKey], active: true, limit: 1 });
   const price = prices.data[0];
-  if (!price) throw new Error(`Stripe price ${PLANS[plan].lookupKey} not found — run npm run stripe:setup`);
+  if (!price) throw new Error(`Stripe price ${PLANS[plan].lookupKey} not found after setup`);
   return price.id;
 }
 

@@ -35,6 +35,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import bg.koshiyam.app.R
 import bg.koshiyam.app.data.BillingRepository
+import bg.koshiyam.app.data.remote.ApiException
 import bg.koshiyam.app.data.remote.SubscriptionDto
 import bg.koshiyam.app.domain.Billing
 import bg.koshiyam.app.domain.Money
@@ -96,7 +97,14 @@ class PremiumViewModel(private val billing: BillingRepository) : ViewModel() {
 
     private fun busy(block: suspend () -> Unit) = viewModelScope.launch {
         _state.update { it.copy(busy = true, message = null, messageRes = null) }
-        runCatching { block() }.onFailure { _state.update { s -> s.copy(messageRes = R.string.error_generic) } }
+        runCatching { block() }.onFailure { e ->
+            val res = when ((e as? ApiException)?.code) {
+                "billing_not_configured" -> R.string.payments_unavailable
+                "already_subscribed" -> R.string.already_subscribed
+                else -> R.string.error_generic
+            }
+            _state.update { s -> s.copy(messageRes = res) }
+        }
         _state.update { it.copy(busy = false) }
     }
 }
@@ -197,7 +205,10 @@ fun PremiumScreen(locale: String, billingReturn: String?, onBillingReturnHandled
             }
         }
         state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        state.messageRes?.let { Text(stringResource(it), color = if (it == R.string.error_generic) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
+        state.messageRes?.let {
+            val problem = it == R.string.error_generic || it == R.string.payments_unavailable
+            Text(stringResource(it), color = if (problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+        }
     }
 }
 
