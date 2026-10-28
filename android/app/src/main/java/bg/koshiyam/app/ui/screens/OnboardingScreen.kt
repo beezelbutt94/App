@@ -15,11 +15,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -27,9 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,9 +49,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import bg.koshiyam.app.R
 import bg.koshiyam.app.data.AuthRepository
 import bg.koshiyam.app.data.PreferencesRepository
+import bg.koshiyam.app.data.remote.DietGroupDto
 import bg.koshiyam.app.data.remote.PreferencesDto
 import bg.koshiyam.app.domain.Budget
+import bg.koshiyam.app.domain.DietGroups
 import bg.koshiyam.app.domain.Money
+import bg.koshiyam.app.ui.components.SectionCard
 import bg.koshiyam.app.ui.components.containerFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -118,13 +122,50 @@ class OnboardingViewModel(private val auth: AuthRepository, private val repo: Pr
     fun update(transform: (PreferencesDto) -> PreferencesDto) = _state.update { s -> s.copy(prefs = s.prefs?.let(transform)) }
 
     fun save(onDone: () -> Unit) {
-        val prefs = _state.value.prefs ?: return
+        val prefs = _state.value.prefs
+            ?.let { it.copy(dietGroups = DietGroups.normalize(it.dietGroups, it.diet, it.adults, it.children)) } ?: return
         viewModelScope.launch {
             _state.update { it.copy(saving = true, error = false) }
             val ok = runCatching { repo.save(prefs) }.isSuccess
             _state.update { it.copy(saving = false, error = !ok) }
             if (ok) onDone()
         }
+    }
+}
+
+/**
+ * "Does anyone eat differently?" — e.g. 1 vegan among meat eaters. Menus then share a base everyone can eat,
+ * with separate add-ons for each group.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MixedDietSection(prefs: PreferencesDto, vm: OnboardingViewModel) {
+    Spacer(Modifier.height(8.dp))
+    Text(stringResource(R.string.mixed_diet_title), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.mixed_diet_body, dietLabel(prefs.diet)), style = MaterialTheme.typography.bodySmall)
+    fun edit(index: Int, change: (DietGroupDto) -> DietGroupDto) =
+        vm.update { p -> p.copy(dietGroups = p.dietGroups.toMutableList().also { it[index] = change(it[index]) }) }
+    prefs.dietGroups.forEachIndexed { index, group ->
+        SectionCard {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                DIETS.filter { it != prefs.diet }.forEach { d ->
+                    FilterChip(selected = group.diet == d, onClick = { edit(index) { it.copy(diet = d) } }, label = { Text(dietLabel(d)) })
+                }
+            }
+            Stepper(stringResource(R.string.adults), group.adults, 0, prefs.adults) { n -> edit(index) { it.copy(adults = n) } }
+            if (prefs.children > 0) {
+                Stepper(stringResource(R.string.children), group.children, 0, prefs.children) { n -> edit(index) { it.copy(children = n) } }
+            }
+            TextButton(onClick = { vm.update { p -> p.copy(dietGroups = p.dietGroups.filterIndexed { i, _ -> i != index }) } }) {
+                Text(stringResource(R.string.mixed_diet_remove))
+            }
+        }
+    }
+    if (prefs.adults + prefs.children > 1 && prefs.dietGroups.size < 3) {
+        TextButton(onClick = {
+            val diet = DIETS.first { it != prefs.diet && (it == "vegetarian" || prefs.diet == "vegetarian") }
+            vm.update { p -> p.copy(dietGroups = p.dietGroups + DietGroupDto(diet = diet, adults = 1)) }
+        }) { Text(stringResource(R.string.mixed_diet_add)) }
     }
 }
 
@@ -163,6 +204,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                             vm.update { it.copy(childrenAges = it.childrenAges.toMutableList().also { l -> l[i] = a }) }
                         }
                     }
+                    MixedDietSection(prefs, vm)
                 }
                 2 -> {
                     Text(stringResource(R.string.onb_allergies_title), style = MaterialTheme.typography.headlineSmall)

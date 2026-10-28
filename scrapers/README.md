@@ -35,6 +35,8 @@ DATABASE_URL=... python -m koshiyam_scrapers.run # full run
 
 Deployment: the `Nightly prices` GitHub Actions workflow (needs the `DATABASE_URL` secret) or a Railway
 service from this folder; both run at 00:00 UTC, which is 02:00 in Sofia in winter.
+This is a batch job, not a web app: a Vercel project pointed at this folder has nothing to serve, so
+`vercel.json` turns off its Git deployments.
 Termux works for local runs too (`pkg install python libxml2 libxslt && pip install -e .`).
 
 Changing the ingredient dictionary: edit `koshiyam_scrapers/catalog_data.py`, then regenerate the

@@ -2,6 +2,8 @@ package bg.koshiyam.app.domain
 
 import bg.koshiyam.app.data.local.GroceryItemEntity
 import bg.koshiyam.app.data.remote.DayJson
+import bg.koshiyam.app.data.remote.DietGroupDto
+import bg.koshiyam.app.data.remote.IngredientNameDto
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Duration
@@ -110,6 +112,21 @@ object Updates {
 }
 
 /** Pure helpers behind the Dashboard tab. */
+/** Mixed-diet households: groups must fit inside the household and differ from the main diet. */
+object DietGroups {
+    fun normalize(groups: List<DietGroupDto>, mainDiet: String, adults: Int, children: Int): List<DietGroupDto> {
+        var adultsLeft = adults
+        var childrenLeft = children
+        return groups.filter { it.diet != mainDiet }.mapNotNull { g ->
+            val a = g.adults.coerceIn(0, adultsLeft)
+            val c = g.children.coerceIn(0, childrenLeft)
+            adultsLeft -= a
+            childrenLeft -= c
+            if (a + c == 0) null else g.copy(adults = a, children = c, childrenAges = g.childrenAges.take(c))
+        }
+    }
+}
+
 object Pantry {
     private val STAPLE_CATEGORIES = setOf("pantry", "grains", "legumes")
 
@@ -117,6 +134,21 @@ object Pantry {
     fun candidates(items: List<GroceryItemEntity>): List<GroceryItemEntity> =
         items.filter { !it.checked && it.risk == "stable" && it.category in STAPLE_CATEGORIES }
             .distinctBy { it.ingredientId }
+}
+
+/** Which pantry staple a scanned product is: staples ranked by shared word stems with the product name. */
+object PantryMatch {
+    private val WORD = Regex("\\p{L}{3,}")
+
+    private fun stems(text: String): Set<String> = WORD.findAll(text.lowercase()).map { it.value.take(5) }.toSet()
+
+    fun rank(product: String, staples: List<IngredientNameDto>): List<IngredientNameDto> {
+        val words = stems(product)
+        return staples
+            .map { it to (stems(it.nameBg) + stems(it.nameEn)).count { stem -> stem in words } }
+            .sortedWith(compareByDescending<Pair<IngredientNameDto, Int>> { it.second }.thenBy { it.first.nameBg })
+            .map { it.first }
+    }
 }
 
 object Dashboard {

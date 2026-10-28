@@ -25,8 +25,8 @@ android {
     applicationId = "bg.koshiyam.app"
     minSdk = 26
     targetSdk = 35
-    versionCode = 3
-    versionName = "1.2.0"
+    versionCode = 5
+    versionName = "1.3.1"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     buildConfigField("String", "SUPABASE_URL", "\"${config("SUPABASE_URL", "https://vrmcostsvticqtyqycky.supabase.co")}\"")
@@ -113,6 +113,12 @@ dependencies {
   implementation(libs.googleid)
   implementation(libs.play.services.location)
   implementation(libs.osmdroid)
+  // Pantry barcode scanner: CameraX preview + ML Kit's on-device barcode model (no image leaves the phone).
+  // The Play-services edition keeps the APK small; Play services downloads the model at install time.
+  implementation(libs.camera.camera2)
+  implementation(libs.camera.lifecycle)
+  implementation(libs.camera.view)
+  implementation(libs.mlkit.barcode)
   implementation(libs.sentry.android)
 
   testImplementation(libs.junit)

@@ -27,10 +27,19 @@
     <string name="accept_terms_required">Моля, приемете условията, за да продължите.</string>
     <string name="confirm_email_sent">Проверете %1$s и натиснете линка, за да потвърдите профила си.</string>
     <string name="invalid_credentials">Грешен имейл или парола.</string>
+    <string name="email_not_confirmed">Тази регистрация не е завършена (имейлът за потвърждение не пристигна). Натиснете „Регистрация“, въведете същия имейл и парола и влизате.</string>
+    <string name="already_registered">Този имейл вече има профил. Влезте или използвайте „Забравена парола“.</string>
+    <string name="invalid_email">Този имейл адрес изглежда грешен.</string>
+    <string name="signup_rate_limited">Твърде много регистрации от тази мрежа. Опитайте отново след час.</string>
     <string name="google_not_configured">Входът с Google не е настроен в тази версия.</string>
 
     <string name="onb_diet_title">Как се храните?</string>
     <string name="onb_household_title">За кого готвите?</string>
+    <string name="mixed_diet_title">Някой яде ли различно?</string>
+    <string name="mixed_diet_body">Останалите ядат: %1$s. Ястията имат обща основа за всички и отделна добавка за всяка група.</string>
+    <string name="mixed_diet_add">Добави човек с друг режим</string>
+    <string name="mixed_diet_remove">Премахни</string>
+    <string name="add_on_for">Добавка за %1$s</string>
     <string name="onb_allergies_title">Алергии</string>
     <string name="onb_allergies_body">Съставките с тези алергени се премахват от всяко меню, а всяко меню се проверява отново, преди да го видите. Винаги четете и етикетите на продуктите.</string>
     <string name="onb_health_consent">Съгласен/на съм КоШиЯм да обработва информацията за алергиите и диетата ми, за да изключва опасни храни от менютата (чл. 9, пар. 2, б. „а“ ОРЗД). Мога да оттегля съгласието, като премахна алергиите.</string>
@@ -128,6 +137,12 @@
     <string name="my_pantry_body">Менютата ги ползват безплатно и не ги слагат в списъка за пазаруване. Махнете продукт, когато свърши.</string>
     <string name="my_pantry_empty">Още нищо. Натиснете „Имам го“ в списъка за пазаруване за продуктите, които винаги имате.</string>
     <string name="remove_from_pantry">Махни от килера</string>
+    <string name="scan_barcode">Сканирайте баркод на продукт</string>
+    <string name="scan_hint">Насочете камерата към баркода на опаковката.</string>
+    <string name="scan_needs_camera">Скенерът има нужда от камерата. Разрешете я от Настройки → Приложения → КоШиЯм → Разрешения.</string>
+    <string name="scan_unknown_product">Продукт %1$s</string>
+    <string name="scan_which_staple">Кой продукт е това? Изберете, за да го добавите в килера.</string>
+    <string name="scan_no_choices">Продуктите не се заредиха. Проверете връзката и опитайте отново.</string>
     <string name="badge_loyalty">С карта на магазина: %1$s</string>
     <string name="packs">%1$d ×</string>
     <string name="progress_bought">Купени %1$d от %2$d</string>

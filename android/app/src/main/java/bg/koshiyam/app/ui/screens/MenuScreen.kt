@@ -475,6 +475,14 @@ fun RecipeDialog(recipe: RecipeJson, onClose: () -> Unit) {
                 items(recipe.ingredients) { i ->
                     AmountRow(i.name, "${formatQty(i.quantityHousehold)} ${i.unit}")
                 }
+                recipe.addOns.forEach { addOn ->
+                    item {
+                        Spacer(Modifier.height(6.dp))
+                        Text(stringResource(R.string.add_on_for, dietLabel(addOn.diet)), style = MaterialTheme.typography.titleSmall)
+                        if (addOn.note.isNotBlank()) Text(addOn.note, style = MaterialTheme.typography.bodySmall)
+                    }
+                    items(addOn.ingredients) { i -> AmountRow(i.name, "${formatQty(i.quantityHousehold)} ${i.unit}") }
+                }
                 item { Spacer(Modifier.height(8.dp)); Text(stringResource(R.string.steps), style = MaterialTheme.typography.titleSmall) }
                 items(recipe.steps.size) { n ->
                     Column {

@@ -67,12 +67,19 @@ export function computeNeeds(plan: PlanDraft, ingredients: Map<string, Ingredien
   const needs = new Map<string, Need>();
   for (const day of plan.days) {
     for (const meal of day.meals) {
-      for (const item of recipes.get(meal.recipeId)?.ingredients ?? []) {
+      const recipe = recipes.get(meal.recipeId);
+      if (!recipe) continue;
+      // The shared base feeds everyone; each add-on only its diet group.
+      const items = [
+        ...recipe.ingredients.map((item) => ({ item, portions })),
+        ...(recipe.addOns ?? []).flatMap((a) => a.ingredients.map((item) => ({ item, portions: a.portions }))),
+      ];
+      for (const { item, portions: eaters } of items) {
         const ing = ingredients.get(item.ingredientId);
         if (!ing) continue;
         const trip = tripFor(ing, day.day, totalDays);
         const key = `${ing.id}:${trip}`;
-        const qty = toBaseQuantity(item.quantityPerPortion, item.unit) * portions;
+        const qty = toBaseQuantity(item.quantityPerPortion, item.unit) * eaters;
         const need = needs.get(key) ?? { ingredientId: ing.id, trip, quantity: 0, firstDay: day.day, lastDay: day.day };
         need.quantity += qty;
         need.firstDay = Math.min(need.firstDay, day.day);

@@ -43,10 +43,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import bg.koshiyam.app.BuildConfig
 import bg.koshiyam.app.R
 import bg.koshiyam.app.data.AuthRepository
+import bg.koshiyam.app.data.remote.ApiException
 import bg.koshiyam.app.domain.PasswordPolicy
 import bg.koshiyam.app.ui.components.containerFactory
 import bg.koshiyam.app.ui.components.legalUrl
 import bg.koshiyam.app.ui.components.openInBrowser
+import io.github.jan.supabase.auth.exception.AuthErrorCode
 import io.github.jan.supabase.auth.exception.AuthRestException
 import io.github.jan.supabase.auth.exception.AuthWeakPasswordException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +61,15 @@ data class AuthUiState(
     val message: Int? = null,
     val messageArg: String? = null,
 )
+
+/** Message for a failed POST /api/auth/signup. */
+fun signUpError(code: String): Int = when (code) {
+    "already_registered" -> R.string.already_registered
+    "weak_password" -> R.string.password_too_weak
+    "invalid_email", "invalid_request" -> R.string.invalid_email
+    "rate_limited" -> R.string.signup_rate_limited
+    else -> R.string.error_generic
+}
 
 class AuthViewModel(private val auth: AuthRepository) : ViewModel() {
     private val _state = MutableStateFlow(AuthUiState())
@@ -73,8 +84,18 @@ class AuthViewModel(private val auth: AuthRepository) : ViewModel() {
                 // user closed the Google sheet
             } catch (e: AuthWeakPasswordException) {
                 _state.update { it.copy(message = R.string.password_too_weak) }
+            } catch (e: ApiException) {
+                _state.update { it.copy(message = signUpError(e.code)) }
             } catch (e: AuthRestException) {
-                _state.update { it.copy(message = if (e.statusCode == 400) R.string.invalid_credentials else R.string.error_generic) }
+                _state.update {
+                    it.copy(
+                        message = when {
+                            e.errorCode == AuthErrorCode.EmailNotConfirmed -> R.string.email_not_confirmed
+                            e.statusCode == 400 -> R.string.invalid_credentials
+                            else -> R.string.error_generic
+                        },
+                    )
+                }
             } catch (e: Exception) {
                 _state.update { it.copy(message = R.string.error_generic) }
             } finally {
@@ -89,9 +110,8 @@ class AuthViewModel(private val auth: AuthRepository) : ViewModel() {
     }
 
     fun signUp(email: String, password: String, locale: String) = run {
-        val hasSession = auth.signUp(email.trim(), password, locale)
-        if (hasSession) auth.recordConsents(locale)
-        else _state.update { it.copy(message = R.string.confirm_email_sent, messageArg = email.trim()) }
+        auth.signUp(email.trim(), password, locale)
+        auth.recordConsents(locale)
     }
 
     fun google(activity: Context, locale: String) = run {
@@ -175,16 +195,19 @@ fun AuthScreen(locale: String) {
             if (state.busy) CircularProgressIndicator(Modifier.height(20.dp)) else Text(stringResource(if (signUp) R.string.sign_up else R.string.sign_in))
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            HorizontalDivider(Modifier.weight(1f))
-            Text(stringResource(R.string.or), Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall)
-            HorizontalDivider(Modifier.weight(1f))
+        // Only offered in builds that have a Google OAuth client; otherwise it could only fail.
+        if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HorizontalDivider(Modifier.weight(1f))
+                Text(stringResource(R.string.or), Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall)
+                HorizontalDivider(Modifier.weight(1f))
+            }
+            OutlinedButton(
+                onClick = { if (!accepted) vm.requireTerms() else vm.google(context, locale) },
+                enabled = !state.busy,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) { Text(stringResource(R.string.continue_with_google)) }
         }
-        OutlinedButton(
-            onClick = { if (!accepted) vm.requireTerms() else vm.google(context, locale) },
-            enabled = !state.busy,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text(stringResource(R.string.continue_with_google)) }
 
         state.message?.let { msg ->
             Text(

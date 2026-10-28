@@ -10,7 +10,7 @@ export interface VersionPolicy {
   download_url: string;
 }
 
-const LATEST = { code: 3, name: "1.2.0" }; // bump together with android/app/build.gradle.kts
+const LATEST = { code: 5, name: "1.3.1" }; // bump with android/app/build.gradle.kts and web/components/Landing.tsx
 const DEFAULT_DOWNLOAD_URL = "https://koshiyam-web.vercel.app/download/koshiyam.apk";
 
 const positiveInt = (raw: string | undefined, fallback: number): number => {

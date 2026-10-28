@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -18,6 +21,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -44,6 +48,8 @@ import bg.koshiyam.app.data.remote.IngredientNameDto
 import bg.koshiyam.app.data.remote.PreferencesDto
 import bg.koshiyam.app.data.remote.SubscriptionDto
 import bg.koshiyam.app.domain.Billing
+import bg.koshiyam.app.domain.PantryMatch
+import bg.koshiyam.app.ui.components.BarcodeScannerDialog
 import bg.koshiyam.app.ui.components.ReportIssueDialog
 import bg.koshiyam.app.ui.components.SectionCard
 import bg.koshiyam.app.ui.components.legalUrl
@@ -65,6 +71,9 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
     var city by remember { mutableStateOf<String?>(null) }
     var subscription by remember { mutableStateOf<SubscriptionDto?>(null) }
     var pantry by remember { mutableStateOf<List<IngredientNameDto>>(emptyList()) }
+    var scanning by rememberSaveable { mutableStateOf(false) }
+    var lookingUp by remember { mutableStateOf(false) }
+    var scanned by remember { mutableStateOf<ScannedProduct?>(null) }
     LaunchedEffect(Unit) {
         val uid = container.auth.userId ?: return@LaunchedEffect
         pantry = runCatching { container.pantry.names(container.pantry.load(uid)) }.getOrDefault(emptyList())
@@ -133,6 +142,33 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
                             }
                         }) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.remove_from_pantry)) }
                     }
+                }
+            }
+            if (lookingUp) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Link(stringResource(R.string.scan_barcode), onClick = { scanning = true })
+        }
+        if (scanning) {
+            BarcodeScannerDialog(
+                onBarcode = { code ->
+                    scanning = false
+                    lookingUp = true
+                    scope.launch {
+                        val name = runCatching { container.openFoodFacts.productName(code) }.getOrNull()
+                        val choices = runCatching { container.pantry.stapleChoices() }.getOrDefault(emptyList())
+                        lookingUp = false
+                        scanned = ScannedProduct(code, name, PantryMatch.rank(name.orEmpty(), choices))
+                    }
+                },
+                onDismiss = { scanning = false },
+            )
+        }
+        scanned?.let { product ->
+            PantryPickDialog(product, locale, onDismiss = { scanned = null }) { staple ->
+                scanned = null
+                scope.launch {
+                    val uid = container.auth.userId ?: return@launch
+                    runCatching { container.pantry.add(uid, staple.id) }
+                        .onSuccess { if (pantry.none { it.id == staple.id }) pantry = pantry + staple }
                 }
             }
         }
@@ -225,5 +261,31 @@ private fun Link(text: String, danger: Boolean = false, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
         style = MaterialTheme.typography.bodyLarge,
         color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+    )
+}
+
+private data class ScannedProduct(val barcode: String, val name: String?, val choices: List<IngredientNameDto>)
+
+/** "Which staple is this?" after a scan: best name matches first; the product name comes from Open Food Facts. */
+@Composable
+private fun PantryPickDialog(product: ScannedProduct, locale: String, onDismiss: () -> Unit, onPick: (IngredientNameDto) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(product.name ?: stringResource(R.string.scan_unknown_product, product.barcode)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.scan_which_staple), style = MaterialTheme.typography.bodyMedium)
+                if (product.choices.isEmpty()) Text(stringResource(R.string.scan_no_choices), color = MaterialTheme.colorScheme.error)
+                LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                    items(product.choices, key = { it.id }) { staple ->
+                        TextButton(onClick = { onPick(staple) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (locale == "bg") staple.nameBg else staple.nameEn, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

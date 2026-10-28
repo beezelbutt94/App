@@ -13,6 +13,11 @@ How work is run (owner's directive): keep going without asking between steps; st
 key or a blocker nobody in this repo can remove; production code only (no mocks, placeholders or dummy
 endpoints); fix failing builds from their logs; tick this file as items land.
 
+Every new app version also goes on the website: bump `versionCode`/`versionName`
+(`android/app/build.gradle.kts`), `LATEST` (`backend/src/version.ts`) and `APK_VERSION`/`APK_SIZE_MB`
+(`web/components/Landing.tsx`), sign with the same key as the previous APK, and replace
+`web/public/download/koshiyam.apk`.
+
 ## Blockers for the owner (nothing else gets the app working end to end)
 
 1. `[!]` **`DATABASE_URL` GitHub secret** (Supabase → Connect → *Session pooler* URI). Without it the
@@ -33,9 +38,49 @@ endpoints); fix failing builds from their logs; tick this file as items land.
    - `20261028000100_loyalty_prices.sql`: adds the card-price columns and recreates `current_offers`.
    - `20261028000200_pantry.sql`: adds `preferences.pantry`.
 
+   - The production seed import and its clean-up (see Phase 2).
+
    The API and app keep working without them (the new columns are only written when there is data). The
    nightly scraper refuses to start until the first two are applied and names the missing migration.
 7. `[!]` **Google Play**: Play Console account, then the billing decision below.
+
+## To do, in order
+
+Everything still open from all the owner's lists, in the order it will be done. Details are in the
+sections below.
+
+My queue:
+
+1. Production seed: import the uploaded batches, remove the temporary upload function and schema, then
+   apply the three waiting migrations. Each `drop` needs the owner's "approve" in the Supabase prompt.
+2. PR #10 (pantry barcode scanner): CI green, merged.
+3. `[x]` App 1.3.0 (versionCode 4): a signed APK with everything since 1.2.0 (encrypted session, card-price badge,
+   pantry check and scanner, holiday message) on the download page; `/api/version` reports it as latest.
+4. `[x]` Mixed-diet households (shared base + add-ons per diet group).
+5. Household sharing: invite someone to the household; one shopping list ticked live on both phones
+   (Supabase Realtime).
+6. Offline swaps: a swap requested without a connection waits in a queue and is sent when back online.
+7. Referral programme: invite link and code; a free month for both once the friend pays (Stripe coupon;
+   live after blocker 2).
+8. PostGIS: indexed nearest-store lookup.
+9. Weekly social post and SEO page made from real menus and prices.
+10. Certificate pinning, once `api.viraltrending.online` is live (blocker 5).
+
+Fixed 28 Oct: nobody could get into the app. Supabase's built-in mailer sends about two e-mails an hour,
+so most sign-ups never got their confirmation link (`429 over_email_send_rate_limit`), and Google sign-in
+was in a build without a Google client ID. Sign-up now goes through `POST /api/auth/signup` (account
+created confirmed, 5 per address per hour), a stuck unconfirmed sign-up can simply register again, and
+the Google button only shows when the build has `GOOGLE_WEB_CLIENT_ID` (blocker 4). App 1.3.1.
+`[!]` To bring back e-mail confirmation and password-reset e-mails at volume: custom SMTP in Supabase
+Auth (e.g. Resend or Brevo, a sender on viraltrending.online).
+
+Waiting on the owner: blockers 1-7 above, plus:
+
+- `google-services.json` for push notifications (FCM);
+- a PostHog or Mixpanel key;
+- a YouTube Data API key for Agent 4, the Viral feed and its missing-ingredient fallback;
+- a Play service-account JSON for Fastlane;
+- the final name: "КоШиЯм" or "BudgetBite" (APK file name, store listing).
 
 ## Tooling
 
@@ -73,8 +118,11 @@ endpoints); fix failing builds from their logs; tick this file as items land.
   first pass had stacked up to 68 stores on one point. Stores whose address cannot be found (many Minimart
   addresses read "кв. Чайка до бл. 68") stay without a point and are chosen by city.
 - `[x]` Nightly run at 02:00 Sofia time (`.github/workflows/scrapers.yml`, 00:00 UTC) → needs blocker 1.
-- `[~]` One-off production seed from a local run (stores, products, prices); stale after 48 h until
-  blocker 1 is done.
+- `[~]` One-off production seed from a real local run of 28 Oct (1,030 stores, 472 with a checked map point;
+  9,375 products, 2,132 mapped; 68,213 prices; 219 baseline rows). The batches are uploaded to the private
+  `seed_upload` schema in production and verified; the import and the clean-up (drop the temporary upload
+  function and the schema) wait for one confirmation in the Supabase connector (blocker 6). Prices count as
+  fresh until 30 Oct 06:00 UTC; after that menus use 30-day baselines until blocker 1 is done.
 
 ## Phase 3 — AI pipeline
 
@@ -152,7 +200,11 @@ endpoints); fix failing builds from their logs; tick this file as items land.
 - `[x]` "Check your pantry": the Grocery tab lists the shelf-stable staples on the list; "I have it"
   ticks the item off (offline too) and remembers it (`preferences.pantry`). New menus and swaps use pantry
   staples for 0 € and leave them off the list. Profile → My pantry removes one when it runs out.
-- `[ ]` Mixed-diet households (e.g. 1 vegan, 3 meat eaters → modular meals).
+- `[x]` Mixed-diet households (e.g. 1 vegan, 3 meat eaters): "Does anyone eat differently?" in the
+  household step (`preferences.diet_groups`). Every recipe is a shared base all diets at the table can eat,
+  plus add-ons for one group (the meat eaters' sausage next to a vegan stew), sized to that group. The
+  safety layer checks the base against every diet and each add-on against its own group; the shopping list
+  buys the base for everyone and add-ons for their group only.
 - `[~]` Offline queue: shopping-list ticks queue in Room and sync later; swaps still need a connection.
 - `[-]` BGN → EUR conversion: Bulgaria has used the euro since 1 January 2026; prices (KZP reports EUR),
   budgets and Stripe are all in euros, so there is nothing to convert.
@@ -167,7 +219,9 @@ endpoints); fix failing builds from their logs; tick this file as items land.
 - `[x]` Kitchen mode: the screen stays on while a recipe is open.
 - `[x]` Baking: the Chef sizes doughs with baker's percentages of the flour weight.
 - `[x]` Timer chips: "варете 10 минути" becomes a chip that starts the clock app's timer.
-- `[ ]` Pantry barcode scanner (CameraX) with Open Food Facts lookup.
+- `[x]` Pantry barcode scanner: Profile → My pantry → Scan. CameraX preview with ML Kit's on-device
+  barcode model (no image leaves the phone), the product name from Open Food Facts (only the barcode is
+  sent), then "Which staple is this?" with the best name matches first. Camera permission asked on use.
 - `[ ]` Household sharing with Supabase Realtime on the shopping list.
 - `[x]` Date-aware Chef prompt: season plus holidays inside the plan (Великден, Гергьовден, Никулден,
   Бъдни вечер, Коледа, New Year) with their dishes.
