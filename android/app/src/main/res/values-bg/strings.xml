@@ -27,6 +27,10 @@
     <string name="accept_terms_required">Моля, приемете условията, за да продължите.</string>
     <string name="confirm_email_sent">Проверете %1$s и натиснете линка, за да потвърдите профила си.</string>
     <string name="invalid_credentials">Грешен имейл или парола.</string>
+    <string name="email_not_confirmed">Тази регистрация не е завършена (имейлът за потвърждение не пристигна). Натиснете „Регистрация“, въведете същия имейл и парола и влизате.</string>
+    <string name="already_registered">Този имейл вече има профил. Влезте или използвайте „Забравена парола“.</string>
+    <string name="invalid_email">Този имейл адрес изглежда грешен.</string>
+    <string name="signup_rate_limited">Твърде много регистрации от тази мрежа. Опитайте отново след час.</string>
     <string name="google_not_configured">Входът с Google не е настроен в тази версия.</string>
 
     <string name="onb_diet_title">Как се храните?</string>

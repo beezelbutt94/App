@@ -30,7 +30,7 @@ class AppContainer(app: Application) {
     val supabase = createSupabase(app)
     val database = AppDatabase.create(app)
     private val api = BackendApi(supabase)
-    val auth = AuthRepository(supabase)
+    val auth = AuthRepository(supabase, api)
     val preferences = PreferencesRepository(supabase)
     val pantry = PantryRepository(supabase)
     val openFoodFacts = OpenFoodFacts()

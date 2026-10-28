@@ -61,6 +61,15 @@ class BackendApi(private val supabase: SupabaseClient) {
         return AppJson.parseToJsonElement(text) as JsonObject
     }
 
+    /** Public endpoints that take a body without a session (account creation). */
+    suspend fun postPublic(path: String, body: JsonObject): JsonObject {
+        val response: HttpResponse = http.post("${BuildConfig.API_BASE_URL}$path") {
+            contentType(ContentType.Application.Json)
+            setBody(body.toString())
+        }
+        return parse(response)
+    }
+
     suspend fun post(path: String, body: JsonObject = JsonObject(emptyMap())): JsonObject {
         val token = supabase.auth.currentSessionOrNull()?.accessToken
             ?: throw ApiException(401, "unauthenticated", "Sign in first", null)
@@ -69,6 +78,10 @@ class BackendApi(private val supabase: SupabaseClient) {
             contentType(ContentType.Application.Json)
             setBody(body.toString())
         }
+        return parse(response)
+    }
+
+    private suspend fun parse(response: HttpResponse): JsonObject {
         val text = response.bodyAsText()
         if (!response.status.isSuccess()) {
             val error = runCatching { AppJson.decodeFromString(ApiErrorBody.serializer(), text).error }.getOrNull()

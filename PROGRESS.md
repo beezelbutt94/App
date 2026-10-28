@@ -67,6 +67,14 @@ My queue:
 9. Weekly social post and SEO page made from real menus and prices.
 10. Certificate pinning, once `api.viraltrending.online` is live (blocker 5).
 
+Fixed 28 Oct: nobody could get into the app. Supabase's built-in mailer sends about two e-mails an hour,
+so most sign-ups never got their confirmation link (`429 over_email_send_rate_limit`), and Google sign-in
+was in a build without a Google client ID. Sign-up now goes through `POST /api/auth/signup` (account
+created confirmed, 5 per address per hour), a stuck unconfirmed sign-up can simply register again, and
+the Google button only shows when the build has `GOOGLE_WEB_CLIENT_ID` (blocker 4). App 1.3.1.
+`[!]` To bring back e-mail confirmation and password-reset e-mails at volume: custom SMTP in Supabase
+Auth (e.g. Resend or Brevo, a sender on viraltrending.online).
+
 Waiting on the owner: blockers 1-7 above, plus:
 
 - `google-services.json` for push notifications (FCM);

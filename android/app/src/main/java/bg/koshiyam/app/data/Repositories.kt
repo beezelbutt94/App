@@ -41,22 +41,25 @@ import java.util.UUID
 
 const val LEGAL_VERSION = "1.0"
 
-class AuthRepository(private val supabase: SupabaseClient) {
+class AuthRepository(private val supabase: SupabaseClient, private val api: BackendApi) {
     val sessionStatus get() = supabase.auth.sessionStatus
     val userId: String? get() = supabase.auth.currentUserOrNull()?.id
     val email: String? get() = supabase.auth.currentUserOrNull()?.email
 
     /** Returns true when a session exists right away, false when the e-mail must be confirmed first. */
-    suspend fun signUp(email: String, password: String, locale: String): Boolean {
-        supabase.auth.signUpWith(Email) {
-            this.email = email
-            this.password = password
-            data = buildJsonObject {
-                put("locale", locale)
-                put("terms_version", LEGAL_VERSION)
-            }
-        }
-        return supabase.auth.currentSessionOrNull() != null
+    /**
+     * Creates the account through the API (already confirmed: Supabase's own confirmation e-mails are capped
+     * at a couple an hour) and signs in. Throws [bg.koshiyam.app.data.remote.ApiException] with code
+     * already_registered, weak_password, invalid_email or rate_limited.
+     */
+    suspend fun signUp(email: String, password: String, locale: String) {
+        api.postPublic("/api/auth/signup", buildJsonObject {
+            put("email", email)
+            put("password", password)
+            put("locale", locale)
+            put("terms_version", LEGAL_VERSION)
+        })
+        signIn(email, password)
     }
 
     suspend fun signIn(email: String, password: String) {

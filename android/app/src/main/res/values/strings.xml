@@ -30,6 +30,10 @@
     <string name="accept_terms_required">Please accept the terms to continue.</string>
     <string name="confirm_email_sent">Check %1$s and tap the link to confirm your account.</string>
     <string name="invalid_credentials">Wrong e-mail or password.</string>
+    <string name="email_not_confirmed">This registration was never finished (the confirmation e-mail did not arrive). Tap “Register”, enter the same e-mail and a password, and you are in.</string>
+    <string name="already_registered">This e-mail already has an account. Sign in, or use “Forgot password”.</string>
+    <string name="invalid_email">That e-mail address does not look right.</string>
+    <string name="signup_rate_limited">Too many registrations from this network. Try again in an hour.</string>
     <string name="google_not_configured">Google sign-in is not configured in this build.</string>
 
     <!-- Onboarding -->
