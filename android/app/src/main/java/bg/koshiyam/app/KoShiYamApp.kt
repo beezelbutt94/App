@@ -18,6 +18,8 @@ import bg.koshiyam.app.data.remote.VersionPolicyDto
 import bg.koshiyam.app.data.remote.createSupabase
 import bg.koshiyam.app.domain.Trial
 import bg.koshiyam.app.work.WorkScheduler
+import bg.koshiyam.app.data.PrivacyConsent
+import io.sentry.Sentry
 import io.sentry.android.core.SentryAndroid
 import org.osmdroid.config.Configuration
 
@@ -50,17 +52,25 @@ class KoShiYamApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        if (BuildConfig.SENTRY_DSN.isNotBlank()) {
-            SentryAndroid.init(this) { options ->
-                options.dsn = BuildConfig.SENTRY_DSN
-                options.environment = if (BuildConfig.DEBUG) "debug" else "production"
-                options.isSendDefaultPii = false // no e-mail, IP or allergy data in crash reports
-            }
-        }
+        if (PrivacyConsent(this).crashReports == true) startCrashReporting()
         container = AppContainer(this)
         Configuration.getInstance().userAgentValue = "KoShiYam/${BuildConfig.VERSION_NAME} (Android)"
         createNotificationChannel()
         WorkScheduler.schedule(this)
+    }
+
+    /** Sentry runs only after the user agreed on the consent sheet or in Profile (GDPR: opt-in). */
+    fun startCrashReporting() {
+        if (BuildConfig.SENTRY_DSN.isBlank() || Sentry.isEnabled()) return
+        SentryAndroid.init(this) { options ->
+            options.dsn = BuildConfig.SENTRY_DSN
+            options.environment = if (BuildConfig.DEBUG) "debug" else "production"
+            options.isSendDefaultPii = false // no e-mail, IP or allergy data in crash reports
+        }
+    }
+
+    fun stopCrashReporting() {
+        if (Sentry.isEnabled()) Sentry.close()
     }
 
     private fun createNotificationChannel() {

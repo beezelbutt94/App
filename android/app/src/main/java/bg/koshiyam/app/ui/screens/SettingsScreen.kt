@@ -15,6 +15,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import androidx.core.os.LocaleListCompat
 import bg.koshiyam.app.BuildConfig
 import bg.koshiyam.app.KoShiYamApp
 import bg.koshiyam.app.R
+import bg.koshiyam.app.data.PrivacyConsent
 import bg.koshiyam.app.data.remote.AppJson
 import bg.koshiyam.app.data.remote.PreferencesDto
 import bg.koshiyam.app.data.remote.SubscriptionDto
@@ -107,6 +109,22 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
         SectionCard {
             Link(stringResource(R.string.edit_preferences), onClick = onEditPreferences)
             Link(stringResource(R.string.change_stores), onClick = onChangeStores)
+        }
+        SectionCard {
+            Text(stringResource(R.string.privacy), style = MaterialTheme.typography.titleMedium)
+            var crashReports by remember { mutableStateOf(PrivacyConsent(context).crashReports == true) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.crash_reports), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.crash_reports_body), style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = crashReports, onCheckedChange = { on ->
+                    crashReports = on
+                    PrivacyConsent(context).crashReports = on
+                    val app = context.applicationContext as KoShiYamApp
+                    if (on) app.startCrashReporting() else app.stopCrashReporting()
+                })
+            }
         }
         SectionCard {
             Text(stringResource(R.string.legal), style = MaterialTheme.typography.titleMedium)

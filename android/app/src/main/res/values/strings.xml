@@ -275,4 +275,11 @@
     <string name="update_now">Update now</string>
     <string name="start_timer">%1$d min</string>
     <string name="no_timer_app">No timer app found on this phone.</string>
+    <string name="privacy">Privacy</string>
+    <string name="crash_reports">Send crash reports</string>
+    <string name="crash_reports_body">Anonymous technical details when the app crashes: no e-mail, allergies or menus.</string>
+    <string name="consent_title">Help us fix crashes?</string>
+    <string name="consent_body">If КоШиЯм crashes, it can send an anonymous technical report (device model, Android version, where in the app it failed). It never includes your e-mail, allergies, menus or location. You can change this any time in Profile.</string>
+    <string name="consent_yes">Allow</string>
+    <string name="consent_no">No, thanks</string>
 </resources>

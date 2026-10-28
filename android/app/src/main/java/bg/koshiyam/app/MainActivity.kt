@@ -46,6 +46,7 @@ import bg.koshiyam.app.ui.screens.PremiumScreen
 import bg.koshiyam.app.ui.screens.SettingsScreen
 import bg.koshiyam.app.ui.screens.StorePickerScreen
 import bg.koshiyam.app.ui.theme.KoShiYamTheme
+import bg.koshiyam.app.data.PrivacyConsent
 import bg.koshiyam.app.data.remote.VersionPolicyDto
 import bg.koshiyam.app.domain.Updates
 import io.github.jan.supabase.auth.handleDeeplinks
@@ -150,6 +151,15 @@ private fun MainTabs(locale: String, pendingBilling: String?, onBillingHandled: 
     val openPremium = { tab = Tab.Profile; premium = true }
     LaunchedEffect(pendingBilling) { if (pendingBilling != null) openPremium() }
     BackHandler(enabled = premium && tab == Tab.Profile) { premium = false }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var askConsent by remember { mutableStateOf(PrivacyConsent(context).crashReports == null) }
+    if (askConsent) {
+        ConsentDialog(onAnswer = { yes ->
+            PrivacyConsent(context).crashReports = yes
+            if (yes) (context.applicationContext as KoShiYamApp).startCrashReporting()
+            askConsent = false
+        })
+    }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -183,4 +193,16 @@ private fun androidx.compose.foundation.layout.RowScope.NavItem(
     selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit,
 ) {
     NavigationBarItem(selected = selected, onClick = onClick, icon = { Icon(icon, null) }, label = { Text(label) })
+}
+
+/** GDPR opt-in, asked once: nothing is reported until the user agrees (changeable in Profile). */
+@Composable
+private fun ConsentDialog(onAnswer: (Boolean) -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = {}, // an explicit answer is required
+        title = { Text(stringResource(R.string.consent_title)) },
+        text = { Text(stringResource(R.string.consent_body)) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.consent_yes)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.consent_no)) } },
+    )
 }

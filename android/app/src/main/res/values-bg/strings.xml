@@ -263,4 +263,11 @@
     <string name="update_now">Актуализирай</string>
     <string name="start_timer">%1$d мин</string>
     <string name="no_timer_app">На телефона няма приложение за таймер.</string>
+    <string name="privacy">Поверителност</string>
+    <string name="crash_reports">Изпращай доклади за сривове</string>
+    <string name="crash_reports_body">Анонимни технически данни при срив: без имейл, алергии или менюта.</string>
+    <string name="consent_title">Да поправяме сривовете заедно?</string>
+    <string name="consent_body">Ако КоШиЯм се срине, може да изпрати анонимен технически доклад (модел на телефона, версия на Android, къде в приложението е грешката). Никога не включва имейла, алергиите, менютата или местоположението ви. Можете да промените това по всяко време в Профил.</string>
+    <string name="consent_yes">Разреши</string>
+    <string name="consent_no">Не, благодаря</string>
 </resources>
