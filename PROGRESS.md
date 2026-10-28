@@ -39,6 +39,37 @@ endpoints); fix failing builds from their logs; tick this file as items land.
    nightly scraper refuses to start until the first two are applied and names the missing migration.
 7. `[!]` **Google Play**: Play Console account, then the billing decision below.
 
+## To do, in order
+
+Everything still open from all the owner's lists, in the order it will be done. Details are in the
+sections below.
+
+My queue:
+
+1. Production seed: import the uploaded batches, remove the temporary upload function and schema, then
+   apply the three waiting migrations. Each `drop` needs the owner's "approve" in the Supabase prompt.
+2. PR #10 (pantry barcode scanner): CI green, merged.
+3. App 1.3.0 (versionCode 4): a signed APK with everything since 1.2.0 (encrypted session, card-price badge,
+   pantry check and scanner, holiday message) on the download page; `/api/version` reports it as latest.
+4. Mixed-diet households: per-person diets (e.g. 1 vegan, 3 meat eaters) and modular meals with a shared
+   base and separate add-ons, checked by the safety layer per person.
+5. Household sharing: invite someone to the household; one shopping list ticked live on both phones
+   (Supabase Realtime).
+6. Offline swaps: a swap requested without a connection waits in a queue and is sent when back online.
+7. Referral programme: invite link and code; a free month for both once the friend pays (Stripe coupon;
+   live after blocker 2).
+8. PostGIS: indexed nearest-store lookup.
+9. Weekly social post and SEO page made from real menus and prices.
+10. Certificate pinning, once `api.viraltrending.online` is live (blocker 5).
+
+Waiting on the owner: blockers 1-7 above, plus:
+
+- `google-services.json` for push notifications (FCM);
+- a PostHog or Mixpanel key;
+- a YouTube Data API key for Agent 4, the Viral feed and its missing-ingredient fallback;
+- a Play service-account JSON for Fastlane;
+- the final name: "КоШиЯм" or "BudgetBite" (APK file name, store listing).
+
 ## Tooling
 
 - `[x]` `.mcp.json`: the Supabase MCP server for this project (each developer signs in with `/mcp`).
