@@ -124,12 +124,12 @@ def run(sources: list[str], dry_run: bool = False) -> int:
     if db:
         geocoder = geo.Geocoder(max_requests=int(os.getenv("GEOCODE_MAX_PER_RUN", "250")))
         try:
-            for store_id, chain_name, address, city, _chain in db.stores_missing_location(
+            for store_id, chain_name, address, city, _chain, same_city in db.stores_missing_location(
                 limit=int(os.getenv("GEOCODE_STORES_PER_RUN", "120")), focus_ekatte=os.getenv("FOCUS_EKATTE", geo.VARNA_EKATTE)
             ):
-                loc = geocoder.locate(chain_name, address, city)
-                if loc:
-                    db.set_store_location(store_id, *loc)
+                loc = geocoder.locate(chain_name, address, city, chain_stores_in_city=same_city)
+                if loc and not db.set_store_location(store_id, *loc):
+                    log.info("geocoding %s, %s gave a point another %s store already has; left empty", address, city, chain_name)
         finally:
             geocoder.close()
         quarantined = db.quarantine_glitch_prices()

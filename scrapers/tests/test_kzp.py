@@ -88,3 +88,36 @@ def test_city_from_capitalised_store_names():
     assert city_for("02659", "БАНКЯ") == "Банкя"
     assert city_for("68134", "СЛАТИНА") == "София"  # a known EKATTE code wins over the name
     assert city_for(None, "Ф13 - УЛ. ШИПЧЕНСКИ ПРОХОД №46") is None
+
+
+def test_clean_address_for_geocoding():
+    from koshiyam_scrapers.geo import clean_address
+
+    assert clean_address("1047 град София, район Изгрев, ул. Атанас Далчев №2") == "ул. Атанас Далчев 2"
+    assert clean_address("гр. София ул. Ярослав Вешин 41") == "ул. Ярослав Вешин 41"
+    assert clean_address("ж.к. Стрелбище, ул. Червена роза 50") == "ж.к. Стрелбище, ул. Червена роза 50"
+    assert clean_address("УЛ. ШИПЧЕНСКИ ПРОХОД №46") == "УЛ. ШИПЧЕНСКИ ПРОХОД 46"
+    assert clean_address(None) is None
+
+
+def test_chain_fallback_only_for_a_single_store_in_the_city(monkeypatch):
+    from koshiyam_scrapers.geo import Geocoder
+
+    g = Geocoder(max_requests=10)
+    asked: list[str] = []
+
+    class Resp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return []
+
+    monkeypatch.setattr(g._client, "get", lambda url, params: asked.append(params["q"]) or Resp())
+    monkeypatch.setattr("koshiyam_scrapers.geo.time.sleep", lambda s: None)
+    assert g.locate("Lidl", "ул. Цар Борис 7", "София", chain_stores_in_city=27) is None
+    assert asked == ["ул. Цар Борис 7, София, България"]
+    asked.clear()
+    g.locate("Lidl", None, "Перник", chain_stores_in_city=1)
+    assert asked == ["Lidl, Перник, България"]
+    g.close()

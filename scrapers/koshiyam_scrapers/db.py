@@ -89,11 +89,15 @@ class Database:
 
     def stores_missing_location(
         self, limit: int, focus_ekatte: str | None = None
-    ) -> list[tuple[str, str, str | None, str | None, str]]:
-        """Stores still without coordinates; those in the focus settlement (launch city) come first."""
+    ) -> list[tuple[str, str, str | None, str | None, str, int]]:
+        """Stores still without coordinates; those in the focus settlement (launch city) come first.
+        The last column counts the chain's active stores in the same city."""
         with self.conn.cursor() as cur:
             cur.execute(
-                "select s.id::text, c.name, s.address, s.city, s.chain_code from public.stores s"
+                "select s.id::text, c.name, s.address, s.city, s.chain_code,"
+                " (select count(*) from public.stores o where o.chain_code = s.chain_code and o.is_active"
+                "  and o.city is not distinct from s.city)::int"
+                " from public.stores s"
                 " join public.chains c on c.code = s.chain_code"
                 " where s.lat is null and s.is_active"
                 " order by (s.ekatte is not distinct from %s) desc, s.created_at limit %s",
@@ -101,10 +105,19 @@ class Database:
             )
             return cur.fetchall()
 
-    def set_store_location(self, store_id: str, lat: float, lng: float) -> None:
+    def set_store_location(self, store_id: str, lat: float, lng: float) -> bool:
+        """Saves the point unless another store of the same chain already sits on it (a street or town centroid,
+        not this store); returns whether it was saved."""
         with self.conn.cursor() as cur:
-            cur.execute("update public.stores set lat = %s, lng = %s where id = %s", (lat, lng, store_id))
+            cur.execute(
+                "update public.stores s set lat = %s, lng = %s where s.id = %s and not exists ("
+                " select 1 from public.stores o where o.chain_code = s.chain_code and o.id <> s.id"
+                " and o.lat = %s and o.lng = %s)",
+                (lat, lng, store_id, lat, lng),
+            )
+            saved = cur.rowcount == 1
         self.conn.commit()
+        return saved
 
     # --- writes ---------------------------------------------------------------------------
     def upsert_stores(self, stores: Iterable[StoreRow]) -> int:
