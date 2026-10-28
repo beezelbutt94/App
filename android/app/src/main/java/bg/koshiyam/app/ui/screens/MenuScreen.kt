@@ -103,6 +103,8 @@ sealed interface SwapState {
 sealed interface GenerateProblem {
     data class BudgetTooLow(val budget: Double, val days: Int, val minimum: Int, val maxDays: Int) : GenerateProblem
     data object SubscriptionRequired : GenerateProblem
+    /** A household member: the owner plans for everyone. */
+    data object HouseholdMember : GenerateProblem
     data class Other(val message: String) : GenerateProblem
 }
 
@@ -162,6 +164,7 @@ class MenuViewModel(
                     )
                 } ?: GenerateProblem.Other(e.message)
                 "subscription_required" -> GenerateProblem.SubscriptionRequired
+                "household_member" -> GenerateProblem.HouseholdMember
                 else -> GenerateProblem.Other(e.message)
             }
         } catch (e: Exception) {
@@ -233,8 +236,14 @@ fun MenuScreen(onOpenPremium: () -> Unit) {
             m.status == "failed" -> item {
                 val err = m.error?.let { runCatching { AppJson.decodeFromString(MenuError.serializer(), it) }.getOrNull() }
                 SectionCard {
-                    Text(stringResource(R.string.plan_failed), color = MaterialTheme.colorScheme.error)
-                    err?.let { Text(it.message, style = MaterialTheme.typography.bodySmall) }
+                    // The planning codes say why no safe menu fits; the rest are our side, not the user's budget.
+                    val (headline, explain) = when (err?.code) {
+                        "ai_unavailable" -> R.string.plan_failed_service to false
+                        null, "internal" -> R.string.plan_failed_internal to false
+                        else -> R.string.plan_failed to true
+                    }
+                    Text(stringResource(headline), color = MaterialTheme.colorScheme.error)
+                    if (explain) err?.let { Text(it.message, style = MaterialTheme.typography.bodySmall) }
                     Spacer(Modifier.height(12.dp))
                     Button(onClick = { vm.generate(context) }) { Text(stringResource(R.string.retry)) }
                 }
@@ -590,6 +599,7 @@ private fun ProblemCard(problem: GenerateProblem, onOpenPremium: () -> Unit, onF
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = onOpenPremium) { Text(stringResource(R.string.subscribe)) }
             }
+            GenerateProblem.HouseholdMember -> Text(stringResource(R.string.household_member_generate))
             is GenerateProblem.Other -> Text(stringResource(R.string.error_generic), color = MaterialTheme.colorScheme.error)
         }
         TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }

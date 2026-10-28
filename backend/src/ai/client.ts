@@ -23,6 +23,20 @@ export class AiError extends Error {
 export type Effort = "low" | "medium" | "high";
 
 /**
+ * The AI provider cannot serve requests right now, for a reason no retry by the user fixes: the account is out of
+ * credit, the key is wrong, or the service is rate-limited or overloaded. The user is told the menu service is
+ * temporarily unavailable rather than that their budget is too tight.
+ */
+export function aiUnavailable(err: unknown): boolean {
+  if (err instanceof Anthropic.APIConnectionError) return true;
+  if (!(err instanceof Anthropic.APIError)) return false;
+  if (err.status === 401 || err.status === 403 || err.status === 429 || err.status === 529 || (err.status ?? 0) >= 500) {
+    return true;
+  }
+  return err.status === 400 && /credit balance|billing/i.test(err.message);
+}
+
+/**
  * One structured-output call. The response is validated against `schema` by the SDK.
  * Server-side refusal fallback is enabled ("default" routing), so a safety-classifier decline
  * on the primary model is retried on a fallback model inside the same call.
