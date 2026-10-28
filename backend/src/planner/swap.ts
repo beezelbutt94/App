@@ -6,12 +6,13 @@
 import { draftReplacement } from "../ai/agents.js";
 import { AiError } from "../ai/client.js";
 import { addDays, bestUnitPrices } from "../domain/grocery.js";
+import { atHome, withPantry } from "../domain/pantry.js";
 import { validatePlanSafety } from "../domain/safety.js";
 import {
   applySwap, freshRecipeId, leftovers, planFromStored, reasonProblems, reconcileGrocery, withoutSlot,
   type ExistingLine, type StoredPlan, type SwapReason,
 } from "../domain/swap.js";
-import type { Recipe } from "../domain/types.js";
+import { loyaltyColumn, type Recipe } from "../domain/types.js";
 import { HttpError } from "../http.js";
 import { db, must } from "../supabase.js";
 import { loadIngredients, loadOffers, loadPreferences, loadStores } from "./data.js";
@@ -84,7 +85,8 @@ export async function swapMeal(req: SwapRequest) {
     cost: Number(r.cost_eur), regularCost: Number(r.regular_cost_eur), checked: r.checked,
   }));
   const inputs: PlanInputs = { prefs, startDate: menu.start_date, stores, ingredients, offers };
-  const prices = bestUnitPrices(offers.byIngredient, prefs.avoidLowQuality);
+  const home = atHome(prefs, ingredients);
+  const prices = withPantry(bestUnitPrices(offers.byIngredient, prefs.avoidLowQuality), home);
   const allowed = allowedIngredients(inputs, prices);
   const allowedIds = new Set(allowed.map((i) => i.id));
   const portions = Number(menu.household_portions);
@@ -114,7 +116,7 @@ export async function swapMeal(req: SwapRequest) {
     const next = applySwap(plan, req.day, req.mealIndex, recipe);
     const safety = validatePlanSafety({ recipes: [recipe], days: [], notes: [] }, ingredients, allowedIds, prefs);
     const reconciled = reconcileGrocery(next, existing, ingredients, offers.byIngredient, portions, menu.start_date,
-      prefs.avoidLowQuality);
+      prefs.avoidLowQuality, home);
     const used = new Set(recipe.ingredients.map((x) => x.ingredientId));
     const problems = [
       ...safety.map((v) => `${v.detail}. Do not use it.`),
@@ -168,6 +170,7 @@ async function saveSwap(
       cost_eur: l.cost,
       regular_cost_eur: l.regularCost,
       is_promo: l.isPromo,
+      ...loyaltyColumn(l.offer),
       risk: l.risk,
       cook_by: l.cookBy,
       category: ingredients.get(l.ingredientId)?.category ?? "other",

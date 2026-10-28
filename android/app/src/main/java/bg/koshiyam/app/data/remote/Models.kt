@@ -24,6 +24,16 @@ data class PreferencesDto(
 )
 
 @Serializable
+data class PantryDto(val pantry: List<String> = emptyList())
+
+@Serializable
+data class IngredientNameDto(
+    val id: String,
+    @SerialName("name_bg") val nameBg: String,
+    @SerialName("name_en") val nameEn: String,
+)
+
+@Serializable
 data class StoreDto(
     val id: String,
     @SerialName("chain_code") val chain: String,
@@ -130,6 +140,8 @@ data class CostBreakdown(
     @SerialName("household_portions") val householdPortions: Double,
     @SerialName("per_store") val perStore: List<StoreTotal> = emptyList(),
     @SerialName("estimated_price_chains") val estimatedPriceChains: List<String> = emptyList(),
+    /** "holiday" when shops published no prices over a public holiday, "stale_data" otherwise. */
+    @SerialName("estimate_reason") val estimateReason: String? = null,
     val lines: List<CostLine> = emptyList(),
 )
 
@@ -165,6 +177,8 @@ data class GroceryItemDto(
     @SerialName("cost_eur") val costEur: Double,
     @SerialName("regular_cost_eur") val regularCostEur: Double,
     @SerialName("is_promo") val isPromo: Boolean,
+    /** Per pack with the chain's loyalty card (e.g. Kaufland Card), when that is cheaper. Not in the totals. */
+    @SerialName("loyalty_unit_price_eur") val loyaltyUnitPriceEur: Double? = null,
     val risk: String,
     @SerialName("cook_by") val cookBy: String? = null,
     val category: String,
@@ -195,3 +209,12 @@ data class ApiErrorDetail(val code: String, val message: String, val details: ko
 /** `menus.error` is a JSON string written by the backend when generation fails. */
 @Serializable
 data class MenuError(val code: String, val message: String)
+
+/** GET /api/version: the forced-update policy. */
+@Serializable
+data class VersionPolicyDto(
+    @SerialName("min_version_code") val minVersionCode: Int = 1,
+    @SerialName("latest_version_code") val latestVersionCode: Int = 1,
+    @SerialName("latest_version_name") val latestVersionName: String = "",
+    @SerialName("download_url") val downloadUrl: String = "",
+)

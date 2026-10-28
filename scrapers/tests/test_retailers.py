@@ -37,6 +37,35 @@ def test_kaufland_parses_tiles():
     assert o.unit_hint == "кг" and o.product_code == "09700000"
 
 
+NORMAL_TAG = """<div class="k-product-tile__pricetags-normal">
+  <div class="k-price-tag"><div class="k-price-tag__price">{price} €</div>
+  <div class="k-price-tag__old-price"><span class="k-price-tag__old-price-line-through">{regular} €</span></div></div>
+ </div>"""
+CARD_TAG = """<div class="k-product-tile__pricetags-loyalty">
+  <div class="k-price-tag k-price-tag--xtra" is-k-card-only="true"><div class="k-price-tag__with-card"></div>
+  <div class="k-price-tag__price">{card} €</div>
+  <div class="k-price-tag__old-price"><span class="k-price-tag__old-price-line-through">{regular} €</span></div></div>
+ </div>"""
+
+
+def _tile_with_tags(code: str, tags: str) -> str:
+    return (f'<a class="k-product-tile"><img class="k-product-tile__main-image" src="https://media.kaufland.com/x/BG300_{code}_P.jpg">'
+            f'<div class="k-product-tile__title">Сирене {code}</div>'
+            f'<div class="k-product-tile__pricetags">{tags}</div></a>')
+
+
+def test_kaufland_card_prices_are_kept_apart():
+    extra = (_tile_with_tags("09709001", NORMAL_TAG.format(price="0,33", regular="0,85") + CARD_TAG.format(card="0,29", regular="0,85"))
+             + _tile_with_tags("09709002", CARD_TAG.format(card="1,38", regular="2,07")))
+    page = _kaufland_page(58).replace('<div class="k-product-section__grid">', '<div class="k-product-section__grid">' + extra, 1)
+    offers = {o.product_code: o for o in kaufland.parse_offers(page, date(2026, 10, 27))}
+    both, only = offers["09709001"], offers["09709002"]
+    assert (both.price_eur, both.promo_price_eur, both.loyalty_price_eur) == (Decimal("0.85"), Decimal("0.33"), Decimal("0.29"))
+    # Card-only offer: the planner pays the regular price; the card price is only shown as a badge.
+    assert (only.price_eur, only.promo_price_eur, only.loyalty_price_eur) == (Decimal("2.07"), None, Decimal("1.38"))
+    assert offers["09700000"].loyalty_price_eur is None
+
+
 def test_kaufland_detects_layout_change():
     with pytest.raises(kaufland.LayoutChanged):
         kaufland.parse_offers("<html><body>Нещо се обърка</body></html>", date(2026, 10, 27))

@@ -50,6 +50,7 @@ class PriceRow:
     valid_from: date
     valid_to: date | None
     source: str
+    loyalty_price_eur: Decimal | None = None
 
 
 class Database:
@@ -89,11 +90,15 @@ class Database:
 
     def stores_missing_location(
         self, limit: int, focus_ekatte: str | None = None
-    ) -> list[tuple[str, str, str | None, str | None, str]]:
-        """Stores still without coordinates; those in the focus settlement (launch city) come first."""
+    ) -> list[tuple[str, str, str | None, str | None, str, int]]:
+        """Stores still without coordinates; those in the focus settlement (launch city) come first.
+        The last column counts the chain's active stores in the same city."""
         with self.conn.cursor() as cur:
             cur.execute(
-                "select s.id::text, c.name, s.address, s.city, s.chain_code from public.stores s"
+                "select s.id::text, c.name, s.address, s.city, s.chain_code,"
+                " (select count(*) from public.stores o where o.chain_code = s.chain_code and o.is_active"
+                "  and o.city is not distinct from s.city)::int"
+                " from public.stores s"
                 " join public.chains c on c.code = s.chain_code"
                 " where s.lat is null and s.is_active"
                 " order by (s.ekatte is not distinct from %s) desc, s.created_at limit %s",
@@ -101,10 +106,31 @@ class Database:
             )
             return cur.fetchall()
 
-    def set_store_location(self, store_id: str, lat: float, lng: float) -> None:
+    def missing_columns(self, required: dict[str, str]) -> list[str]:
+        """Entries of {"table.column": migration} absent from the public schema, as "table.column (migration)"."""
         with self.conn.cursor() as cur:
-            cur.execute("update public.stores set lat = %s, lng = %s where id = %s", (lat, lng, store_id))
+            cur.execute(
+                "select table_name || '.' || column_name from information_schema.columns where table_schema = 'public'"
+                " and table_name || '.' || column_name = any(%s)",
+                (list(required),),
+            )
+            present = {row[0] for row in cur.fetchall()}
+        self.conn.rollback()
+        return [f"{col} ({migration})" for col, migration in required.items() if col not in present]
+
+    def set_store_location(self, store_id: str, lat: float, lng: float) -> bool:
+        """Saves the point unless another store of the same chain already sits on it (a street or town centroid,
+        not this store); returns whether it was saved."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "update public.stores s set lat = %s, lng = %s where s.id = %s and not exists ("
+                " select 1 from public.stores o where o.chain_code = s.chain_code and o.id <> s.id"
+                " and o.lat = %s and o.lng = %s)",
+                (lat, lng, store_id, lat, lng),
+            )
+            saved = cur.rowcount == 1
         self.conn.commit()
+        return saved
 
     # --- writes ---------------------------------------------------------------------------
     def upsert_stores(self, stores: Iterable[StoreRow]) -> int:
@@ -187,14 +213,15 @@ class Database:
         with self.conn.cursor() as cur:
             cur.execute(
                 "create temp table stage_prices (chain text, product_code text, store_external_id text,"
-                " price_eur numeric, promo_price_eur numeric, valid_from date, valid_to date, source text)"
+                " price_eur numeric, promo_price_eur numeric, valid_from date, valid_to date, source text,"
+                " loyalty_price_eur numeric)"
                 " on commit drop"
             )
             n = 0
             with cur.copy("copy stage_prices from stdin") as copy:
                 for p in prices:
                     copy.write_row((p.chain, p.product_code, p.store_external_id, p.price_eur, p.promo_price_eur,
-                                    p.valid_from, p.valid_to, p.source))
+                                    p.valid_from, p.valid_to, p.source, p.loyalty_price_eur))
                     n += 1
             if n == 0:
                 self.conn.rollback()
@@ -210,9 +237,10 @@ class Database:
             eligible = cur.fetchone()[0]
             cur.execute(
                 """
-                insert into public.prices (product_id, store_id, price_eur, promo_price_eur, valid_from, valid_to, source)
+                insert into public.prices (product_id, store_id, price_eur, promo_price_eur, valid_from, valid_to, source,
+                                           loyalty_price_eur)
                 select pr.id, st.id, sp.price_eur, sp.promo_price_eur, sp.valid_from, sp.valid_to,
-                       sp.source::public.price_source
+                       sp.source::public.price_source, sp.loyalty_price_eur
                 from stage_prices sp
                 join public.products pr on pr.chain_code = sp.chain and pr.external_code = sp.product_code
                 left join public.stores st on st.chain_code = sp.chain and st.external_id = sp.store_external_id
@@ -221,15 +249,25 @@ class Database:
                 on conflict (product_id, coalesce(store_id, '00000000-0000-0000-0000-000000000000'::uuid),
                              valid_from, source)
                 do update set price_eur = excluded.price_eur, promo_price_eur = excluded.promo_price_eur,
-                              valid_to = excluded.valid_to, observed_at = now()
+                              valid_to = excluded.valid_to, loyalty_price_eur = excluded.loyalty_price_eur,
+                              observed_at = now()
                 -- Diff check: an offer that has not changed is not rewritten (saves writes and WAL).
-                where (prices.price_eur, prices.promo_price_eur, prices.valid_to)
-                      is distinct from (excluded.price_eur, excluded.promo_price_eur, excluded.valid_to)
+                where (prices.price_eur, prices.promo_price_eur, prices.valid_to, prices.loyalty_price_eur)
+                      is distinct from (excluded.price_eur, excluded.promo_price_eur, excluded.valid_to,
+                                        excluded.loyalty_price_eur)
                 """
             )
             written = cur.rowcount
         self.conn.commit()
         return written, max(0, eligible - written)
+
+    def quarantine_glitch_prices(self) -> int:
+        """Quarantine this run's prices that fell more than 80 % below their 30-day average."""
+        with self.conn.cursor() as cur:
+            cur.execute("select public.quarantine_glitch_prices()")
+            n = cur.fetchone()[0]
+        self.conn.commit()
+        return n
 
     def refresh_baselines_and_prune(self, keep_days: int = 60) -> tuple[int, int]:
         with self.conn.cursor() as cur:

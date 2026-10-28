@@ -1,0 +1,195 @@
+# КоШиЯм (working title "BudgetBite / SmartPlate") — master tracker
+
+Read this first when resuming work. One line per requirement from the owner's directives, updated as
+work lands. Status:
+
+- `[x]` done and on `main` (or in the open PR named on the line)
+- `[~]` partly done; the line says what is missing
+- `[ ]` open, nothing blocks it
+- `[!]` blocked on the owner: an account, a key or a decision only they can provide
+- `[-]` declined, with the reason
+
+How work is run (owner's directive): keep going without asking between steps; stop only for a production
+key or a blocker nobody in this repo can remove; production code only (no mocks, placeholders or dummy
+endpoints); fix failing builds from their logs; tick this file as items land.
+
+## Blockers for the owner (nothing else gets the app working end to end)
+
+1. `[!]` **`DATABASE_URL` GitHub secret** (Supabase → Connect → *Session pooler* URI). Without it the
+   nightly scraper cannot write, and production has no prices after the one-off seed goes stale (48 h).
+2. `[!]` **`STRIPE_SECRET_KEY` in Vercel `koshiyam-api`** must be the Stripe *secret* key (`sk_…`); the
+   current value is something else, so payments answer "not available".
+3. `[!]` **Supabase Auth → URL configuration**: Site URL `https://viraltrending.online`, redirect URLs
+   `koshiyam://auth` and `https://admin.viraltrending.online/auth/callback` (fixes the `localhost:3000`
+   e-mail confirmation link). Password policy: min 8, "lowercase, uppercase, digits and symbols",
+   leaked-password protection on.
+4. `[!]` **Google sign-in**: an OAuth *Web* client ID in Google Cloud, added to Supabase Auth → Google
+   and to the app as `GOOGLE_WEB_CLIENT_ID`.
+5. `[!]` **GoDaddy DNS**: `CNAME api` and `CNAME admin` (values in `docs/HANDOFF-domains-and-directive.md`),
+   then move the apex from `viraltrending-landing` to `koshiyam-web`.
+6. `[!]` **Apply three migrations** (each needs a confirmation in the Supabase connector, which asks before
+   anything with `drop` in it; the questions timed out unanswered):
+   - `20261027001500_own_daily_counts.sql`: drops and recreates two policies.
+   - `20261028000100_loyalty_prices.sql`: adds the card-price columns and recreates `current_offers`.
+   - `20261028000200_pantry.sql`: adds `preferences.pantry`.
+
+   The API and app keep working without them (the new columns are only written when there is data). The
+   nightly scraper refuses to start until the first two are applied and names the missing migration.
+7. `[!]` **Google Play**: Play Console account, then the billing decision below.
+
+## Tooling
+
+- `[x]` `.mcp.json`: the Supabase MCP server for this project (each developer signs in with `/mcp`).
+  Supabase's optional agent skills: `npx skills add supabase/agent-skills`.
+
+## Phase 1 — critical auth and build blockers
+
+- `[!]` Supabase Site URL / redirect URLs → owner, blocker 3 (the dashboard setting is not reachable
+  from code; `supabase/config.toml` documents the values).
+- `[x]` Google sign-in through Android Credential Manager (`AuthRepository.signInWithGoogle`); needs
+  blocker 4 to switch on.
+- `[x]` Strong passwords at sign-up: ≥8 characters, lowercase, uppercase, digit, symbol, live checklist,
+  server `weak_password` message (`domain/Logic.kt: PasswordPolicy`).
+- `[x]` APK download headers: `Content-Type: application/vnd.android.package-archive`,
+  `Content-Disposition: attachment` (`web/next.config.ts`). File name is `koshiyam.apk`.
+  `[!]` Rename to `BudgetBite.apk` only once the brand is decided (the app is "КоШиЯм" everywhere).
+
+## Phase 2 — database and scraping
+
+- `[x]` Schemas: `profiles` (users), `preferences`, `subscriptions`, `stores`, `products`, `prices`,
+  `menus`, `grocery_items`, plus RLS on every table.
+- `[ ]` PostGIS on `stores` (today: plain lat/lng with a distance query; PostGIS adds an indexed
+  `geography` column for nearest-store lookups).
+- `[ ]` `viral_recipes` table (with Agent 4).
+- `[x]` Scrapers for Kaufland (offers + store finder), Lidl / METRO / BILLA / Fantastico / T Market / CBA /
+  Minimart / Patsoni / Kome (official KZP open data, per store), BILLA store locations.
+- `[-]` Celery + Redis: one nightly batch job does not need a queue or a broker; GitHub Actions (or
+  Railway) cron runs it with no servers to keep alive.
+- `[-]` Rotating residential proxies: that is evading the retailers' bot protection. The pipeline uses
+  official open data and sources whose robots.txt allows it.
+- `[x]` Store GPS mapping: retailer store finders where they publish coordinates, OpenStreetMap
+  Nominatim for the rest (1 request/second). The "chain + city" fallback is used only when the chain has
+  one store in that city, and a point another store of the same chain already has is never saved: the
+  first pass had stacked up to 68 stores on one point. Stores whose address cannot be found (many Minimart
+  addresses read "кв. Чайка до бл. 68") stay without a point and are chosen by city.
+- `[x]` Nightly run at 02:00 Sofia time (`.github/workflows/scrapers.yml`, 00:00 UTC) → needs blocker 1.
+- `[~]` One-off production seed from a local run (stores, products, prices); stale after 48 h until
+  blocker 1 is done.
+
+## Phase 3 — AI pipeline
+
+- `[x]` Agent 1, data structurer: rule matcher + AI normaliser for unmapped products
+  (`/api/cron/normalize`); ultra-processed and imitation products penalised (`quality_score`,
+  `is_low_quality`).
+- `[x]` Agent 2, safety layer: hard-coded allergen and diet exclusions before and after the model
+  (`backend/src/domain/safety.ts`); a menu that fails is regenerated, never shown.
+- `[x]` Agent 3, the Chef: budget-bound menus, difficulty tiers Novice → Master Chef, cuisines,
+  perishables front-loaded into the first 48 h, `POST /api/menus/swap` reusing what is already bought.
+- `[!]` Agent 4, viral engine: YouTube Data API needs an API key; TikTok has no public search API
+  (its Research API needs an approved application). Official APIs only.
+
+## Phase 4 — apps
+
+- `[x]` Admin dashboard (`admin.viraltrending.online`): MRR, subscriptions, AI cost per user and per
+  menu, scraper success rates, errors, infra cost, reported issues, missing-store requests.
+- `[x]` Android: Bulgarian / English, GPS + city store selection, Home (budget ring, eat-within-48 h,
+  today's meals), Menu (day scroller, difficulty colours, swap sheet, recipe macros), Shopping (by trip
+  or aisle, offline), Profile.
+- `[ ]` "Viral" feed tab (after Agent 4).
+- `[x]` Room for the offline shopping list; WorkManager for cook-today and trial reminders.
+
+## Phase 5 — security, billing, compliance
+
+- `[x]` Stripe Checkout: €8/week, €20/month, €200/year, 7-day trial (one per person: device + card
+  fingerprint); needs blocker 2 and `npm run stripe:setup`.
+- `[x]` 48-hour automatic refund: Supabase Edge Function `stripe-webhook` (deployed; needs its Stripe
+  secrets).
+- `[!]` Google Play Billing: Play policy requires Play Billing for subscriptions bought inside an app
+  installed from Play (the EEA allows "alternative billing" through Play's programme). Stripe stays for
+  the web and direct APK. Decide before the Play listing.
+- `[x]` R8 shrinking and obfuscation in release builds.
+- `[x]` Cleartext traffic blocked by network security config; backups and device transfer exclude all app data.
+- `[ ]` Certificate pinning with backup pins and an expiry date (network security config).
+- `[x]` Session tokens encrypted with AES-256-GCM under an Android Keystore key
+  (`data/secure/KeystoreSessionManager.kt`; the deprecated `security-crypto` library is not used). A
+  session saved by an older version is moved over on first launch. The Room cache (menus and the shopping
+  list) is not secret, stays in the app sandbox and is excluded from backups.
+- `[!]` Fastlane upload to the Play beta track: needs a Play service-account JSON.
+
+## Security hardening list
+
+- `[x]` R8 / ProGuard.
+- `[-]` DexGuard: commercial licence, and there is nothing secret in the APK to hide: only public client
+  values (the Supabase anon key is designed to ship, data is protected by RLS); every secret is server-side.
+- `[x]` Keystore-backed key for the session tokens (see Phase 5).
+- `[!]` Play Integrity attestation on sensitive endpoints: needs the Play Console + a Google Cloud project.
+- `[-]` Client-side anti-debugging / anti-instrumentation that kills the app: bypassable by anyone who
+  can patch the APK and it breaks accessibility and test tooling; the backend does not trust the client
+  (auth, RLS, server-side limits), and Play Integrity covers attestation once available.
+- `[x]` Block cleartext HTTP (see Phase 5). `[ ]` Certificate pinning (see Phase 5).
+- `[x]` Backend isolation: planning, pricing, safety, billing and refunds all run server-side; the app
+  only sends inputs and renders results.
+- `[x]` Server-side limits and validation: zod schemas on every endpoint that takes input, daily menu and swap limits,
+  RLS row limits on requests and tickets.
+- `[x]` Credential Manager for sign-in (passkeys can be added through Supabase once it supports them).
+
+## Operational requirements
+
+- `[x]` Loyalty-card prices: Kaufland's K-Card offers (574 of the week's tiles, all dropped before) are
+  kept at the price everyone pays, with the card price in `prices.loyalty_price_eur`. Totals never use it;
+  the shopping list shows "With store card: X €". The KZP open data has no loyalty column.
+- `[x]` Deterministic maths: the model returns ingredient ids and quantities only; packs, prices and
+  totals are computed from database prices in code (`backend/src/domain/grocery.ts`).
+- `[x]` Glitch-price tripwire: a price more than 80 % below its 30-day average is quarantined (not used
+  by the planner or the fallback prices) and listed on the admin dashboard (`quarantine_glitch_prices()`).
+- `[x]` Forced update: `GET /api/version` returns the minimum app version (Vercel `MIN_APP_VERSION_CODE`);
+  older apps show a screen that cannot be dismissed, with the download link.
+- `[x]` Whole-pack charging and leftovers: the list buys whole packs and later meals use the rest
+  before buying more; swaps reuse leftovers.
+
+## Edge cases
+
+- `[x]` "Check your pantry": the Grocery tab lists the shelf-stable staples on the list; "I have it"
+  ticks the item off (offline too) and remembers it (`preferences.pantry`). New menus and swaps use pantry
+  staples for 0 € and leave them off the list. Profile → My pantry removes one when it runs out.
+- `[ ]` Mixed-diet households (e.g. 1 vegan, 3 meat eaters → modular meals).
+- `[~]` Offline queue: shopping-list ticks queue in Room and sync later; swaps still need a connection.
+- `[-]` BGN → EUR conversion: Bulgaria has used the euro since 1 January 2026; prices (KZP reports EUR),
+  budgets and Stripe are all in euros, so there is nothing to convert.
+- `[x]` Stripe customer portal for cards and invoices (`/api/billing/portal`, Premium screen).
+- `[!]` Firebase Cloud Messaging for server pushes: needs `google-services.json`; the trial reminder
+  already works locally through WorkManager.
+- `[ ]` Referral programme ("invite a friend, get a free month").
+- `[ ]` Missing-ingredient fallback for viral recipes (with Agent 4).
+
+## Cooking and household UX
+
+- `[x]` Kitchen mode: the screen stays on while a recipe is open.
+- `[x]` Baking: the Chef sizes doughs with baker's percentages of the flour weight.
+- `[x]` Timer chips: "варете 10 минути" becomes a chip that starts the clock app's timer.
+- `[ ]` Pantry barcode scanner (CameraX) with Open Food Facts lookup.
+- `[ ]` Household sharing with Supabase Realtime on the shopping list.
+- `[x]` Date-aware Chef prompt: season plus holidays inside the plan (Великден, Гергьовден, Никулден,
+  Бъдни вечер, Коледа, New Year) with their dishes.
+- `[x]` In-app account deletion; `/api/account/delete` cancels Stripe, deletes the customer and the
+  Supabase user (everything else cascades).
+- `[x]` First-launch consent for crash reporting (Sentry), off unless accepted, switch in Profile.
+  Analytics will use the same opt-in once a provider is chosen.
+- `[x]` Empty-scrape fallback: chains without a fresh run are priced from `baseline_prices` (30-day
+  averages). When a Bulgarian public holiday (Easter Friday–Monday included) fell in the last two days, the
+  menu says shops published no prices over the holiday; otherwise "store data is being updated".
+
+## Growth and operations (earlier phases 7–10)
+
+- `[x]` BG/EN everywhere, AI output in the app's language.
+- `[-]` Redis cache between API and scrapers: prices change once a night; Postgres serves them directly.
+- `[!]` PostHog / Mixpanel funnel: needs a project key.
+- `[x]` In-app "Report an issue", auto-tagged, on the admin dashboard and in the maintenance brief.
+- `[!]` Play Console, 20-tester closed test, store listing, Data Safety form.
+- `[x]` Landing page with a "calculate your savings" input.
+- `[ ]` Weekly social post / SEO page generation from real menus and prices.
+- `[x]` Sentry crash reporting (Crashlytics `[!]` would need Firebase).
+- `[x]` Learning from swap reasons: the household's swaps of the last 90 days become Chef rules for the next
+  menu (dishes rejected for taste are not served again; two "too hard" or "too expensive" swaps make every
+  meal novice/moderate or the cheapest recipes) (`backend/src/domain/swapLessons.ts`).
+- `[x]` Autonomous maintenance agent (daily incidents, weekly model check, PRs only).

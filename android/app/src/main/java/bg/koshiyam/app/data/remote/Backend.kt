@@ -1,6 +1,8 @@
 package bg.koshiyam.app.data.remote
 
+import android.content.Context
 import bg.koshiyam.app.BuildConfig
+import bg.koshiyam.app.data.secure.KeystoreSessionManager
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
@@ -10,6 +12,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -27,11 +30,12 @@ val AppJson = Json {
     encodeDefaults = true
 }
 
-fun createSupabase(): SupabaseClient = createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY) {
+fun createSupabase(context: Context): SupabaseClient = createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY) {
     defaultSerializer = io.github.jan.supabase.serializer.KotlinXSerializer(AppJson)
     install(Auth) {
         scheme = "koshiyam"
         host = "auth"
+        sessionManager = KeystoreSessionManager(context, AppJson)
     }
     install(Postgrest)
 }
@@ -47,6 +51,14 @@ class BackendApi(private val supabase: SupabaseClient) {
             connectTimeoutMillis = 15_000
         }
         expectSuccess = false
+    }
+
+    /** Public endpoints that need no session (e.g. the version check). */
+    suspend fun getPublic(path: String): JsonObject {
+        val response: HttpResponse = http.get("${BuildConfig.API_BASE_URL}$path")
+        val text = response.bodyAsText()
+        if (!response.status.isSuccess()) throw ApiException(response.status.value, "http_${response.status.value}", text, null)
+        return AppJson.parseToJsonElement(text) as JsonObject
     }
 
     suspend fun post(path: String, body: JsonObject = JsonObject(emptyMap())): JsonObject {

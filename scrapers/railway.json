@@ -2,7 +2,7 @@
   "$schema": "https://railway.com/railway.schema.json",
   "build": { "builder": "DOCKERFILE", "dockerfilePath": "Dockerfile" },
   "deploy": {
-    "cronSchedule": "30 1,13 * * *",
+    "cronSchedule": "0 0 * * *",
     "restartPolicyType": "NEVER"
   }
 }

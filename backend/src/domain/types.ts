@@ -45,6 +45,7 @@ export interface Offer {
   packSize: number; // in the ingredient's base unit
   price: number; // regular shelf price per pack
   promoPrice: number | null; // promotional price per pack
+  loyaltyPrice?: number | null; // per pack with the chain's loyalty card (Kaufland Card); never used in totals
   lowQuality: boolean;
   qualityScore: number | null;
   source: PriceSource;
@@ -66,6 +67,8 @@ export interface Preferences {
   allowFromScratch: boolean;
   storeIds: string[];
   locale: Locale;
+  /** Ingredient ids the household keeps at home (oil, salt, spices...): used for free, not bought. */
+  pantry?: string[];
 }
 
 export interface RecipeIngredient {
@@ -98,3 +101,16 @@ export interface PlanDraft {
 }
 
 export const effectivePrice = (o: Offer): number => o.promoPrice ?? o.price;
+
+/** Card-holder price per pack for the shopping-list badge, only when it beats what everyone pays. */
+export const loyaltyPrice = (o: Offer): number | null =>
+  o.loyaltyPrice != null && o.loyaltyPrice > 0 && o.loyaltyPrice < effectivePrice(o) ? o.loyaltyPrice : null;
+
+/**
+ * The grocery_items column for [loyaltyPrice], left out when there is none: a bulk insert only names the
+ * columns its rows carry, so this keeps working on a database without the column.
+ */
+export const loyaltyColumn = (o: Offer): { loyalty_unit_price_eur?: number } => {
+  const price = loyaltyPrice(o);
+  return price === null ? {} : { loyalty_unit_price_eur: price };
+};

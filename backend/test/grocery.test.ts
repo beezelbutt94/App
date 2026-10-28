@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { assessBudget } from "../src/domain/feasibility.js";
 import { bestUnitPrices, buildGroceryList, chooseOffer, frontLoadPerishables, tripFor, upgradeQuality } from "../src/domain/grocery.js";
 import { householdPortions } from "../src/domain/household.js";
-import type { PlanDraft } from "../src/domain/types.js";
+import { loyaltyColumn, loyaltyPrice, type PlanDraft } from "../src/domain/types.js";
 import { ING, ingredients, offer, prefs } from "./fixtures.js";
 
 describe("household scaling", () => {
@@ -121,5 +121,18 @@ describe("quality upgrades when the budget allows", () => {
   it("keeps the cheap product when the budget is tight, and never picks low-quality", () => {
     const base = buildGroceryList(plan, ingredients(), offers, 2, "2026-11-02", true);
     expect(upgradeQuality(base, offers, 4).lines[0]?.offer).toBe(economy);
+  });
+});
+
+describe("loyalty-card prices", () => {
+  it("are shown only when they beat what everyone pays, and never change totals", () => {
+    const card = offer({ ingredientId: "rice", packSize: 1, price: 2.07, loyaltyPrice: 1.38 });
+    const promoBetter = offer({ ingredientId: "rice", packSize: 1, price: 2.07, promoPrice: 1.2, loyaltyPrice: 1.38 });
+    expect(loyaltyPrice(card)).toBe(1.38);
+    expect(loyaltyPrice(promoBetter)).toBeNull();
+    expect(loyaltyPrice(offer({ ingredientId: "rice", packSize: 1, price: 2 }))).toBeNull();
+    expect(chooseOffer(1, [card], true)?.offer.price).toBe(2.07);
+    expect(loyaltyColumn(card)).toEqual({ loyalty_unit_price_eur: 1.38 });
+    expect(loyaltyColumn(promoBetter)).toEqual({});
   });
 });

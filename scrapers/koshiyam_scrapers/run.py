@@ -62,12 +62,25 @@ def _ingest(db: Database | None, source: str, chain: str, produce: Callable[[], 
         raise
 
 
+# Columns this version writes, with the migration that adds each one.
+REQUIRED_COLUMNS = {
+    "prices.quarantined": "20261027001600_glitch_prices.sql",
+    "prices.loyalty_price_eur": "20261028000100_loyalty_prices.sql",
+}
+
+
 def run(sources: list[str], dry_run: bool = False) -> int:
     dsn = os.getenv("DATABASE_URL")
     if not dry_run and not dsn:
         log.error("DATABASE_URL is not set")
         return 2
     db = None if dry_run else Database(dsn)
+    if db:
+        missing = db.missing_columns(REQUIRED_COLUMNS)
+        if missing:
+            log.error("the database is missing %s; apply the migrations in supabase/migrations first", ", ".join(missing))
+            db.close()
+            return 2
     matcher = IngredientMatcher()
     failures = 0
     with PoliteClient() as client:
@@ -124,14 +137,17 @@ def run(sources: list[str], dry_run: bool = False) -> int:
     if db:
         geocoder = geo.Geocoder(max_requests=int(os.getenv("GEOCODE_MAX_PER_RUN", "250")))
         try:
-            for store_id, chain_name, address, city, _chain in db.stores_missing_location(
-                limit=120, focus_ekatte=os.getenv("FOCUS_EKATTE", geo.VARNA_EKATTE)
+            for store_id, chain_name, address, city, _chain, same_city in db.stores_missing_location(
+                limit=int(os.getenv("GEOCODE_STORES_PER_RUN", "120")), focus_ekatte=os.getenv("FOCUS_EKATTE", geo.VARNA_EKATTE)
             ):
-                loc = geocoder.locate(chain_name, address, city)
-                if loc:
-                    db.set_store_location(store_id, *loc)
+                loc = geocoder.locate(chain_name, address, city, chain_stores_in_city=same_city)
+                if loc and not db.set_store_location(store_id, *loc):
+                    log.info("geocoding %s, %s gave a point another %s store already has; left empty", address, city, chain_name)
         finally:
             geocoder.close()
+        quarantined = db.quarantine_glitch_prices()
+        if quarantined:
+            log.warning("quarantined %d glitch prices (>80%% below their 30-day average)", quarantined)
         refreshed, pruned = db.refresh_baselines_and_prune()
         log.info("baseline prices refreshed: %d, old prices pruned: %d", refreshed, pruned)
         db.close()

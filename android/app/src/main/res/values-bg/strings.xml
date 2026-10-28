@@ -97,6 +97,7 @@
     <string name="meal_dinner">Вечеря</string>
     <string name="meal_snack">Междинно</string>
     <string name="cook_first">Сгответе първо: %1$s</string>
+    <string name="estimated_prices_holiday">Магазините не публикуваха нови цени през празника, затова някои цени са ориентировъчни по последните 30 дни.</string>
     <string name="estimated_prices">Някои цени са ориентировъчни (данните на магазина се обновяват).</string>
     <string name="total_cost">Общо</string>
     <string name="savings">Спестено от промоции</string>
@@ -119,6 +120,15 @@
     <string name="badge_cook_by">Сгответе до %1$s</string>
     <string name="badge_cook_today">Сгответе днес!</string>
     <string name="badge_promo">Промоция</string>
+    <string name="pantry_check_title">Проверете килера</string>
+    <string name="pantry_check_body">Имате ли някое от тези у дома? Натиснете „Имам го“: махаме го от списъка, а следващите менюта ползват вашето.</string>
+    <string name="pantry_have_it">Имам го</string>
+    <string name="pantry_check_done">Готово</string>
+    <string name="my_pantry">Моят килер</string>
+    <string name="my_pantry_body">Менютата ги ползват безплатно и не ги слагат в списъка за пазаруване. Махнете продукт, когато свърши.</string>
+    <string name="my_pantry_empty">Още нищо. Натиснете „Имам го“ в списъка за пазаруване за продуктите, които винаги имате.</string>
+    <string name="remove_from_pantry">Махни от килера</string>
+    <string name="badge_loyalty">С карта на магазина: %1$s</string>
     <string name="packs">%1$d ×</string>
     <string name="progress_bought">Купени %1$d от %2$d</string>
     <string name="cat_meat">Месо</string>
@@ -258,4 +268,16 @@
     <string name="group_by_day">По пазаруване</string>
     <string name="group_by_aisle">По щанд</string>
     <string name="pending_sync">Запазено на телефона, синхронизира се при връзка</string>
+    <string name="update_required_title">Нужна е актуализация</string>
+    <string name="update_required_body">Тази версия на КоШиЯм вече не работи с нашите сървъри. Инсталирайте версия %1$s, за да продължите; менютата и списъците ви остават в профила ви.</string>
+    <string name="update_now">Актуализирай</string>
+    <string name="start_timer">%1$d мин</string>
+    <string name="no_timer_app">На телефона няма приложение за таймер.</string>
+    <string name="privacy">Поверителност</string>
+    <string name="crash_reports">Изпращай доклади за сривове</string>
+    <string name="crash_reports_body">Анонимни технически данни при срив: без имейл, алергии или менюта.</string>
+    <string name="consent_title">Да поправяме сривовете заедно?</string>
+    <string name="consent_body">Ако КоШиЯм се срине, може да изпрати анонимен технически доклад (модел на телефона, версия на Android, къде в приложението е грешката). Никога не включва имейла, алергиите, менютата или местоположението ви. Можете да промените това по всяко време в Профил.</string>
+    <string name="consent_yes">Разреши</string>
+    <string name="consent_no">Не, благодаря</string>
 </resources>

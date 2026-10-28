@@ -103,6 +103,7 @@
     <string name="meal_dinner">Dinner</string>
     <string name="meal_snack">Snack</string>
     <string name="cook_first">Cook first: %1$s</string>
+    <string name="estimated_prices_holiday">Shops published no new prices over the holiday, so some prices are estimated from the last 30 days.</string>
     <string name="estimated_prices">Some prices are estimated (store data is being updated).</string>
     <string name="total_cost">Total</string>
     <string name="savings">Saved with offers</string>
@@ -126,6 +127,15 @@
     <string name="badge_cook_by">Cook by %1$s</string>
     <string name="badge_cook_today">Cook today!</string>
     <string name="badge_promo">Offer</string>
+    <string name="pantry_check_title">Check your pantry</string>
+    <string name="pantry_check_body">Already have any of these at home? Tap “I have it”: it comes off this list, and future menus use yours first.</string>
+    <string name="pantry_have_it">I have it</string>
+    <string name="pantry_check_done">Done</string>
+    <string name="my_pantry">My pantry</string>
+    <string name="my_pantry_body">Menus use these for free and leave them off the shopping list. Remove one when it runs out.</string>
+    <string name="my_pantry_empty">Nothing yet. Tap “I have it” on the shopping list for staples you keep at home.</string>
+    <string name="remove_from_pantry">Remove from pantry</string>
+    <string name="badge_loyalty">With store card: %1$s</string>
     <string name="packs">%1$d ×</string>
     <string name="progress_bought">%1$d of %2$d bought</string>
     <string name="cat_meat">Meat</string>
@@ -270,4 +280,16 @@
     <string name="group_by_day">By shopping trip</string>
     <string name="group_by_aisle">By aisle</string>
     <string name="pending_sync">Saved on this phone, syncs when you are online</string>
+    <string name="update_required_title">Update required</string>
+    <string name="update_required_body">This version of КоШиЯм no longer works with our servers. Install version %1$s to keep planning your meals; your menus and lists stay in your account.</string>
+    <string name="update_now">Update now</string>
+    <string name="start_timer">%1$d min</string>
+    <string name="no_timer_app">No timer app found on this phone.</string>
+    <string name="privacy">Privacy</string>
+    <string name="crash_reports">Send crash reports</string>
+    <string name="crash_reports_body">Anonymous technical details when the app crashes: no e-mail, allergies or menus.</string>
+    <string name="consent_title">Help us fix crashes?</string>
+    <string name="consent_body">If КоШиЯм crashes, it can send an anonymous technical report (device model, Android version, where in the app it failed). It never includes your e-mail, allergies, menus or location. You can change this any time in Profile.</string>
+    <string name="consent_yes">Allow</string>
+    <string name="consent_no">No, thanks</string>
 </resources>

@@ -1,0 +1,47 @@
+# Nightly price ingestion: KZP "Колко струва" open data (Lidl, METRO, BILLA, Fantastico, T Market,
+# CBA, Minimart, Patsoni, Kome — per store), Kaufland offers and store finder, BILLA store list.
+#
+# This replaces the Railway service when it is not set up: same code, same command. Run only one of
+# the two (both would just do the same work twice; the writes are diffs, so nothing breaks).
+#
+# Secret: DATABASE_URL — Supabase → Connect → "Session pooler" URI (postgresql://postgres.<ref>:…).
+name: Nightly prices
+
+on:
+  schedule:
+    - cron: "0 0 * * *"  # 02:00 in Sofia during winter time (EET), 03:00 during summer time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scrapers
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: scrapers
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      GEOCODE_MAX_PER_RUN: "600"
+      GEOCODE_STORES_PER_RUN: "300"
+    steps:
+      - name: Check configuration
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Add the DATABASE_URL repository secret (Supabase → Connect → Session pooler URI)."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scrapers/pyproject.toml
+      - run: pip install -e .
+      - run: python -m koshiyam_scrapers.run --sources kzp,kaufland,billa

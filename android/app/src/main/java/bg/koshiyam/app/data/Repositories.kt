@@ -13,6 +13,8 @@ import bg.koshiyam.app.data.remote.BackendApi
 import bg.koshiyam.app.data.remote.CityDto
 import bg.koshiyam.app.data.remote.ConsentDto
 import bg.koshiyam.app.data.remote.GroceryItemDto
+import bg.koshiyam.app.data.remote.IngredientNameDto
+import bg.koshiyam.app.data.remote.PantryDto
 import bg.koshiyam.app.data.remote.MenuDto
 import bg.koshiyam.app.data.remote.PreferencesDto
 import bg.koshiyam.app.data.remote.StoreDto
@@ -117,6 +119,29 @@ class PreferencesRepository(private val supabase: SupabaseClient) {
 
     suspend fun save(prefs: PreferencesDto) {
         supabase.from("preferences").upsert(prefs) { onConflict = "user_id" }
+    }
+}
+
+/**
+ * "Check your pantry": shelf-stable staples the household keeps at home. New menus use them for free and leave
+ * them off the shopping list. Written on its own (not in [PreferencesDto]) so saving preferences never touches it.
+ */
+class PantryRepository(private val supabase: SupabaseClient) {
+    suspend fun load(userId: String): List<String> =
+        supabase.from("preferences").select(Columns.list("pantry")) { filter { eq("user_id", userId) } }
+            .decodeSingleOrNull<PantryDto>()?.pantry.orEmpty()
+
+    suspend fun add(userId: String, ingredientId: String) = save(userId, load(userId) + ingredientId)
+
+    suspend fun remove(userId: String, ingredientId: String) = save(userId, load(userId) - ingredientId)
+
+    suspend fun names(ids: List<String>): List<IngredientNameDto> =
+        if (ids.isEmpty()) emptyList()
+        else supabase.from("ingredients").select(Columns.list("id", "name_bg", "name_en")) { filter { isIn("id", ids) } }
+            .decodeList<IngredientNameDto>()
+
+    private suspend fun save(userId: String, ids: List<String>) {
+        supabase.from("preferences").update({ set("pantry", ids.distinct()) }) { filter { eq("user_id", userId) } }
     }
 }
 
@@ -235,7 +260,7 @@ class MenuRepository(
         id = id, menuId = menuId, ingredientId = ingredientId, displayName = displayName, storeName = storeName,
         trip = trip, shopOn = shopOn, packs = packs, unitPriceEur = unitPriceEur, costEur = costEur,
         regularCostEur = regularCostEur, isPromo = isPromo, risk = risk, cookBy = cookBy, category = category,
-        checked = checked,
+        checked = checked, loyaltyUnitPriceEur = loyaltyUnitPriceEur,
     )
 }
 

@@ -100,6 +100,23 @@ def city_for(ekatte: str | None, store_name: str | None) -> str | None:
     return None
 
 
+_LEADING_NOISE = re.compile(r"^\s*\d{3,5}\s+")  # postal code or store number in front
+_SETTLEMENT = re.compile(r"^(?:град|гр\.|с\.|село)\s*[А-Яа-я -]+?(?:,\s*|\s+(?=(?:ул|бул|ж\.к|кв|пл)\.?\s))", re.IGNORECASE)
+_DISTRICT = re.compile(r"(?:^|,\s*)район\s+[^,]+,?", re.IGNORECASE)
+
+
+def clean_address(address: str | None) -> str | None:
+    """'1047 град София, район Изгрев, ул. Атанас Далчев №2' -> 'ул. Атанас Далчев 2' (the city is sent separately)."""
+    if not address:
+        return None
+    a = _LEADING_NOISE.sub("", address)
+    a = _SETTLEMENT.sub("", a)
+    a = _DISTRICT.sub("", a)
+    a = a.replace("№", " ").replace("  ", " ")
+    a = re.sub(r"\s+,", ",", re.sub(r"\s{2,}", " ", a)).strip(" ,")
+    return a or None
+
+
 class Geocoder:
     """Nominatim client that respects the 1 request/second usage policy."""
 
@@ -113,13 +130,20 @@ class Geocoder:
     def close(self) -> None:
         self._client.close()
 
-    def locate(self, chain_name: str, address: str | None, city: str | None) -> tuple[float, float] | None:
+    def locate(
+        self, chain_name: str, address: str | None, city: str | None, chain_stores_in_city: int = 1
+    ) -> tuple[float, float] | None:
+        """Coordinates from the street address; "<chain>, <city>" only when the chain has one store there,
+        otherwise every store of the chain in that city would land on the same point."""
         if self._remaining <= 0 or not (address or city):
             return None
-        queries = []
-        if address and city:
+        queries: list[str] = []
+        cleaned = clean_address(address)
+        if cleaned and city:
+            queries.append(f"{cleaned}, {city}, България")
+        if address and city and address != cleaned:
             queries.append(f"{address}, {city}, България")
-        if city:
+        if city and chain_stores_in_city == 1:
             queries.append(f"{chain_name}, {city}, България")
         for query in queries:
             self._remaining -= 1

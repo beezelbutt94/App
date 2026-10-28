@@ -93,6 +93,17 @@ class LogicTest {
     )
 
     @Test
+    fun pantryCheckOffersOnlyUntickedShelfStableStaples() {
+        val oil = item("Олио", "stable", null).copy(category = "pantry")
+        val rice = item("Ориз", "stable", null).copy(category = "grains")
+        val riceTrip2 = rice.copy(id = "rice-2", trip = 1)
+        val salt = item("Сол", "stable", null).copy(category = "pantry", checked = true)
+        val potatoes = item("Картофи", "stable", null).copy(category = "produce")
+        val chicken = item("Пилешко", "high", "2026-11-03")
+        assertEquals(listOf("Олио", "Ориз"), Pantry.candidates(listOf(oil, rice, riceTrip2, salt, potatoes, chicken)).map { it.displayName })
+    }
+
+    @Test
     fun dashboardShowsWhatToEatWithin48Hours() {
         val today = LocalDate.parse("2026-11-03")
         val items = listOf(
@@ -118,5 +129,22 @@ class LogicTest {
         assertEquals(1f, Dashboard.budgetShare(80.0, 60.0))
         assertEquals(0.5f, Dashboard.budgetShare(30.0, 60.0))
         assertEquals(0f, Dashboard.budgetShare(10.0, 0.0))
+    }
+
+    @Test
+    fun updateIsRequiredOnlyBelowTheMinimum() {
+        assertTrue(Updates.required(versionCode = 2, minVersionCode = 3))
+        assertFalse(Updates.required(versionCode = 3, minVersionCode = 3))
+        assertFalse(Updates.required(versionCode = 4, minVersionCode = 1))
+    }
+
+    @Test
+    fun timersAreReadFromRecipeSteps() {
+        assertEquals(listOf(10), Timers.minutesIn("Варете ориза 10–12 минути на слаб огън."))
+        assertEquals(listOf(90), Timers.minutesIn("Печете 1,5 часа на 180 °C."))
+        assertEquals(listOf(5, 25), Timers.minutesIn("Fry for 5 min, then bake for 25 minutes."))
+        assertEquals(listOf(40), Timers.minutesIn("Оставете тестото да втаса 40 мин."))
+        assertEquals(emptyList<Int>(), Timers.minutesIn("Нарежете 2 домата и 1 лук."))
+        assertEquals(emptyList<Int>(), Timers.minutesIn("Add 200 g minced meat."))
     }
 }

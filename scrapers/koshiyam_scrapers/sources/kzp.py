@@ -53,7 +53,7 @@ SNAPSHOT_VALIDITY_DAYS = 2
 
 _STORE_RE = re.compile(r"^\s*(\d+)\s*[-–]?\s*(.*)$")
 # "1001 гр. София ул. ..." -> "гр. София ул. ...": a store number in front confuses the geocoder.
-_LEADING_NUMBER_RE = re.compile(r"^\d+\s+(?=(гр|с|ул|бул|ж\.к|кв)\b)", re.IGNORECASE)
+_LEADING_NUMBER_RE = re.compile(r"^\d+\s+(?=(град|гр|с|ул|бул|ж\.к|кв)\b)", re.IGNORECASE)
 
 
 def chain_for_file(filename: str) -> str | None:

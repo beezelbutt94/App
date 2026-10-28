@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import bg.koshiyam.app.ui.screens.AuthScreen
 import bg.koshiyam.app.ui.screens.DashboardScreen
+import bg.koshiyam.app.ui.screens.ForceUpdateScreen
 import bg.koshiyam.app.ui.screens.GroceryScreen
 import bg.koshiyam.app.ui.screens.MenuScreen
 import bg.koshiyam.app.ui.screens.OnboardingScreen
@@ -45,6 +46,9 @@ import bg.koshiyam.app.ui.screens.PremiumScreen
 import bg.koshiyam.app.ui.screens.SettingsScreen
 import bg.koshiyam.app.ui.screens.StorePickerScreen
 import bg.koshiyam.app.ui.theme.KoShiYamTheme
+import bg.koshiyam.app.data.PrivacyConsent
+import bg.koshiyam.app.data.remote.VersionPolicyDto
+import bg.koshiyam.app.domain.Updates
 import io.github.jan.supabase.auth.handleDeeplinks
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -96,6 +100,10 @@ private fun Root(pendingBilling: String?, onBillingHandled: () -> Unit) {
     var route by remember { mutableStateOf(Route.Loading) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) } // "prefs" | "stores" opened from Settings
     val locale = currentLocale()
+    var update by remember { mutableStateOf<VersionPolicyDto?>(null) }
+    LaunchedEffect(Unit) {
+        update = container.versionPolicy()?.takeIf { Updates.required(BuildConfig.VERSION_CODE, it.minVersionCode) }
+    }
 
     LaunchedEffect(session) {
         route = when (val s = session) {
@@ -114,6 +122,7 @@ private fun Root(pendingBilling: String?, onBillingHandled: () -> Unit) {
     }
 
     when {
+        update != null -> ForceUpdateScreen(update!!)
         route == Route.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         route == Route.Auth -> Scaffold { p -> Box(Modifier.padding(p)) { AuthScreen(locale) } }
         route == Route.Onboarding || editing == "prefs" -> Scaffold { p ->
@@ -142,6 +151,15 @@ private fun MainTabs(locale: String, pendingBilling: String?, onBillingHandled: 
     val openPremium = { tab = Tab.Profile; premium = true }
     LaunchedEffect(pendingBilling) { if (pendingBilling != null) openPremium() }
     BackHandler(enabled = premium && tab == Tab.Profile) { premium = false }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var askConsent by remember { mutableStateOf(PrivacyConsent(context).crashReports == null) }
+    if (askConsent) {
+        ConsentDialog(onAnswer = { yes ->
+            PrivacyConsent(context).crashReports = yes
+            if (yes) (context.applicationContext as KoShiYamApp).startCrashReporting()
+            askConsent = false
+        })
+    }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -175,4 +193,16 @@ private fun androidx.compose.foundation.layout.RowScope.NavItem(
     selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit,
 ) {
     NavigationBarItem(selected = selected, onClick = onClick, icon = { Icon(icon, null) }, label = { Text(label) })
+}
+
+/** GDPR opt-in, asked once: nothing is reported until the user agrees (changeable in Profile). */
+@Composable
+private fun ConsentDialog(onAnswer: (Boolean) -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = {}, // an explicit answer is required
+        title = { Text(stringResource(R.string.consent_title)) },
+        text = { Text(stringResource(R.string.consent_body)) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.consent_yes)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.consent_no)) } },
+    )
 }

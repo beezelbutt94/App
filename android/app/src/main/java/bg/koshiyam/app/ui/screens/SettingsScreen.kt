@@ -11,10 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,7 +38,9 @@ import androidx.core.os.LocaleListCompat
 import bg.koshiyam.app.BuildConfig
 import bg.koshiyam.app.KoShiYamApp
 import bg.koshiyam.app.R
+import bg.koshiyam.app.data.PrivacyConsent
 import bg.koshiyam.app.data.remote.AppJson
+import bg.koshiyam.app.data.remote.IngredientNameDto
 import bg.koshiyam.app.data.remote.PreferencesDto
 import bg.koshiyam.app.data.remote.SubscriptionDto
 import bg.koshiyam.app.domain.Billing
@@ -57,8 +64,10 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
     var reporting by rememberSaveable { mutableStateOf(false) }
     var city by remember { mutableStateOf<String?>(null) }
     var subscription by remember { mutableStateOf<SubscriptionDto?>(null) }
+    var pantry by remember { mutableStateOf<List<IngredientNameDto>>(emptyList()) }
     LaunchedEffect(Unit) {
         val uid = container.auth.userId ?: return@LaunchedEffect
+        pantry = runCatching { container.pantry.names(container.pantry.load(uid)) }.getOrDefault(emptyList())
         city = runCatching {
             val ids = container.preferences.load(uid)?.storeIds.orEmpty()
             container.stores.byIds(ids).mapNotNull { it.city }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
@@ -107,6 +116,41 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
         SectionCard {
             Link(stringResource(R.string.edit_preferences), onClick = onEditPreferences)
             Link(stringResource(R.string.change_stores), onClick = onChangeStores)
+        }
+        SectionCard {
+            Text(stringResource(R.string.my_pantry), style = MaterialTheme.typography.titleMedium)
+            if (pantry.isEmpty()) {
+                Text(stringResource(R.string.my_pantry_empty), style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text(stringResource(R.string.my_pantry_body), style = MaterialTheme.typography.bodySmall)
+                pantry.sortedBy { if (locale == "bg") it.nameBg else it.nameEn }.forEach { staple ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(if (locale == "bg") staple.nameBg else staple.nameEn, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        IconButton(onClick = {
+                            scope.launch {
+                                val uid = container.auth.userId ?: return@launch
+                                runCatching { container.pantry.remove(uid, staple.id) }.onSuccess { pantry = pantry - staple }
+                            }
+                        }) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.remove_from_pantry)) }
+                    }
+                }
+            }
+        }
+        SectionCard {
+            Text(stringResource(R.string.privacy), style = MaterialTheme.typography.titleMedium)
+            var crashReports by remember { mutableStateOf(PrivacyConsent(context).crashReports == true) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.crash_reports), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.crash_reports_body), style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = crashReports, onCheckedChange = { on ->
+                    crashReports = on
+                    PrivacyConsent(context).crashReports = on
+                    val app = context.applicationContext as KoShiYamApp
+                    if (on) app.startCrashReporting() else app.stopCrashReporting()
+                })
+            }
         }
         SectionCard {
             Text(stringResource(R.string.legal), style = MaterialTheme.typography.titleMedium)

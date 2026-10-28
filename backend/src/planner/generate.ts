@@ -4,10 +4,12 @@ import { assessBudget, type Feasibility } from "../domain/feasibility.js";
 import { addDays, bestUnitPrices, buildGroceryList, frontLoadPerishables, upgradeQuality, type GroceryResult } from "../domain/grocery.js";
 import { householdKcalPerDay, householdPortions } from "../domain/household.js";
 import { macrosPerPortion } from "../domain/nutrition.js";
+import { atHome, withPantry } from "../domain/pantry.js";
 import { effectiveAllergies, exclusionReason, validatePlanSafety } from "../domain/safety.js";
-import type { Ingredient, PlanDraft, Preferences, Recipe } from "../domain/types.js";
+import { recentPublicHoliday } from "../domain/season.js";
+import { loyaltyColumn, type Ingredient, type PlanDraft, type Preferences, type Recipe } from "../domain/types.js";
 import { db, must } from "../supabase.js";
-import { loadIngredients, loadOffers, loadStores, type StoreInfo } from "./data.js";
+import { loadIngredients, loadOffers, loadStores, loadSwapLessons, type StoreInfo } from "./data.js";
 
 export const MAX_ATTEMPTS = 3;
 
@@ -27,13 +29,18 @@ export interface PlanInputs {
   stores: StoreInfo[];
   ingredients: Map<string, Ingredient>;
   offers: Awaited<ReturnType<typeof loadOffers>>;
+  swapLessons?: string[]; // what the household rejected in earlier menus
 }
 
-export async function loadInputs(prefs: Preferences, startDate: string): Promise<PlanInputs> {
+export async function loadInputs(prefs: Preferences, startDate: string, userId?: string): Promise<PlanInputs> {
   const stores = await loadStores(prefs.storeIds);
   if (!stores.length) throw new PlanningError("no_stores", "Choose at least one store first");
-  const [ingredients, offers] = await Promise.all([loadIngredients(), loadOffers(stores, startDate)]);
-  return { prefs, startDate, stores, ingredients, offers };
+  const [ingredients, offers, swapLessons] = await Promise.all([
+    loadIngredients(),
+    loadOffers(stores, startDate),
+    userId ? loadSwapLessons(userId) : Promise.resolve([]),
+  ]);
+  return { prefs, startDate, stores, ingredients, offers, swapLessons };
 }
 
 /** The ingredients this household may use at all, decided by code (not by the AI). */
@@ -44,7 +51,9 @@ export function allowedIngredients(inputs: PlanInputs, prices: ReturnType<typeof
 
 export function checkFeasibility(inputs: PlanInputs): { feasibility: Feasibility; prices: ReturnType<typeof bestUnitPrices>; allowed: Ingredient[] } {
   const prices = bestUnitPrices(inputs.offers.byIngredient, inputs.prefs.avoidLowQuality);
-  const allowed = allowedIngredients(inputs, prices);
+  // Pantry staples are free for the Chef and allowed even when no chosen store sells them.
+  const chefPrices = withPantry(prices, atHome(inputs.prefs, inputs.ingredients));
+  const allowed = allowedIngredients(inputs, chefPrices);
   if (allowed.length < 8) {
     throw new PlanningError("no_prices", "Not enough priced ingredients for these stores and restrictions yet", {
       allowed: allowed.length,
@@ -60,7 +69,7 @@ export function checkFeasibility(inputs: PlanInputs): { feasibility: Feasibility
       budget_eur: inputs.prefs.budgetEur,
     });
   }
-  return { feasibility, prices, allowed };
+  return { feasibility, prices: chefPrices, allowed };
 }
 
 /** Structural checks the schema cannot express: day count and meal slots. */
@@ -109,7 +118,7 @@ export async function generatePlan(
     let draft: PlanDraft;
     try {
       draft = await draftMenu({ prefs, portions, ingredients: allowed, prices, guidance: review.guidance,
-        dailyKcalPerAdult: Math.round(dailyKcal), feedback, owner });
+        dailyKcalPerAdult: Math.round(dailyKcal), feedback, startDate: inputs.startDate, history: inputs.swapLessons, owner });
     } catch (err) {
       if (err instanceof AiError) {
         lastProblem = new PlanningError("ai_failed", `Menu generation failed: ${err.message}`);
@@ -134,7 +143,7 @@ export async function generatePlan(
 
     const plan = frontLoadPerishables(draft, inputs.ingredients);
     const grocery = buildGroceryList(plan, inputs.ingredients, inputs.offers.byIngredient, portions, inputs.startDate,
-      prefs.avoidLowQuality);
+      prefs.avoidLowQuality, atHome(prefs, inputs.ingredients));
     const problems: string[] = [];
     if (grocery.missing.length) problems.push(`These ingredients cannot be bought in the chosen stores: ${grocery.missing.join(", ")}.`);
     for (const l of grocery.late) {
@@ -207,6 +216,8 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
     household_portions: portions,
     per_store: [...perStore].map(([id, total]) => ({ store_id: id, name: storeName.get(id) ?? id, total_eur: Math.round(total * 100) / 100 })),
     estimated_price_chains: inputs.offers.staleChains,
+    // Why some prices are estimates: right after a public holiday shops publish nothing, which is expected.
+    estimate_reason: !inputs.offers.staleChains.length ? null : recentPublicHoliday(inputs.startDate) ? "holiday" : "stale_data",
     lines: grocery.lines.map((l) => ({
       ingredient_id: l.ingredientId,
       name: name(l.ingredientId),
@@ -249,6 +260,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
         cost_eur: l.cost,
         regular_cost_eur: l.regularCost,
         is_promo: l.isPromo,
+        ...loyaltyColumn(l.offer),
         risk: l.risk,
         cook_by: l.cookBy,
         category: ingredients.get(l.ingredientId)?.category ?? "other",

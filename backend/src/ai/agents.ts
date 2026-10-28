@@ -10,7 +10,9 @@ import { z } from "zod";
 import { structuredCall } from "./client.js";
 import type { UsageContext } from "../observability.js";
 import { CUISINES, CUISINE_GUIDE, DIFFICULTIES, DIFFICULTY_GUIDE, normaliseDifficulty } from "../domain/culinary.js";
+import type { UnitPrice } from "../domain/grocery.js";
 import type { Ingredient, Locale, PlanDraft, Preferences, Recipe } from "../domain/types.js";
+import { seasonalContext } from "../domain/season.js";
 
 // ---------------------------------------------------------------------------------------------
 // Agent 1 — Data Structurer
@@ -143,10 +145,12 @@ export interface ChefContext {
   prefs: Preferences;
   portions: number;
   ingredients: Ingredient[]; // allowed only
-  prices: Map<string, { perUnit: number; promo: boolean; estimated: boolean }>;
+  prices: Map<string, UnitPrice>;
   guidance: string[];
   dailyKcalPerAdult: number;
   feedback: string[]; // violations from the previous attempt, if any
+  startDate?: string; // ISO date of day 0, for the season and holidays
+  history?: string[]; // lessons from this household's earlier swaps
   owner?: Omit<UsageContext, "agent">;
 }
 
@@ -202,7 +206,7 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
     .map((i) => {
       const p = ctx.prices.get(i.id)!;
       return `${i.id} | ${prefs.locale === "bg" ? i.nameBg : i.nameEn} | unit ${unitFor(i)} | ` +
-        `${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""} | ${i.perishability}, keeps ${i.shelfLifeDays}d | ` +
+        `${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""} | ${i.perishability}, keeps ${i.shelfLifeDays}d | ` +
         `${i.kcalPerUnit ? Math.round(i.kcalPerUnit / (i.baseUnit === "pc" ? 1 : 10)) : "?"} kcal/${i.baseUnit === "pc" ? "pc" : "100" + unitFor(i)}`;
     })
     .join("\n");
@@ -218,12 +222,17 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
       `to the household (${ctx.portions} adult-portion equivalents) and rounds up to real pack sizes.`,
     `- The whole plan must cost at most ${prefs.budgetEur.toFixed(2)} EUR (about ${budgetPerDay.toFixed(2)} EUR/day for the household). ` +
       "Prefer PROMO items and cheap staples; reuse ingredients across recipes so packs are used up and nothing is wasted.",
+    "- AT HOME items are already in the household's pantry and cost nothing; use them in normal home-cooking amounts.",
     "- Perishability: 'high' items (fresh meat, fish, fresh dairy, ripe produce) must be eaten within their 'keeps' days " +
       "of shopping. Schedule them in the first 1-2 days of each week; use frozen and stable items later in the week.",
     "- Shopping happens every 7 days (day 0, 7, 14, ...).",
     `- Aim for about ${ctx.dailyKcalPerAdult} kcal per adult per day; adjust portion counts, not by adding unlisted foods.`,
     prefs.allowFromScratch
-      ? "- Cook from scratch when it saves money: bread, pitas and pastry from flour + yeast are cheaper than bakery items."
+      ? "- Cook from scratch when it saves money: bread, pitas and pastry from flour + yeast are cheaper than bakery items.\n" +
+        "- Doughs (bread, pita, milinki, kozunak, banitsa dough) follow baker's percentages of the flour weight, not " +
+        "guesswork: total liquid (water, milk, eggs) 60-68 % for bread and 50-60 % for sweet enriched doughs, salt " +
+        "1.8-2 %, fresh yeast 2-3 % (up to 5 % for sweet doughs; dry yeast is a third of the fresh amount), sugar and " +
+        "fat up to 20 % in enriched doughs. Give the flour first and keep every other quantity consistent with it."
       : "- Keep recipes simple; avoid baking from scratch.",
     "- Recipes may repeat (leftovers, batch cooking), but keep variety across the week.",
     "- Never mention, suggest or garnish with any food that is not in the table — not in names, not in steps.",
@@ -233,7 +242,9 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
       "meal or batch-cooking day, unless the household asks for more.",
     `Label every recipe with its cuisine. Base the menu on Bulgarian home cooking and add variety from the ` +
       `other profiles, always within the ingredient table:\n${CUISINE_GUIDE}`,
+    ...(ctx.startDate ? seasonalContext(ctx.startDate, prefs.days) : []),
     ctx.guidance.length ? `Nutrition guidance from the dietitian:\n${ctx.guidance.map((g) => `- ${g}`).join("\n")}` : "",
+    ctx.history?.length ? `What this household told us by swapping meals in earlier menus:\n${ctx.history.map((h) => `- ${h}`).join("\n")}` : "",
   ].filter(Boolean).join("\n");
 
   const user =
@@ -271,7 +282,7 @@ export interface SwapContext {
   prefs: Preferences;
   portions: number;
   ingredients: Ingredient[]; // allowed only
-  prices: Map<string, { perUnit: number; promo: boolean; estimated: boolean }>;
+  prices: Map<string, UnitPrice>;
   mealType: (typeof MEAL_TYPES)[number];
   day: number;
   reason: "too_difficult" | "too_expensive" | "dislike_taste";
@@ -311,7 +322,7 @@ export async function draftReplacement(ctx: SwapContext): Promise<Omit<Recipe, "
     const p = ctx.prices.get(i.id)!;
     const left = ctx.leftovers.get(i.id) ?? 0;
     const free = left > 0 ? ` | FREE LEFTOVER ${i.baseUnit === "pc" ? Math.floor(left) : Math.round(left * 1000)} ${unitFor(i)} for the household` : "";
-    return `${i.id} | ${name(i)} | unit ${unitFor(i)} | ${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${free}`;
+    return `${i.id} | ${name(i)} | unit ${unitFor(i)} | ${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""}${free}`;
   }).join("\n");
   const rejected = `${ctx.rejected.name} (${ctx.rejected.difficulty}, ${ctx.rejected.cuisine}, ${ctx.rejected.prepMinutes} min; ` +
     `ingredients: ${ctx.rejected.ingredients.map((x) => x.ingredientId).join(", ")})`;

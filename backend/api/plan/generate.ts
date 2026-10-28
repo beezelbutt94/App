@@ -53,7 +53,7 @@ export const POST = handle(async (request) => {
   const startDate = body.start_date ?? sofiaToday();
   let inputs;
   try {
-    inputs = await loadInputs(prefs, startDate);
+    inputs = await loadInputs(prefs, startDate, user.id);
     checkFeasibility(inputs);
   } catch (err) {
     if (err instanceof PlanningError) {
