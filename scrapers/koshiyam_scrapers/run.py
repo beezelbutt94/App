@@ -125,7 +125,7 @@ def run(sources: list[str], dry_run: bool = False) -> int:
         geocoder = geo.Geocoder(max_requests=int(os.getenv("GEOCODE_MAX_PER_RUN", "250")))
         try:
             for store_id, chain_name, address, city, _chain in db.stores_missing_location(
-                limit=120, focus_ekatte=os.getenv("FOCUS_EKATTE", geo.VARNA_EKATTE)
+                limit=int(os.getenv("GEOCODE_STORES_PER_RUN", "120")), focus_ekatte=os.getenv("FOCUS_EKATTE", geo.VARNA_EKATTE)
             ):
                 loc = geocoder.locate(chain_name, address, city)
                 if loc:

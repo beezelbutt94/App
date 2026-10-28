@@ -27,7 +27,9 @@ const COPY = {
 
 export function SavingsCalculator({ lang }: { lang: Lang }) {
   const c = COPY[lang];
-  const [spend, setSpend] = useState(80);
+  const [raw, setRaw] = useState("80");
+  const parsed = Number(raw.replace(",", "."));
+  const spend = Number.isFinite(parsed) ? Math.min(Math.max(parsed, 0), 5000) : 0;
   const s = estimateSavings(spend);
   const plan = formatEur(PLAN_PER_WEEK, lang, 2);
   return (
@@ -36,9 +38,9 @@ export function SavingsCalculator({ lang }: { lang: Lang }) {
       <div className="card calc">
         <label htmlFor="spend">{c.spend}</label>
         <div className="calc-input">
-          <input id="spend" type="range" min={20} max={300} step={5} value={spend}
-            onChange={(e) => setSpend(Number(e.target.value))} aria-valuetext={formatEur(spend, lang)} />
-          <output htmlFor="spend" className="num">{formatEur(spend, lang)}</output>
+          <input id="spend" type="number" inputMode="decimal" min={0} max={5000} step={1} value={raw}
+            onChange={(e) => setRaw(e.target.value)} className="num" />
+          <span className="unit">€</span>
         </div>
         <div className="calc-result" aria-live="polite">
           <div>

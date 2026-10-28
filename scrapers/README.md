@@ -33,7 +33,8 @@ python -m koshiyam_scrapers.run --dry-run        # parse + map without writing
 DATABASE_URL=... python -m koshiyam_scrapers.run # full run
 ```
 
-Deployment: Railway service from this folder (`railway.json` schedules runs at 01:30 and 13:30 UTC).
+Deployment: the `Nightly prices` GitHub Actions workflow (needs the `DATABASE_URL` secret) or a Railway
+service from this folder; both run at 00:00 UTC, which is 02:00 in Sofia in winter.
 Termux works for local runs too (`pkg install python libxml2 libxslt && pip install -e .`).
 
 Changing the ingredient dictionary: edit `koshiyam_scrapers/catalog_data.py`, then regenerate the
