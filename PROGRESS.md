@@ -43,16 +43,9 @@ workflow checks the live chain and fails 60 days before it expires).
    Still open: the apex `viraltrending.online` (and `www`) point at GoDaddy parking (`160.153.0.183`, 404).
    Set the apex `A` record to `216.198.79.1` and `www` to `CNAME cname.vercel-dns.com`, then move the apex
    from the `viraltrending-landing` project to `koshiyam-web`.
-6. `[!]` **Apply three migrations** (each needs a confirmation in the Supabase connector, which asks before
-   anything with `drop` in it; the questions timed out unanswered):
-   - `20261027001500_own_daily_counts.sql`: drops and recreates two policies.
-   - `20261028000100_loyalty_prices.sql`: adds the card-price columns and recreates `current_offers`.
-   - `20261028000200_pantry.sql`: adds `preferences.pantry`.
-
-   - The production seed import and its clean-up (see Phase 2).
-
-   The API and app keep working without them (the new columns are only written when there is data). The
-   nightly scraper refuses to start until the first two are applied and names the missing migration.
+6. `[x]` **Migrations** (checked 28 Oct): `own_daily_counts`, `loyalty_prices`, `pantry` and
+   `household_sharing` are applied in production, and the temporary `seed_upload` schema and
+   `public.seed_upload_put` function are gone.
 7. `[!]` **Google Play**: Play Console account, then the billing decision below.
 8. `[!]` **Google Maps (Places API) key** for the store map: 469 stores with prices (Minimart 294, T Market
    62, Kome 36, Lidl 35, CBA 32, Fantastico 9, METRO 1) still have no coordinates, and the app only shows
@@ -68,19 +61,17 @@ sections below.
 
 My queue:
 
-1. `[~]` Production seed: imported on 28 Oct (1030 stores, 472 with coordinates in 93 cities; 9375
-   products; 68213 prices; 219 baseline prices; 8 scraper runs). Still open: drop the temporary
-   `public.seed_upload_put` function and the `seed_upload` schema, then apply the three waiting
-   migrations. Each `drop` needs the owner's "approve" in the Supabase prompt.
+1. `[x]` Production seed: imported on 28 Oct (1030 stores, 472 with coordinates in 93 cities; 9375
+   products; 68213 prices; 219 baseline prices; 8 scraper runs). The temporary upload schema and function
+   are dropped and the waiting migrations are applied.
 2. PR #10 (pantry barcode scanner): CI green, merged.
 3. `[x]` App 1.3.0 (versionCode 4): a signed APK with everything since 1.2.0 (encrypted session, card-price badge,
    pantry check and scanner, holiday message) on the download page; `/api/version` reports it as latest.
 4. `[x]` Mixed-diet households (shared base + add-ons per diet group).
-5. `[~]` Household sharing (app 1.3.3): Profile → Household → "Invite someone" makes an 8-character code
+5. `[x]` Household sharing (app 1.3.3): Profile → Household → "Invite someone" makes an 8-character code
    (48 hours, once); "Join with a code" on the other phone. Members see the owner's menu and shopping
    list, ticks reach every phone live (Supabase Realtime), members cannot generate their own menu (409
-   `household_member`). Migration `20261028000700_household_sharing.sql` waits for the owner's "approve" in
-   the Supabase prompt; until then the Household card shows an error and everything else works as before.
+   `household_member`). Migration `20261028000700_household_sharing.sql` is applied.
 6. Offline swaps: a swap requested without a connection waits in a queue and is sent when back online.
 7. Referral programme: invite link and code; a free month for both once the friend pays (Stripe coupon;
    live after blocker 2).
