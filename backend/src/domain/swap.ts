@@ -9,7 +9,7 @@
 import { difficultyRank } from "./culinary.js";
 import { addDays, chooseOffer, computeNeeds, TRIP_LENGTH_DAYS, type GroceryLine } from "./grocery.js";
 import {
-  effectivePrice, type Cuisine, type Difficulty, type Ingredient, type MealType, type Offer, type PlanDraft, type Recipe,
+  effectivePrice, type Cuisine, type Diet, type Difficulty, type Ingredient, type MealType, type Offer, type PlanDraft, type Recipe,
   type RecipeUnit,
 } from "./types.js";
 
@@ -23,6 +23,10 @@ export interface StoredPlan {
     id: string; name: string; meal_type: MealType; prep_minutes: number; kcal_per_portion: number; steps: string[];
     difficulty?: Difficulty; cuisine?: Cuisine;
     ingredients: { ingredient_id: string; quantity_per_portion: number; unit: RecipeUnit }[];
+    add_ons?: {
+      diet: Diet; portions: number; note: string;
+      ingredients: { ingredient_id: string; quantity_per_portion: number; unit: RecipeUnit }[];
+    }[];
   }[];
   days: { day: number; date: string; meals: { meal_type: MealType; recipe_id: string }[]; cook_first?: string[] }[];
   notes?: string[];
@@ -35,6 +39,12 @@ export function planFromStored(stored: StoredPlan): PlanDraft {
       id: r.id, name: r.name, mealType: r.meal_type, prepMinutes: r.prep_minutes, kcalPerPortion: r.kcal_per_portion,
       steps: r.steps, difficulty: r.difficulty ?? "moderate", cuisine: r.cuisine ?? "international",
       ingredients: r.ingredients.map((x) => ({ ingredientId: x.ingredient_id, quantityPerPortion: x.quantity_per_portion, unit: x.unit })),
+      ...(r.add_ons?.length ? {
+        addOns: r.add_ons.map((a) => ({
+          diet: a.diet, portions: a.portions, note: a.note,
+          ingredients: a.ingredients.map((x) => ({ ingredientId: x.ingredient_id, quantityPerPortion: x.quantity_per_portion, unit: x.unit })),
+        })),
+      } : {}),
     })),
     days: [...stored.days].sort((a, b) => a.day - b.day)
       .map((d) => ({ day: d.day, meals: d.meals.map((m) => ({ mealType: m.meal_type, recipeId: m.recipe_id })) })),

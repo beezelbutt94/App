@@ -39,6 +39,11 @@
     <!-- Onboarding -->
     <string name="onb_diet_title">How do you eat?</string>
     <string name="onb_household_title">Who are you cooking for?</string>
+    <string name="mixed_diet_title">Does anyone eat differently?</string>
+    <string name="mixed_diet_body">Everyone else eats %1$s. Meals get a shared base everyone can eat, plus a separate extra for each group.</string>
+    <string name="mixed_diet_add">Add someone with a different diet</string>
+    <string name="mixed_diet_remove">Remove</string>
+    <string name="add_on_for">Extra for %1$s</string>
     <string name="onb_allergies_title">Allergies</string>
     <string name="onb_allergies_body">Ingredients with these allergens are removed from every plan, and each plan is checked again before you see it. Always read product labels too.</string>
     <string name="onb_health_consent">I consent to КоШиЯм processing my allergy and diet information to keep unsafe food out of my plans (GDPR Art. 9(2)(a)). I can withdraw this by removing the allergies.</string>

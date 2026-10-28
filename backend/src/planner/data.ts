@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { db, must } from "../supabase.js";
 import type { Ingredient, Offer, Preferences, PriceSource } from "../domain/types.js";
 import { swapLessons, type PastSwap } from "../domain/swapLessons.js";
@@ -29,6 +30,19 @@ export async function loadIngredients(): Promise<Map<string, Ingredient>> {
   );
 }
 
+const DietGroupsSchema = z.array(z.object({
+  diet: z.enum(["omnivore", "vegetarian", "vegan", "pescatarian", "keto", "low_carb", "halal", "gluten_free"]),
+  adults: z.number().int().min(0).max(12),
+  children: z.number().int().min(0).max(12),
+  childrenAges: z.array(z.number().int().min(0).max(17)).max(12).optional(),
+})).max(6);
+
+/** preferences.diet_groups is written by the app; anything malformed counts as "everyone eats the main diet". */
+export function parseDietGroups(raw: unknown): NonNullable<Preferences["dietGroups"]> {
+  const parsed = DietGroupsSchema.safeParse(raw ?? []);
+  return parsed.success ? parsed.data : [];
+}
+
 export async function loadPreferences(userId: string): Promise<Preferences | null> {
   const [prefRes, profileRes] = await Promise.all([
     db().from("preferences").select("*").eq("user_id", userId).maybeSingle(),
@@ -53,6 +67,7 @@ export async function loadPreferences(userId: string): Promise<Preferences | nul
     storeIds: (p.preferred_store_ids as string[]) ?? [],
     locale: profile?.locale ?? "bg",
     pantry: (p.pantry as string[] | undefined) ?? [],
+    dietGroups: parseDietGroups(p.diet_groups),
   };
 }
 

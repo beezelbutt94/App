@@ -21,6 +21,16 @@ data class PreferencesDto(
     @SerialName("home_lat") val homeLat: Double? = null,
     @SerialName("home_lng") val homeLng: Double? = null,
     @SerialName("preferred_store_ids") val storeIds: List<String> = emptyList(),
+    /** Members who eat differently from [diet]; they are also counted in [adults] / [children]. */
+    @SerialName("diet_groups") val dietGroups: List<DietGroupDto> = emptyList(),
+)
+
+@Serializable
+data class DietGroupDto(
+    val diet: String,
+    val adults: Int = 1,
+    val children: Int = 0,
+    val childrenAges: List<Int> = emptyList(),
 )
 
 @Serializable
@@ -85,6 +95,15 @@ data class RecipeJson(
     val cuisine: String? = null,
     /** From the ingredient table; null for menus made before macros were stored. */
     @SerialName("macros_per_portion") val macros: MacrosJson? = null,
+    /** Mixed-diet households: extras for one diet group, served with the shared dish. */
+    @SerialName("add_ons") val addOns: List<AddOnJson> = emptyList(),
+)
+
+@Serializable
+data class AddOnJson(
+    val diet: String,
+    val note: String = "",
+    val ingredients: List<RecipeIngredientJson> = emptyList(),
 )
 
 @Serializable

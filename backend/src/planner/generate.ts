@@ -5,7 +5,7 @@ import { addDays, bestUnitPrices, buildGroceryList, frontLoadPerishables, upgrad
 import { householdKcalPerDay, householdPortions } from "../domain/household.js";
 import { macrosPerPortion } from "../domain/nutrition.js";
 import { atHome, withPantry } from "../domain/pantry.js";
-import { effectiveAllergies, exclusionReason, validatePlanSafety } from "../domain/safety.js";
+import { dietsAllowing, effectiveAllergies, validatePlanSafety } from "../domain/safety.js";
 import { recentPublicHoliday } from "../domain/season.js";
 import { loyaltyColumn, type Ingredient, type PlanDraft, type Preferences, type Recipe } from "../domain/types.js";
 import { db, must } from "../supabase.js";
@@ -46,7 +46,8 @@ export async function loadInputs(prefs: Preferences, startDate: string, userId?:
 /** The ingredients this household may use at all, decided by code (not by the AI). */
 export function allowedIngredients(inputs: PlanInputs, prices: ReturnType<typeof bestUnitPrices>): Ingredient[] {
   const strict = { ...inputs.prefs, allergies: effectiveAllergies(inputs.prefs) };
-  return [...inputs.ingredients.values()].filter((i) => prices.has(i.id) && exclusionReason(i, strict) === null);
+  // In a mixed-diet household an ingredient only one group may eat is still allowed, for that group's add-ons.
+  return [...inputs.ingredients.values()].filter((i) => prices.has(i.id) && dietsAllowing(i, strict).length > 0);
 }
 
 export function checkFeasibility(inputs: PlanInputs): { feasibility: Feasibility; prices: ReturnType<typeof bestUnitPrices>; allowed: Ingredient[] } {
@@ -187,6 +188,18 @@ export function storedRecipe(r: Recipe, name: (ingredientId: string) => string, 
       quantity_household: Math.round(x.quantityPerPortion * portions * 10) / 10,
       quantity_per_portion: x.quantityPerPortion,
       unit: x.unit,
+    })),
+    add_ons: (r.addOns ?? []).map((a) => ({
+      diet: a.diet,
+      portions: a.portions,
+      note: a.note,
+      ingredients: a.ingredients.map((x) => ({
+        ingredient_id: x.ingredientId,
+        name: name(x.ingredientId),
+        quantity_household: Math.round(x.quantityPerPortion * a.portions * 10) / 10,
+        quantity_per_portion: x.quantityPerPortion,
+        unit: x.unit,
+      })),
     })),
   };
 }

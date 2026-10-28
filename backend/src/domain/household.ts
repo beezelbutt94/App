@@ -1,4 +1,4 @@
-import type { Preferences } from "./types.js";
+import type { Diet, Preferences } from "./types.js";
 
 export const DEFAULT_ADULT_KCAL = 2200;
 
@@ -26,4 +26,27 @@ export function youngestChildAge(p: Pick<Preferences, "children" | "childrenAges
   if (p.children === 0) return null;
   const ages = p.childrenAges.slice(0, p.children);
   return ages.length ? Math.min(...ages) : null;
+}
+
+/**
+ * Who eats which diet, in adult-portion equivalents: each group with a different diet, and the household's
+ * main diet for everyone else. Groups are part of the household, so their portions come out of the total.
+ */
+export function dietPortions(p: Preferences): { diet: Diet; portions: number }[] {
+  const byDiet = new Map<Diet, number>();
+  for (const g of p.dietGroups ?? []) {
+    if (g.diet === p.diet || g.adults + g.children <= 0) continue;
+    const portions = householdPortions({ adults: g.adults, children: g.children, childrenAges: g.childrenAges ?? [] });
+    byDiet.set(g.diet, (byDiet.get(g.diet) ?? 0) + portions);
+  }
+  const total = householdPortions(p);
+  const groups = [...byDiet].map(([diet, portions]) => ({ diet, portions: Math.round(portions * 100) / 100 }));
+  const main = Math.round(Math.max(0, total - groups.reduce((s, g) => s + g.portions, 0)) * 100) / 100;
+  return [{ diet: p.diet, portions: main }, ...groups].filter((d) => d.portions > 0);
+}
+
+/** Every diet eaten at this table; the shared base of each meal must suit all of them. */
+export function householdDiets(p: Preferences): Diet[] {
+  const diets = dietPortions(p).map((d) => d.diet);
+  return diets.length ? diets : [p.diet];
 }

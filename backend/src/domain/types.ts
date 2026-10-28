@@ -69,6 +69,26 @@ export interface Preferences {
   locale: Locale;
   /** Ingredient ids the household keeps at home (oil, salt, spices...): used for free, not bought. */
   pantry?: string[];
+  /** Members who eat differently from `diet` (e.g. 1 vegan among meat eaters); they are part of adults/children. */
+  dietGroups?: DietGroup[];
+}
+
+export interface DietGroup {
+  diet: Diet;
+  adults: number;
+  children: number;
+  childrenAges?: number[];
+}
+
+/**
+ * Modular meals for mixed-diet households: the recipe itself is the shared base every diet can eat; an add-on
+ * is extra food for one diet group only (e.g. grilled sausage for the meat eaters), sized for that group.
+ */
+export interface AddOn {
+  diet: Diet;
+  portions: number; // adult-portion equivalents of the group, set by code
+  ingredients: RecipeIngredient[];
+  note: string;
 }
 
 export interface RecipeIngredient {
@@ -87,6 +107,7 @@ export interface Recipe {
   kcalPerPortion: number;
   difficulty: Difficulty;
   cuisine: Cuisine;
+  addOns?: AddOn[];
 }
 
 export interface PlanDay {

@@ -56,8 +56,7 @@ My queue:
 2. PR #10 (pantry barcode scanner): CI green, merged.
 3. `[x]` App 1.3.0 (versionCode 4): a signed APK with everything since 1.2.0 (encrypted session, card-price badge,
    pantry check and scanner, holiday message) on the download page; `/api/version` reports it as latest.
-4. Mixed-diet households: per-person diets (e.g. 1 vegan, 3 meat eaters) and modular meals with a shared
-   base and separate add-ons, checked by the safety layer per person.
+4. `[x]` Mixed-diet households (shared base + add-ons per diet group).
 5. Household sharing: invite someone to the household; one shopping list ticked live on both phones
    (Supabase Realtime).
 6. Offline swaps: a swap requested without a connection waits in a queue and is sent when back online.
@@ -201,7 +200,11 @@ Waiting on the owner: blockers 1-7 above, plus:
 - `[x]` "Check your pantry": the Grocery tab lists the shelf-stable staples on the list; "I have it"
   ticks the item off (offline too) and remembers it (`preferences.pantry`). New menus and swaps use pantry
   staples for 0 € and leave them off the list. Profile → My pantry removes one when it runs out.
-- `[ ]` Mixed-diet households (e.g. 1 vegan, 3 meat eaters → modular meals).
+- `[x]` Mixed-diet households (e.g. 1 vegan, 3 meat eaters): "Does anyone eat differently?" in the
+  household step (`preferences.diet_groups`). Every recipe is a shared base all diets at the table can eat,
+  plus add-ons for one group (the meat eaters' sausage next to a vegan stew), sized to that group. The
+  safety layer checks the base against every diet and each add-on against its own group; the shopping list
+  buys the base for everyone and add-ons for their group only.
 - `[~]` Offline queue: shopping-list ticks queue in Room and sync later; swaps still need a connection.
 - `[-]` BGN → EUR conversion: Bulgaria has used the euro since 1 January 2026; prices (KZP reports EUR),
   budgets and Stripe are all in euros, so there is nothing to convert.

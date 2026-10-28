@@ -13,6 +13,9 @@ import { CUISINES, CUISINE_GUIDE, DIFFICULTIES, DIFFICULTY_GUIDE, normaliseDiffi
 import type { UnitPrice } from "../domain/grocery.js";
 import type { Ingredient, Locale, PlanDraft, Preferences, Recipe } from "../domain/types.js";
 import { seasonalContext } from "../domain/season.js";
+import { dietPortions } from "../domain/household.js";
+import { dietsAllowing, exclusionReason } from "../domain/safety.js";
+import type { AddOn, Diet } from "../domain/types.js";
 
 // ---------------------------------------------------------------------------------------------
 // Agent 1 — Data Structurer
@@ -165,32 +168,77 @@ export function mealTypesFor(mealsPerDay: number): (typeof MEAL_TYPES)[number][]
 
 const unitFor = (i: Ingredient) => (i.baseUnit === "kg" ? "g" : i.baseUnit === "l" ? "ml" : "pc");
 
+// ---------------------------------------------------------------------------------------------
+// Mixed-diet households: a shared base every diet can eat, plus add-ons for one group
+// ---------------------------------------------------------------------------------------------
+
+/** The diet groups at this table with their portions, or null when everyone eats the same diet. */
+function mixedDiets(prefs: Preferences): { diet: Diet; portions: number }[] | null {
+  const groups = dietPortions(prefs);
+  return groups.length > 1 ? groups : null;
+}
+
+const ingredientItem = (ids: [string, ...string[]]) => z.object({
+  ingredient_id: z.enum(ids),
+  quantity_per_portion: z.number().describe("for ONE adult portion"),
+  unit: z.enum(["g", "ml", "pc"]),
+});
+
+function addOnsSchema(ids: [string, ...string[]], groups: { diet: Diet }[]) {
+  return z.array(z.object({
+    diet: z.enum(groups.map((g) => g.diet) as [Diet, ...Diet[]]),
+    ingredients: z.array(ingredientItem(ids)),
+    note: z.string().describe("one sentence: how this group's extra is cooked and served with the shared dish"),
+  })).describe("extras for ONE diet group only; empty when the shared dish is complete for everyone");
+}
+
+function mixedDietRules(groups: { diet: Diet; portions: number }[]): string[] {
+  return [
+    `- This household eats different diets: ${groups.map((g) => `${g.diet} (${g.portions} adult portions)`).join(", ")}.`,
+    "- Every recipe is a SHARED base that all of these diets can eat (only ingredients without an ADD-ON ONLY mark), " +
+      "with optional add_ons for one diet group, e.g. the omnivores' grilled sausage next to a vegan bean stew. " +
+      "Cook add-ons separately; write their quantities per ONE adult portion of that group.",
+    "- Ingredients marked ADD-ON ONLY may appear only in add_ons for the diets named in the mark.",
+  ];
+}
+
+/** "| ADD-ON ONLY: omnivore" for ingredients the shared base may not use. */
+function addOnMark(i: Ingredient, prefs: Preferences): string {
+  return exclusionReason(i, prefs) ? ` | ADD-ON ONLY: ${dietsAllowing(i, prefs).join("/")}` : "";
+}
+
+type RawAddOn = { diet: Diet; note: string; ingredients: { ingredient_id: string; quantity_per_portion: number; unit: "g" | "ml" | "pc" }[] };
+
+function toAddOns(raw: RawAddOn[] | undefined, groups: { diet: Diet; portions: number }[] | null): AddOn[] | undefined {
+  if (!groups || !raw?.length) return undefined;
+  return raw.filter((a) => a.ingredients.length).map((a) => ({
+    diet: a.diet,
+    portions: groups.find((g) => g.diet === a.diet)?.portions ?? 0,
+    note: a.note,
+    ingredients: a.ingredients.map((x) => ({ ingredientId: x.ingredient_id, quantityPerPortion: x.quantity_per_portion, unit: x.unit })),
+  }));
+}
+
 function languageName(locale: Locale) {
   return locale === "bg" ? "Bulgarian" : "English";
 }
 
 export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
   const ids = ctx.ingredients.map((i) => i.id) as [string, ...string[]];
+  const groups = mixedDiets(ctx.prefs);
+  const Recipe = z.object({
+    id: z.string().describe("short slug, unique in this plan, e.g. r1"),
+    name: z.string(),
+    meal_type: z.enum(MEAL_TYPES),
+    ingredients: z.array(ingredientItem(ids)).describe(groups ? "the SHARED base everyone eats" : "all ingredients"),
+    steps: z.array(z.string()),
+    prep_minutes: z.number().int().describe("total active + passive time until it can be served"),
+    kcal_per_portion: z.number().int(),
+    difficulty: z.enum(DIFFICULTIES),
+    cuisine: z.enum(CUISINES),
+  });
   const Schema = z.object({
-    recipes: z.array(
-      z.object({
-        id: z.string().describe("short slug, unique in this plan, e.g. r1"),
-        name: z.string(),
-        meal_type: z.enum(MEAL_TYPES),
-        ingredients: z.array(
-          z.object({
-            ingredient_id: z.enum(ids),
-            quantity_per_portion: z.number().describe("for ONE adult portion"),
-            unit: z.enum(["g", "ml", "pc"]),
-          }),
-        ),
-        steps: z.array(z.string()),
-        prep_minutes: z.number().int().describe("total active + passive time until it can be served"),
-        kcal_per_portion: z.number().int(),
-        difficulty: z.enum(DIFFICULTIES),
-        cuisine: z.enum(CUISINES),
-      }),
-    ),
+    recipes: z.array(groups ? Recipe.extend({ add_ons: addOnsSchema(ids, groups) }) : Recipe),
     days: z.array(
       z.object({
         day: z.number().int().describe("0-based day index"),
@@ -206,7 +254,7 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
     .map((i) => {
       const p = ctx.prices.get(i.id)!;
       return `${i.id} | ${prefs.locale === "bg" ? i.nameBg : i.nameEn} | unit ${unitFor(i)} | ` +
-        `${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""} | ${i.perishability}, keeps ${i.shelfLifeDays}d | ` +
+        `${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""}${groups ? addOnMark(i, prefs) : ""} | ${i.perishability}, keeps ${i.shelfLifeDays}d | ` +
         `${i.kcalPerUnit ? Math.round(i.kcalPerUnit / (i.baseUnit === "pc" ? 1 : 10)) : "?"} kcal/${i.baseUnit === "pc" ? "pc" : "100" + unitFor(i)}`;
     })
     .join("\n");
@@ -235,6 +283,7 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
         "fat up to 20 % in enriched doughs. Give the flour first and keep every other quantity consistent with it."
       : "- Keep recipes simple; avoid baking from scratch.",
     "- Recipes may repeat (leftovers, batch cooking), but keep variety across the week.",
+    ...(groups ? mixedDietRules(groups) : []),
     "- Never mention, suggest or garnish with any food that is not in the table — not in names, not in steps.",
     `- Write recipe names, steps and notes in ${languageName(prefs.locale)}.`,
     `Label every recipe with exactly one difficulty tier:\n${DIFFICULTY_GUIDE}\n` +
@@ -268,6 +317,7 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
       kcalPerPortion: r.kcal_per_portion,
       difficulty: normaliseDifficulty(r.difficulty, r.prep_minutes),
       cuisine: r.cuisine,
+      addOns: toAddOns((r as { add_ons?: RawAddOn[] }).add_ons, groups),
     })),
     days: out.days.map((d) => ({ day: d.day, meals: d.meals.map((m) => ({ mealType: m.meal_type, recipeId: m.recipe_id })) })),
     notes: out.notes,
@@ -303,26 +353,24 @@ const REASON_TEXT = {
 
 export async function draftReplacement(ctx: SwapContext): Promise<Omit<Recipe, "id">> {
   const ids = ctx.ingredients.map((i) => i.id) as [string, ...string[]];
-  const Schema = z.object({
+  const groups = mixedDiets(ctx.prefs);
+  const Base = z.object({
     name: z.string(),
-    ingredients: z.array(z.object({
-      ingredient_id: z.enum(ids),
-      quantity_per_portion: z.number().describe("for ONE adult portion"),
-      unit: z.enum(["g", "ml", "pc"]),
-    })),
+    ingredients: z.array(ingredientItem(ids)),
     steps: z.array(z.string()),
     prep_minutes: z.number().int(),
     kcal_per_portion: z.number().int(),
     difficulty: z.enum(DIFFICULTIES),
     cuisine: z.enum(CUISINES),
   });
+  const Schema = groups ? Base.extend({ add_ons: addOnsSchema(ids, groups) }) : Base;
   const { prefs } = ctx;
   const name = (i: Ingredient) => (prefs.locale === "bg" ? i.nameBg : i.nameEn);
   const table = ctx.ingredients.map((i) => {
     const p = ctx.prices.get(i.id)!;
     const left = ctx.leftovers.get(i.id) ?? 0;
     const free = left > 0 ? ` | FREE LEFTOVER ${i.baseUnit === "pc" ? Math.floor(left) : Math.round(left * 1000)} ${unitFor(i)} for the household` : "";
-    return `${i.id} | ${name(i)} | unit ${unitFor(i)} | ${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""}${free}`;
+    return `${i.id} | ${name(i)} | unit ${unitFor(i)} | ${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""}${groups ? addOnMark(i, prefs) : ""}${free}`;
   }).join("\n");
   const rejected = `${ctx.rejected.name} (${ctx.rejected.difficulty}, ${ctx.rejected.cuisine}, ${ctx.rejected.prepMinutes} min; ` +
     `ingredients: ${ctx.rejected.ingredients.map((x) => x.ingredientId).join(", ")})`;
@@ -337,6 +385,7 @@ export async function draftReplacement(ctx: SwapContext): Promise<Omit<Recipe, "
       `in total for the household (${ctx.portions} adult-portion equivalents).`,
     "- Quantities are per ONE adult portion in the table's unit (g, ml or pc).",
     "- Never mention, suggest or garnish with any food that is not in the table — not in the name, not in the steps.",
+    ...(groups ? mixedDietRules(groups) : []),
     `Difficulty tiers:\n${DIFFICULTY_GUIDE}`,
     `Cuisines:\n${CUISINE_GUIDE}`,
     `Write the name and steps in ${languageName(prefs.locale)}.`,
@@ -354,5 +403,6 @@ export async function draftReplacement(ctx: SwapContext): Promise<Omit<Recipe, "
     kcalPerPortion: out.kcal_per_portion,
     difficulty: normaliseDifficulty(out.difficulty, out.prep_minutes),
     cuisine: out.cuisine,
+    addOns: toAddOns((out as { add_ons?: RawAddOn[] }).add_ons, groups),
   };
 }

@@ -3,7 +3,7 @@
  * deterministic and runs on the FINAL plan, after the AI agents. A plan with any violation is
  * rejected and regenerated; it is never shown to the user.
  */
-import { youngestChildAge } from "./household.js";
+import { householdDiets, youngestChildAge } from "./household.js";
 import type { Diet, Ingredient, PlanDraft, Preferences } from "./types.js";
 
 /** Words that betray an allergen in free text (recipe names and steps), Bulgarian and English. */
@@ -43,12 +43,17 @@ export interface Violation {
   detail: string;
 }
 
-/** Why an ingredient may not be used at all for this household, or null if it is allowed. */
+/**
+ * Why an ingredient may not go into a shared dish for this household, or null if it may. In a mixed-diet
+ * household the shared dish must suit every diet at the table (see [addOnExclusionReason] for add-ons).
+ */
 export function exclusionReason(ing: Ingredient, prefs: Preferences): string | null {
   const allergen = ing.allergens.find((a) => prefs.allergies.includes(a));
   if (allergen) return `allergen:${allergen}`;
-  const dietReason = dietExclusion(ing, prefs.diet);
-  if (dietReason) return dietReason;
+  for (const diet of householdDiets(prefs)) {
+    const dietReason = dietExclusion(ing, diet);
+    if (dietReason) return dietReason;
+  }
   const lowered = [ing.nameBg.toLowerCase(), ing.nameEn.toLowerCase(), ing.id];
   const excluded = prefs.excludedIngredients.map((x) => x.trim().toLowerCase()).filter(Boolean);
   if (excluded.some((x) => lowered.some((n) => n.includes(x)))) return "excluded_by_user";
@@ -56,6 +61,16 @@ export function exclusionReason(ing: Ingredient, prefs: Preferences): string | n
   if (youngest !== null && youngest < 1 && ing.id === "honey") return "child_safety:honey_under_1";
   if (youngest !== null && youngest < 5 && ing.id === "walnuts") return "child_safety:whole_nuts_under_5";
   return null;
+}
+
+/** Why an ingredient may not go into an add-on for one diet group (allergies and exclusions stay household-wide). */
+export function addOnExclusionReason(ing: Ingredient, prefs: Preferences, diet: Diet): string | null {
+  return exclusionReason(ing, { ...prefs, diet, dietGroups: [] });
+}
+
+/** Diets at this table that may eat the ingredient (empty: nobody may). */
+export function dietsAllowing(ing: Ingredient, prefs: Preferences): Diet[] {
+  return householdDiets(prefs).filter((diet) => addOnExclusionReason(ing, prefs, diet) === null);
 }
 
 function dietExclusion(ing: Ingredient, diet: Diet): string | null {
@@ -141,7 +156,27 @@ export function validatePlanSafety(
           detail: `${ing.id} must be measured in ${expectedUnit}, got ${item.unit}` });
       }
     }
-    const text = [recipe.name, ...recipe.steps].join(" \n ");
+    const diets = new Set(householdDiets(prefs));
+    for (const addOn of recipe.addOns ?? []) {
+      if (!diets.has(addOn.diet)) {
+        violations.push({ kind: "diet", recipeId: recipe.id, detail: `add-on for "${addOn.diet}", but nobody here eats that diet` });
+        continue;
+      }
+      for (const item of addOn.ingredients) {
+        const ing = ingredients.get(item.ingredientId);
+        if (!ing || !allowedIds.has(item.ingredientId)) {
+          violations.push({ kind: "unknown_ingredient", recipeId: recipe.id,
+            detail: `add-on "${item.ingredientId}" is not in the allowed ingredient list` });
+          continue;
+        }
+        const reason = addOnExclusionReason(ing, strictPrefs, addOn.diet);
+        if (reason) {
+          violations.push({ kind: reason.startsWith("allergen") ? "allergen" : reason.startsWith("diet") ? "diet" : "excluded",
+            recipeId: recipe.id, detail: `${ing.id} in the ${addOn.diet} add-on (${reason})` });
+        }
+      }
+    }
+    const text = [recipe.name, ...recipe.steps, ...(recipe.addOns ?? []).map((a) => a.note)].join(" \n ");
     for (const hit of findAllergenWords(text, allergies)) {
       violations.push({ kind: "allergen_text", recipeId: recipe.id,
         detail: `text mentions "${hit.word}" (${hit.allergen})` });

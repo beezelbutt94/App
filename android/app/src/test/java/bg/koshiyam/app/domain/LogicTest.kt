@@ -118,6 +118,19 @@ class LogicTest {
     }
 
     @Test
+    fun dietGroupsFitInsideTheHousehold() {
+        val groups = listOf(
+            bg.koshiyam.app.data.remote.DietGroupDto("vegan", adults = 1),
+            bg.koshiyam.app.data.remote.DietGroupDto("omnivore", adults = 1), // same as the main diet: dropped
+            bg.koshiyam.app.data.remote.DietGroupDto("vegetarian", adults = 5, children = 2, childrenAges = listOf(4, 9)),
+        )
+        val fitted = DietGroups.normalize(groups, mainDiet = "omnivore", adults = 3, children = 1)
+        assertEquals(listOf("vegan" to 1, "vegetarian" to 2), fitted.map { it.diet to it.adults })
+        assertEquals(1, fitted[1].children)
+        assertEquals(listOf(4), fitted[1].childrenAges)
+    }
+
+    @Test
     fun dashboardShowsWhatToEatWithin48Hours() {
         val today = LocalDate.parse("2026-11-03")
         val items = listOf(

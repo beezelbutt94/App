@@ -35,6 +35,11 @@
 
     <string name="onb_diet_title">Как се храните?</string>
     <string name="onb_household_title">За кого готвите?</string>
+    <string name="mixed_diet_title">Някой яде ли различно?</string>
+    <string name="mixed_diet_body">Останалите ядат: %1$s. Ястията имат обща основа за всички и отделна добавка за всяка група.</string>
+    <string name="mixed_diet_add">Добави човек с друг режим</string>
+    <string name="mixed_diet_remove">Премахни</string>
+    <string name="add_on_for">Добавка за %1$s</string>
     <string name="onb_allergies_title">Алергии</string>
     <string name="onb_allergies_body">Съставките с тези алергени се премахват от всяко меню, а всяко меню се проверява отново, преди да го видите. Винаги четете и етикетите на продуктите.</string>
     <string name="onb_health_consent">Съгласен/на съм КоШиЯм да обработва информацията за алергиите и диетата ми, за да изключва опасни храни от менютата (чл. 9, пар. 2, б. „а“ ОРЗД). Мога да оттегля съгласието, като премахна алергиите.</string>
