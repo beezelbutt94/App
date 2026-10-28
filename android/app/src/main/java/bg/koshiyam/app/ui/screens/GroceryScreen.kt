@@ -59,10 +59,14 @@ import bg.koshiyam.app.ui.theme.Danger
 import bg.koshiyam.app.ui.theme.Numbers
 import bg.koshiyam.app.ui.theme.Promo
 import bg.koshiyam.app.ui.theme.Warning
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -78,6 +82,23 @@ class GroceryViewModel(
     val items = menus.latestMenu
         .flatMapLatest { m -> if (m == null || m.status != "ready") flowOf(emptyList()) else menus.groceryFor(m.id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    init {
+        // Ticks from other phones in the household arrive live while the list is open.
+        viewModelScope.launch {
+            menus.latestMenu.map { m -> m?.takeIf { it.status == "ready" }?.id }.distinctUntilChanged().collectLatest { id ->
+                if (id != null) {
+                    try {
+                        menus.followChecks(id)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Offline or Realtime unavailable: the list still works and syncs on the next refresh.
+                    }
+                }
+            }
+        }
+    }
 
     fun toggle(item: GroceryItemEntity) = viewModelScope.launch { menus.setChecked(item.id, !item.checked) }
 

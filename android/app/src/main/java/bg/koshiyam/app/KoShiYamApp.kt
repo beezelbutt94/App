@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.provider.Settings
 import bg.koshiyam.app.data.AuthRepository
 import bg.koshiyam.app.data.BillingRepository
+import bg.koshiyam.app.data.HouseholdRepository
 import bg.koshiyam.app.data.MenuRepository
 import bg.koshiyam.app.data.PantryRepository
 import bg.koshiyam.app.data.PreferencesRepository
@@ -36,7 +37,8 @@ class AppContainer(app: Application) {
     val openFoodFacts = OpenFoodFacts()
     val stores = StoreRepository(supabase)
     val support = SupportRepository(supabase)
-    val menus = MenuRepository(supabase, api, database, stores)
+    val household = HouseholdRepository(supabase)
+    val menus = MenuRepository(supabase, api, database, stores, household)
     val billing = BillingRepository(supabase, api, deviceHash(app))
 
     /** Forced-update policy from GET /api/version; null when offline (never block an offline user). */

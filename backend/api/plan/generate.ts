@@ -12,6 +12,8 @@ import { loadPreferences } from "../../src/planner/data.js";
 import { checkFeasibility, generatePlan, loadInputs, PlanningError, savePlan } from "../../src/planner/generate.js";
 import { householdPortions } from "../../src/domain/household.js";
 import { db, must, requireUser } from "../../src/supabase.js";
+import { householdOwnerOf } from "../../src/householdAccess.js";
+import { aiUnavailable } from "../../src/ai/client.js";
 import { reportError } from "../../src/observability.js";
 
 export const config = { maxDuration: 300 };
@@ -28,6 +30,9 @@ function sofiaToday(): string {
 export const POST = handle(async (request) => {
   const user = await requireUser(request);
   const body = await readJson(request, Body);
+  if (await householdOwnerOf(user.id)) {
+    throw new HttpError(409, "household_member", "Your household's planner makes the menu; leave the household to plan your own");
+  }
   const prefs = await loadPreferences(user.id);
   if (!prefs) throw new HttpError(409, "onboarding_incomplete", "Complete onboarding first");
 
@@ -94,10 +99,10 @@ async function runGeneration(menuId: string, userId: string, inputs: Awaited<Ret
   } catch (err) {
     const planning = err instanceof PlanningError ? err : null;
     if (!planning) await reportError(err, { route: "plan/generate:background", userId, extra: { menuId } });
+    const code = planning?.code ?? (aiUnavailable(err) ? "ai_unavailable" : "internal");
     await db().from("menus").update({
       status: "failed",
-      error: JSON.stringify({ code: planning?.code ?? "internal", message: planning?.message ?? "Generation failed",
-        details: planning?.details ?? null }),
+      error: JSON.stringify({ code, message: planning?.message ?? "Generation failed", details: planning?.details ?? null }),
     }).eq("id", menuId);
   }
 }

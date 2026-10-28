@@ -126,6 +126,7 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
             Link(stringResource(R.string.edit_preferences), onClick = onEditPreferences)
             Link(stringResource(R.string.change_stores), onClick = onChangeStores)
         }
+        HouseholdCard()
         SectionCard {
             Text(stringResource(R.string.my_pantry), style = MaterialTheme.typography.titleMedium)
             if (pantry.isEmpty()) {
