@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Kitchen mode timers: hands the countdown to the clock app (normal permission, no prompt). -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Pantry barcode scanner only; asked when the user opens it. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <application
         android:name=".KoShiYamApp"

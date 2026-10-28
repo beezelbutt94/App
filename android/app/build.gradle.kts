@@ -113,6 +113,11 @@ dependencies {
   implementation(libs.googleid)
   implementation(libs.play.services.location)
   implementation(libs.osmdroid)
+  // Pantry barcode scanner: CameraX preview + ML Kit's on-device barcode model (no image leaves the phone).
+  implementation(libs.camera.camera2)
+  implementation(libs.camera.lifecycle)
+  implementation(libs.camera.view)
+  implementation(libs.mlkit.barcode)
   implementation(libs.sentry.android)
 
   testImplementation(libs.junit)

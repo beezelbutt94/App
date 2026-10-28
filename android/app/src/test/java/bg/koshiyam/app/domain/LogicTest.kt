@@ -104,6 +104,20 @@ class LogicTest {
     }
 
     @Test
+    fun scannedProductIsMatchedToTheRightStaple() {
+        val staples = listOf(
+            bg.koshiyam.app.data.remote.IngredientNameDto("sugar", "Захар", "Sugar"),
+            bg.koshiyam.app.data.remote.IngredientNameDto("olive_oil", "Зехтин", "Olive oil"),
+            bg.koshiyam.app.data.remote.IngredientNameDto("sunflower_oil", "Слънчогледово олио", "Sunflower oil"),
+            bg.koshiyam.app.data.remote.IngredientNameDto("salt", "Сол", "Salt"),
+        )
+        assertEquals("sunflower_oil", PantryMatch.rank("Слънчогледово олио Бисер", staples).first().id)
+        assertEquals("olive_oil", PantryMatch.rank("Extra virgin olive oil Monini", staples).first().id)
+        // No match: every staple is still offered, alphabetically.
+        assertEquals(listOf("sugar", "olive_oil", "sunflower_oil", "salt"), PantryMatch.rank("Something else", staples).map { it.id })
+    }
+
+    @Test
     fun dashboardShowsWhatToEatWithin48Hours() {
         val today = LocalDate.parse("2026-11-03")
         val items = listOf(

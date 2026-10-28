@@ -135,6 +135,11 @@ class PantryRepository(private val supabase: SupabaseClient) {
 
     suspend fun remove(userId: String, ingredientId: String) = save(userId, load(userId) - ingredientId)
 
+    /** Every shelf-stable ingredient: what can be kept at home (for the barcode scanner's picker). */
+    suspend fun stapleChoices(): List<IngredientNameDto> =
+        supabase.from("ingredients").select(Columns.list("id", "name_bg", "name_en")) { filter { eq("perishability", "stable") } }
+            .decodeList<IngredientNameDto>()
+
     suspend fun names(ids: List<String>): List<IngredientNameDto> =
         if (ids.isEmpty()) emptyList()
         else supabase.from("ingredients").select(Columns.list("id", "name_bg", "name_en")) { filter { isIn("id", ids) } }

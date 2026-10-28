@@ -167,7 +167,9 @@ endpoints); fix failing builds from their logs; tick this file as items land.
 - `[x]` Kitchen mode: the screen stays on while a recipe is open.
 - `[x]` Baking: the Chef sizes doughs with baker's percentages of the flour weight.
 - `[x]` Timer chips: "варете 10 минути" becomes a chip that starts the clock app's timer.
-- `[ ]` Pantry barcode scanner (CameraX) with Open Food Facts lookup.
+- `[x]` Pantry barcode scanner: Profile → My pantry → Scan. CameraX preview with ML Kit's on-device
+  barcode model (no image leaves the phone), the product name from Open Food Facts (only the barcode is
+  sent), then "Which staple is this?" with the best name matches first. Camera permission asked on use.
 - `[ ]` Household sharing with Supabase Realtime on the shopping list.
 - `[x]` Date-aware Chef prompt: season plus holidays inside the plan (Великден, Гергьовден, Никулден,
   Бъдни вечер, Коледа, New Year) with their dishes.

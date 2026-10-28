@@ -10,16 +10,17 @@ import bg.koshiyam.app.data.BillingRepository
 import bg.koshiyam.app.data.MenuRepository
 import bg.koshiyam.app.data.PantryRepository
 import bg.koshiyam.app.data.PreferencesRepository
+import bg.koshiyam.app.data.PrivacyConsent
 import bg.koshiyam.app.data.StoreRepository
 import bg.koshiyam.app.data.SupportRepository
 import bg.koshiyam.app.data.local.AppDatabase
 import bg.koshiyam.app.data.remote.AppJson
 import bg.koshiyam.app.data.remote.BackendApi
+import bg.koshiyam.app.data.remote.OpenFoodFacts
 import bg.koshiyam.app.data.remote.VersionPolicyDto
 import bg.koshiyam.app.data.remote.createSupabase
 import bg.koshiyam.app.domain.Trial
 import bg.koshiyam.app.work.WorkScheduler
-import bg.koshiyam.app.data.PrivacyConsent
 import io.sentry.Sentry
 import io.sentry.android.core.SentryAndroid
 import org.osmdroid.config.Configuration
@@ -32,6 +33,7 @@ class AppContainer(app: Application) {
     val auth = AuthRepository(supabase)
     val preferences = PreferencesRepository(supabase)
     val pantry = PantryRepository(supabase)
+    val openFoodFacts = OpenFoodFacts()
     val stores = StoreRepository(supabase)
     val support = SupportRepository(supabase)
     val menus = MenuRepository(supabase, api, database, stores)
