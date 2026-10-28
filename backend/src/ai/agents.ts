@@ -150,6 +150,7 @@ export interface ChefContext {
   dailyKcalPerAdult: number;
   feedback: string[]; // violations from the previous attempt, if any
   startDate?: string; // ISO date of day 0, for the season and holidays
+  history?: string[]; // lessons from this household's earlier swaps
   owner?: Omit<UsageContext, "agent">;
 }
 
@@ -243,6 +244,7 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
       `other profiles, always within the ingredient table:\n${CUISINE_GUIDE}`,
     ...(ctx.startDate ? seasonalContext(ctx.startDate, prefs.days) : []),
     ctx.guidance.length ? `Nutrition guidance from the dietitian:\n${ctx.guidance.map((g) => `- ${g}`).join("\n")}` : "",
+    ctx.history?.length ? `What this household told us by swapping meals in earlier menus:\n${ctx.history.map((h) => `- ${h}`).join("\n")}` : "",
   ].filter(Boolean).join("\n");
 
   const user =

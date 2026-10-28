@@ -1,5 +1,6 @@
 import { db, must } from "../supabase.js";
 import type { Ingredient, Offer, Preferences, PriceSource } from "../domain/types.js";
+import { swapLessons, type PastSwap } from "../domain/swapLessons.js";
 
 export async function loadIngredients(): Promise<Map<string, Ingredient>> {
   const rows = must(await db().from("ingredients").select("*"), "load ingredients") as Record<string, unknown>[];
@@ -136,4 +137,15 @@ export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<O
     }
   }
   return { byIngredient, staleChains };
+}
+
+/** The household's swaps of the last 90 days, newest first, as lessons for the next menu. */
+export async function loadSwapLessons(userId: string): Promise<string[]> {
+  const rows = must(
+    await db().from("menu_swaps").select("reason, old_recipe_name, old_difficulty").eq("user_id", userId)
+      .gte("created_at", new Date(Date.now() - 90 * 24 * 3600_000).toISOString())
+      .order("created_at", { ascending: false }).limit(50),
+    "load swap history",
+  ) as { reason: PastSwap["reason"]; old_recipe_name: string; old_difficulty: PastSwap["oldDifficulty"] }[];
+  return swapLessons(rows.map((r) => ({ reason: r.reason, oldRecipeName: r.old_recipe_name, oldDifficulty: r.old_difficulty })));
 }

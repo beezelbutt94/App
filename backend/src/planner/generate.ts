@@ -8,7 +8,7 @@ import { atHome, withPantry } from "../domain/pantry.js";
 import { effectiveAllergies, exclusionReason, validatePlanSafety } from "../domain/safety.js";
 import { loyaltyColumn, type Ingredient, type PlanDraft, type Preferences, type Recipe } from "../domain/types.js";
 import { db, must } from "../supabase.js";
-import { loadIngredients, loadOffers, loadStores, type StoreInfo } from "./data.js";
+import { loadIngredients, loadOffers, loadStores, loadSwapLessons, type StoreInfo } from "./data.js";
 
 export const MAX_ATTEMPTS = 3;
 
@@ -28,13 +28,18 @@ export interface PlanInputs {
   stores: StoreInfo[];
   ingredients: Map<string, Ingredient>;
   offers: Awaited<ReturnType<typeof loadOffers>>;
+  swapLessons?: string[]; // what the household rejected in earlier menus
 }
 
-export async function loadInputs(prefs: Preferences, startDate: string): Promise<PlanInputs> {
+export async function loadInputs(prefs: Preferences, startDate: string, userId?: string): Promise<PlanInputs> {
   const stores = await loadStores(prefs.storeIds);
   if (!stores.length) throw new PlanningError("no_stores", "Choose at least one store first");
-  const [ingredients, offers] = await Promise.all([loadIngredients(), loadOffers(stores, startDate)]);
-  return { prefs, startDate, stores, ingredients, offers };
+  const [ingredients, offers, swapLessons] = await Promise.all([
+    loadIngredients(),
+    loadOffers(stores, startDate),
+    userId ? loadSwapLessons(userId) : Promise.resolve([]),
+  ]);
+  return { prefs, startDate, stores, ingredients, offers, swapLessons };
 }
 
 /** The ingredients this household may use at all, decided by code (not by the AI). */
@@ -112,7 +117,7 @@ export async function generatePlan(
     let draft: PlanDraft;
     try {
       draft = await draftMenu({ prefs, portions, ingredients: allowed, prices, guidance: review.guidance,
-        dailyKcalPerAdult: Math.round(dailyKcal), feedback, startDate: inputs.startDate, owner });
+        dailyKcalPerAdult: Math.round(dailyKcal), feedback, startDate: inputs.startDate, history: inputs.swapLessons, owner });
     } catch (err) {
       if (err instanceof AiError) {
         lastProblem = new PlanningError("ai_failed", `Menu generation failed: ${err.message}`);

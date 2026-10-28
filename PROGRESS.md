@@ -27,8 +27,14 @@ endpoints); fix failing builds from their logs; tick this file as items land.
    and to the app as `GOOGLE_WEB_CLIENT_ID`.
 5. `[!]` **GoDaddy DNS**: `CNAME api` and `CNAME admin` (values in `docs/HANDOFF-domains-and-directive.md`),
    then move the apex from `viraltrending-landing` to `koshiyam-web`.
-6. `[!]` **Apply migration `20261027001500_own_daily_counts.sql`** (needs a confirmation in the Supabase
-   connector; it drops and recreates two policies).
+6. `[!]` **Apply three migrations** (each needs a confirmation in the Supabase connector, which asks before
+   anything with `drop` in it; the questions timed out unanswered):
+   - `20261027001500_own_daily_counts.sql`: drops and recreates two policies.
+   - `20261028000100_loyalty_prices.sql`: adds the card-price columns and recreates `current_offers`.
+   - `20261028000200_pantry.sql`: adds `preferences.pantry`.
+
+   The API and app keep working without them (the new columns are only written when there is data). The
+   nightly scraper refuses to start until the first two are applied and names the missing migration.
 7. `[!]` **Google Play**: Play Console account, then the billing decision below.
 
 ## Tooling
@@ -62,7 +68,10 @@ endpoints); fix failing builds from their logs; tick this file as items land.
 - `[-]` Rotating residential proxies: that is evading the retailers' bot protection. The pipeline uses
   official open data and sources whose robots.txt allows it.
 - `[x]` Store GPS mapping: retailer store finders where they publish coordinates, OpenStreetMap
-  Nominatim for the rest (1 request/second).
+  Nominatim for the rest (1 request/second). The "chain + city" fallback is used only when the chain has
+  one store in that city, and a point another store of the same chain already has is never saved: the
+  first pass had stacked up to 68 stores on one point. Stores whose address cannot be found (many Minimart
+  addresses read "кв. Чайка до бл. 68") stay without a point and are chosen by city.
 - `[x]` Nightly run at 02:00 Sofia time (`.github/workflows/scrapers.yml`, 00:00 UTC) → needs blocker 1.
 - `[~]` One-off production seed from a local run (stores, products, prices); stale after 48 h until
   blocker 1 is done.
@@ -101,8 +110,10 @@ endpoints); fix failing builds from their logs; tick this file as items land.
 - `[x]` R8 shrinking and obfuscation in release builds.
 - `[x]` Cleartext traffic blocked by network security config; backups and device transfer exclude all app data.
 - `[ ]` Certificate pinning with backup pins and an expiry date (network security config).
-- `[ ]` Session tokens and offline data encrypted with a key in the Android Keystore (the
-  `security-crypto` EncryptedSharedPreferences library is deprecated by Google; same idea, Keystore AES-GCM).
+- `[x]` Session tokens encrypted with AES-256-GCM under an Android Keystore key
+  (`data/secure/KeystoreSessionManager.kt`; the deprecated `security-crypto` library is not used). A
+  session saved by an older version is moved over on first launch. The Room cache (menus and the shopping
+  list) is not secret, stays in the app sandbox and is excluded from backups.
 - `[!]` Fastlane upload to the Play beta track: needs a Play service-account JSON.
 
 ## Security hardening list
@@ -110,7 +121,7 @@ endpoints); fix failing builds from their logs; tick this file as items land.
 - `[x]` R8 / ProGuard.
 - `[-]` DexGuard: commercial licence, and there is nothing secret in the APK to hide: only public client
   values (the Supabase anon key is designed to ship, data is protected by RLS); every secret is server-side.
-- `[ ]` Keystore-backed keys; encrypted token, plan and grocery storage (see Phase 5).
+- `[x]` Keystore-backed key for the session tokens (see Phase 5).
 - `[!]` Play Integrity attestation on sensitive endpoints: needs the Play Console + a Google Cloud project.
 - `[-]` Client-side anti-debugging / anti-instrumentation that kills the app: bypassable by anyone who
   can patch the APK and it breaks accessibility and test tooling; the backend does not trust the client
@@ -124,8 +135,9 @@ endpoints); fix failing builds from their logs; tick this file as items land.
 
 ## Operational requirements
 
-- `[ ]` Loyalty-card prices ("Requires Kaufland Card"): the KZP open data has no loyalty column; flag
-  them where a source marks them (Kaufland offers) and show a badge.
+- `[x]` Loyalty-card prices: Kaufland's K-Card offers (574 of the week's tiles, all dropped before) are
+  kept at the price everyone pays, with the card price in `prices.loyalty_price_eur`. Totals never use it;
+  the shopping list shows "With store card: X €". The KZP open data has no loyalty column.
 - `[x]` Deterministic maths: the model returns ingredient ids and quantities only; packs, prices and
   totals are computed from database prices in code (`backend/src/domain/grocery.ts`).
 - `[x]` Glitch-price tripwire: a price more than 80 % below its 30-day average is quarantined (not used
@@ -137,7 +149,9 @@ endpoints); fix failing builds from their logs; tick this file as items land.
 
 ## Edge cases
 
-- `[ ]` "Check your pantry" step before the list is finalised (staples already owned are not bought).
+- `[x]` "Check your pantry": the Grocery tab lists the shelf-stable staples on the list; "I have it"
+  ticks the item off (offline too) and remembers it (`preferences.pantry`). New menus and swaps use pantry
+  staples for 0 € and leave them off the list. Profile → My pantry removes one when it runs out.
 - `[ ]` Mixed-diet households (e.g. 1 vegan, 3 meat eaters → modular meals).
 - `[~]` Offline queue: shopping-list ticks queue in Room and sync later; swaps still need a connection.
 - `[-]` BGN → EUR conversion: Bulgaria has used the euro since 1 January 2026; prices (KZP reports EUR),
@@ -174,5 +188,7 @@ endpoints); fix failing builds from their logs; tick this file as items land.
 - `[x]` Landing page with a "calculate your savings" input.
 - `[ ]` Weekly social post / SEO page generation from real menus and prices.
 - `[x]` Sentry crash reporting (Crashlytics `[!]` would need Firebase).
-- `[ ]` Learning from swap reasons (feed `menu_swaps` back into the Chef prompt).
+- `[x]` Learning from swap reasons: the household's swaps of the last 90 days become Chef rules for the next
+  menu (dishes rejected for taste are not served again; two "too hard" or "too expensive" swaps make every
+  meal novice/moderate or the cheapest recipes) (`backend/src/domain/swapLessons.ts`).
 - `[x]` Autonomous maintenance agent (daily incidents, weekly model check, PRs only).
