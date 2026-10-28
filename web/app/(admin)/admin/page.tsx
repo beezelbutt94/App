@@ -46,7 +46,7 @@ function Kpi({ label, value, sub }: { label: string; value: string; sub?: string
 
 export default async function Dashboard() {
   const { email } = await requireAdmin();
-  const { metrics: m, scrapers, costs, errors, failedEvents, infra, storeRequests, tickets, stripe } = await loadDashboard();
+  const { metrics: m, scrapers, costs, errors, failedEvents, infra, storeRequests, tickets, glitches, stripe } = await loadDashboard();
   const changedShare = infra.scraper_24h.rows_written + infra.scraper_24h.rows_unchanged > 0
     ? Math.round((100 * infra.scraper_24h.rows_written) / (infra.scraper_24h.rows_written + infra.scraper_24h.rows_unchanged))
     : 0;
@@ -163,6 +163,21 @@ export default async function Dashboard() {
                     <button className="link" type="submit">Resolve</button>
                   </form>
                 </td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+      </div>
+
+      <h2>Quarantined glitch prices, last 7 days ({int(glitches.length)})</h2>
+      <div className="table-wrap">
+        {glitches.length === 0 ? <div className="empty">None: no price fell more than 80 % below its 30-day average.</div> : (
+          <table className="data">
+            <thead><tr><th>Observed</th><th>Chain</th><th>Product</th><th>Why</th></tr></thead>
+            <tbody>{glitches.map((g) => (
+              <tr key={g.id}>
+                <td>{when(g.observed_at)}</td><td>{g.products?.chain_code ?? ""}</td>
+                <td>{g.products?.raw_name ?? ""}</td><td className="mono">{g.quarantine_reason ?? ""}</td>
               </tr>
             ))}</tbody>
           </table>

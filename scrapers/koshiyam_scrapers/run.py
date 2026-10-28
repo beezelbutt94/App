@@ -132,6 +132,9 @@ def run(sources: list[str], dry_run: bool = False) -> int:
                     db.set_store_location(store_id, *loc)
         finally:
             geocoder.close()
+        quarantined = db.quarantine_glitch_prices()
+        if quarantined:
+            log.warning("quarantined %d glitch prices (>80%% below their 30-day average)", quarantined)
         refreshed, pruned = db.refresh_baselines_and_prune()
         log.info("baseline prices refreshed: %d, old prices pruned: %d", refreshed, pruned)
         db.close()

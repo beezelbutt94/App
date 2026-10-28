@@ -11,8 +11,8 @@ port = 54322
 major_version = 17
 
 [auth]
-site_url = "https://koshiyam-api.vercel.app"
-additional_redirect_urls = ["koshiyam://auth"]
+site_url = "https://viraltrending.online"
+additional_redirect_urls = ["koshiyam://auth", "https://admin.viraltrending.online/auth/callback", "https://viraltrending.online"]
 enable_signup = true
 
 [auth.email]

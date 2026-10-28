@@ -231,6 +231,14 @@ class Database:
         self.conn.commit()
         return written, max(0, eligible - written)
 
+    def quarantine_glitch_prices(self) -> int:
+        """Quarantine this run's prices that fell more than 80 % below their 30-day average."""
+        with self.conn.cursor() as cur:
+            cur.execute("select public.quarantine_glitch_prices()")
+            n = cur.fetchone()[0]
+        self.conn.commit()
+        return n
+
     def refresh_baselines_and_prune(self, keep_days: int = 60) -> tuple[int, int]:
         with self.conn.cursor() as cur:
             cur.execute("select public.refresh_baseline_prices(30)")

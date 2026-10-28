@@ -36,6 +36,11 @@ export interface SupportTicket {
   recipe_name: string | null; app_version: string | null; device: string | null; locale: string | null; created_at: string;
 }
 
+export interface QuarantinedPrice {
+  id: number; observed_at: string; quarantine_reason: string | null;
+  products: { raw_name: string; chain_code: string } | null;
+}
+
 export const TICKET_TAGS = ["billing", "bad_recipe", "store_data", "app_bug", "other"] as const;
 
 /** Open tickets per tag, billing first: money problems are answered before anything else. */
@@ -92,7 +97,8 @@ async function stripeTotals(): Promise<StripeTotals | null> {
 
 export async function loadDashboard() {
   const db = serviceClient();
-  const [metrics, scrapers, costs, errors, events, infra, requests, tickets, stripe] = await Promise.all([
+  const weekAgo = new Date(Date.now() - 7 * 86400_000).toISOString();
+  const [metrics, scrapers, costs, errors, events, infra, requests, tickets, glitches, stripe] = await Promise.all([
     db.rpc("admin_metrics"),
     db.rpc("admin_scraper_health", { p_days: 7 }),
     db.rpc("admin_ai_cost_by_user", { p_days: 30, p_limit: 20 }),
@@ -106,9 +112,11 @@ export async function loadDashboard() {
     db.from("support_tickets")
       .select("id, user_id, category, tag, message, menu_id, recipe_name, app_version, device, locale, created_at")
       .eq("status", "open").order("created_at", { ascending: false }).limit(200),
+    db.from("prices").select("id, observed_at, quarantine_reason, products(raw_name, chain_code)")
+      .eq("quarantined", true).gte("observed_at", weekAgo).order("observed_at", { ascending: false }).limit(50),
     stripeTotals().catch(() => null),
   ]);
-  const failure = [metrics, scrapers, costs, errors, events, infra, requests, tickets].find((r) => r.error)?.error;
+  const failure = [metrics, scrapers, costs, errors, events, infra, requests, tickets, glitches].find((r) => r.error)?.error;
   if (failure) throw new Error(`dashboard query failed: ${failure.message}`);
   return {
     metrics: metrics.data as Metrics,
@@ -119,6 +127,7 @@ export async function loadDashboard() {
     infra: infra.data as InfraMetrics,
     storeRequests: (requests.data ?? []) as StoreRequest[],
     tickets: (tickets.data ?? []) as SupportTicket[],
+    glitches: (glitches.data ?? []) as unknown as QuarantinedPrice[],
     stripe,
   };
 }
