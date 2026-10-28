@@ -261,4 +261,6 @@
     <string name="update_required_title">Нужна е актуализация</string>
     <string name="update_required_body">Тази версия на КоШиЯм вече не работи с нашите сървъри. Инсталирайте версия %1$s, за да продължите; менютата и списъците ви остават в профила ви.</string>
     <string name="update_now">Актуализирай</string>
+    <string name="start_timer">%1$d мин</string>
+    <string name="no_timer_app">На телефона няма приложение за таймер.</string>
 </resources>

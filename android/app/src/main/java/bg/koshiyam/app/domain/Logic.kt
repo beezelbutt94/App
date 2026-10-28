@@ -88,6 +88,22 @@ object PasswordPolicy {
     fun isStrong(password: String): Boolean = unmet(password).isEmpty()
 }
 
+/** Kitchen mode: cooking times in a recipe step ("варете 10–12 минути", "bake for 1.5 hours"). */
+object Timers {
+    private val pattern = Regex(
+        """(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*(часа|час|ч\.|hours|hour|hrs|hr|h|минути|минута|мин\.?|minutes|minute|mins|min)(?![\p{L}])""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Minutes for each time in the step, in order, duplicates removed; a range uses its lower bound. */
+    fun minutesIn(step: String): List<Int> = pattern.findAll(step).mapNotNull { m ->
+        val amount = m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return@mapNotNull null
+        val unit = m.groupValues[2].lowercase()
+        val minutes = if (unit.startsWith("ч") || unit.startsWith("h")) amount * 60 else amount
+        minutes.toInt().takeIf { it in 1..600 }
+    }.distinct().toList()
+}
+
 object Updates {
     /** True when this build is older than the oldest version the backend still supports. */
     fun required(versionCode: Int, minVersionCode: Int): Boolean = versionCode < minVersionCode

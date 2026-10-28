@@ -126,4 +126,14 @@ class LogicTest {
         assertFalse(Updates.required(versionCode = 3, minVersionCode = 3))
         assertFalse(Updates.required(versionCode = 4, minVersionCode = 1))
     }
+
+    @Test
+    fun timersAreReadFromRecipeSteps() {
+        assertEquals(listOf(10), Timers.minutesIn("Варете ориза 10–12 минути на слаб огън."))
+        assertEquals(listOf(90), Timers.minutesIn("Печете 1,5 часа на 180 °C."))
+        assertEquals(listOf(5, 25), Timers.minutesIn("Fry for 5 min, then bake for 25 minutes."))
+        assertEquals(listOf(40), Timers.minutesIn("Оставете тестото да втаса 40 мин."))
+        assertEquals(emptyList<Int>(), Timers.minutesIn("Нарежете 2 домата и 1 лук."))
+        assertEquals(emptyList<Int>(), Timers.minutesIn("Add 200 g minced meat."))
+    }
 }

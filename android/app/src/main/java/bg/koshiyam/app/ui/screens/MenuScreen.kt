@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Euro
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -27,6 +28,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,6 +40,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import bg.koshiyam.app.domain.Timers
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -432,6 +437,13 @@ private fun SwapResult(state: SwapState, onDismiss: () -> Unit, onOpenPremium: (
 
 @Composable
 fun RecipeDialog(recipe: RecipeJson, onClose: () -> Unit) {
+    // Kitchen mode: hands are busy, so the screen stays on while the recipe is open.
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+    val context = LocalContext.current
     AlertDialog(
         onDismissRequest = onClose,
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
@@ -461,10 +473,39 @@ fun RecipeDialog(recipe: RecipeJson, onClose: () -> Unit) {
                     AmountRow(i.name, "${formatQty(i.quantityHousehold)} ${i.unit}")
                 }
                 item { Spacer(Modifier.height(8.dp)); Text(stringResource(R.string.steps), style = MaterialTheme.typography.titleSmall) }
-                items(recipe.steps.size) { n -> Text("${n + 1}. ${recipe.steps[n]}", style = MaterialTheme.typography.bodyMedium) }
+                items(recipe.steps.size) { n ->
+                    Column {
+                        Text("${n + 1}. ${recipe.steps[n]}", style = MaterialTheme.typography.bodyMedium)
+                        val timers = Timers.minutesIn(recipe.steps[n])
+                        if (timers.isNotEmpty()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                timers.forEach { minutes ->
+                                    AssistChip(
+                                        onClick = { startTimer(context, minutes, recipe.name) },
+                                        label = { Text(stringResource(R.string.start_timer, minutes)) },
+                                        leadingIcon = { Icon(Icons.Default.Timer, contentDescription = null) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         },
     )
+}
+
+/** Hands the countdown to the phone's clock app, which keeps ringing even if КоШиЯм is closed. */
+private fun startTimer(context: android.content.Context, minutes: Int, label: String) {
+    val intent = android.content.Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
+        .putExtra(android.provider.AlarmClock.EXTRA_LENGTH, minutes * 60)
+        .putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label)
+        .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
+    try {
+        context.startActivity(intent)
+    } catch (_: android.content.ActivityNotFoundException) {
+        android.widget.Toast.makeText(context, context.getString(R.string.no_timer_app), android.widget.Toast.LENGTH_SHORT).show()
+    }
 }
 
 private fun formatQty(q: Double) = if (q >= 10) q.toInt().toString() else String.format(java.util.Locale.getDefault(), "%.1f", q)
