@@ -193,6 +193,10 @@ class StoreRepository(private val supabase: SupabaseClient) {
             },
         ).decodeList<StoreDto>()
 
+    /** Every store in a city, those without a map pin first (they are listed by address). */
+    suspend fun inCity(city: String): List<StoreDto> =
+        supabase.postgrest.rpc("stores_in_city", buildJsonObject { put("p_city", city) }).decodeList<StoreDto>()
+
     /** Every city with stores, biggest first (the fallback when GPS fails, or to plan for another city). */
     suspend fun cities(): List<CityDto> = supabase.postgrest.rpc("store_cities").decodeList<CityDto>()
 

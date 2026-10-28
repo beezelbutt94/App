@@ -317,4 +317,8 @@
     <string name="household_member_generate">Менюто се прави от планиращия във вашето домакинство. За да планирате свое, напуснете домакинството от Профил.</string>
     <string name="plan_failed_service">Услугата за менюта временно не работи. Знаем за проблема; моля, опитайте по-късно.</string>
     <string name="plan_failed_internal">Нещо се обърка при нас, докато съставяхме менюто ви. Моля, опитайте отново след няколко минути.</string>
+    <string name="stores_unpinned_show">Покажи още %1$d магазина в %2$s (още без точка на картата)</string>
+    <string name="stores_unpinned_hide">Скрий %1$d магазина в %2$s без точка на картата</string>
+    <string name="stores_unpinned_body">Тези магазини имат актуални цени; липсва само мястото им на картата. Изберете своя по адреса.</string>
+    <string name="stores_unpinned_search">Търсене по улица или верига</string>
 </resources>

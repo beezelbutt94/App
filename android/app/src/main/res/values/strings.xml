@@ -329,4 +329,8 @@
     <string name="household_member_generate">Your household\'s planner makes the menu. To plan your own, leave the household in Profile.</string>
     <string name="plan_failed_service">The menu service is temporarily unavailable. We know about it; please try again later.</string>
     <string name="plan_failed_internal">Something went wrong on our side while making your menu. Please try again in a few minutes.</string>
+    <string name="stores_unpinned_show">Show %1$d more stores in %2$s (no map pin yet)</string>
+    <string name="stores_unpinned_hide">Hide the %1$d stores in %2$s without a map pin</string>
+    <string name="stores_unpinned_body">These stores have current prices; only their location on the map is still missing. Pick yours by its address.</string>
+    <string name="stores_unpinned_search">Search by street or chain</string>
 </resources>
