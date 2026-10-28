@@ -19,8 +19,20 @@ Steps per run (`python -m koshiyam_scrapers.run`):
    (`backend` → `/api/cron/normalize`).
 4. Bulk-load stores, products and prices; record a `scraper_runs` row with `ok`, `degraded`
    or `failed`.
-5. Geocode new stores (OpenStreetMap Nominatim, 1 req/s), refresh `baseline_prices` from the
-   last 30 days and prune prices older than 60 days.
+5. Put stores without coordinates on the map, refresh `baseline_prices` from the last 30 days and
+   prune prices older than 60 days. With `GOOGLE_MAPS_API_KEY` each store is looked up with the
+   Google Places API (New) Text Search ("<chain> <street>, <city>"); a hit counts only when the place
+   name is the chain (Latin or Cyrillic), it is a grocery shop, it is in the store's city and it is
+   not closed for good. Otherwise, and without a key, OpenStreetMap Nominatim (1 req/s) is used.
+
+**Google Places and its terms.** Only the official API is used; Maps pages are never scraped. Google
+lets us keep a place ID indefinitely but cache its coordinates for at most 30 days, so each point
+records `location_source` and `located_at`: Google points are refreshed after 25 days (a Place
+Details call asking for the location only), places that are gone or closed are dropped, and any
+Google point older than 30 days is cleared, with or without a key. Setup: a Google Cloud project with
+billing, "Places API (New)" enabled, an API key restricted to that API, stored as the
+`GOOGLE_MAPS_API_KEY` repository secret. Placing the ~560 stores without a point takes one Text Search
+each (one-off); keeping them takes one Place Details call per store per 25 days.
 
 **Fallback:** if a chain has no `ok` run in the last 48 h, the planner prices it with
 `baseline_prices` and marks the plan as "estimated prices" in the app.

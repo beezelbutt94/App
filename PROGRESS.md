@@ -46,6 +46,12 @@ Every new app version also goes on the website: bump `versionCode`/`versionName`
    The API and app keep working without them (the new columns are only written when there is data). The
    nightly scraper refuses to start until the first two are applied and names the missing migration.
 7. `[!]` **Google Play**: Play Console account, then the billing decision below.
+8. `[!]` **Google Maps (Places API) key** for the store map: 558 stores with prices (Minimart 332, T Market
+   71, Lidl 58, Kome 36, CBA 34, Fantastico 26, METRO 1) have no coordinates, and the app only shows stores
+   with a point. The nightly scraper looks each one up with Google Places once a key is set: Google Cloud
+   → a project with billing → enable "Places API (New)" → Credentials → API key restricted to that API →
+   GitHub repository secret `GOOGLE_MAPS_API_KEY`. Without it OpenStreetMap places them, more slowly and
+   less often.
 
 ## To do, in order
 
@@ -91,7 +97,14 @@ It accepts the new `SUPABASE_SECRET_KEY` (`sb_secret_…`) or the legacy `SUPABA
 `koshiyam-api` has the legacy key today. To switch, add `SUPABASE_SECRET_KEY` (Sensitive, Production
 and Preview) in Vercel and remove the legacy key later.
 
-Waiting on the owner: blockers 1-7 above, plus:
+Stores from Google Maps (28 Oct): the nightly scraper places stores with the Google Places API (official
+API only; Maps pages are never scraped), OpenStreetMap as the fallback. A Google hit counts only when the
+place is the chain's grocery shop in the store's city. Google allows caching coordinates for 30 days, so
+points record their source and age, are refreshed after 25 days and cleared after 30; the place ID is
+kept. New stores are not imported from Google: a store needs KZP prices to be useful, and every priced
+store is already in the database. Migration `20261028000500_store_places.sql` is applied. Needs blocker 8.
+
+Waiting on the owner: blockers 1-8 above, plus:
 
 - `google-services.json` for push notifications (FCM);
 - a PostHog or Mixpanel key;
