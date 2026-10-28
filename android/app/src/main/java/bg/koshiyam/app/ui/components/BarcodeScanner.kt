@@ -49,7 +49,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Full-screen camera that returns the first product barcode (EAN/UPC) it sees. Detection runs on the phone
- * with ML Kit's bundled model; no image is uploaded. Asks for the camera permission when opened.
+ * with ML Kit (model from Google Play services); no image is uploaded. Asks for the camera permission when opened.
  */
 @Composable
 fun BarcodeScannerDialog(onBarcode: (String) -> Unit, onDismiss: () -> Unit) {

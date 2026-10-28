@@ -13,6 +13,11 @@ How work is run (owner's directive): keep going without asking between steps; st
 key or a blocker nobody in this repo can remove; production code only (no mocks, placeholders or dummy
 endpoints); fix failing builds from their logs; tick this file as items land.
 
+Every new app version also goes on the website: bump `versionCode`/`versionName`
+(`android/app/build.gradle.kts`), `LATEST` (`backend/src/version.ts`) and `APK_VERSION`/`APK_SIZE_MB`
+(`web/components/Landing.tsx`), sign with the same key as the previous APK, and replace
+`web/public/download/koshiyam.apk`.
+
 ## Blockers for the owner (nothing else gets the app working end to end)
 
 1. `[!]` **`DATABASE_URL` GitHub secret** (Supabase → Connect → *Session pooler* URI). Without it the
@@ -49,7 +54,7 @@ My queue:
 1. Production seed: import the uploaded batches, remove the temporary upload function and schema, then
    apply the three waiting migrations. Each `drop` needs the owner's "approve" in the Supabase prompt.
 2. PR #10 (pantry barcode scanner): CI green, merged.
-3. App 1.3.0 (versionCode 4): a signed APK with everything since 1.2.0 (encrypted session, card-price badge,
+3. `[x]` App 1.3.0 (versionCode 4): a signed APK with everything since 1.2.0 (encrypted session, card-price badge,
    pantry check and scanner, holiday message) on the download page; `/api/version` reports it as latest.
 4. Mixed-diet households: per-person diets (e.g. 1 vegan, 3 meat eaters) and modular meals with a shared
    base and separate add-ons, checked by the safety layer per person.
