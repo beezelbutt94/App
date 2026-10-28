@@ -27,7 +27,7 @@ import io.sentry.android.core.SentryAndroid
 import org.osmdroid.config.Configuration
 
 /** Manual dependency container: small app, no DI framework needed. */
-class AppContainer(app: Application) {
+class AppContainer(private val app: Application) {
     val supabase = createSupabase(app)
     val database = AppDatabase.create(app)
     private val api = BackendApi(supabase)
@@ -38,7 +38,7 @@ class AppContainer(app: Application) {
     val stores = StoreRepository(supabase)
     val support = SupportRepository(supabase)
     val household = HouseholdRepository(supabase)
-    val menus = MenuRepository(supabase, api, database, stores, household)
+    val menus = MenuRepository(supabase, api, database, stores, household) { WorkScheduler.pushChecksWhenOnline(app) }
     val billing = BillingRepository(supabase, api, deviceHash(app))
 
     /** Forced-update policy from GET /api/version; null when offline (never block an offline user). */

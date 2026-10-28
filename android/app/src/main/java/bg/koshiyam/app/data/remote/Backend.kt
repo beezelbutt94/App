@@ -56,12 +56,7 @@ class BackendApi(private val supabase: SupabaseClient) {
     }
 
     /** Public endpoints that need no session (e.g. the version check). */
-    suspend fun getPublic(path: String): JsonObject {
-        val response: HttpResponse = http.get("${BuildConfig.API_BASE_URL}$path")
-        val text = response.bodyAsText()
-        if (!response.status.isSuccess()) throw ApiException(response.status.value, "http_${response.status.value}", text, null)
-        return AppJson.parseToJsonElement(text) as JsonObject
-    }
+    suspend fun getPublic(path: String): JsonObject = parse(http.get("${BuildConfig.API_BASE_URL}$path"))
 
     /** Public endpoints that take a body without a session (account creation). */
     suspend fun postPublic(path: String, body: JsonObject): JsonObject {
@@ -87,8 +82,10 @@ class BackendApi(private val supabase: SupabaseClient) {
         val text = response.bodyAsText()
         if (!response.status.isSuccess()) {
             val error = runCatching { AppJson.decodeFromString(ApiErrorBody.serializer(), text).error }.getOrNull()
-            throw ApiException(response.status.value, error?.code ?: "http_${response.status.value}", error?.message ?: text, error?.details)
+            throw ApiException(response.status.value, error?.code ?: "http_${response.status.value}", error?.message ?: text.take(300), error?.details)
         }
-        return AppJson.parseToJsonElement(text) as JsonObject
+        // A proxy or captive portal can answer 200 with an HTML page: report it instead of crashing on a cast.
+        return runCatching { AppJson.parseToJsonElement(text) as? JsonObject }.getOrNull()
+            ?: throw ApiException(response.status.value, "bad_response", "Unexpected response from the server", null)
     }
 }

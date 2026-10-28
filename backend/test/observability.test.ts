@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costUsd, fingerprint } from "../src/observability.js";
+import { costUsd, fingerprint, toError } from "../src/observability.js";
 
 describe("observability", () => {
   it("prices tokens per model", () => {
@@ -13,5 +13,10 @@ describe("observability", () => {
     const c = fingerprint(new Error("stripe timeout"), "plan");
     expect(a).toBe(b);
     expect(a).not.toBe(c);
+  });
+
+  it("keeps the message of a Supabase error object", () => {
+    expect(toError({ message: "permission denied for table menus", code: "42501" }).message).toBe("permission denied for table menus");
+    expect(toError("boom").message).toBe("boom");
   });
 });

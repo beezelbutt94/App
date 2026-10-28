@@ -79,6 +79,7 @@ import bg.koshiyam.app.ui.components.containerFactory
 import bg.koshiyam.app.ui.theme.Danger
 import bg.koshiyam.app.ui.theme.Promo
 import bg.koshiyam.app.work.WorkScheduler
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -185,8 +186,15 @@ class MenuViewModel(
     /** One-tap fixes offered when the budget is impossibly low. */
     fun applyBudgetFix(context: Context, budget: Double? = null, days: Int? = null) = viewModelScope.launch {
         val uid = auth.userId ?: return@launch
-        val current = prefs.load(uid) ?: return@launch
-        prefs.save(current.copy(budgetEur = budget ?: current.budgetEur, timeframeDays = days ?: current.timeframeDays))
+        val saved = runCatching {
+            val current = prefs.load(uid) ?: return@launch
+            prefs.save(current.copy(budgetEur = budget ?: current.budgetEur, timeframeDays = days ?: current.timeframeDays))
+        }
+        saved.exceptionOrNull()?.let { e ->
+            if (e is CancellationException) throw e
+            _problem.value = GenerateProblem.Other(e.message ?: "")
+            return@launch
+        }
         generate(context)
     }
 

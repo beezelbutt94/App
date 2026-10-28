@@ -93,16 +93,21 @@ async function runGeneration(menuId: string, userId: string, inputs: Awaited<Ret
     const names = new Map(allergens.map((a) => [a.code, inputs.prefs.locale === "bg" ? a.name_bg : a.name_en]));
     const result = await generatePlan(inputs, names, { userId, menuId });
     await savePlan(menuId, userId, inputs, result);
-    if (!premium) {
-      await db().rpc("increment_free_plans_used", { uid: userId });
-    }
   } catch (err) {
     const planning = err instanceof PlanningError ? err : null;
     if (!planning) await reportError(err, { route: "plan/generate:background", userId, extra: { menuId } });
     const code = planning?.code ?? (aiUnavailable(err) ? "ai_unavailable" : "internal");
-    await db().from("menus").update({
+    const { error } = await db().from("menus").update({
       status: "failed",
       error: JSON.stringify({ code, message: planning?.message ?? "Generation failed", details: planning?.details ?? null }),
     }).eq("id", menuId);
+    // The app polls this row: if it cannot be marked failed, it stays "generating" until the 10-minute guard.
+    if (error) await reportError(error, { route: "plan/generate:mark-failed", userId, extra: { menuId } });
+    return;
+  }
+  // The plan is saved and shown either way; a failed count would hand out another free plan, so it is reported.
+  if (!premium) {
+    const { error } = await db().rpc("increment_free_plans_used", { uid: userId });
+    if (error) await reportError(error, { route: "plan/generate:free-count", userId, extra: { menuId } });
   }
 }

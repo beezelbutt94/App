@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { adminGate, isProtectedAdminPath } from "../lib/adminAccess";
 import { formatBytes, groupErrors, ticketCounts } from "../lib/dashboard";
 import { isLegalSlug, LEGAL_DOCS, renderLegal } from "../lib/legal";
 import { routeFor } from "../lib/routing";
@@ -89,5 +90,24 @@ describe("estimateSavings", () => {
   it("formats euros per language", () => {
     expect(formatEur(3.846, "en", 2)).toBe("€3.85");
     expect(formatEur(1040, "bg")).toBe("1040 €"); // Bulgarian groups digits only from five up
+  });
+});
+
+describe("adminGate", () => {
+  const admin = { email: "bigar1234@gmail.com", email_confirmed_at: "2026-10-27T19:43:09Z" };
+  it("keeps the sign-in flow reachable", () => {
+    expect(isProtectedAdminPath("/admin/login")).toBe(false);
+    expect(isProtectedAdminPath("/admin/auth/callback")).toBe(false);
+    expect(isProtectedAdminPath("/admin/sign-out")).toBe(false);
+    expect(isProtectedAdminPath("/terms")).toBe(false);
+    expect(isProtectedAdminPath("/admin")).toBe(true);
+    expect(isProtectedAdminPath("/admin/loginx")).toBe(true);
+  });
+  it("sends visitors without an admin session to the sign-in page", () => {
+    expect(adminGate("/admin", null)).toBe("/admin/login");
+    expect(adminGate("/admin", { email: "someone@example.com", email_confirmed_at: "2026-01-01" })).toBe("/admin/login?denied=1");
+    expect(adminGate("/admin", { email: admin.email, email_confirmed_at: null })).toBe("/admin/login?denied=1");
+    expect(adminGate("/admin", admin)).toBeNull();
+    expect(adminGate("/admin/login", null)).toBeNull();
   });
 });
