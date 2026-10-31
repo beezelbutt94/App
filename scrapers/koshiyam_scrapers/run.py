@@ -12,8 +12,9 @@ import logging
 import os
 import sys
 from collections.abc import Callable, Iterable
+from datetime import UTC, datetime
 
-from . import geo, osm
+from . import broshura, geo, osm
 from .db import Database
 from .http import PoliteClient
 from .matcher import IngredientMatcher
@@ -170,6 +171,25 @@ def place_from_openstreetmap(db: Database, geocoder: geo.Geocoder) -> None:
     log.info("OpenStreetMap: %d chain shops, %d stores placed", len(shops), placed)
 
 
+def place_from_broshura(db: Database) -> None:
+    """Stores still without a point take the one on their Broshura.bg store page (see broshura.py).
+
+    Store lists change slowly and the pages are heavy (~150 KB each), so this runs once a week: on
+    BROSHURA_WEEKDAY (0 = Monday, default 6 = Sunday), or on every run with BROSHURA_STORES=always."""
+    mode = os.getenv("BROSHURA_STORES", "weekly")
+    if mode == "0" or not db.allows_location_source("broshura"):
+        return
+    if mode != "always" and datetime.now(UTC).weekday() != int(os.getenv("BROSHURA_WEEKDAY", "6")):
+        return
+    stores = [osm.StoreRef(*row) for row in db.stores_for_matching()]
+    with PoliteClient() as client:
+        shops = broshura.fetch_shops(stores, client, max_pages=int(os.getenv("BROSHURA_MAX_PER_RUN", "600")))
+    placed = 0
+    for store_id, shop, _rule in osm.match(stores, shops):
+        placed += db.set_store_location(store_id, shop.lat, shop.lng, source="broshura")
+    log.info("Broshura.bg: %d store pages with a point, %d stores placed", len(shops), placed)
+
+
 def locate_stores(db: Database) -> None:
     """Puts stores on the map: Google Places when GOOGLE_MAPS_API_KEY is set, OpenStreetMap otherwise."""
     places = None
@@ -182,6 +202,7 @@ def locate_stores(db: Database) -> None:
     geocoder = geo.Geocoder(max_requests=int(os.getenv("GEOCODE_MAX_PER_RUN", "250")))
     try:
         place_from_openstreetmap(db, geocoder)
+        place_from_broshura(db)
         if places:
             refreshed = gone = 0
             for store_id, place_id in db.google_points_due(places.remaining, geo.PLACES_REFRESH_DAYS):
