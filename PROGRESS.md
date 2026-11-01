@@ -30,7 +30,8 @@ workflow checks the live chain and fails 60 days before it expires).
    belongs to organisation `eaf34fec-8905-44b6-a130-0560b36e7850`, workspace `wrkspc_01MChdkxd7bDzL7okC1zJQ77`;
    the credit must be on that organisation. **Still failing on 1 Nov (03:21)**: no menu has ever been generated
    in production yet. The same missing credit stops the nightly product matching (2,132 of 9,375 products
-   matched to ingredients) and the daily maintenance agent.
+   matched to ingredients) and the daily maintenance agent. **Update 1 Nov**: menus and swaps no longer need it
+   (the recipe library, below); still needed for the nightly product matching and the maintenance agent.
 
 1. `[!]` **`DATABASE_URL` GitHub secret** (Supabase → Connect → *Session pooler* URI). Without it the
    nightly scraper cannot write, and production has no prices after the one-off seed goes stale (48 h).
@@ -146,6 +147,14 @@ since the pages are heavy. First run by hand: 524 pages, 116 stores placed (Mini
 supermarket offers are leaflet images only, so prices still come from KZP. Same day: the "Nightly prices"
 workflow's configuration check crashed before checkout (it now prints the missing-secret error). PR #18.
 
+AI without Anthropic credit (1 Nov): every AI call (menus, swaps, the nightly product matching) now goes to
+Vercel AI Gateway when the direct Anthropic API is unavailable (`AI_PROVIDER=auto`; `gateway` uses only the gateway).
+The gateway serves the same Claude models (default `anthropic/claude-sonnet-5.5`, `AI_GATEWAY_MODEL`) billed to the
+Vercel team, and signs in with the deployment's OIDC token, so no key is needed. `/api/health` reports
+`ai.gateway` = ready | no_credit | no_sign_in. `[!]` If it says `no_credit`: Vercel → AI Gateway → add credits.
+The weekly-deals job reads the TinyFish key from Supabase Vault (`koshiyam_tinyfish_api_key`, stored) when the GitHub
+secret is not set.
+
 TinyFish (1 Nov, app 1.3.8): the web agent key is in Vercel `koshiyam-api` (`TINYFISH_API_KEY`). (1) Weekly deals:
 `scrapers/koshiyam_scrapers/sources/deals.py` has the agent read the food offers on Lidl, T Market and CBA's own sites on
 Mondays and Thursdays and loads them as chain-wide prices; tested on Lidl (21 offers in 7 minutes). (2) Fallback: it
@@ -153,6 +162,19 @@ stands in for the Kaufland scraper on a night that scraper fails. Fantastico and
 not visited; BILLA is not visited without permission. `[!]` Needs the GitHub secret `TINYFISH_API_KEY` (same key) for
 the nightly job. (3) "Check online" on the shopping list (`POST /api/products/search-online`): the item on the user's
 chains' websites with the listed price, through TinyFish Search. TinyFish cannot write menus (it is not a general AI).
+
+Menus without AI (1 Nov): a recipe library of 67 Bulgarian home-cooking recipes (`backend/src/library/recipes.ts`:
+breakfasts, snacks, soups, mince, chicken, pork, beef, fish, vegetarian and vegan mains, keto dishes; BG and EN names
+and steps; only catalog ingredients) and a code planner (`backend/src/library/planner.ts`). It keeps the recipes this
+household may eat (diet, allergies, exclusions, child safety, stores), sizes portions to the calorie target, fills
+the week with variety first (no dish twice a day or two days running, the main protein rotates, meat for meat
+eaters), puts fresh meat and fish only on the days they keep for, gives meat eaters a side next to a vegan's shared
+dish, and spends against the real shopping list (open packs reused), swapping in cheaper dishes until the budget fits.
+Swaps come from the library too (safe, cookable that day, honouring the reason, within the unspent budget). The
+result passes the same safety, freshness and budget checks as an AI menu. `PLANNER=auto` (default): library first,
+AI only when the library has no menu for the household; `library`: never the AI; `ai`: always the AI. `/api/health`
+shows `planner`. Tests: `backend/test/library.test.ts` against the real catalog (seed migration). So menus and swaps
+work without Anthropic or AI Gateway credit; the AI is still used for the nightly product matching.
 
 Production audit (28 Oct, app 1.3.7): `AUDIT_REPORT.md`. Offline ticks sync as soon as the phone is online,
 Supabase is certificate-pinned too, the admin dashboard is gated in the proxy, a CI job blocks committed
@@ -215,6 +237,8 @@ Waiting on the owner: blockers 1-8 above, plus:
   `is_low_quality`).
 - `[x]` Agent 2, safety layer: hard-coded allergen and diet exclusions before and after the model
   (`backend/src/domain/safety.ts`); a menu that fails is regenerated, never shown.
+- `[x]` Recipe library + code planner: menus and swaps without AI, the Chef only as a fallback (see "Menus without
+  AI" above).
 - `[x]` Agent 3, the Chef: budget-bound menus, difficulty tiers Novice → Master Chef, cuisines,
   perishables front-loaded into the first 48 h, `POST /api/menus/swap` reusing what is already bought.
 - `[!]` Agent 4, viral engine: YouTube Data API needs an API key; TikTok has no public search API

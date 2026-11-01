@@ -167,10 +167,11 @@ def ingest_deals(db: Database | None, sources: list[str], not_ok: set[str], matc
                  client: PoliteClient) -> int:
     """Weekly deals through the TinyFish agent (sources/deals.py): the deal chains on TINYFISH_DEALS_DAYS (or every run
     with --sources deals), plus any chain whose own scraper failed this run. Returns the number of failed chains."""
-    key = tinyfish.api_key()
+    # The GitHub secret wins; otherwise the key the operator stored in Supabase Vault (koshiyam_tinyfish_api_key).
+    key = tinyfish.api_key() or (db.vault_secret(tinyfish.VAULT_NAME) if db else None)
     if not key:
         if "deals" in sources or not_ok:
-            log.warning("TinyFish deals skipped: TINYFISH_API_KEY is not set")
+            log.warning("TinyFish deals skipped: no TINYFISH_API_KEY and no %s in Supabase Vault", tinyfish.VAULT_NAME)
         return 0
     days = {int(d) for d in os.getenv("TINYFISH_DEALS_DAYS", "0,3").split(",") if d.strip().isdigit()}
     chains = set(not_ok) & set(deals.SITES)

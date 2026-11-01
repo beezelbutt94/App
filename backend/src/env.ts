@@ -7,7 +7,18 @@ const EnvSchema = z.object({
   // Admin access: the new secret key (sb_secret_…) when set, else the legacy service-role JWT.
   SUPABASE_SECRET_KEY: optional,
   SUPABASE_SERVICE_ROLE_KEY: optional,
-  ANTHROPIC_API_KEY: z.string().min(10),
+  // Direct Anthropic API key; optional, since Vercel AI Gateway (below) can serve every call on its own.
+  ANTHROPIC_API_KEY: z.preprocess((v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined), z.string().min(10).optional()),
+  // "auto": Anthropic first when a key is set, Vercel AI Gateway when Anthropic is unavailable (no credit, outage).
+  // "gateway" or "anthropic" use only that one.
+  AI_PROVIDER: z.enum(["auto", "anthropic", "gateway"]).default("auto"),
+  // Vercel AI Gateway: billed to the Vercel team. On Vercel the deployment's OIDC token signs in, so no key is needed;
+  // AI_GATEWAY_API_KEY is for running elsewhere.
+  AI_GATEWAY_API_KEY: z.preprocess((v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined), z.string().optional()),
+  AI_GATEWAY_MODEL: z.string().default("anthropic/claude-sonnet-5.5"),
+  // Who writes menus and swaps: "auto" = the recipe library (code only), the AI when the library cannot cover the
+  // household; "library" = never the AI; "ai" = always the AI agents.
+  PLANNER: z.enum(["auto", "library", "ai"]).default("auto"),
   // Not validated here, so a missing or wrong key only breaks billing: stripe() checks it.
   STRIPE_SECRET_KEY: z.preprocess((v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined), z.string().optional()),
   PUBLIC_BASE_URL: z.string().url(), // e.g. https://api.viraltrending.online
