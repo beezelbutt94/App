@@ -6,7 +6,7 @@ import { legalHref } from "./SiteShell";
 // With every new app version: replace public/download/koshiyam.apk and update these two lines
 // (the version in the link makes browsers and the CDN fetch the new file at once).
 const PLAY_URL = process.env.NEXT_PUBLIC_PLAY_STORE_URL || "";
-const APK_VERSION = "1.3.7";
+const APK_VERSION = "1.3.8";
 const APK_SIZE_MB = 8;
 const APK_URL = `/download/koshiyam.apk?v=${APK_VERSION}`;
 

@@ -38,6 +38,15 @@ Steps per run (`python -m koshiyam_scrapers.run`):
    name is the chain (Latin or Cyrillic), it is a grocery shop, it is in the store's city and it is
    not closed for good. Otherwise, and without a key, OpenStreetMap Nominatim (1 req/s) is used.
 
+**Weekly deals (TinyFish).** KZP gives shelf prices, not leaflet deals. With `TINYFISH_API_KEY`, the
+TinyFish web agent (`tinyfish.py`, `sources/deals.py`) opens Lidl, T Market and CBA's own sites on Mondays and
+Thursdays (`TINYFISH_DEALS_DAYS`, `--sources deals` forces a run), finds this week's food offers and returns
+them as JSON; they are loaded as chain-wide prices like any other source. It also stands in for the Kaufland
+scraper on a night that scraper fails or comes back degraded. Sites are visited only when robots.txt allows the
+start page; Fantastico and METRO block automated visitors (403) and are never visited (their prices come from
+KZP), and BILLA is not visited without its permission. Card-only deals keep the shelf price; the card price
+is stored separately and never used in totals.
+
 **Google Places and its terms.** Only the official API is used; Maps pages are never scraped. Google
 lets us keep a place ID indefinitely but cache its coordinates for at most 30 days, so each point
 records `location_source` and `located_at`: Google points are refreshed after 25 days (a Place

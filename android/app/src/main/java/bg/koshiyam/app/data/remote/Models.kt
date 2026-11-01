@@ -253,3 +253,16 @@ data class HouseholdMembershipDto(@SerialName("owner_id") val ownerId: String)
 /** A shopping-list row as Realtime sends it: only what a tick changes. */
 @Serializable
 data class GroceryCheckDto(val id: String, val checked: Boolean)
+
+/** One listing from "Check online" (POST /api/products/search-online). */
+@Serializable
+data class OnlineResultDto(
+    val chain: String,
+    val title: String,
+    val url: String,
+    val snippet: String = "",
+    @SerialName("price_eur") val priceEur: Double? = null,
+)
+
+@Serializable
+data class OnlineSearchDto(val results: List<OnlineResultDto> = emptyList())

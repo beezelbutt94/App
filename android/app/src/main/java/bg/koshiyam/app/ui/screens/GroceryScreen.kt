@@ -1,6 +1,17 @@
 package bg.koshiyam.app.ui.screens
 
 import androidx.compose.foundation.clickable
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import bg.koshiyam.app.ui.components.openInBrowser
+import bg.koshiyam.app.data.remote.OnlineResultDto
+import bg.koshiyam.app.data.remote.ApiException
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -73,6 +84,14 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
+/** "Check online": the item on the websites of the user's chains (TinyFish Search via the API). */
+sealed interface OnlineSearch {
+    val item: String
+    data class Loading(override val item: String) : OnlineSearch
+    data class Done(override val item: String, val results: List<OnlineResultDto>) : OnlineSearch
+    data class Failed(override val item: String, val message: Int) : OnlineSearch
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class GroceryViewModel(
     private val menus: MenuRepository,
@@ -101,6 +120,25 @@ class GroceryViewModel(
     }
 
     fun toggle(item: GroceryItemEntity) = viewModelScope.launch { menus.setChecked(item.id, !item.checked) }
+
+    private val _online = MutableStateFlow<OnlineSearch?>(null)
+    val online = _online.asStateFlow()
+
+    fun checkOnline(item: GroceryItemEntity) = viewModelScope.launch {
+        val name = item.displayName
+        _online.value = OnlineSearch.Loading(name)
+        _online.value = try {
+            OnlineSearch.Done(name, menus.searchOnline(name))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ApiException) {
+            OnlineSearch.Failed(name, if (e.code == "rate_limited") R.string.online_rate_limited else R.string.online_unavailable)
+        } catch (e: Exception) {
+            OnlineSearch.Failed(name, R.string.online_offline)
+        }
+    }
+
+    fun closeOnline() { _online.value = null }
 
     /** "I have it": off this list now (works offline) and remembered so future menus use it for free. */
     fun haveAtHome(item: GroceryItemEntity) = viewModelScope.launch {
@@ -139,6 +177,8 @@ fun GroceryScreen() {
     var byAisle by rememberSaveable { mutableStateOf(false) }
     var pantryChecked by rememberSaveable(items.firstOrNull()?.menuId) { mutableStateOf(false) }
     val staples = Pantry.candidates(items)
+    val online by vm.online.collectAsStateWithLifecycle()
+    online?.let { OnlineSheet(it, onDismiss = vm::closeOnline) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -171,7 +211,7 @@ fun GroceryScreen() {
                 item {
                     SectionCard {
                         Text(categoryLabel(category), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                        catItems.sortedBy { it.trip }.forEach { GroceryRow(it, today, showStore = true) { vm.toggle(it) } }
+                        catItems.sortedBy { it.trip }.forEach { GroceryRow(it, today, showStore = true, onCheckOnline = { vm.checkOnline(it) }) { vm.toggle(it) } }
                     }
                 }
             }
@@ -193,7 +233,7 @@ fun GroceryScreen() {
                         if (store.isNotEmpty()) Text(store, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         storeItems.groupBy { it.category }.forEach { (category, catItems) ->
                             Text(categoryLabel(category), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
-                            catItems.forEach { GroceryRow(it, today) { vm.toggle(it) } }
+                            catItems.forEach { GroceryRow(it, today, onCheckOnline = { vm.checkOnline(it) }) { vm.toggle(it) } }
                         }
                     }
                 }
@@ -225,7 +265,13 @@ private fun PantryCheckCard(staples: List<GroceryItemEntity>, onHave: (GroceryIt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GroceryRow(item: GroceryItemEntity, today: LocalDate, showStore: Boolean = false, onToggle: () -> Unit) {
+private fun GroceryRow(
+    item: GroceryItemEntity,
+    today: LocalDate,
+    showStore: Boolean = false,
+    onCheckOnline: () -> Unit,
+    onToggle: () -> Unit,
+) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = item.checked, onCheckedChange = { onToggle() })
         Column(Modifier.weight(1f)) {
@@ -260,6 +306,9 @@ private fun GroceryRow(item: GroceryItemEntity, today: LocalDate, showStore: Boo
             Icon(Icons.Default.CloudUpload, contentDescription = stringResource(R.string.pending_sync),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 6.dp))
         }
+        IconButton(onClick = onCheckOnline) {
+            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.check_online), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Column(horizontalAlignment = Alignment.End) {
             Text(stringResource(R.string.eur_amount, Money.format(item.costEur)), style = MaterialTheme.typography.bodyLarge.merge(Numbers))
             if (item.regularCostEur > item.costEur) {
@@ -267,6 +316,40 @@ private fun GroceryRow(item: GroceryItemEntity, today: LocalDate, showStore: Boo
                     stringResource(R.string.eur_amount, Money.format(item.regularCostEur)),
                     style = MaterialTheme.typography.bodySmall, textDecoration = TextDecoration.LineThrough,
                 )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OnlineSheet(state: OnlineSearch, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.online_title, state.item), style = MaterialTheme.typography.titleMedium)
+            when (state) {
+                is OnlineSearch.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                is OnlineSearch.Failed -> Text(stringResource(state.message), color = MaterialTheme.colorScheme.error)
+                is OnlineSearch.Done -> {
+                    if (state.results.isEmpty()) Text(stringResource(R.string.online_none))
+                    state.results.forEach { result ->
+                        Column(Modifier.fillMaxWidth().clickable { openInBrowser(context, result.url) }.padding(vertical = 6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(chainName(result.chain), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.weight(1f))
+                                result.priceEur?.let {
+                                    Text(stringResource(R.string.eur_amount, Money.format(it)), style = MaterialTheme.typography.titleSmall.merge(Numbers))
+                                }
+                            }
+                            Text(result.title, style = MaterialTheme.typography.bodyMedium)
+                            if (result.snippet.isNotBlank()) {
+                                Text(result.snippet, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                            }
+                        }
+                    }
+                    Text(stringResource(R.string.online_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
