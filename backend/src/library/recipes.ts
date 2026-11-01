@@ -6,6 +6,9 @@
  *
  * Writing rules (the allergy safety net reads names and steps, see domain/safety.ts): a recipe's text may only name
  * foods that are in its own ingredient list, so a dish never mentions bread, cheese, butter or cream it does not use.
+ *
+ * When the chosen stores do not sell an ingredient, the planner may swap in a close substitute (SUBSTITUTES) or, for
+ * seasonings and aromatics (OPTIONAL), leave it to the household's kitchen; see planner.ts.
  */
 import type { Cuisine, Difficulty, MealType, RecipeUnit } from "../domain/types.js";
 
@@ -171,6 +174,25 @@ export const LIBRARY: LibraryRecipe[] = [
     steps: {
       bg: ["Разбъркайте киселото мляко с чесъна и натрошеното сирене и го разпределете в чиния.", "Сварете яйцата без черупка в леко вряща вода 3 минути и ги сложете отгоре.", "Запържете червения пипер за секунди в краве масло и полейте."],
       en: ["Mix the yogurt with the garlic and the white cheese, broken up, and spread it on a plate.", "Poach the eggs in barely simmering water for 3 minutes and set them on top.", "Sizzle the paprika in the butter for a few seconds and pour over."],
+    },
+  },
+
+  {
+    id: "lib-scrambled-eggs-cheese", meals: ["breakfast"], prepMinutes: 10, difficulty: "novice", cuisine: "bulgarian", protein: "eggs",
+    name: { bg: "Бъркани яйца със сирене", en: "Scrambled eggs with white cheese" },
+    ingredients: [["eggs", 3, "pc"], ["white_cheese", 40, "g"], ["butter", 10, "g"]],
+    steps: {
+      bg: ["Разтопете маслото в тиган на слаб огън.", "Разбийте яйцата с натрошеното сирене и ги изсипете в тигана.", "Бъркайте 3-4 минути, докато яйцата се стегнат."],
+      en: ["Melt the butter in a pan on low heat.", "Beat the eggs with the white cheese, broken up, and pour them in.", "Stir for 3-4 minutes until the eggs set."],
+    },
+  },
+  {
+    id: "lib-eggs-potatoes-pan", meals: ["breakfast"], prepMinutes: 25, difficulty: "novice", cuisine: "bulgarian", protein: "eggs",
+    name: { bg: "Пържени картофи с яйца", en: "Pan-fried potatoes with eggs" },
+    ingredients: [["potatoes", 200, "g"], ["eggs", 2, "pc"], ["sunflower_oil", 15, "ml"], ["salt", 2, "g"]],
+    steps: {
+      bg: ["Нарежете картофите на малки кубчета и ги запържете в олиото 15 минути.", "Направете място в тигана и счупете яйцата.", "Гответе още 3 минути и посолете."],
+      en: ["Dice the potatoes small and fry them in the oil for 15 minutes.", "Make room in the pan and crack in the eggs.", "Cook 3 minutes more and season with salt."],
     },
   },
 
@@ -515,6 +537,43 @@ export const LIBRARY: LibraryRecipe[] = [
     },
   },
 
+  {
+    id: "lib-baked-macaroni", meals: MAIN, prepMinutes: 40, difficulty: "novice", cuisine: "bulgarian", protein: "dairy",
+    name: { bg: "Макарони на фурна със сирене", en: "Baked macaroni with white cheese" },
+    ingredients: [["pasta", 100, "g"], ["eggs", 1, "pc"], ["yogurt", 100, "g"], ["white_cheese", 50, "g"], ["butter", 10, "g"]],
+    steps: {
+      bg: ["Сварете макароните и ги отцедете.", "Смесете ги с натрошеното сирене и маслото и ги сложете в тава.", "Разбийте яйцето с киселото мляко, залейте и печете 25 минути на 200°."],
+      en: ["Boil the pasta and drain it.", "Mix it with the white cheese, broken up, and the butter and put it in a baking dish.", "Beat the egg with the yogurt, pour it over and bake 25 minutes at 200°C."],
+    },
+  },
+  {
+    id: "lib-peas-eggs", meals: MAIN, prepMinutes: 25, difficulty: "novice", cuisine: "bulgarian", protein: "eggs",
+    name: { bg: "Грах с яйца", en: "Peas with eggs" },
+    ingredients: [["frozen_peas", 250, "g"], ["eggs", 2, "pc"], ["onions", 40, "g"], ["butter", 15, "g"], ["salt", 3, "g"]],
+    steps: {
+      bg: ["Задушете нарязания лук в маслото 5 минути.", "Добавете граха и малко вода и гответе 10 минути под капак.", "Счупете яйцата отгоре, посолете и гответе още 5 минути."],
+      en: ["Soften the chopped onion in the butter for 5 minutes.", "Add the peas and a splash of water and cook covered for 10 minutes.", "Crack the eggs on top, season and cook 5 minutes more."],
+    },
+  },
+  {
+    id: "lib-chicken-rice-pan", meals: MAIN, prepMinutes: 30, difficulty: "novice", cuisine: "international", protein: "chicken",
+    name: { bg: "Пилешко филе с ориз", en: "Chicken breast with rice" },
+    ingredients: [["chicken_breast", 150, "g"], ["rice", 70, "g"], ["sunflower_oil", 10, "ml"], ["black_pepper", 1, "g"], ["salt", 3, "g"]],
+    steps: {
+      bg: ["Сварете ориза в двойно количество подсолена вода 15 минути.", "Нарежете пилешкото на ивици, посолете и поръсете с черен пипер.", "Запържете месото в олиото 8 минути и сервирайте с ориза."],
+      en: ["Simmer the rice in twice its volume of salted water for 15 minutes.", "Cut the chicken into strips and season with salt and black pepper.", "Fry the chicken in the oil for 8 minutes and serve with the rice."],
+    },
+  },
+  {
+    id: "lib-bean-stew", meals: MAIN, prepMinutes: 90, difficulty: "novice", cuisine: "bulgarian", protein: "legumes",
+    name: { bg: "Боб яхния", en: "Bean stew" },
+    ingredients: [["dry_beans", 90, "g"], ["canned_tomatoes", 100, "g"], ["onions", 50, "g"], ["sunflower_oil", 15, "ml"], ["paprika", 2, "g"], ["salt", 3, "g"]],
+    steps: {
+      bg: ["Накиснете боба вечерта и го сварете в прясна вода около час.", "Задушете лука в олиото, добавете червения пипер и доматите.", "Добавете отцедения боб с малко от водата му и гответе 15 минути до гъст сос."],
+      en: ["Soak the beans overnight and simmer in fresh water for about an hour.", "Soften the onion in the oil, add the paprika and tomatoes.", "Add the drained beans with a little of their water and simmer 15 minutes until thick."],
+    },
+  },
+
   // ------------------------------------------------------------------------------------------- vegetarian & vegan
   {
     id: "lib-stuffed-peppers-rice", meals: MAIN, prepMinutes: 65, difficulty: "moderate", cuisine: "bulgarian", protein: "veg",
@@ -625,3 +684,19 @@ export const LIBRARY: LibraryRecipe[] = [
     },
   },
 ];
+
+/** Ingredients a recipe can do without when no chosen store sells them: the household is told to use its own. */
+export const OPTIONAL = new Set(["salt", "black_pepper", "paprika", "garlic", "onions", "lemons", "vinegar", "baking_powder",
+  "sunflower_oil", "olive_oil"]);
+
+/** Close stand-ins, in order of preference, used only when the written ingredient is not on sale. */
+export const SUBSTITUTES: Record<string, string[]> = {
+  sunflower_oil: ["olive_oil"],
+  olive_oil: ["sunflower_oil"],
+  tomato_passata: ["canned_tomatoes", "tomatoes"],
+  canned_tomatoes: ["tomato_passata", "tomatoes"],
+  frozen_spinach: ["spinach"],
+  spinach: ["frozen_spinach"],
+  bread_white: ["bread_wholegrain"],
+  bread_wholegrain: ["bread_white"],
+};

@@ -6,6 +6,7 @@ import type { Preferences } from "../src/domain/types.js";
 import { candidates, librarySwap, planFromLibrary, type LibraryInputs } from "../src/library/planner.js";
 import { LIBRARY } from "../src/library/recipes.js";
 import { checkFeasibility, type PlanInputs } from "../src/planner/generate.js";
+import { BASELINE_COVERAGE } from "./baselines.js";
 import { catalog, catalogOffers } from "./catalog.js";
 import { prefs } from "./fixtures.js";
 
@@ -189,5 +190,45 @@ describe("swaps from the library", () => {
   it("uses what the rest of the week leaves over", () => {
     const rest = { ...plan, days: plan.days.map((d) => (d.day !== day ? d : { ...d, meals: d.meals.filter((_, i) => i !== mealIndex) })) };
     expect(leftovers(rest, existing, CATALOG, 2).size).toBeGreaterThan(0);
+  });
+});
+
+describe("thin price data (only a chain's fallback prices)", () => {
+  // Production on 1 Nov: the open-data prices had expired, so each store had only its chain's baseline list.
+  it.each(Object.entries(BASELINE_COVERAGE).filter(([chain]) => chain !== "kaufland"))("%s: still a full, safe week", (_, ids) => {
+    for (const p of [prefs({ budgetEur: 200 }), prefs({ adults: 2, children: 2, childrenAges: [5, 1], budgetEur: 300 })]) {
+      const inp = inputsFor(p, catalogOffers((id) => ids.includes(id)));
+      const result = planFromLibrary(inp);
+      if (!result.ok) throw new Error(`${result.reason}: ${result.problems.join("; ")}`);
+      expect(validatePlanSafety(result.plan, CATALOG, inp.allowedIds, p)).toEqual([]);
+      expect(result.grocery.missing).toEqual([]);
+      expect(result.grocery.late).toEqual([]);
+      // Everything on the plan is either on sale or one of the seasonings the note tells them to use from home.
+      const used = new Set(result.plan.recipes.flatMap((r) => r.ingredients.map((x) => x.ingredientId)));
+      expect([...used].filter((id) => !ids.includes(id))).toEqual([]);
+    }
+  });
+
+  it("swaps in a close substitute and leaves seasonings to the household", () => {
+    const ids = BASELINE_COVERAGE.metro!;
+    const inp = inputsFor(prefs({ budgetEur: 200 }), catalogOffers((id) => ids.includes(id)));
+    const stew = candidates(inp, "dinner").find((c) => c.lib.id === "lib-bean-stew")!;
+    expect(stew.fromHome).toEqual(["paprika"]);
+    expect(stew.recipe.ingredients.map((x) => x.ingredientId)).toEqual(["dry_beans", "canned_tomatoes", "onions", "sunflower_oil", "salt"]);
+    const bolognese = candidates(inp, "dinner").find((c) => c.lib.id === "lib-spaghetti-bolognese");
+    expect(bolognese).toBeUndefined(); // needs beef mince, which has no stand-in
+    // Minimart sells fresh tomatoes but no tinned ones: the stew uses fresh ones, with the onion from home.
+    const mini = inputsFor(prefs({ budgetEur: 200 }), catalogOffers((id) => BASELINE_COVERAGE.minimart!.includes(id)));
+    const miniStew = candidates(mini, "dinner").find((c) => c.lib.id === "lib-bean-stew")!;
+    expect(miniStew.recipe.ingredients.map((x) => x.ingredientId)).toEqual(["dry_beans", "tomatoes", "sunflower_oil", "salt"]);
+    expect(miniStew.fromHome).toEqual(["onions", "paprika"]);
+    const result = planFromLibrary(inp);
+    if (!result.ok) throw new Error(result.problems.join("; "));
+    expect(result.plan.notes.some((n) => n.includes("от вкъщи"))).toBe(true);
+  });
+
+  it("fails cleanly when the pool is too small for a varied week", () => {
+    const inp = inputsFor(prefs({ budgetEur: 200 }), catalogOffers((id) => BASELINE_COVERAGE.kaufland!.includes(id)));
+    expect(planFromLibrary(inp)).toMatchObject({ ok: false, reason: "no_recipes" });
   });
 });

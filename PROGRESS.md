@@ -163,7 +163,7 @@ not visited; BILLA is not visited without permission. `[!]` Needs the GitHub sec
 the nightly job. (3) "Check online" on the shopping list (`POST /api/products/search-online`): the item on the user's
 chains' websites with the listed price, through TinyFish Search. TinyFish cannot write menus (it is not a general AI).
 
-Menus without AI (1 Nov): a recipe library of 67 Bulgarian home-cooking recipes (`backend/src/library/recipes.ts`:
+Menus without AI (1 Nov): a recipe library of 73 Bulgarian home-cooking recipes (`backend/src/library/recipes.ts`:
 breakfasts, snacks, soups, mince, chicken, pork, beef, fish, vegetarian and vegan mains, keto dishes; BG and EN names
 and steps; only catalog ingredients) and a code planner (`backend/src/library/planner.ts`). It keeps the recipes this
 household may eat (diet, allergies, exclusions, child safety, stores), sizes portions to the calorie target, fills
@@ -175,6 +175,13 @@ result passes the same safety, freshness and budget checks as an AI menu. `PLANN
 AI only when the library has no menu for the household; `library`: never the AI; `ai`: always the AI. `/api/health`
 shows `planner`. Tests: `backend/test/library.test.ts` against the real catalog (seed migration). So menus and swaps
 work without Anthropic or AI Gateway credit; the AI is still used for the nightly product matching.
+Live check after the merge (1 Nov, 22:35): `/api/health` shows `planner: auto, 67 recipes` and `ai.gateway: no_credit`.
+But the open-data prices are only valid for two days and expired on 29 Oct, so every store plans with its chain's
+baseline list alone (18 to 38 of 68 ingredients), and the library could not fill a week. Fix (PR after #21): 73
+recipes (six from basic staples), close substitutes when an ingredient is not on sale (oils, tomatoes, spinach,
+bread), and seasonings, aromatics and cooking oil left to the household's kitchen with a note on the menu. Every
+chain's baseline list now gives a full week, except Kaufland's (18 items, no eggs or oil): it fails cleanly, and its
+own scraper prices return once the nightly job runs. The real fix is still `DATABASE_URL` (blocker 1).
 
 Production audit (28 Oct, app 1.3.7): `AUDIT_REPORT.md`. Offline ticks sync as soon as the phone is online,
 Supabase is certificate-pinned too, the admin dashboard is gated in the proxy, a CI job blocks committed

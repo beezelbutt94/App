@@ -17,7 +17,7 @@ import { atHome } from "../domain/pantry.js";
 import { addOnExclusionReason, effectiveAllergies, exclusionReason, findAllergenWords, validatePlanSafety } from "../domain/safety.js";
 import { applySwap, freshRecipeId, reasonProblems, reconcileGrocery, type ExistingLine, type Reconciled, type SwapReason } from "../domain/swap.js";
 import type { AddOn, Diet, Ingredient, MealType, Offer, PlanDraft, PlanDay, Preferences, Recipe } from "../domain/types.js";
-import { LIBRARY, type LibraryRecipe, type Protein } from "./recipes.js";
+import { LIBRARY, OPTIONAL, SUBSTITUTES, type LibraryRecipe, type Protein } from "./recipes.js";
 
 export interface LibraryInputs {
   prefs: Preferences;
@@ -42,6 +42,8 @@ export interface Candidate {
   fitsDay: (day: number) => boolean;
   /** Household cost of one serving at the cheapest unit prices, ignoring pack sizes. */
   servingCost: number;
+  /** Seasonings and aromatics the chosen stores do not sell: left out of the list, used from the household's kitchen. */
+  fromHome: string[];
 }
 
 const MEAT_FISH: Protein[] = ["chicken", "turkey", "pork", "beef", "mince", "fish"];
@@ -125,12 +127,27 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
   const out: Candidate[] = [];
   for (const lib of LIBRARY) {
     if (!lib.meals.includes(mealType)) continue;
-    const ok = lib.ingredients.every(([id]) => {
-      const ing = ingredients.get(id);
-      return ing && allowedIds.has(id) && exclusionReason(ing, strict) === null;
-    });
+    // Each ingredient as written, else a close substitute on sale, else (seasonings and aromatics only) from home.
+    // Anything the household may not eat rules the recipe out; substitutes pass the same checks.
+    const safe = (id: string) => { const ing = ingredients.get(id); return !!ing && exclusionReason(ing, strict) === null; };
+    const usable = (id: string) => safe(id) && allowedIds.has(id);
+    const quantities = new Map<string, { quantityPerPortion: number; unit: Recipe["ingredients"][number]["unit"] }>();
+    const fromHome: string[] = [];
+    let ok = true;
+    for (const [id, quantityPerPortion, unit] of lib.ingredients) {
+      const use = usable(id) ? id : (SUBSTITUTES[id] ?? []).find(usable);
+      if (use) {
+        const had = quantities.get(use);
+        quantities.set(use, { quantityPerPortion: (had?.quantityPerPortion ?? 0) + quantityPerPortion, unit });
+      } else if (OPTIONAL.has(id) && safe(id) && !prices.has(id)) {
+        fromHome.push(id);
+      } else {
+        ok = false;
+        break;
+      }
+    }
     if (!ok) continue;
-    const written = lib.ingredients.map(([ingredientId, quantityPerPortion, unit]) => ({ ingredientId, quantityPerPortion, unit }));
+    const written = [...quantities].map(([ingredientId, x]) => ({ ingredientId, ...x }));
     // One adult portion as written in the library, scaled to this household's calorie target for the meal.
     const kcal = kcalOf(written, ingredients);
     const scale = kcal > 0 ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, kcalTarget(prefs, mealType) / kcal)) : 1;
@@ -150,7 +167,7 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
     const unit = (id: string) => prices.get(id)?.perUnit ?? 0;
     const servingCost = items.reduce((s, x) => s + toBaseQuantity(x.quantityPerPortion, x.unit) * unit(x.ingredientId) * portions, 0) +
       (addOns ?? []).reduce((s, a) => s + a.ingredients.reduce((t, x) => t + toBaseQuantity(x.quantityPerPortion, x.unit) * unit(x.ingredientId) * a.portions, 0), 0);
-    out.push({ recipe, lib, servingCost, fitsDay: (day) => day % 7 <= keepsDays - 1 });
+    out.push({ recipe, lib, servingCost, fromHome, fitsDay: (day) => day % 7 <= keepsDays - 1 });
   }
   return out;
 }
@@ -259,8 +276,12 @@ export function planFromLibrary(inp: LibraryInputs): LibraryPlan {
       const score = moneyCost(total - current, current, n) + varietyCost(c, s, days);
       if (!best || score < best.score) best = { c, score, total };
     }
-    days[s.day]!.meals[s.index]!.recipeId = key(best!.c);
-    current = best!.total;
+    // Every recipe that fits this day is already on it (a very small pool): no varied menu is possible.
+    if (!best) {
+      return { ok: false, reason: "no_recipes", problems: [`Not enough different library recipes for ${s.mealType} on day ${s.day + 1}`] };
+    }
+    days[s.day]!.meals[s.index]!.recipeId = key(best.c);
+    current = best.total;
   }
 
   // 2. Over budget: swap the slot whose cheaper recipe saves the most, until it fits or nothing saves money.
@@ -295,6 +316,13 @@ export function planFromLibrary(inp: LibraryInputs): LibraryPlan {
     days: draft.days.map((d) => ({ day: d.day, meals: d.meals.map((m) => ({ mealType: m.mealType, recipeId: rename.get(m.recipeId)! })) })),
     notes: [prefs.locale === "bg" ? "Менюто е съставено от рецептите на КоШиЯм." : "This menu was put together from the КоШиЯм recipe library."],
   };
+  const ownStock = [...new Set(draft.recipes.flatMap((r) => byId.get(r.id)!.fromHome))];
+  if (ownStock.length) {
+    const names = ownStock.map((id) => { const i = ingredients.get(id)!; return (prefs.locale === "bg" ? i.nameBg : i.nameEn).toLowerCase(); }).join(", ");
+    plan.notes.push(prefs.locale === "bg"
+      ? `Избраните магазини нямат цени за: ${names}. Рецептите ги ползват от вкъщи, затова ги няма в списъка за пазаруване.`
+      : `The chosen stores have no prices for: ${names}. The recipes use them from home, so they are not on the shopping list.`);
+  }
   const safety = validatePlanSafety(plan, ingredients, inp.allowedIds, prefs);
   if (safety.length) return { ok: false, reason: "unsafe", problems: safety.map((v) => `${v.recipeId}: ${v.detail}`) };
   const grocery = buildGroceryList(plan, ingredients, offersByIngredient, portions, startDate, prefs.avoidLowQuality, home);
