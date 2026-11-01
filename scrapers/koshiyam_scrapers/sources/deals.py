@@ -50,6 +50,7 @@ WEEKLY_CHAINS = ("lidl", "tmarket", "cba")
 
 MAX_OFFERS = 60
 
+# TinyFish accepts OpenAPI-style schemas: "nullable", not type arrays.
 OUTPUT_SCHEMA = {
     "type": "object",
     "properties": {
@@ -59,12 +60,12 @@ OUTPUT_SCHEMA = {
                 "type": "object",
                 "properties": {
                     "name": {"type": "string"},
-                    "pack_size": {"type": ["string", "null"]},
+                    "pack_size": {"type": "string", "nullable": True},
                     "promo_price_eur": {"type": "number"},
-                    "regular_price_eur": {"type": ["number", "null"]},
+                    "regular_price_eur": {"type": "number", "nullable": True},
                     "loyalty_card_only": {"type": "boolean"},
-                    "valid_from": {"type": ["string", "null"]},
-                    "valid_to": {"type": ["string", "null"]},
+                    "valid_from": {"type": "string", "nullable": True},
+                    "valid_to": {"type": "string", "nullable": True},
                 },
                 "required": ["name", "promo_price_eur"],
             },

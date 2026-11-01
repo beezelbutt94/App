@@ -82,3 +82,10 @@ def test_fetch_runs_allowed_chains_and_reports_failures():
     assert isinstance(failed["lidl"], RuntimeError)
     blocked = deals.fetch(_agent(), _Robots(False), ["lidl"], today=TODAY, timeout_s=5)
     assert isinstance(blocked["lidl"], PermissionError)
+
+
+def test_output_schema_uses_nullable_not_type_arrays():
+    # TinyFish rejects JSON-schema type arrays ("type": ["string", "null"]) with INVALID_INPUT.
+    fields = deals.OUTPUT_SCHEMA["properties"]["offers"]["items"]["properties"]
+    assert all(isinstance(f["type"], str) for f in fields.values())
+    assert fields["regular_price_eur"] == {"type": "number", "nullable": True}
