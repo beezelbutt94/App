@@ -19,6 +19,8 @@ import bg.koshiyam.app.data.remote.HouseholdMembershipDto
 import bg.koshiyam.app.data.remote.HouseholdPersonDto
 import bg.koshiyam.app.data.remote.IngredientNameDto
 import bg.koshiyam.app.data.remote.MenuDto
+import bg.koshiyam.app.data.remote.OnlineResultDto
+import bg.koshiyam.app.data.remote.OnlineSearchDto
 import bg.koshiyam.app.data.remote.PantryDto
 import bg.koshiyam.app.data.remote.PreferencesDto
 import bg.koshiyam.app.data.remote.StoreDto
@@ -343,6 +345,13 @@ class MenuRepository(
             db.grocery().markSynced(item.id, item.checked)
         }
     }
+
+    /** The item on the websites of the user's chains, with the listed price when shown (TinyFish Search). */
+    suspend fun searchOnline(query: String): List<OnlineResultDto> =
+        AppJson.decodeFromJsonElement(
+            OnlineSearchDto.serializer(),
+            api.post("/api/products/search-online", buildJsonObject { put("query", query.take(100)) }),
+        ).results
 
     suspend fun clearLocal() {
         db.menus().clear()

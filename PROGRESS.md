@@ -146,6 +146,14 @@ since the pages are heavy. First run by hand: 524 pages, 116 stores placed (Mini
 supermarket offers are leaflet images only, so prices still come from KZP. Same day: the "Nightly prices"
 workflow's configuration check crashed before checkout (it now prints the missing-secret error). PR #18.
 
+TinyFish (1 Nov, app 1.3.8): the web agent key is in Vercel `koshiyam-api` (`TINYFISH_API_KEY`). (1) Weekly deals:
+`scrapers/koshiyam_scrapers/sources/deals.py` has the agent read the food offers on Lidl, T Market and CBA's own sites on
+Mondays and Thursdays and loads them as chain-wide prices; tested on Lidl (21 offers in 7 minutes). (2) Fallback: it
+stands in for the Kaufland scraper on a night that scraper fails. Fantastico and METRO block automated visitors and are
+not visited; BILLA is not visited without permission. `[!]` Needs the GitHub secret `TINYFISH_API_KEY` (same key) for
+the nightly job. (3) "Check online" on the shopping list (`POST /api/products/search-online`): the item on the user's
+chains' websites with the listed price, through TinyFish Search. TinyFish cannot write menus (it is not a general AI).
+
 Production audit (28 Oct, app 1.3.7): `AUDIT_REPORT.md`. Offline ticks sync as soon as the phone is online,
 Supabase is certificate-pinned too, the admin dashboard is gated in the proxy, a CI job blocks committed
 secrets, and several ignored database errors are now reported.

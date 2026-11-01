@@ -1,0 +1,197 @@
+{
+ "status": "COMPLETED",
+ "num_of_steps": 48,
+ "result": {
+  "offers": [
+   {
+    "name": "Прясно цяло пиле",
+    "valid_to": "2025-11-01",
+    "pack_size": "≈ 1.4 kg",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 2.55,
+    "loyalty_card_only": false,
+    "regular_price_eur": null
+   },
+   {
+    "name": "Масло",
+    "valid_to": "2025-11-01",
+    "pack_size": "250 g",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 2.19,
+    "loyalty_card_only": false,
+    "regular_price_eur": null
+   },
+   {
+    "name": "VITA D'OR Слънчогледово масло XXL",
+    "valid_to": "2025-11-01",
+    "pack_size": "6 x 1 l",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 6.79,
+    "loyalty_card_only": false,
+    "regular_price_eur": null
+   },
+   {
+    "name": "Свинска плешка без кост",
+    "valid_to": "2025-11-01",
+    "pack_size": "за kg",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 2.55,
+    "loyalty_card_only": false,
+    "regular_price_eur": null
+   },
+   {
+    "name": "Българска тиква (сорт Матилда)",
+    "valid_to": "2025-11-01",
+    "pack_size": "за kg",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 0.45,
+    "loyalty_card_only": true,
+    "regular_price_eur": 0.99
+   },
+   {
+    "name": "Хляб с 3 вида семена",
+    "valid_to": "2025-11-01",
+    "pack_size": "405 g",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 0.72,
+    "loyalty_card_only": false,
+    "regular_price_eur": 1.45
+   },
+   {
+    "name": "Протеинов бар (брауни и карамел)",
+    "valid_to": "2025-11-01",
+    "pack_size": "65 g",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 1.42,
+    "loyalty_card_only": false,
+    "regular_price_eur": 1.78
+   },
+   {
+    "name": "7 DAYS SUPER MAX Кроасан (с какаов пълнеж)",
+    "valid_to": "2025-11-01",
+    "pack_size": "110 g",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 0.85,
+    "loyalty_card_only": false,
+    "regular_price_eur": 1.02
+   },
+   {
+    "name": "BELLAROM Био кафе на зърна (100% Арабика)",
+    "valid_to": "2025-11-01",
+    "pack_size": "500 g",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 6.49,
+    "loyalty_card_only": false,
+    "regular_price_eur": 8.99
+   },
+   {
+    "name": "ВИЛА ЯМБОЛ Ямболска гроздова ракия",
+    "valid_to": "2025-11-01",
+    "pack_size": "1 l",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 7.19,
+    "loyalty_card_only": false,
+    "regular_price_eur": 9.04
+   },
+   {
+    "name": "MAGGI Унисос",
+    "valid_to": "2025-11-01",
+    "pack_size": "200 g",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 0.99,
+    "loyalty_card_only": true,
+    "regular_price_eur": 1.46
+   },
+   {
+    "name": "HEINZ Чеснов сос",
+    "valid_to": "2025-11-01",
+    "pack_size": "400 ml",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 2.55,
+    "loyalty_card_only": false,
+    "regular_price_eur": null
+   },
+   {
+    "name": "HELLMANN'S Сос Барбекю / Бургер / Чедър",
+    "valid_to": "2025-11-01",
+    "pack_size": "250 ml",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 2.29,
+    "loyalty_card_only": false,
+    "regular_price_eur": null
+   },
+   {
+    "name": "ONIX Гарнирани фъстъци",
+    "valid_to": "2025-11-01",
+    "pack_size": "200 g",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 0.99,
+    "loyalty_card_only": true,
+    "regular_price_eur": 1.3
+   },
+   {
+    "name": "ALESTO Кашу Сурово",
+    "valid_to": "2025-11-01",
+    "pack_size": "200 g",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 2.69,
+    "loyalty_card_only": true,
+    "regular_price_eur": 3.57
+   },
+   {
+    "name": "PRINGLES Чипс (различни видове)",
+    "valid_to": "2025-11-01",
+    "pack_size": "185 g",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 2.19,
+    "loyalty_card_only": false,
+    "regular_price_eur": null
+   },
+   {
+    "name": "FUZE TEA Студен чай (различни видове)",
+    "valid_to": "2025-11-01",
+    "pack_size": "1.5 l",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 1.29,
+    "loyalty_card_only": true,
+    "regular_price_eur": 1.78
+   },
+   {
+    "name": "PEPSI | MIRINDA Газирана напитка",
+    "valid_to": "2025-11-01",
+    "pack_size": "6 x 330 ml",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 2.79,
+    "loyalty_card_only": false,
+    "regular_price_eur": null
+   },
+   {
+    "name": "SCHWEPPES Тоник (безалкохолна)",
+    "valid_to": "2025-11-01",
+    "pack_size": "1.25 l",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 1.24,
+    "loyalty_card_only": false,
+    "regular_price_eur": 1.56
+   },
+   {
+    "name": "SAGUARO Изворна вода",
+    "valid_to": "2025-11-01",
+    "pack_size": "500 ml",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 0.21,
+    "loyalty_card_only": false,
+    "regular_price_eur": 0.25
+   },
+   {
+    "name": "PIRIN SPRING Изворна вода",
+    "valid_to": "2025-11-01",
+    "pack_size": "500 ml",
+    "valid_from": "2025-10-26",
+    "promo_price_eur": 0.19,
+    "loyalty_card_only": false,
+    "regular_price_eur": null
+   }
+  ]
+ }
+}

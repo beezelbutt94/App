@@ -14,13 +14,13 @@ import sys
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 
-from . import broshura, geo, osm
+from . import broshura, geo, osm, tinyfish
 from .db import Database
 from .http import PoliteClient
 from .matcher import IngredientMatcher
 from .models import RawOffer
 from .pipeline import build_batch
-from .sources import billa, kaufland, kzp
+from .sources import billa, deals, kaufland, kzp
 
 log = logging.getLogger("koshiyam_scrapers")
 
@@ -32,7 +32,9 @@ MIN_MAPPED_PRICES = {
 
 
 def _ingest(db: Database | None, source: str, chain: str, produce: Callable[[], Iterable[RawOffer]],
-            matcher: IngredientMatcher, client: PoliteClient, prefetched_bytes: int = 0) -> None:
+            matcher: IngredientMatcher, client: PoliteClient, prefetched_bytes: int = 0,
+            min_mapped: int | None = None) -> str:
+    """Loads one source's offers for one chain and records the run; returns its status (ok or degraded)."""
     run_id = db.start_run(source, chain) if db else None
     before = client.bytes_downloaded
 
@@ -48,13 +50,15 @@ def _ingest(db: Database | None, source: str, chain: str, produce: Callable[[], 
             written, unchanged = db.insert_prices(batch.prices)
         else:
             written, unchanged = len(batch.prices), 0
-        status = "ok" if batch.mapped >= MIN_MAPPED_PRICES.get(chain, 1) else "degraded"
+        floor = min_mapped if min_mapped is not None else MIN_MAPPED_PRICES.get(chain, 1)
+        status = "ok" if batch.mapped >= floor else "degraded"
         log.info("%s/%s: %d offers, %d products, %d stores, %d prices written, %d unchanged, %.1f MB (%s)", source,
                  chain, batch.offers_seen, len(batch.products), len(batch.stores), written, unchanged,
                  traffic() / 1e6, status)
         if db and run_id is not None:
             db.finish_run(run_id, status, written, unchanged=unchanged, bytes_downloaded=traffic(),
                           via_proxy=client.via_proxy)
+        return status
     except Exception as exc:
         log.exception("%s/%s failed", source, chain)
         if db and run_id is not None:
@@ -136,11 +140,17 @@ def run(sources: list[str], dry_run: bool = False) -> int:
             else:
                 log.warning("BILLA source skipped: no permission (see sources/billa.py)")
 
+        not_ok: set[str] = set()  # chains whose own scraper failed or came back degraded
         for source, chain, produce, prefetched in jobs:
             try:
-                _ingest(db, source, chain, produce, matcher, client, prefetched)
+                if _ingest(db, source, chain, produce, matcher, client, prefetched) != "ok" and source == "scraper":
+                    not_ok.add(chain)
             except Exception:  # noqa: BLE001 — already logged and recorded in scraper_runs
                 failures += 1
+                if source == "scraper":
+                    not_ok.add(chain)
+
+        failures += ingest_deals(db, sources, not_ok, matcher, client)
 
     if db:
         locate_stores(db)
@@ -151,6 +161,40 @@ def run(sources: list[str], dry_run: bool = False) -> int:
         log.info("baseline prices refreshed: %d, old prices pruned: %d", refreshed, pruned)
         db.close()
     return 1 if failures else 0
+
+
+def ingest_deals(db: Database | None, sources: list[str], not_ok: set[str], matcher: IngredientMatcher,
+                 client: PoliteClient) -> int:
+    """Weekly deals through the TinyFish agent (sources/deals.py): the deal chains on TINYFISH_DEALS_DAYS (or every run
+    with --sources deals), plus any chain whose own scraper failed this run. Returns the number of failed chains."""
+    key = tinyfish.api_key()
+    if not key:
+        if "deals" in sources or not_ok:
+            log.warning("TinyFish deals skipped: TINYFISH_API_KEY is not set")
+        return 0
+    days = {int(d) for d in os.getenv("TINYFISH_DEALS_DAYS", "0,3").split(",") if d.strip().isdigit()}
+    chains = set(not_ok) & set(deals.SITES)
+    if "deals" in sources or datetime.now(UTC).weekday() in days:
+        chains |= set(deals.WEEKLY_CHAINS)
+    if not chains:
+        return 0
+    if not_ok & chains:
+        log.warning("TinyFish fallback for %s (own scraper failed or degraded)", ", ".join(sorted(not_ok & chains)))
+    with tinyfish.TinyFish(key) as agent:
+        results = deals.fetch(agent, client, sorted(chains))
+    failed = 0
+    for chain, outcome in sorted(results.items()):
+        if isinstance(outcome, Exception):
+            log.error("TinyFish deals %s: %s", chain, outcome)
+            if db:
+                db.finish_run(db.start_run(deals.RUN_SOURCE, chain), "failed", 0, str(outcome)[:500])
+            failed += 1
+            continue
+        try:
+            _ingest(db, deals.RUN_SOURCE, chain, lambda o=outcome: o, matcher, client, min_mapped=5)
+        except Exception:  # noqa: BLE001 — already logged and recorded in scraper_runs
+            failed += 1
+    return failed
 
 
 def place_from_openstreetmap(db: Database, geocoder: geo.Geocoder) -> None:

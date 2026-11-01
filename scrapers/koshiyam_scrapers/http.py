@@ -54,6 +54,10 @@ class PoliteClient:
     def __exit__(self, *exc) -> None:
         self.close()
 
+    def allowed(self, url: str) -> bool:
+        """Whether robots.txt lets our user agent fetch this URL (for agents that visit it on our behalf)."""
+        return self._allowed(url)
+
     def _allowed(self, url: str) -> bool:
         parts = urlsplit(url)
         host = f"{parts.scheme}://{parts.netloc}"

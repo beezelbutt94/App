@@ -327,4 +327,11 @@
     <string name="stores_unpinned_search">Търсене по улица или верига</string>
     <string name="payments_unavailable">Плащанията все още не са налични. Настройваме ги; моля, опитайте по-късно.</string>
     <string name="already_subscribed">Вече имате активен абонамент. Можете да го управлявате по-долу.</string>
+    <string name="check_online">Провери онлайн</string>
+    <string name="online_title">%1$s онлайн</string>
+    <string name="online_none">Нищо не е намерено на сайтовете на вашите магазини.</string>
+    <string name="online_unavailable">Онлайн търсенето не е достъпно в момента.</string>
+    <string name="online_rate_limited">Твърде много търсения. Опитайте след минута.</string>
+    <string name="online_offline">Няма връзка. Опитайте отново, когато сте онлайн.</string>
+    <string name="online_note">Цени от сайтовете на магазините; важи цената на рафта. Докоснете, за да отворите.</string>
 </resources>

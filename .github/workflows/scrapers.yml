@@ -6,6 +6,7 @@
 #
 # Secret: DATABASE_URL — Supabase → Connect → "Session pooler" URI (postgresql://postgres.<ref>:…).
 # Optional secret: GOOGLE_MAPS_API_KEY — puts stores on the map with Google Places (see scrapers/README.md).
+# Optional secret: TINYFISH_API_KEY — weekly deals from chain websites through the TinyFish web agent.
 name: Nightly prices
 
 on:
@@ -34,6 +35,9 @@ jobs:
       # Optional: Google Places API key (Places API (New) enabled). Without it stores are placed with OpenStreetMap.
       GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
       GOOGLE_PLACES_MAX_PER_RUN: "600"
+      # Optional: TinyFish web agent key. Reads the weekly deals of Lidl, T Market and CBA on Mondays and Thursdays,
+      # and stands in for the Kaufland scraper when it fails (scrapers/koshiyam_scrapers/sources/deals.py).
+      TINYFISH_API_KEY: ${{ secrets.TINYFISH_API_KEY }}
     steps:
       - name: Check configuration
         working-directory: .  # runs before checkout, when scrapers/ does not exist yet

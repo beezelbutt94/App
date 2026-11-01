@@ -339,4 +339,11 @@
     <string name="stores_unpinned_search">Search by street or chain</string>
     <string name="payments_unavailable">Payments are not available yet. We are setting them up; please try again later.</string>
     <string name="already_subscribed">You already have an active subscription. Manage it below.</string>
+    <string name="check_online">Check online</string>
+    <string name="online_title">%1$s online</string>
+    <string name="online_none">Nothing found on your stores\' websites.</string>
+    <string name="online_unavailable">Online search is not available right now.</string>
+    <string name="online_rate_limited">Too many searches. Try again in a minute.</string>
+    <string name="online_offline">No connection. Try again when you are online.</string>
+    <string name="online_note">Prices from the stores\' websites; the price on the shelf decides. Tap to open.</string>
 </resources>
