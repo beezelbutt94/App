@@ -74,3 +74,15 @@ def test_quality_additives_brand_tiers_and_premium_markers():
     assert nitrite.score < plain.score - 25 and "E250" in nitrite.reason
     assert assess_quality("Вафла с хидрогенирани мазнини").is_low
     assert assess_quality("Аронов сок").score == BASE_SCORE  # "aro" only as a whole word
+
+
+def test_goods_sold_by_weight_are_loose():
+    # Per-kg prices and counter goods can be bought in any amount; fixed packs and approximate-weight pieces cannot.
+    for name, hint in [("Картофи, четкани на кг", None), ("Бели чушки", "кг"), ("кашкавал от краве мляко Саяна кг", None),
+                       ("КАШКАВАЛ ОТ КРАВЕ МЛЯКО НАБОРЪ НАСИПЕН Б-Я", None), ("Наборъ Кашкавал от свежата витрина", None),
+                       ("Пилешко бутче до 5 кг на покупка", "кг")]:
+        size = parse_pack_size(name, hint)
+        assert size is not None and size.loose and size.quantity == 1.0, name
+    for name in ("СИРЕНЕ КРАВЕ ВЕРЕЯ 700 ГР ВАКУУМ", "Прясно пилешко бутче ок. 0,660 кг", "~3КГ КАЙМА СМЕС 60/40 ЗАМ"):
+        size = parse_pack_size(name)
+        assert size is not None and not size.loose, name
