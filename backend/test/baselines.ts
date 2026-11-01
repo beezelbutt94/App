@@ -1,0 +1,11 @@
+/** The ingredients each chain has a baseline (fallback) price for in production, as of 1 Nov 2026. */
+export const BASELINE_COVERAGE: Record<string, string[]> = {
+  kaufland: "apples,cabbage,carrots,chicken_legs,chicken_whole,cottage_cheese,hake,kashkaval,lentils,mackerel,onions,peppers,pork_neck,pork_shoulder,potatoes,rice,salmon,white_cheese".split(","),
+  tmarket: "apples,bananas,bread_white,butter,chicken_breast,cottage_cheese,eggs,flour,frozen_peas,kashkaval,mackerel,milk,olive_oil,pasta,pumpkin,rice,salt,sugar,sunflower_oil,white_cheese,yogurt".split(","),
+  minimart: "bananas,bread_white,butter,cottage_cheese,dry_beans,eggs,flour,frozen_peas,honey,kashkaval,milk,olive_oil,pasta,rice,salt,spinach,sugar,sunflower_oil,tomatoes,vinegar,white_cheese,yogurt".split(","),
+  lidl: "apples,bananas,butter,cabbage,canned_tomatoes,carrots,chicken_breast,chicken_legs,chicken_whole,cucumbers,dry_beans,eggs,frozen_peas,garlic,kashkaval,lemons,lentils,onions,oranges,pasta,potatoes,rice,sugar,sunflower_oil,tomatoes,white_cheese".split(","),
+  cba: "apples,bananas,beef_stew,bread_white,bread_wholegrain,butter,canned_tomatoes,carrots,cottage_cheese,cream,dry_beans,eggs,flour,frozen_peas,honey,kashkaval,lemons,lentils,milk,pasta,pumpkin,rice,salmon,salt,sugar,sunflower_oil,tomatoes,vinegar,white_cheese,zucchini".split(","),
+  fantastico: "apples,bananas,bread_white,bread_wholegrain,butter,canned_tomatoes,carrots,cottage_cheese,dry_beans,eggs,flour,frozen_mixed_veg,frozen_peas,honey,kashkaval,lentils,milk,oats,pasta,pumpkin,rice,salmon,salt,spinach,sugar,sunflower_oil,tomatoes,vinegar,white_cheese,zucchini".split(","),
+  metro: "bananas,bread_white,bread_wholegrain,butter,canned_tomatoes,chicken_breast,chicken_whole,cottage_cheese,dry_beans,eggs,flour,frozen_peas,hake,kashkaval,lemons,lentils,mackerel,milk,mixed_mince,olive_oil,onions,pasta,pork_neck,pork_shoulder,potatoes,rice,salt,sugar,sunflower_oil,tomato_passata,turkey_breast,vinegar,white_cheese,yogurt".split(","),
+  kome: "apples,bananas,beef_stew,bread_white,butter,cabbage,canned_tomatoes,carrots,cottage_cheese,cream,cucumbers,dry_beans,eggs,flour,frozen_peas,garlic,kashkaval,lemons,lentils,mackerel,milk,mixed_mince,onions,oranges,pasta,peppers,pork_shoulder,potatoes,pumpkin,rice,salmon,salt,sugar,sunflower_oil,tomatoes,vinegar,white_cheese,zucchini".split(","),
+};
