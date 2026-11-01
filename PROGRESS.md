@@ -28,11 +28,18 @@ workflow checks the live chain and fails 60 days before it expires).
    auto-reload. The app now says "the menu service is temporarily unavailable" for this instead of blaming
    the budget, and a failed menu does not use up the free plan. Still failing at 15:59 on 28 Oct: the key
    belongs to organisation `eaf34fec-8905-44b6-a130-0560b36e7850`, workspace `wrkspc_01MChdkxd7bDzL7okC1zJQ77`;
-   the credit must be on that organisation.
+   the credit must be on that organisation. **Still failing on 1 Nov (03:21)**: no menu has ever been generated
+   in production yet. The same missing credit stops the nightly product matching (2,132 of 9,375 products
+   matched to ingredients) and the daily maintenance agent.
 
 1. `[!]` **`DATABASE_URL` GitHub secret** (Supabase → Connect → *Session pooler* URI). Without it the
    nightly scraper cannot write, and production has no prices after the one-off seed goes stale (48 h).
-2. `[!]` **`STRIPE_SECRET_KEY` in Vercel `koshiyam-api`** must be the Stripe *secret* key (`sk_test_…` or
+   **Still missing on 1 Nov**: the "Nightly prices" workflow has failed every night since 29 Oct; the newest
+   prices are from 28 Oct. Menus only use prices from the last 14 days, so from about 11 Nov menus fail with
+   "no prices" even after the Anthropic credit is added.
+2. `[x]` (28 Oct, 16:33: live `sk_live_` key set and `koshiyam-api` redeployed; no checkout has run yet, so
+   Stripe's product, prices, portal and webhook will be created by the first one. Roll the key, since it was
+   pasted in chat, and redeploy.) **`STRIPE_SECRET_KEY` in Vercel `koshiyam-api`** must be the Stripe *secret* key (`sk_test_…` or
    `sk_live_…`); the current value is something else (confirmed 28 Oct, 15:59: "not a secret or restricted API
    key"), so payments answer "not available". That is the only Stripe setting needed now: on the first checkout
    the API creates the product, the three prices, the customer-portal configuration and the webhook endpoint,
@@ -54,7 +61,8 @@ workflow checks the live chain and fails 60 days before it expires).
    `household_sharing` are applied in production, and the temporary `seed_upload` schema and
    `public.seed_upload_put` function are gone.
 7. `[!]` **Google Play**: Play Console account, then the billing decision below.
-8. `[!]` **Google Maps (Places API) key** for the store map: 469 stores with prices (Minimart 294, T Market
+8. `[!]` **Google Maps (Places API) key** for the store map. Update 31 Oct: 353 stores still have no point
+   (Broshura.bg placed 116 more, see below). Original note: 469 stores with prices (Minimart 294, T Market
    62, Kome 36, Lidl 35, CBA 32, Fantastico 9, METRO 1) still have no coordinates, and the app only shows
    stores with a point (561 do, after the OpenStreetMap matching below). The nightly scraper looks each one up with Google Places once a key is set: Google Cloud
    → a project with billing → enable "Places API (New)" → Credentials → API key restricted to that API →
@@ -129,6 +137,18 @@ of that city that has prices but no map pin yet ("Show N more stores in <city>",
 now; pins keep arriving from the nightly matching. A live area search on Google/OpenStreetMap was
 considered and not built: the limit is prices (KZP), not discovery, so it would surface stores the app cannot
 price, add seconds to the step and break the Overpass/Nominatim usage policies at app scale.
+
+Stores from Broshura.bg (31 Oct): its store pages carry schema.org `Store` markup (address, postcode,
+coordinates); robots.txt allows them. `scrapers/koshiyam_scrapers/broshura.py` reads the pages of chains with
+stores still missing a point and places them with the OpenStreetMap matching rules; once a week (Sunday),
+since the pages are heavy. First run by hand: 524 pages, 116 stores placed (Minimart 63, T Market 34, Lidl
+17, Fantastico 1, METRO 1), `location_source = 'broshura'` (migration `20261031000100`, applied). Its
+supermarket offers are leaflet images only, so prices still come from KZP. Same day: the "Nightly prices"
+workflow's configuration check crashed before checkout (it now prints the missing-secret error). PR #18.
+
+Production audit (28 Oct, app 1.3.7): `AUDIT_REPORT.md`. Offline ticks sync as soon as the phone is online,
+Supabase is certificate-pinned too, the admin dashboard is gated in the proxy, a CI job blocks committed
+secrets, and several ignored database errors are now reported.
 
 Waiting on the owner: blockers 1-8 above, plus:
 
