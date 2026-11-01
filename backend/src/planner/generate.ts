@@ -1,7 +1,9 @@
 import { draftMenu, mealTypesFor, reviewNutrition } from "../ai/agents.js";
 import { AiError } from "../ai/client.js";
 import { assessBudget, type Feasibility } from "../domain/feasibility.js";
-import { addDays, bestUnitPrices, buildGroceryList, frontLoadPerishables, upgradeQuality, type GroceryResult } from "../domain/grocery.js";
+import {
+  addDays, bestUnitPrices, buildGroceryList, consolidateStores, frontLoadPerishables, upgradeQuality, type GroceryResult,
+} from "../domain/grocery.js";
 import { householdKcalPerDay, householdPortions } from "../domain/household.js";
 import { macrosPerPortion } from "../domain/nutrition.js";
 import { atHome, withPantry } from "../domain/pantry.js";
@@ -116,8 +118,7 @@ export async function generatePlan(
     const library = planFromLibrary({ prefs, startDate: inputs.startDate, ingredients: inputs.ingredients,
       offersByIngredient: inputs.offers.byIngredient, prices, allowedIds: new Set(codeAllowed.map((i) => i.id)) });
     if (library.ok) {
-      const grocery = prefs.avoidLowQuality ? upgradeQuality(library.grocery, inputs.offers.byIngredient, prefs.budgetEur) : library.grocery;
-      return { plan: library.plan, grocery, attempts: 1, guidance: [], feasibility, source: "library" };
+      return { plan: library.plan, grocery: finalList(library.plan, inputs), attempts: 1, guidance: [], feasibility, source: "library" };
     }
     if (mode === "library") {
       const code = library.reason === "over_budget" ? "over_budget" : library.reason === "unsafe" ? "unsafe" : "no_prices";
@@ -177,16 +178,24 @@ export async function generatePlan(
         `${prefs.budgetEur.toFixed(2)} EUR budget. Biggest costs: ${top}. Use cheaper staples and smaller portions of these.`);
     }
     if (!problems.length) {
-      const upgraded = prefs.avoidLowQuality
-        ? upgradeQuality(grocery, inputs.offers.byIngredient, prefs.budgetEur)
-        : grocery;
-      return { plan, grocery: upgraded, attempts: attempt, guidance: review.guidance, feasibility, source: "ai" };
+      return { plan, grocery: finalList(plan, inputs), attempts: attempt, guidance: review.guidance, feasibility, source: "ai" };
     }
     lastProblem = new PlanningError(grocery.total > prefs.budgetEur ? "over_budget" : "ai_failed",
       "Generated menu did not fit the budget or freshness rules", { problems, total_eur: grocery.total });
     feedback = problems;
   }
   throw lastProblem ?? new PlanningError("ai_failed", "Menu generation failed");
+}
+
+/**
+ * The shopping list as it is saved: in as few shops as make sense (consolidateStores), then better products where
+ * the budget allows (upgradeQuality), only from the shops still on the list.
+ */
+export function finalList(plan: PlanDraft, inputs: Pick<PlanInputs, "prefs" | "startDate" | "ingredients" | "offers">): GroceryResult {
+  const { prefs } = inputs;
+  const { grocery, offers } = consolidateStores(plan, inputs.ingredients, inputs.offers.byIngredient, householdPortions(prefs),
+    inputs.startDate, prefs.avoidLowQuality, atHome(prefs, inputs.ingredients), prefs.budgetEur);
+  return prefs.avoidLowQuality ? upgradeQuality(grocery, offers, prefs.budgetEur) : grocery;
 }
 
 /** A recipe in the shape stored in menus.plan (also used by the swap engine). */
@@ -222,6 +231,26 @@ export function storedRecipe(r: Recipe, name: (ingredientId: string) => string, 
       })),
     })),
   };
+}
+
+/** What the menu tells the user about its prices: chosen stores that have none, so nothing is bought there. */
+export function priceNotes(inputs: Pick<PlanInputs, "prefs" | "offers">): string[] {
+  const missing = inputs.offers.storesWithoutPrices ?? [];
+  if (!missing.length) return [];
+  return [inputs.prefs.locale === "bg"
+    ? `Няма цени за: ${missing.join(", ")}. Списъкът за пазаруване е само от другите избрани магазини.`
+    : `No prices for: ${missing.join(", ")}. The shopping list uses only your other chosen stores.`];
+}
+
+/**
+ * Households with allergies are reminded to read labels: products carry no "may contain traces" data, so the
+ * app checks ingredients and recipes, never cross-contamination.
+ */
+export function allergyNotes(prefs: Preferences): string[] {
+  if (!effectiveAllergies(prefs).length) return [];
+  return [prefs.locale === "bg"
+    ? "Менюто е без съставки с вашите алергени, но приложението не знае за следи от тях в продуктите. Проверявайте етикета за „може да съдържа следи от…“."
+    : "The menu has no ingredients with your allergens, but the app cannot know about traces in products. Check labels for \"may contain traces of…\"."];
 }
 
 /** Persist a finished plan: the menu row (plan + transparent cost breakdown) and its grocery list. */
@@ -310,7 +339,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
         total_cost_eur: grocery.total,
         regular_cost_eur: grocery.regularTotal,
         savings_eur: grocery.savings,
-        plan: { recipes, days, notes: plan.notes, guidance: result.guidance, source: result.source ?? "ai" },
+        plan: { recipes, days, notes: [...plan.notes, ...priceNotes(inputs), ...allergyNotes(prefs)], guidance: result.guidance, source: result.source ?? "ai" },
         cost_breakdown: costBreakdown,
         price_data_stale: inputs.offers.staleChains.length > 0,
         safety_check_passed: true,

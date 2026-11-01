@@ -67,6 +67,7 @@
     <string name="diet_low_carb">Нисковъглехидратна</string>
     <string name="diet_halal">Халал (без свинско)</string>
     <string name="diet_gluten_free">Безглутенова</string>
+    <string name="diet_high_protein">Високопротеинова</string>
 
     <string name="allergen_gluten">Глутен</string>
     <string name="allergen_crustaceans">Ракообразни</string>

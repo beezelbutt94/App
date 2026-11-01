@@ -10,7 +10,8 @@ export type Diet =
   | "keto"
   | "low_carb"
   | "halal"
-  | "gluten_free";
+  | "gluten_free"
+  | "high_protein";
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
 export type Locale = "bg" | "en";
 export type Difficulty = "novice" | "moderate" | "test_of_skill" | "master_chef";

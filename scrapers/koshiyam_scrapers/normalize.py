@@ -42,6 +42,13 @@ def _to_float(raw: str) -> float:
 class PackSize:
     quantity: float  # in base units
     unit: str  # kg | l | pc
+    # Sold by weight (counter, bulk, produce per kg): the price is per kg or l and any amount can be bought, so a
+    # recipe needing 300 g pays for 300 g, not a whole kilo.
+    loose: bool = False
+
+
+# Counter and bulk goods: weighed for the customer.
+_LOOSE_WORDS = re.compile(r"насип|свежата витрина|на тегло|на кантар|от витрината|деликатесна витрина", re.IGNORECASE)
 
 
 def parse_pack_size(name: str, unit_hint: str | None = None) -> PackSize | None:
@@ -55,6 +62,7 @@ def parse_pack_size(name: str, unit_hint: str | None = None) -> PackSize | None:
     # actually meant the whole pack, this over- rather than under-estimates the cost (budget-safe).
     approx = _APPROX_WEIGHT.search(text)
     if approx:
+        # A piece of about this weight, priced per kg: it cannot be cut to size, so it is not loose.
         return PackSize(1.0, "l" if approx.group(1).lower() in ("л", "l") else "kg")
     for pattern, unit, mult in _SIZE_PATTERNS:
         m = pattern.search(text)
@@ -70,11 +78,13 @@ def parse_pack_size(name: str, unit_hint: str | None = None) -> PackSize | None:
             return PackSize(round(qty, 4), unit)
     for candidate in (text, unit_hint or ""):
         if _PER_KG.search(candidate):
-            return PackSize(1.0, "kg")
+            return PackSize(1.0, "kg", loose=True)
         if _PER_L.search(candidate):
-            return PackSize(1.0, "l")
+            return PackSize(1.0, "l", loose=True)
         if _PER_PC.search(candidate):
             return PackSize(1.0, "pc")
+    if _LOOSE_WORDS.search(text):
+        return PackSize(1.0, "kg", loose=True)
     return None
 
 

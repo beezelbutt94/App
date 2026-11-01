@@ -31,7 +31,7 @@ export async function loadIngredients(): Promise<Map<string, Ingredient>> {
 }
 
 const DietGroupsSchema = z.array(z.object({
-  diet: z.enum(["omnivore", "vegetarian", "vegan", "pescatarian", "keto", "low_carb", "halal", "gluten_free"]),
+  diet: z.enum(["omnivore", "vegetarian", "vegan", "pescatarian", "keto", "low_carb", "halal", "gluten_free", "high_protein"]),
   adults: z.number().int().min(0).max(12),
   children: z.number().int().min(0).max(12),
   childrenAges: z.array(z.number().int().min(0).max(17)).max(12).optional(),
@@ -88,13 +88,15 @@ export async function loadStores(ids: string[]): Promise<StoreInfo[]> {
 
 export interface OfferSet {
   byIngredient: Map<string, Offer[]>;
-  staleChains: string[]; // chains priced from baseline because their data is missing or stale
+  staleChains: string[]; // chains whose data is missing or stale: their gaps are priced from the baseline
+  storesWithoutPrices?: string[]; // chosen stores with no price at all (no offers and no baseline)
 }
 
 /**
  * Current offers for the chosen stores. A chain whose scraper has not succeeded in 48 h (layout
- * change, block, outage) is priced from `baseline_prices` instead, and the plan is flagged
- * "estimated prices" so the user knows to expect small differences at the till.
+ * change, block, outage) is flagged "estimated prices", so the user knows to expect small
+ * differences at the till; its offers that are still valid today are kept, and what they do not
+ * cover is priced from `baseline_prices`.
  */
 export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<OfferSet> {
   const storeIds = stores.map((s) => s.id);
@@ -103,14 +105,28 @@ export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<O
     db().rpc("current_offers", { p_store_ids: storeIds, p_on: onDate }),
     ...chains.map((c) => db().rpc("chain_data_fresh", { p_chain: c, p_max_age_hours: 48 })),
   ]);
-  const rows = must(offersRes, "load offers") as Record<string, unknown>[];
+  const rows = must(offersRes, "load offers") as OfferRow[];
   const staleChains = chains.filter((_, i) => freshness[i]?.data !== true);
+  const baseline = staleChains.length
+    ? must(
+      await db().from("baseline_prices").select("ingredient_id, chain_code, avg_price_per_unit").in("chain_code", staleChains),
+      "load baseline prices",
+    ) as BaselineRow[]
+    : [];
+  return assembleOffers(stores, rows, staleChains, baseline);
+}
 
+export type OfferRow = Record<string, unknown>;
+export interface BaselineRow { ingredient_id: string; chain_code: string; avg_price_per_unit: number }
+
+/** The offer set from the database rows (pure, so the rules are testable). */
+export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChains: string[], baseline: BaselineRow[]): OfferSet {
   const byIngredient = new Map<string, Offer[]>();
   const push = (o: Offer) => byIngredient.set(o.ingredientId, [...(byIngredient.get(o.ingredientId) ?? []), o]);
+  const covered = new Set<string>(); // "chain:ingredient" with a real offer
   for (const r of rows) {
     if (r.pack_size === null || Number(r.pack_size) <= 0) continue;
-    if (staleChains.includes(r.chain_code as string)) continue;
+    covered.add(`${r.chain_code as string}:${r.ingredient_id as string}`);
     push({
       ingredientId: r.ingredient_id as string,
       productId: r.product_id as string,
@@ -127,31 +143,27 @@ export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<O
       validTo: (r.valid_to as string | null) ?? null,
     });
   }
-
-  if (staleChains.length) {
-    const baseline = must(
-      await db().from("baseline_prices").select("ingredient_id, chain_code, avg_price_per_unit").in("chain_code", staleChains),
-      "load baseline prices",
-    ) as { ingredient_id: string; chain_code: string; avg_price_per_unit: number }[];
-    for (const b of baseline) {
-      const store = stores.find((s) => s.chain === b.chain_code);
-      push({
-        ingredientId: b.ingredient_id,
-        productId: null,
-        storeId: store?.id ?? null,
-        chain: b.chain_code,
-        name: b.ingredient_id,
-        packSize: 1,
-        price: Number(b.avg_price_per_unit),
-        promoPrice: null,
-        lowQuality: false,
-        qualityScore: null,
-        source: "baseline",
-        validTo: null,
-      });
-    }
+  for (const b of baseline) {
+    if (!staleChains.includes(b.chain_code) || covered.has(`${b.chain_code}:${b.ingredient_id}`)) continue;
+    const store = stores.find((s) => s.chain === b.chain_code);
+    push({
+      ingredientId: b.ingredient_id,
+      productId: null,
+      storeId: store?.id ?? null,
+      chain: b.chain_code,
+      name: b.ingredient_id,
+      packSize: 1,
+      price: Number(b.avg_price_per_unit),
+      promoPrice: null,
+      lowQuality: false,
+      qualityScore: null,
+      source: "baseline",
+      validTo: null,
+    });
   }
-  return { byIngredient, staleChains };
+  const priced = new Set([...byIngredient.values()].flat().map((o) => o.chain));
+  const storesWithoutPrices = stores.filter((s) => !priced.has(s.chain)).map((s) => s.name);
+  return { byIngredient, staleChains, storesWithoutPrices };
 }
 
 /** The household's swaps of the last 90 days, newest first, as lessons for the next menu. */

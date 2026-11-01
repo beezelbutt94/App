@@ -42,6 +42,8 @@ export interface Candidate {
   fitsDay: (day: number) => boolean;
   /** Household cost of one serving at the cheapest unit prices, ignoring pack sizes. */
   servingCost: number;
+  /** Protein in one adult portion, g. */
+  protein: number;
   /** Seasonings and aromatics the chosen stores do not sell: left out of the list, used from the household's kitchen. */
   fromHome: string[];
 }
@@ -80,6 +82,11 @@ function kcalTarget(prefs: Preferences, mealType: MealType): number {
   return ((prefs.calorieTargetPerAdult ?? DEFAULT_ADULT_KCAL) * KCAL_SHARE[mealType]) / total;
 }
 
+/** High-protein diets: at least 120 g of protein per adult a day, or 22% of the calories if that is more. */
+export function proteinTargetPerDay(prefs: Preferences): number {
+  return Math.max(120, ((prefs.calorieTargetPerAdult ?? DEFAULT_ADULT_KCAL) * 0.22) / 4);
+}
+
 /** Quantities stay readable after scaling: 5 g steps for bigger amounts, half units for eggs and pinches. */
 function roundQuantity(q: number, unit: "g" | "ml" | "pc"): number {
   if (unit === "pc") return Math.max(0.5, Math.round(q * 2) / 2);
@@ -95,6 +102,10 @@ const hash = (text: string): number => {
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return h >>> 0;
 };
+
+function proteinOf(items: Recipe["ingredients"], ingredients: Map<string, Ingredient>): number {
+  return items.reduce((s, x) => s + toBaseQuantity(x.quantityPerPortion, x.unit) * (ingredients.get(x.ingredientId)?.proteinPerUnit ?? 0), 0);
+}
 
 /** The side each diet group gets with a plant-based shared main, or none when the shared dish already suits them. */
 function sidesFor(lib: LibraryRecipe, inp: LibraryInputs): AddOn[] | undefined {
@@ -167,7 +178,8 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
     const unit = (id: string) => prices.get(id)?.perUnit ?? 0;
     const servingCost = items.reduce((s, x) => s + toBaseQuantity(x.quantityPerPortion, x.unit) * unit(x.ingredientId) * portions, 0) +
       (addOns ?? []).reduce((s, a) => s + a.ingredients.reduce((t, x) => t + toBaseQuantity(x.quantityPerPortion, x.unit) * unit(x.ingredientId) * a.portions, 0), 0);
-    out.push({ recipe, lib, servingCost, fromHome, fitsDay: (day) => day % 7 <= keepsDays - 1 });
+    const protein = proteinOf(items, ingredients);
+    out.push({ recipe, lib, servingCost, protein, fromHome, fitsDay: (day) => day % 7 <= keepsDays - 1 });
   }
   return out;
 }
@@ -226,6 +238,7 @@ export function planFromLibrary(inp: LibraryInputs): LibraryPlan {
 
   const isMain = (t: MealType) => t === "lunch" || t === "dinner";
   const eatsMeat = !["vegan", "vegetarian"].includes(prefs.diet);
+  const proteinTarget = prefs.diet === "high_protein" ? proteinTargetPerDay(prefs) : 0;
   const varietyCost = (c: Candidate, s: Slot, d: PlanDay[]): number => {
     const k = key(c);
     const elsewhere = d.flatMap((x) => x.meals.filter((_, i) => !(x.day === s.day && i === s.index)));
@@ -243,6 +256,11 @@ export function planFromLibrary(inp: LibraryInputs): LibraryPlan {
     if (MEAT_FISH.includes(protein) || protein === "legumes") {
       if (othersOn(d, s.day, s.index).some((r) => proteinOf(r) === protein)) cost += 0.35 * perSlot;
       if ((d[s.day - 1]?.meals ?? []).some((m) => proteinOf(m.recipeId) === protein)) cost += 0.1 * perSlot;
+    }
+    // High protein: every meal is steered towards its share of the day's protein target.
+    if (proteinTarget) {
+      const target = proteinTarget * kcalTarget(prefs, s.mealType) / (prefs.calorieTargetPerAdult ?? DEFAULT_ADULT_KCAL);
+      cost += 1.5 * perSlot * Math.max(0, 1 - c.protein / target);
     }
     return cost + jitter(c, s);
   };
@@ -316,6 +334,15 @@ export function planFromLibrary(inp: LibraryInputs): LibraryPlan {
     days: draft.days.map((d) => ({ day: d.day, meals: d.meals.map((m) => ({ mealType: m.mealType, recipeId: rename.get(m.recipeId)! })) })),
     notes: [prefs.locale === "bg" ? "Менюто е съставено от рецептите на КоШиЯм." : "This menu was put together from the КоШиЯм recipe library."],
   };
+  if (proteinTarget) {
+    const perDay = days.map((d) => d.meals.reduce((sum, m) => sum + byId.get(m.recipeId)!.protein, 0));
+    const average = Math.round(perDay.reduce((x, y) => x + y, 0) / perDay.length);
+    if (average < proteinTarget) {
+      plan.notes.push(prefs.locale === "bg"
+        ? `С този бюджет менюто дава средно ${average} g протеин на възрастен на ден (целта е ${Math.round(proteinTarget)} g). По-голям бюджет позволява повече месо, риба и яйца.`
+        : `On this budget the menu gives ${average} g of protein per adult a day on average (the target is ${Math.round(proteinTarget)} g). A bigger budget allows more meat, fish and eggs.`);
+    }
+  }
   const ownStock = [...new Set(draft.recipes.flatMap((r) => byId.get(r.id)!.fromHome))];
   if (ownStock.length) {
     const names = ownStock.map((id) => { const i = ingredients.get(id)!; return (prefs.locale === "bg" ? i.nameBg : i.nameEn).toLowerCase(); }).join(", ");

@@ -267,3 +267,45 @@ export function bestUnitPrices(offersByIngredient: Map<string, Offer[]>, avoidLo
   }
   return result;
 }
+
+/** Where a line is bought: the store, or the chain for chain-wide prices. */
+export const storeKey = (o: Offer): string => o.storeId ?? o.chain;
+
+/**
+ * Fewer shops: a store is dropped from the list when everything it supplies can be bought in the other chosen
+ * stores for at most `max(minSaving, share × total)` more, still within the budget and with nothing missing or late.
+ * A trip to one more shop costs time and fares, so saving a euro or two there is not worth it. Repeats until no
+ * store can go; returns the list and the offers it was built from (for the quality upgrade).
+ */
+export function consolidateStores(
+  plan: PlanDraft,
+  ingredients: Map<string, Ingredient>,
+  offersByIngredient: Map<string, Offer[]>,
+  portions: number,
+  startDate: string,
+  avoidLowQuality: boolean,
+  atHome: Set<string>,
+  budget: number,
+  opts: { minSaving?: number; share?: number } = {},
+): { grocery: GroceryResult; offers: Map<string, Offer[]> } {
+  const minSaving = opts.minSaving ?? 2;
+  const share = opts.share ?? 0.03;
+  let offers = offersByIngredient;
+  let grocery = buildGroceryList(plan, ingredients, offers, portions, startDate, avoidLowQuality, atHome);
+  if (grocery.missing.length || grocery.late.length) return { grocery, offers };
+  for (;;) {
+    const used = [...new Set(grocery.lines.map((l) => storeKey(l.offer)))];
+    if (used.length <= 1) break;
+    const allowance = Math.max(minSaving, share * grocery.total);
+    let best: { grocery: GroceryResult; offers: Map<string, Offer[]> } | null = null;
+    for (const store of used) {
+      const without = new Map([...offers].map(([id, list]) => [id, list.filter((o) => storeKey(o) !== store)]));
+      const g = buildGroceryList(plan, ingredients, without, portions, startDate, avoidLowQuality, atHome);
+      if (g.missing.length || g.late.length || g.total > budget || g.total - grocery.total > allowance + EPS) continue;
+      if (!best || g.total < best.grocery.total) best = { grocery: g, offers: without };
+    }
+    if (!best) break;
+    ({ grocery, offers } = best);
+  }
+  return { grocery, offers };
+}

@@ -45,3 +45,13 @@ def test_matches(name, expected):
 )
 def test_rejects(name):
     assert matcher.match(name) is None
+
+
+def test_chili_and_blue_cheese_are_not_the_staples():
+    # Production, 1 Nov: these were mapped to sweet peppers and white brine cheese.
+    m = IngredientMatcher()
+    for name in ("Чушки чили", "Люти чушки", "Синьо сирене от свежата витрина", "Сирене с плесен", "Моцарела сирене"):
+        assert m.match(name) is None or m.match(name).ingredient.id not in ("peppers", "white_cheese"), name
+    assert m.match("Червени чушки").ingredient.id == "peppers"
+    assert m.match("Бели чушки").ingredient.id == "peppers"
+    assert m.match("КИСЕЛОВО Сирене от краве мляко").ingredient.id == "white_cheese"

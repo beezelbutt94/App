@@ -232,3 +232,28 @@ describe("thin price data (only a chain's fallback prices)", () => {
     expect(planFromLibrary(inp)).toMatchObject({ ok: false, reason: "no_recipes" });
   });
 });
+
+describe("high-protein households", () => {
+  const averageProtein = (p: Preferences) => {
+    const { plan } = planned(p);
+    const protein = (id: string) => plan.recipes.find((r) => r.id === id)!.ingredients
+      .reduce((s, x) => s + (x.unit === "pc" ? x.quantityPerPortion : x.quantityPerPortion / 1000) * CATALOG.get(x.ingredientId)!.proteinPerUnit!, 0);
+    const perDay = plan.days.map((d) => d.meals.reduce((s, m) => s + protein(m.recipeId), 0));
+    return { plan, average: perDay.reduce((a, b) => a + b, 0) / perDay.length };
+  };
+
+  it("gets clearly more protein than the same household eating everything", () => {
+    const household = { adults: 2, children: 1, childrenAges: [8], budgetEur: 180 };
+    const high = averageProtein(prefs({ ...household, diet: "high_protein" }));
+    const normal = averageProtein(prefs({ ...household, diet: "omnivore" }));
+    expect(high.average).toBeGreaterThanOrEqual(120);
+    expect(high.average - normal.average).toBeGreaterThan(20);
+    expect(high.plan.notes.some((n) => n.includes("протеин"))).toBe(false);
+  });
+
+  it("says how much protein a tight budget allows", () => {
+    const { plan, average } = averageProtein(prefs({ adults: 2, children: 1, childrenAges: [8], budgetEur: 90, diet: "high_protein" }));
+    expect(average).toBeLessThan(120);
+    expect(plan.notes.find((n) => n.includes("протеин"))).toContain(`${Math.round(average)} g`);
+  });
+});

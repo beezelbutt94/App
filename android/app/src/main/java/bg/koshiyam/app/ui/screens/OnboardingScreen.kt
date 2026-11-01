@@ -62,7 +62,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-val DIETS = listOf("omnivore", "vegetarian", "vegan", "pescatarian", "keto", "low_carb", "halal", "gluten_free")
+val DIETS = listOf("omnivore", "vegetarian", "vegan", "pescatarian", "keto", "low_carb", "halal", "gluten_free", "high_protein")
 val ALLERGENS = listOf("gluten", "crustaceans", "eggs", "fish", "peanuts", "soy", "milk", "nuts", "celery", "mustard",
     "sesame", "sulphites", "lupin", "molluscs")
 
@@ -76,6 +76,7 @@ fun dietLabel(code: String): String = stringResource(
         "low_carb" -> R.string.diet_low_carb
         "halal" -> R.string.diet_halal
         "gluten_free" -> R.string.diet_gluten_free
+        "high_protein" -> R.string.diet_high_protein
         else -> R.string.diet_omnivore
     },
 )

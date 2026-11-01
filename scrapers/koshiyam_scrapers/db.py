@@ -26,6 +26,7 @@ class ProductRow:
     low_quality_reason: str | None
     image_url: str | None
     normalized_by_rules: bool = True  # False when the mapping came from the AI structurer or a human
+    sold_by_weight: bool = False  # priced per kg/l and weighed for the customer (counter, bulk, produce)
 
 
 @dataclass
@@ -252,20 +253,21 @@ class Database:
             cur.execute(
                 "create temp table stage_products (chain text, code text, name text, ingredient_id text,"
                 " pack_size numeric, pack_unit text, quality_score smallint, is_low_quality boolean,"
-                " low_quality_reason text, image_url text) on commit drop"
+                " low_quality_reason text, image_url text, sold_by_weight boolean) on commit drop"
             )
             with cur.copy("copy stage_products from stdin") as copy:
                 for p in rows:
                     copy.write_row((p.chain, p.code, p.name, p.ingredient_id, p.pack_size, p.pack_unit,
-                                    p.quality_score, p.is_low_quality, p.low_quality_reason, p.image_url))
+                                    p.quality_score, p.is_low_quality, p.low_quality_reason, p.image_url,
+                                    p.sold_by_weight))
             # Rule-based mapping never overwrites an AI or manual mapping.
             cur.execute(
                 """
                 insert into public.products (chain_code, external_code, raw_name, ingredient_id, pack_size, pack_unit,
                                              quality_score, is_low_quality, low_quality_reason, image_url,
-                                             normalized_by, normalized_at)
+                                             sold_by_weight, normalized_by, normalized_at)
                 select chain, code, name, ingredient_id, pack_size, pack_unit, quality_score, is_low_quality,
-                       low_quality_reason, image_url,
+                       low_quality_reason, image_url, sold_by_weight,
                        case when ingredient_id is not null then 'rules' end,
                        case when ingredient_id is not null then now() end
                 from stage_products
@@ -278,6 +280,8 @@ class Database:
                                        then public.products.pack_size else excluded.pack_size end,
                       pack_unit = case when public.products.normalized_by in ('ai', 'manual')
                                        then public.products.pack_unit else excluded.pack_unit end,
+                      sold_by_weight = case when public.products.normalized_by in ('ai', 'manual')
+                                            then public.products.sold_by_weight else excluded.sold_by_weight end,
                       quality_score = case when public.products.normalized_by in ('ai', 'manual')
                                            then public.products.quality_score else excluded.quality_score end,
                       is_low_quality = excluded.is_low_quality or public.products.is_low_quality,

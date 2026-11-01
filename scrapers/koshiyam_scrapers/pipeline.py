@@ -96,6 +96,7 @@ def _product_for(offer: RawOffer, matcher: IngredientMatcher,
                  known: tuple[str | None, float | None, str | None, str | None] | None) -> ProductRow:
     quality = assess_quality(offer.name)
     by_rules = True
+    loose = False
     if known and known[3] in ("ai", "manual"):
         ingredient_id, pack_size, pack_unit = known[0], known[1], known[2]
         by_rules = False
@@ -104,6 +105,7 @@ def _product_for(offer: RawOffer, matcher: IngredientMatcher,
         ingredient_id = match.ingredient.id if match else None
         size = parse_pack_size(offer.name, offer.unit_hint)
         pack_size, pack_unit = (size.quantity, size.unit) if size else (None, None)
+        loose = bool(size and size.loose)
         if ingredient_id and size and size.unit != _INGREDIENTS[ingredient_id].base_unit:
             pack_size, pack_unit = _convert(size.quantity, size.unit, _INGREDIENTS[ingredient_id].base_unit)
     return ProductRow(
@@ -118,6 +120,7 @@ def _product_for(offer: RawOffer, matcher: IngredientMatcher,
         low_quality_reason=quality.reason,
         image_url=offer.image_url,
         normalized_by_rules=by_rules,
+        sold_by_weight=loose,
     )
 
 

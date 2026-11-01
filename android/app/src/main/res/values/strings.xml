@@ -71,6 +71,7 @@
     <string name="diet_low_carb">Low carb</string>
     <string name="diet_halal">Halal (no pork)</string>
     <string name="diet_gluten_free">Gluten-free</string>
+    <string name="diet_high_protein">High protein</string>
 
     <string name="allergen_gluten">Gluten</string>
     <string name="allergen_crustaceans">Crustaceans</string>
