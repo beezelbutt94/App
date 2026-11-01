@@ -151,6 +151,18 @@ class Database:
             cur.execute("select id::text, chain_code, city, address, lat, lng from public.stores where is_active")
             return cur.fetchall()
 
+    def vault_secret(self, name: str) -> str | None:
+        """A secret kept in Supabase Vault (e.g. the TinyFish key), or None when it is missing or not readable."""
+        try:
+            with self.conn.cursor() as cur:
+                cur.execute("select decrypted_secret from vault.decrypted_secrets where name = %s", (name,))
+                row = cur.fetchone()
+        except Exception as exc:  # noqa: BLE001 — no Vault on this database, or no right to read it
+            log.warning("Vault secret %s not readable: %s", name, exc)
+            self.conn.rollback()
+            return None
+        return row[0] if row and row[0] else None
+
     def allows_location_source(self, source: str) -> bool:
         """Whether stores.location_source accepts this value (20261028000600 adds 'osm')."""
         with self.conn.cursor() as cur:

@@ -146,6 +146,14 @@ since the pages are heavy. First run by hand: 524 pages, 116 stores placed (Mini
 supermarket offers are leaflet images only, so prices still come from KZP. Same day: the "Nightly prices"
 workflow's configuration check crashed before checkout (it now prints the missing-secret error). PR #18.
 
+AI without Anthropic credit (1 Nov): every AI call (menus, swaps, the nightly product matching) now goes to
+Vercel AI Gateway when the direct Anthropic API is unavailable (`AI_PROVIDER=auto`; `gateway` uses only the gateway).
+The gateway serves the same Claude models (default `anthropic/claude-sonnet-5.5`, `AI_GATEWAY_MODEL`) billed to the
+Vercel team, and signs in with the deployment's OIDC token, so no key is needed. `/api/health` reports
+`ai.gateway` = ready | no_credit | no_sign_in. `[!]` If it says `no_credit`: Vercel → AI Gateway → add credits.
+The weekly-deals job reads the TinyFish key from Supabase Vault (`koshiyam_tinyfish_api_key`, stored) when the GitHub
+secret is not set.
+
 TinyFish (1 Nov, app 1.3.8): the web agent key is in Vercel `koshiyam-api` (`TINYFISH_API_KEY`). (1) Weekly deals:
 `scrapers/koshiyam_scrapers/sources/deals.py` has the agent read the food offers on Lidl, T Market and CBA's own sites on
 Mondays and Thursdays and loads them as chain-wide prices; tested on Lidl (21 offers in 7 minutes). (2) Fallback: it

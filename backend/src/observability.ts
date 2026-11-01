@@ -71,7 +71,9 @@ const PRICES: Record<string, [number, number, number]> = {
 };
 
 export function costUsd(model: string, input: number, output: number, cacheRead = 0): number {
-  const [i, o, c] = PRICES[model] ?? PRICES["claude-opus-5-5"]!;
+  // AI Gateway names models "anthropic/claude-sonnet-5.5"; the price table uses Anthropic's own ids.
+  const id = model.replace(/^anthropic\//, "").replace(/\./g, "-");
+  const [i, o, c] = PRICES[id] ?? PRICES[model] ?? PRICES["claude-opus-5-5"]!;
   return (input * i + output * o + cacheRead * c) / 1_000_000;
 }
 
