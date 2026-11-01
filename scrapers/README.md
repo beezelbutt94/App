@@ -27,7 +27,12 @@ Steps per run (`python -m koshiyam_scrapers.run`):
    same chain and street and house number near the store's city; same tagged street in the same city
    when one side has no number; or the chain's last unplaced store and last free shop in a city, and
    only when OpenStreetMap has exactly as many of the chain's shops there as we have stores. Shops that
-   match nothing are never added as stores (a store needs KZP prices). Then, with
+   match nothing are never added as stores (a store needs KZP prices). Next, once a week (Sunday, or
+   `BROSHURA_WEEKDAY`; `BROSHURA_STORES=always` every run, `0` never), Broshura.bg store pages
+   (`broshura.py`): their schema.org `Store` markup gives each store's address and map point. Only chains
+   with stores still missing a point are read, one page every 2 seconds; robots.txt allows these pages.
+   They go through the same matching rules as OpenStreetMap shops and are saved with
+   `location_source = 'broshura'`. Then, with
    `GOOGLE_MAPS_API_KEY`, each remaining store is looked up with the
    Google Places API (New) Text Search ("<chain> <street>, <city>"); a hit counts only when the place
    name is the chain (Latin or Cyrillic), it is a grocery shop, it is in the store's city and it is
