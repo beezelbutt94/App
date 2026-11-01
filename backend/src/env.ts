@@ -16,6 +16,9 @@ const EnvSchema = z.object({
   // AI_GATEWAY_API_KEY is for running elsewhere.
   AI_GATEWAY_API_KEY: z.preprocess((v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined), z.string().optional()),
   AI_GATEWAY_MODEL: z.string().default("anthropic/claude-sonnet-5.5"),
+  // Who writes menus and swaps: "auto" = the recipe library (code only), the AI when the library cannot cover the
+  // household; "library" = never the AI; "ai" = always the AI agents.
+  PLANNER: z.enum(["auto", "library", "ai"]).default("auto"),
   // Not validated here, so a missing or wrong key only breaks billing: stripe() checks it.
   STRIPE_SECRET_KEY: z.preprocess((v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined), z.string().optional()),
   PUBLIC_BASE_URL: z.string().url(), // e.g. https://api.viraltrending.online

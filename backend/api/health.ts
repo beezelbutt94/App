@@ -1,6 +1,8 @@
 /** GET /api/health — liveness, data freshness per chain and whether the AI can answer (used by uptime monitoring). */
 import { gatewayStatus, providers } from "../src/ai/client.js";
+import { env } from "../src/env.js";
 import { json } from "../src/http.js";
+import { LIBRARY } from "../src/library/recipes.js";
 import { db, must } from "../src/supabase.js";
 
 export async function GET(): Promise<Response> {
@@ -15,5 +17,6 @@ export async function GET(): Promise<Response> {
     time: new Date().toISOString(),
     price_data_fresh: Object.fromEntries(chains.map((c, i) => [c, fresh[i]?.data === true])),
     ai: { providers: providers(), gateway },
+    planner: { mode: env().PLANNER, library_recipes: LIBRARY.length },
   });
 }

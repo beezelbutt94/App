@@ -13,6 +13,8 @@ import {
   type ExistingLine, type StoredPlan, type SwapReason,
 } from "../domain/swap.js";
 import { loyaltyColumn, type Recipe } from "../domain/types.js";
+import { env } from "../env.js";
+import { librarySwap } from "../library/planner.js";
 import { HttpError } from "../http.js";
 import { db, must } from "../supabase.js";
 import { loadIngredients, loadOffers, loadPreferences, loadStores } from "./data.js";
@@ -95,6 +97,22 @@ export async function swapMeal(req: SwapRequest) {
   const free = leftovers(rest, existing, ingredients, portions);
   const others = [...new Set(rest.days.flatMap((d) => d.meals.map((m) => plan.recipes.find((r) => r.id === m.recipeId)?.name ?? "")))]
     .filter(Boolean);
+
+  // The recipe library first (code only); the AI only when no library recipe passes every check.
+  const mode = env().PLANNER;
+  if (mode !== "ai") {
+    const pick = librarySwap({ prefs, startDate: menu.start_date, ingredients, offersByIngredient: offers.byIngredient, prices,
+      allowedIds, plan, day: req.day, mealIndex: req.mealIndex, reason: req.reason, existing, portions, oldTotal });
+    if (pick.ok) {
+      await saveSwap(menu, req, prefs.locale, ingredients, pick.recipe, rejected, pick.next, pick.reconciled, stores, oldTotal);
+      return { recipe: storedRecipe(pick.recipe, nameFn(ingredients, prefs.locale), portions, ingredients),
+        extraCostEur: pick.reconciled.extraCost, totalCostEur: pick.reconciled.total, attempts: 1 };
+    }
+    if (mode === "library") {
+      const budget = pick.problems.some((p) => p.includes("over budget") || p.includes("more expensive"));
+      throw new PlanningError(budget ? "over_budget" : "unsafe", "No library recipe fits this swap", { problems: pick.problems.slice(0, 10) });
+    }
+  }
 
   let feedback: string[] = [];
   let lastProblem: PlanningError | null = null;

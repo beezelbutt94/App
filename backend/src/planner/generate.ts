@@ -8,6 +8,8 @@ import { atHome, withPantry } from "../domain/pantry.js";
 import { dietsAllowing, effectiveAllergies, validatePlanSafety } from "../domain/safety.js";
 import { recentPublicHoliday } from "../domain/season.js";
 import { loyaltyColumn, type Ingredient, type PlanDraft, type Preferences, type Recipe } from "../domain/types.js";
+import { env } from "../env.js";
+import { planFromLibrary } from "../library/planner.js";
 import { db, must } from "../supabase.js";
 import { loadIngredients, loadOffers, loadStores, loadSwapLessons, type StoreInfo } from "./data.js";
 
@@ -92,11 +94,14 @@ export interface PlanResult {
   attempts: number;
   guidance: string[];
   feasibility: Feasibility;
+  /** Who wrote the menu: the recipe library (code only) or the AI agents. */
+  source?: "library" | "ai";
 }
 
 /**
- * Generate a plan: Nutrition & Safety agent -> Chef agent -> deterministic validation, retried
- * with precise feedback. Only a plan that passes EVERY check is returned.
+ * Generate a plan. First from the recipe library (code only, see library/planner.ts); when the library cannot cover
+ * this household (PLANNER=auto), the AI path: Nutrition & Safety agent -> Chef agent -> deterministic validation,
+ * retried with precise feedback. Only a plan that passes EVERY check is returned.
  */
 export async function generatePlan(
   inputs: PlanInputs,
@@ -105,6 +110,21 @@ export async function generatePlan(
 ): Promise<PlanResult> {
   const { prefs } = inputs;
   const { feasibility, prices, allowed: codeAllowed } = checkFeasibility(inputs);
+
+  const mode = env().PLANNER;
+  if (mode !== "ai") {
+    const library = planFromLibrary({ prefs, startDate: inputs.startDate, ingredients: inputs.ingredients,
+      offersByIngredient: inputs.offers.byIngredient, prices, allowedIds: new Set(codeAllowed.map((i) => i.id)) });
+    if (library.ok) {
+      const grocery = prefs.avoidLowQuality ? upgradeQuality(library.grocery, inputs.offers.byIngredient, prefs.budgetEur) : library.grocery;
+      return { plan: library.plan, grocery, attempts: 1, guidance: [], feasibility, source: "library" };
+    }
+    if (mode === "library") {
+      const code = library.reason === "over_budget" ? "over_budget" : library.reason === "unsafe" ? "unsafe" : "no_prices";
+      throw new PlanningError(code, "The recipe library has no menu for these settings",
+        { problems: library.problems, ...(library.totalEur !== undefined ? { total_eur: library.totalEur } : {}) });
+    }
+  }
 
   const review = await reviewNutrition(prefs, codeAllowed, allergenNames, owner);
   const aiExcluded = new Set(review.exclude.map((e) => e.ingredientId));
@@ -160,7 +180,7 @@ export async function generatePlan(
       const upgraded = prefs.avoidLowQuality
         ? upgradeQuality(grocery, inputs.offers.byIngredient, prefs.budgetEur)
         : grocery;
-      return { plan, grocery: upgraded, attempts: attempt, guidance: review.guidance, feasibility };
+      return { plan, grocery: upgraded, attempts: attempt, guidance: review.guidance, feasibility, source: "ai" };
     }
     lastProblem = new PlanningError(grocery.total > prefs.budgetEur ? "over_budget" : "ai_failed",
       "Generated menu did not fit the budget or freshness rules", { problems, total_eur: grocery.total });
@@ -290,7 +310,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
         total_cost_eur: grocery.total,
         regular_cost_eur: grocery.regularTotal,
         savings_eur: grocery.savings,
-        plan: { recipes, days, notes: plan.notes, guidance: result.guidance },
+        plan: { recipes, days, notes: plan.notes, guidance: result.guidance, source: result.source ?? "ai" },
         cost_breakdown: costBreakdown,
         price_data_stale: inputs.offers.staleChains.length > 0,
         safety_check_passed: true,

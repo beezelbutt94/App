@@ -1,0 +1,371 @@
+/**
+ * Menus from the recipe library, built by code: no AI call, the same answer for the same inputs, and every rule
+ * the AI path is held to (diet, allergies, freshness, stores, budget) checked by the same functions.
+ *
+ * How a menu is built: the recipes this household may eat are the ones whose every ingredient is allowed (diet,
+ * allergies, exclusions, child safety) and on sale in the chosen stores or at home. Portions are sized to the
+ * household's calorie target. Slots are filled day by day: variety leads (no dish twice in a day or on two days
+ * running, the main protein rotates), and money weighs in as the slot's share of the remaining budget runs out,
+ * measured on the real shopping list, so open packs make a second use nearly free. Fresh meat and fish only land
+ * on the days they keep for after shopping. If the list still ends up over budget, slots are swapped for cheaper
+ * recipes until it fits; if it never fits, the caller falls back to the AI planner or reports the budget problem.
+ */
+import { mealTypesFor } from "../ai/agents.js";
+import { buildGroceryList, toBaseQuantity, type GroceryResult, type UnitPrice } from "../domain/grocery.js";
+import { DEFAULT_ADULT_KCAL, dietPortions, householdPortions } from "../domain/household.js";
+import { atHome } from "../domain/pantry.js";
+import { addOnExclusionReason, effectiveAllergies, exclusionReason, findAllergenWords, validatePlanSafety } from "../domain/safety.js";
+import { applySwap, freshRecipeId, reasonProblems, reconcileGrocery, type ExistingLine, type Reconciled, type SwapReason } from "../domain/swap.js";
+import type { AddOn, Diet, Ingredient, MealType, Offer, PlanDraft, PlanDay, Preferences, Recipe } from "../domain/types.js";
+import { LIBRARY, type LibraryRecipe, type Protein } from "./recipes.js";
+
+export interface LibraryInputs {
+  prefs: Preferences;
+  startDate: string;
+  ingredients: Map<string, Ingredient>;
+  offersByIngredient: Map<string, Offer[]>;
+  /** Cheapest price per base unit, with pantry staples at 0 (checkFeasibility's prices). */
+  prices: Map<string, UnitPrice>;
+  /** Ingredients the household may use at all (checkFeasibility's allowed list). */
+  allowedIds: Set<string>;
+}
+
+export type LibraryPlan =
+  | { ok: true; plan: PlanDraft; grocery: GroceryResult }
+  | { ok: false; reason: "no_recipes" | "over_budget" | "unsafe"; problems: string[]; totalEur?: number };
+
+/** A library recipe ready for one household: localised, calories computed, add-ons for mixed diets. */
+export interface Candidate {
+  recipe: Recipe;
+  lib: LibraryRecipe;
+  /** Days (0-based) it can be cooked on without an ingredient spoiling first. */
+  fitsDay: (day: number) => boolean;
+  /** Household cost of one serving at the cheapest unit prices, ignoring pack sizes. */
+  servingCost: number;
+}
+
+const MEAT_FISH: Protein[] = ["chicken", "turkey", "pork", "beef", "mince", "fish"];
+const PLANT_MAINS: Protein[] = ["veg", "legumes", "tofu"];
+
+/**
+ * Sides for diet groups who eat what the shared dish leaves out (meat eaters next to a vegan, say). Only foods that
+ * keep all week, so a side never spoils before its day.
+ */
+const SIDES: { id: string; qty: number; unit: "g" | "pc"; note: { bg: string; en: string } }[] = [
+  { id: "hake", qty: 150, unit: "g", note: {
+    bg: "Изпечете хека отделно на тиган с малко сол и го сервирайте към ястието.",
+    en: "Pan-fry the hake separately with a little salt and serve it with the dish." } },
+  { id: "tuna_canned", qty: 80, unit: "g", note: {
+    bg: "Сервирайте отцедената риба тон отделно към ястието.",
+    en: "Serve the drained tuna on the side." } },
+  { id: "eggs", qty: 2, unit: "pc", note: {
+    bg: "Изпържете яйцата отделно и ги сервирайте към ястието.",
+    en: "Fry the eggs separately and serve them with the dish." } },
+];
+
+const strictPrefs = (prefs: Preferences): Preferences => ({ ...prefs, allergies: effectiveAllergies(prefs) });
+
+/** How a day's calories are spread over its meals (normalised over the meals the household actually eats). */
+const KCAL_SHARE: Record<MealType, number> = { breakfast: 0.25, lunch: 0.35, dinner: 0.3, snack: 0.1 };
+
+/** Portions are scaled to the calorie target within these bounds, so a dish never turns into a trough or a taste. */
+const MIN_SCALE = 0.75;
+const MAX_SCALE = 1.75;
+
+function kcalTarget(prefs: Preferences, mealType: MealType): number {
+  const types = mealTypesFor(prefs.mealsPerDay);
+  const total = types.reduce((s, t) => s + KCAL_SHARE[t], 0);
+  return ((prefs.calorieTargetPerAdult ?? DEFAULT_ADULT_KCAL) * KCAL_SHARE[mealType]) / total;
+}
+
+/** Quantities stay readable after scaling: 5 g steps for bigger amounts, half units for eggs and pinches. */
+function roundQuantity(q: number, unit: "g" | "ml" | "pc"): number {
+  if (unit === "pc") return Math.max(0.5, Math.round(q * 2) / 2);
+  return q >= 20 ? Math.round(q / 5) * 5 : Math.max(0.5, Math.round(q * 2) / 2);
+}
+
+function kcalOf(items: Recipe["ingredients"], ingredients: Map<string, Ingredient>): number {
+  return Math.round(items.reduce((s, x) => s + toBaseQuantity(x.quantityPerPortion, x.unit) * (ingredients.get(x.ingredientId)?.kcalPerUnit ?? 0), 0));
+}
+
+const hash = (text: string): number => {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+};
+
+/** The side each diet group gets with a plant-based shared main, or none when the shared dish already suits them. */
+function sidesFor(lib: LibraryRecipe, inp: LibraryInputs): AddOn[] | undefined {
+  const groups = dietPortions(inp.prefs);
+  if (groups.length < 2 || !PLANT_MAINS.includes(lib.protein) || !lib.meals.some((m) => m === "lunch" || m === "dinner")) return undefined;
+  const strict = strictPrefs(inp.prefs);
+  const addOns: AddOn[] = [];
+  for (const g of groups) {
+    const options = SIDES.filter((s) => {
+      const ing = inp.ingredients.get(s.id);
+      // Something this group may eat that the shared table may not (otherwise it would be in the dish already).
+      return ing && inp.allowedIds.has(s.id) && exclusionReason(ing, strict) !== null && addOnExclusionReason(ing, strict, g.diet) === null;
+    });
+    if (!options.length) continue;
+    const cost = (s: (typeof SIDES)[number]) => toBaseQuantity(s.qty, s.unit) * (inp.prices.get(s.id)?.perUnit ?? Infinity);
+    const cheapest = [...options].sort((a, b) => cost(a) - cost(b)).slice(0, 2);
+    const side = cheapest[hash(lib.id) % cheapest.length]!;
+    addOns.push({ diet: g.diet as Diet, portions: g.portions, note: side.note[inp.prefs.locale],
+      ingredients: [{ ingredientId: side.id, quantityPerPortion: side.qty, unit: side.unit }] });
+  }
+  return addOns.length ? addOns : undefined;
+}
+
+/** The library recipes this household can eat, for one meal type. */
+export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] {
+  const { prefs, ingredients, allowedIds, prices } = inp;
+  const strict = strictPrefs(prefs);
+  const totalDays = prefs.days;
+  const portions = householdPortions(prefs);
+  const out: Candidate[] = [];
+  for (const lib of LIBRARY) {
+    if (!lib.meals.includes(mealType)) continue;
+    const ok = lib.ingredients.every(([id]) => {
+      const ing = ingredients.get(id);
+      return ing && allowedIds.has(id) && exclusionReason(ing, strict) === null;
+    });
+    if (!ok) continue;
+    const written = lib.ingredients.map(([ingredientId, quantityPerPortion, unit]) => ({ ingredientId, quantityPerPortion, unit }));
+    // One adult portion as written in the library, scaled to this household's calorie target for the meal.
+    const kcal = kcalOf(written, ingredients);
+    const scale = kcal > 0 ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, kcalTarget(prefs, mealType) / kcal)) : 1;
+    const items = written.map((x) => ({ ...x, quantityPerPortion: roundQuantity(x.quantityPerPortion * scale, x.unit) }));
+    const addOns = sidesFor(lib, inp);
+    const recipe: Recipe = {
+      id: lib.id, name: lib.name[prefs.locale], mealType, ingredients: items, steps: lib.steps[prefs.locale],
+      prepMinutes: lib.prepMinutes, kcalPerPortion: kcalOf(items, ingredients), difficulty: lib.difficulty, cuisine: lib.cuisine,
+      ...(addOns ? { addOns } : {}),
+    };
+    // Belt and braces: the text must not name anything the household is allergic to (library.test.ts checks it too).
+    const text = [recipe.name, ...recipe.steps, ...(addOns ?? []).map((a) => a.note)].join(" \n ");
+    if (findAllergenWords(text, strict.allergies).length) continue;
+    const used = [...items, ...(addOns ?? []).flatMap((a) => a.ingredients)].map((x) => ingredients.get(x.ingredientId)!);
+    // Same rule as the shopping list: what does not last the whole plan is bought weekly and must be eaten in time.
+    const keepsDays = Math.min(...used.map((i) => (i.perishability === "stable" || i.shelfLifeDays >= totalDays + 2 ? Infinity : i.shelfLifeDays)));
+    const unit = (id: string) => prices.get(id)?.perUnit ?? 0;
+    const servingCost = items.reduce((s, x) => s + toBaseQuantity(x.quantityPerPortion, x.unit) * unit(x.ingredientId) * portions, 0) +
+      (addOns ?? []).reduce((s, a) => s + a.ingredients.reduce((t, x) => t + toBaseQuantity(x.quantityPerPortion, x.unit) * unit(x.ingredientId) * a.portions, 0), 0);
+    out.push({ recipe, lib, servingCost, fitsDay: (day) => day % 7 <= keepsDays - 1 });
+  }
+  return out;
+}
+
+interface Slot { day: number; index: number; mealType: MealType }
+
+/** Recipes on a day other than the slot itself. */
+const othersOn = (days: PlanDay[], day: number, except: number) =>
+  (days[day]?.meals ?? []).filter((_, i) => i !== except).map((m) => m.recipeId).filter(Boolean);
+
+export function planFromLibrary(inp: LibraryInputs): LibraryPlan {
+  const { prefs, ingredients, offersByIngredient, startDate } = inp;
+  const types = mealTypesFor(prefs.mealsPerDay);
+  const portions = householdPortions(prefs);
+  const home = atHome(prefs, ingredients);
+  const pools = new Map<MealType, Candidate[]>(types.map((t) => [t, candidates(inp, t)]));
+  const byId = new Map<string, Candidate>();
+  for (const pool of pools.values()) for (const c of pool) byId.set(`${c.recipe.mealType}:${c.lib.id}`, c);
+
+  const slots: Slot[] = [];
+  for (let day = 0; day < prefs.days; day++) types.forEach((mealType, index) => slots.push({ day, index, mealType }));
+  const uncovered = slots.filter((s) => !pools.get(s.mealType)!.some((c) => c.fitsDay(s.day)));
+  if (uncovered.length) {
+    return { ok: false, reason: "no_recipes", problems: [...new Set(uncovered.map((s) => `No library recipe fits ${s.mealType} on day ${s.day + 1}`))] };
+  }
+
+  // Ids in the plan are "<meal type>:<library id>" internally; the same dish can be breakfast and a snack.
+  const days: PlanDay[] = Array.from({ length: prefs.days }, (_, day) => ({ day, meals: types.map((mealType) => ({ mealType, recipeId: "" })) }));
+  const key = (c: Candidate) => `${c.recipe.mealType}:${c.lib.id}`;
+  const draftOf = (d: PlanDay[]): PlanDraft => {
+    const used = new Set(d.flatMap((x) => x.meals.map((m) => m.recipeId)).filter(Boolean));
+    return {
+      recipes: [...used].map((k) => ({ ...byId.get(k)!.recipe, id: k })),
+      days: d.map((x) => ({ day: x.day, meals: x.meals.filter((m) => m.recipeId) })),
+      notes: [],
+    };
+  };
+  const totalOf = (d: PlanDay[]) =>
+    buildGroceryList(draftOf(d), ingredients, offersByIngredient, portions, startDate, prefs.avoidLowQuality, home).total;
+
+  // A euro scale for the variety costs: what one slot may spend on average.
+  const perSlot = prefs.budgetEur / Math.max(1, slots.length);
+  const seed = hash(`${startDate}|${prefs.diet}|${prefs.allergies.join(",")}`);
+  const jitter = (c: Candidate, s: Slot) => ((hash(`${seed}|${key(c)}|${s.day}|${s.index}`) % 1000) / 1000) * 0.15 * perSlot;
+  const proteinOf = (recipeId: string) => byId.get(recipeId)?.lib.protein;
+
+  /** Hard rules, then a relaxed fallback so a small pool never leaves a slot empty. */
+  const allowedIn = (c: Candidate, s: Slot, d: PlanDay[], strict: boolean): boolean => {
+    if (!c.fitsDay(s.day)) return false;
+    const k = key(c);
+    if (othersOn(d, s.day, s.index).some((r) => r.split(":")[1] === c.lib.id)) return false; // never twice in a day
+    if (!strict) return true;
+    const near = [s.day - 1, s.day + 1].flatMap((x) => (d[x]?.meals ?? []).map((m) => m.recipeId));
+    return !near.includes(k);
+  };
+
+  const isMain = (t: MealType) => t === "lunch" || t === "dinner";
+  const eatsMeat = !["vegan", "vegetarian"].includes(prefs.diet);
+  const varietyCost = (c: Candidate, s: Slot, d: PlanDay[]): number => {
+    const k = key(c);
+    const elsewhere = d.flatMap((x) => x.meals.filter((_, i) => !(x.day === s.day && i === s.index)));
+    let cost = elsewhere.filter((m) => m.recipeId === k).length * 0.6 * perSlot;
+    const protein = c.lib.protein;
+    if (isMain(s.mealType)) {
+      // Rotate the main protein through the week: beans, chicken, fish, vegetables, pork...
+      cost += elsewhere.filter((m) => isMain(m.mealType) && proteinOf(m.recipeId) === protein).length * 0.15 * perSlot;
+    }
+    // Meat eaters expect meat or fish on the table, and tofu is a vegetarian's dish in Bulgaria.
+    if (eatsMeat && isMain(s.mealType)) {
+      if (MEAT_FISH.includes(protein)) cost -= 0.25 * perSlot;
+      if (protein === "tofu") cost += 0.2 * perSlot;
+    }
+    if (MEAT_FISH.includes(protein) || protein === "legumes") {
+      if (othersOn(d, s.day, s.index).some((r) => proteinOf(r) === protein)) cost += 0.35 * perSlot;
+      if ((d[s.day - 1]?.meals ?? []).some((m) => proteinOf(m.recipeId) === protein)) cost += 0.1 * perSlot;
+    }
+    return cost + jitter(c, s);
+  };
+
+  /**
+   * Money only steers the choice when it gets tight: a dish costs little extra as long as the rest of the plan can
+   * still be filled with cheap dishes within the budget (keeping 10% back); past that, every euro counts three times.
+   * So the fresh meat that has to be eaten early in the week gets in, and the later days balance it.
+   */
+  const SPEND_SHARE = 0.9;
+  const cheapSlot = new Map([...pools].map(([t, pool]) => {
+    const costs = pool.map((c) => c.servingCost).sort((a, b) => a - b);
+    return [t, (costs[Math.floor(costs.length * 0.2)] ?? 0) * 1.2];
+  }));
+  const floorAfter = slots.map((_, n) => slots.slice(n + 1).reduce((sum, s) => sum + cheapSlot.get(s.mealType)!, 0));
+  const moneyCost = (marginal: number, current: number, n: number): number => {
+    const excess = current + marginal + floorAfter[n]! - prefs.budgetEur * SPEND_SHARE;
+    return 3 * Math.max(0, Math.min(marginal, excess)) + 0.15 * marginal;
+  };
+
+  // 1. Greedy: each slot gets the recipe with the smallest real addition to the list, plus the variety cost.
+  let current = 0;
+  for (const [n, s] of slots.entries()) {
+    const pool = pools.get(s.mealType)!;
+    const legal = pool.filter((c) => allowedIn(c, s, days, true));
+    const options = legal.length ? legal : pool.filter((c) => allowedIn(c, s, days, false));
+    let best: { c: Candidate; score: number; total: number } | null = null;
+    for (const c of options) {
+      days[s.day]!.meals[s.index]!.recipeId = key(c);
+      const total = totalOf(days);
+      const score = moneyCost(total - current, current, n) + varietyCost(c, s, days);
+      if (!best || score < best.score) best = { c, score, total };
+    }
+    days[s.day]!.meals[s.index]!.recipeId = key(best!.c);
+    current = best!.total;
+  }
+
+  // 2. Over budget: swap the slot whose cheaper recipe saves the most, until it fits or nothing saves money.
+  for (let round = 0; current > prefs.budgetEur && round < 60; round++) {
+    let best: { s: Slot; c: Candidate; total: number } | null = null;
+    for (const s of slots) {
+      const was = days[s.day]!.meals[s.index]!.recipeId;
+      const cheaper = pools.get(s.mealType)!
+        .filter((c) => key(c) !== was && c.servingCost < (byId.get(was)?.servingCost ?? Infinity) && allowedIn(c, s, days, false))
+        .sort((a, b) => a.servingCost - b.servingCost).slice(0, 8);
+      for (const c of cheaper) {
+        days[s.day]!.meals[s.index]!.recipeId = key(c);
+        const total = totalOf(days);
+        if (total < current - 0.005 && (!best || total < best.total)) best = { s, c, total };
+      }
+      days[s.day]!.meals[s.index]!.recipeId = was;
+    }
+    if (!best) break;
+    days[best.s.day]!.meals[best.s.index]!.recipeId = key(best.c);
+    current = best.total;
+  }
+
+  // 3. Final plan with readable ids, checked exactly like an AI menu.
+  const draft = draftOf(days);
+  const rename = new Map<string, string>();
+  for (const r of draft.recipes) {
+    const lib = r.id.split(":")[1]!;
+    rename.set(r.id, draft.recipes.some((o) => o !== r && o.id.split(":")[1] === lib) ? `${lib}-${r.mealType}` : lib);
+  }
+  const plan: PlanDraft = {
+    recipes: draft.recipes.map((r) => ({ ...r, id: rename.get(r.id)! })),
+    days: draft.days.map((d) => ({ day: d.day, meals: d.meals.map((m) => ({ mealType: m.mealType, recipeId: rename.get(m.recipeId)! })) })),
+    notes: [prefs.locale === "bg" ? "Менюто е съставено от рецептите на КоШиЯм." : "This menu was put together from the КоШиЯм recipe library."],
+  };
+  const safety = validatePlanSafety(plan, ingredients, inp.allowedIds, prefs);
+  if (safety.length) return { ok: false, reason: "unsafe", problems: safety.map((v) => `${v.recipeId}: ${v.detail}`) };
+  const grocery = buildGroceryList(plan, ingredients, offersByIngredient, portions, startDate, prefs.avoidLowQuality, home);
+  const problems = [
+    ...grocery.missing.map((id) => `${id} cannot be bought in the chosen stores`),
+    ...grocery.late.map((l) => `${l.ingredientId} is used on day ${l.day + 1} but spoils by ${l.cookBy}`),
+  ];
+  if (problems.length) return { ok: false, reason: "unsafe", problems };
+  if (grocery.total > prefs.budgetEur) {
+    return { ok: false, reason: "over_budget", totalEur: grocery.total,
+      problems: [`The cheapest library menu costs ${grocery.total.toFixed(2)} EUR, over the ${prefs.budgetEur.toFixed(2)} EUR budget`] };
+  }
+  return { ok: true, plan, grocery };
+}
+
+export interface LibrarySwapInputs extends LibraryInputs {
+  plan: PlanDraft;
+  day: number;
+  mealIndex: number;
+  reason: SwapReason;
+  existing: ExistingLine[];
+  portions: number;
+  oldTotal: number;
+}
+
+export type LibrarySwap =
+  | { ok: true; recipe: Recipe; next: PlanDraft; reconciled: Reconciled }
+  | { ok: false; problems: string[] };
+
+/**
+ * A replacement for one meal from the library: safe for the household, cookable on that day, honouring the reason
+ * for the swap, within the unspent budget, and preferring what the open packs already cover. Among the recipes that
+ * pass, the one that leaves the cheapest list wins, with a cost for dishes already in the week.
+ */
+export function librarySwap(inp: LibrarySwapInputs): LibrarySwap {
+  const { prefs, plan, day, mealIndex, ingredients } = inp;
+  const slot = plan.days.find((d) => d.day === day)?.meals[mealIndex];
+  const rejected = slot && plan.recipes.find((r) => r.id === slot.recipeId);
+  if (!slot || !rejected) return { ok: false, problems: ["That meal does not exist in this menu"] };
+  const home = atHome(prefs, ingredients);
+  const nameOf = (id: string) => plan.recipes.find((r) => r.id === id)?.name.trim().toLowerCase();
+  const sameDay = new Set((plan.days.find((d) => d.day === day)?.meals ?? []).filter((_, i) => i !== mealIndex).map((m) => nameOf(m.recipeId)));
+  const inWeek = new Set(plan.days.flatMap((d) => d.meals.map((m) => nameOf(m.recipeId))));
+  const rejectedProtein = LIBRARY.find((l) => l.name[prefs.locale].toLowerCase() === rejected.name.trim().toLowerCase())?.protein;
+  const perSlot = prefs.budgetEur / Math.max(1, plan.days.reduce((n, d) => n + d.meals.length, 0));
+  const problems: string[] = [];
+  let best: { score: number; recipe: Recipe; next: PlanDraft; reconciled: Reconciled } | null = null;
+  for (const c of candidates(inp, slot.mealType)) {
+    const name = c.recipe.name.trim().toLowerCase();
+    if (!c.fitsDay(day) || sameDay.has(name)) continue;
+    const id = plan.recipes.some((r) => r.id === c.lib.id) ? freshRecipeId(plan, c.lib.id) : c.lib.id;
+    const recipe: Recipe = { ...c.recipe, id };
+    const next = applySwap(plan, day, mealIndex, recipe);
+    const safety = validatePlanSafety({ recipes: [recipe], days: [], notes: [] }, ingredients, inp.allowedIds, prefs);
+    const reconciled = reconcileGrocery(next, inp.existing, ingredients, inp.offersByIngredient, inp.portions, inp.startDate,
+      prefs.avoidLowQuality, home);
+    const used = new Set([...recipe.ingredients, ...(recipe.addOns ?? []).flatMap((a) => a.ingredients)].map((x) => x.ingredientId));
+    const failed = [
+      ...safety.map((v) => `${recipe.name}: ${v.detail}`),
+      ...reconciled.missing.map((x) => `${recipe.name}: ${x} cannot be bought in the chosen stores`),
+      ...reconciled.late.filter((l) => used.has(l.ingredientId)).map((l) => `${recipe.name}: ${l.ingredientId} would spoil first`),
+      ...(reconciled.total > prefs.budgetEur ? [`${recipe.name}: over budget (${reconciled.total.toFixed(2)} EUR)`] : []),
+      ...reasonProblems(inp.reason, rejected, recipe, inp.oldTotal, reconciled.total),
+    ];
+    if (failed.length) {
+      problems.push(...failed);
+      continue;
+    }
+    const score = reconciled.total + (inWeek.has(name) ? 0.5 * perSlot : 0) +
+      (inp.reason === "dislike_taste" && rejectedProtein && c.lib.protein === rejectedProtein ? 0.3 * perSlot : 0);
+    if (!best || score < best.score) best = { score, recipe, next, reconciled };
+  }
+  return best ? { ok: true, recipe: best.recipe, next: best.next, reconciled: best.reconciled } : { ok: false, problems };
+}
