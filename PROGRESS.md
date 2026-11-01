@@ -183,6 +183,17 @@ bread), and seasonings, aromatics and cooking oil left to the household's kitche
 chain's baseline list now gives a full week, except Kaufland's (18 items, no eggs or oil): it fails cleanly, and its
 own scraper prices return once the nightly job runs. The real fix is still `DATABASE_URL` (blocker 1).
 
+End-to-end audit (1 Nov, after #22): the real planning code on production data for 2 adults + 1 child, 150 лв
+(76.69 €), peanut and milk allergy, Lidl + Kaufland + BILLA in Varna. Result: a safe menu for 66.93 €. Found and
+fixed (app 1.3.9): (1) a chain with old data lost its still-valid offers (Kaufland's scraped prices), now kept with
+the baseline filling only the gaps; (2) chosen stores without any price (BILLA) are named on the menu; (3) a
+"high protein" diet (at least 120 g protein per adult a day, the menu says what the budget allows; migration
+`20261101000100`, applied); (4) chili peppers and blue cheese no longer count as peppers and white cheese (3
+products unmapped in production, matcher exclusions); menus of households with allergies remind them to check labels
+for traces, which the catalog cannot know; (5) the list drops a shop that saves less than max(2 €, 3%).
+Still open from the audit: payments never ran end to end (0 Stripe events), 23% of products mapped, store routing
+with travel costs, receipt scanning, spending insights.
+
 Production audit (28 Oct, app 1.3.7): `AUDIT_REPORT.md`. Offline ticks sync as soon as the phone is online,
 Supabase is certificate-pinned too, the admin dashboard is gated in the proxy, a CI job blocks committed
 secrets, and several ignored database errors are now reported.

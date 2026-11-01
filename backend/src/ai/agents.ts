@@ -128,7 +128,7 @@ export async function reviewNutrition(
       "matters to this household. Then give the daily calorie need per adult and concise guidance " +
       `(protein per meal, vegetables daily, child portions). Write guidance in ${prefs.locale === "bg" ? "Bulgarian" : "English"}.`,
     user:
-      `Diet: ${prefs.diet}\nAllergies: ${allergies}\nAdults: ${prefs.adults}\nChildren: ${kids}\n` +
+      `Diet: ${prefs.diet}${dietIntent(prefs.diet)}\nAllergies: ${allergies}\nAdults: ${prefs.adults}\nChildren: ${kids}\n` +
       `Calorie target per adult: ${prefs.calorieTargetPerAdult ?? "not set (use a reasonable default)"}\n` +
       `Disliked: ${prefs.excludedIngredients.join(", ") || "none"}\n\n` +
       `Ingredients (id | name | allergens):\n${allowed.map((i) => `${i.id} | ${i.nameEn} | ${i.allergens.join(",") || "-"}`).join("\n")}`,
@@ -164,6 +164,14 @@ export function mealTypesFor(mealsPerDay: number): (typeof MEAL_TYPES)[number][]
     { 1: ["dinner"], 2: ["lunch", "dinner"], 3: ["breakfast", "lunch", "dinner"],
       4: ["breakfast", "lunch", "snack", "dinner"], 5: ["breakfast", "snack", "lunch", "snack", "dinner"] } as const
   )[Math.min(5, Math.max(1, mealsPerDay)) as 1 | 2 | 3 | 4 | 5] as unknown as (typeof MEAL_TYPES)[number][];
+}
+
+/** What a diet asks for beyond the ingredients code already excludes. */
+export function dietIntent(diet: Diet): string {
+  return diet === "high_protein"
+    ? " (high protein: at least 120 g of protein per adult per day, or 22% of calories if more; lean meat, fish, eggs, " +
+      "dairy and legumes in every main meal; nothing is excluded)"
+    : "";
 }
 
 const unitFor = (i: Ingredient) => (i.baseUnit === "kg" ? "g" : i.baseUnit === "l" ? "ml" : "pc");
@@ -297,7 +305,7 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
   ].filter(Boolean).join("\n");
 
   const user =
-    `Household: ${prefs.adults} adult(s), ${prefs.children} child(ren)${prefs.childrenAges.length ? ` aged ${prefs.childrenAges.join(", ")}` : ""}; diet: ${prefs.diet}.\n` +
+    `Household: ${prefs.adults} adult(s), ${prefs.children} child(ren)${prefs.childrenAges.length ? ` aged ${prefs.childrenAges.join(", ")}` : ""}; diet: ${prefs.diet}${dietIntent(prefs.diet)}.\n` +
     `Ingredients (id | name | recipe unit | cheapest price | perishability | kcal):\n${table}` +
     (ctx.feedback.length
       ? `\n\nYour previous menu was REJECTED by the app's checks. Fix every point:\n${ctx.feedback.map((f) => `- ${f}`).join("\n")}`
