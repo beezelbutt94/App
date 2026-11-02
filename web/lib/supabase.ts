@@ -1,5 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./config";
@@ -21,11 +21,4 @@ export async function sessionClient(): Promise<SupabaseClient> {
       },
     },
   });
-}
-
-/** Service-role client for dashboard queries. Server-only; never import from a client component. */
-export function serviceClient(): SupabaseClient {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set");
-  return createClient(SUPABASE_URL, key, { auth: { persistSession: false } });
 }
