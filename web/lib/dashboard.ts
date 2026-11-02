@@ -135,7 +135,7 @@ interface AdminSnapshot {
 
 export async function loadDashboard() {
   const [raw, stripe] = await Promise.all([
-    adminApi("/api/admin/dashboard"),
+    adminApi("/api/health?admin=dashboard"),
     stripeTotals().catch(() => null),
   ]);
   const data = raw as AdminSnapshot;
@@ -154,13 +154,13 @@ export async function loadDashboard() {
 }
 
 export async function resolveStoreRequest(id: number, status: "added" | "rejected") {
-  await adminApi("/api/admin/action", { action: "resolve_store_request", id, status });
+  await adminApi("/api/health?admin=action", { action: "resolve_store_request", id, status });
 }
 
 export async function resolveTicket(id: number, note: string | null) {
-  await adminApi("/api/admin/action", { action: "resolve_ticket", id, note });
+  await adminApi("/api/health?admin=action", { action: "resolve_ticket", id, note });
 }
 
 export async function resolveErrors(fingerprint: string) {
-  await adminApi("/api/admin/action", { action: "resolve_errors", fingerprint });
+  await adminApi("/api/health?admin=action", { action: "resolve_errors", fingerprint });
 }
