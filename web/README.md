@@ -25,9 +25,10 @@ links to these pages.
 
 ## Admin dashboard
 
-Sign-in uses Supabase Auth (Google or a magic link; accounts are never created here). Access is
-granted only to a confirmed e-mail listed in `ADMIN_EMAILS`. Data is read server-side with the
-service-role key through the `admin_*` SQL functions (migration `…0700_observability.sql`):
+Sign-in uses Supabase Auth (Google, email/password, or a magic link; accounts are never created here). Access is
+granted only to a confirmed e-mail listed in `ADMIN_EMAILS`. Dashboard data is fetched from the
+KoShiYam API server, which verifies the session JWT and database administrator permission before
+using its existing service-role key to query the `admin_*` SQL functions:
 
 - MRR, active subscriptions by plan, users, refunds, menus, AI cost per menu
 - Scraper success rate per chain (7 days) with the last error
