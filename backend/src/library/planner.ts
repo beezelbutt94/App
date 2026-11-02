@@ -190,7 +190,7 @@ interface Slot { day: number; index: number; mealType: MealType }
 const othersOn = (days: PlanDay[], day: number, except: number) =>
   (days[day]?.meals ?? []).filter((_, i) => i !== except).map((m) => m.recipeId).filter(Boolean);
 
-export function planFromLibrary(inp: LibraryInputs): LibraryPlan {
+export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): LibraryPlan {
   const { prefs, ingredients, offersByIngredient, startDate } = inp;
   const types = mealTypesFor(prefs.mealsPerDay);
   const portions = householdPortions(prefs);
@@ -222,7 +222,7 @@ export function planFromLibrary(inp: LibraryInputs): LibraryPlan {
 
   // A euro scale for the variety costs: what one slot may spend on average.
   const perSlot = prefs.budgetEur / Math.max(1, slots.length);
-  const seed = hash(`${startDate}|${prefs.diet}|${prefs.allergies.join(",")}`);
+  const seed = hash(`${startDate}|${prefs.diet}|${prefs.allergies.join(",")}|${variationSeed}`);
   const jitter = (c: Candidate, s: Slot) => ((hash(`${seed}|${key(c)}|${s.day}|${s.index}`) % 1000) / 1000) * 0.15 * perSlot;
   const proteinOf = (recipeId: string) => byId.get(recipeId)?.lib.protein;
 
