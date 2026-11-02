@@ -11,7 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
@@ -313,6 +314,7 @@ private fun Stat(label: String, value: String, color: androidx.compose.ui.graphi
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DayPlan(
     menu: MenuDto,
@@ -327,9 +329,9 @@ private fun DayPlan(
     var swapSlot by remember { mutableStateOf<Pair<Int, Int>?>(null) } // (stored day, meal index)
     var reportRecipe by remember { mutableStateOf<String?>(null) }
     SectionCard {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(days.size) { i ->
-                val d = days[i]
+        Text(stringResource(R.string.menu_day_count, days.size), style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            days.forEachIndexed { i, d ->
                 FilterChip(
                     selected = i == selected, onClick = { selected = i },
                     label = { Text("${i + 1}") },
