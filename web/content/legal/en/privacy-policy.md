@@ -2,7 +2,7 @@
 
 **Version 1.1 · effective [DATE OF LAUNCH]**
 
-This policy explains how **Peshtes LTD**, UIC **[NUMBER]**, **[ADDRESS]** ("we"), as data controller, processes your personal data when you use КоШиЯм, in line with the General Data Protection Regulation (EU) 2016/679 ("GDPR") and the Bulgarian Personal Data Protection Act. Contact: **[PRIVACY E-MAIL]**. [Data protection officer, if appointed: NAME, E-MAIL.]
+This policy explains how **Peshets LTD**, UIC **[NUMBER]**, **[ADDRESS]** ("we"), as data controller, processes your personal data when you use КоШиЯм, in line with the General Data Protection Regulation (EU) 2016/679 ("GDPR") and the Bulgarian Personal Data Protection Act. Contact: **[PRIVACY E-MAIL]**. [Data protection officer, if appointed: NAME, E-MAIL.]
 
 ## 1. Data we process, why, and on what legal basis
 
