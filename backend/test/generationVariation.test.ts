@@ -1,0 +1,45 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { catalog, catalogOffers } from "./catalog.js";
+import { prefs } from "./fixtures.js";
+
+// Exercise the production generation seam with the real library and catalogue. No AI or database calls.
+afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
+
+it("varies separate menu requests, reproduces the same menu id, and buys enough for every meal", async () => {
+  for (const [key, value] of Object.entries({
+    SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "x".repeat(40),
+    PUBLIC_BASE_URL: "https://api.example.com", CRON_SECRET: "c".repeat(20), PLANNER: "library",
+  })) vi.stubEnv(key, value);
+  const { generatePlan } = await import("../src/planner/generate.js");
+  const ingredients = catalog();
+  const inputs = { prefs: prefs({ budgetEur: 90 }), startDate: "2026-11-02", stores: [], ingredients,
+    offers: { byIngredient: catalogOffers(), staleChains: [] } };
+  const signatures = new Set<string>();
+  for (const menuId of ["request-1", "request-2", "request-3", "request-4"]) {
+    const result = await generatePlan(inputs, new Map(), { menuId });
+    expect(result.source).toBe("library");
+    expect((await generatePlan(inputs, new Map(), { menuId })).plan).toEqual(result.plan);
+    signatures.add(JSON.stringify(result.plan.days));
+    expect(result.grocery.missing).toEqual([]);
+    expect(result.grocery.late).toEqual([]);
+    expect(result.grocery.total).toBeLessThanOrEqual(90);
+    // Independently sum every occurrence, including diet-group add-ons, and check whole-pack coverage.
+    const demand = new Map<string, number>();
+    for (const day of result.plan.days) for (const meal of day.meals) {
+      const recipe = result.plan.recipes.find((r) => r.id === meal.recipeId)!;
+      for (const { item, portions } of [
+        ...recipe.ingredients.map((item) => ({ item, portions: 2 })),
+        ...(recipe.addOns ?? []).flatMap((a) => a.ingredients.map((item) => ({ item, portions: a.portions }))),
+      ]) {
+        const qty = item.quantityPerPortion * portions / (item.unit === "pc" ? 1 : 1000);
+        demand.set(item.ingredientId, (demand.get(item.ingredientId) ?? 0) + qty);
+      }
+    }
+    for (const [id, needed] of demand) {
+      const lines = result.grocery.lines.filter((l) => l.ingredientId === id);
+      expect(lines.reduce((s, l) => s + l.packs * l.offer.packSize, 0), id).toBeGreaterThanOrEqual(needed - 1e-9);
+      for (const line of lines) expect(Number.isInteger(line.packs)).toBe(true);
+    }
+  }
+  expect(signatures.size).toBeGreaterThan(1);
+});

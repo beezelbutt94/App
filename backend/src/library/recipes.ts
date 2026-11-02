@@ -10,6 +10,7 @@
  * When the chosen stores do not sell an ingredient, the planner may swap in a close substitute (SUBSTITUTES) or, for
  * seasonings and aromatics (OPTIONAL), leave it to the household's kitchen; see planner.ts.
  */
+import { EXTRA_RECIPES } from "./extraRecipes.js";
 import type { Cuisine, Difficulty, MealType, RecipeUnit } from "../domain/types.js";
 
 /** The main protein, so a day does not serve the same one twice and a week rotates through them. */
@@ -30,6 +31,7 @@ export interface LibraryRecipe {
 const MAIN: MealType[] = ["lunch", "dinner"];
 
 export const LIBRARY: LibraryRecipe[] = [
+  ...EXTRA_RECIPES,
   // ------------------------------------------------------------------------------------------- breakfast
   {
     id: "lib-oats-apple-honey", meals: ["breakfast"], prepMinutes: 10, difficulty: "novice", cuisine: "international", protein: "dairy",

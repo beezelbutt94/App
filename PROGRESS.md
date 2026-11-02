@@ -20,6 +20,26 @@ Every new app version also goes on the website: bump `versionCode`/`versionName`
 `network_security_config.xml` is less than a year away, move it a year ahead (the daily "Certificate pins"
 workflow checks the live chain and fails 60 days before it expires).
 
+## 2 November 2026 — planner, recipe and market follow-up
+
+Prepared on `fix/planner-budget-variety` after PR #25 merged (not deployed):
+
+- Reproduced the failing €55 fixture (basket €55.88). Budget repair now compares all valid
+  replacements by full pack-rounded basket cost, including reuse of already purchased packs,
+  instead of screening by serving cost and considering only eight candidates.
+- Wired the existing variation seed into the generation service: menu ID for reproducible
+  requests, otherwise a fresh UUID. Different requests can vary without weakening safety checks.
+- Unified valid-offer checks across pack selection, feasibility prices and quality upgrades.
+- Expanded the library from 78 to 100 entries with 22 distinct dishes, catalogue ingredients,
+  BG/EN instructions and calculated nutrition. Cooking/editorial validation remains necessary.
+- Added per-recipe whole-pack coverage checks, seeded generation/replay checks and five tight-budget
+  variations. Backend typecheck and all 146 tests pass; secret scan and diff whitespace check pass.
+- With fixture prices the default €55 case costs €52.95. This is not a live-price claim.
+- Added `docs/MARKET_REVIEW_2026-11-02.md`: competitor evidence, product priorities and pricing/trial
+  experiments. No billing settings changed.
+- Access limits: Supabase lists no accessible projects; Actions secret listing is denied (403).
+  Production price freshness, matching completeness and secret configuration remain unverified.
+
 ## Blockers for the owner (nothing else gets the app working end to end)
 
 0. `[!]` **Anthropic API credit** (28 Oct, 11:40): every menu fails because the API key's account is out of

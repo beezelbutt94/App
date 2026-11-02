@@ -307,9 +307,10 @@ export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): Library
     let best: { s: Slot; c: Candidate; total: number } | null = null;
     for (const s of slots) {
       const was = days[s.day]!.meals[s.index]!.recipeId;
+      // Unit costs cannot predict savings once open packs are shared across meals. A nominally
+      // dearer serving may avoid a whole new pack, so compare every valid replacement's full list.
       const cheaper = pools.get(s.mealType)!
-        .filter((c) => key(c) !== was && c.servingCost < (byId.get(was)?.servingCost ?? Infinity) && allowedIn(c, s, days, false))
-        .sort((a, b) => a.servingCost - b.servingCost).slice(0, 8);
+        .filter((c) => key(c) !== was && allowedIn(c, s, days, false));
       for (const c of cheaper) {
         days[s.day]!.meals[s.index]!.recipeId = key(c);
         const total = totalOf(days);
@@ -360,7 +361,7 @@ export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): Library
   if (problems.length) return { ok: false, reason: "unsafe", problems };
   if (grocery.total > prefs.budgetEur) {
     return { ok: false, reason: "over_budget", totalEur: grocery.total,
-      problems: [`The cheapest library menu costs ${grocery.total.toFixed(2)} EUR, over the ${prefs.budgetEur.toFixed(2)} EUR budget`] };
+      problems: [`The library menu found costs ${grocery.total.toFixed(2)} EUR, over the ${prefs.budgetEur.toFixed(2)} EUR budget`] };
   }
   return { ok: true, plan, grocery };
 }

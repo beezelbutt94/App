@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mealTypesFor } from "../src/ai/agents.js";
 import { ALLERGEN_KEYWORDS, findAllergenWords, validatePlanSafety } from "../src/domain/safety.js";
+import { buildGroceryList } from "../src/domain/grocery.js";
 import { leftovers, type ExistingLine } from "../src/domain/swap.js";
 import type { Preferences } from "../src/domain/types.js";
 import { candidates, librarySwap, planFromLibrary, type LibraryInputs } from "../src/library/planner.js";
@@ -134,6 +135,16 @@ describe("menus from the library", () => {
     expect(grocery.total).toBeLessThanOrEqual(55);
   });
 
+  it.each(["request-1", "request-2", "request-3", "request-4", "request-5"])("keeps a 55 EUR menu complete with variation %s", (seed) => {
+    const inp = inputsFor(prefs({ budgetEur: 55 }));
+    const result = planFromLibrary(inp, seed);
+    if (!result.ok) throw new Error(result.problems.join("; "));
+    expect(result.grocery.total).toBeLessThanOrEqual(55);
+    expect(result.grocery.missing).toEqual([]);
+    expect(result.grocery.late).toEqual([]);
+    expect(result.plan.days.every((d) => d.meals.length === 3)).toBe(true);
+  });
+
   it("says when no library menu fits the budget", () => {
     // Past the up-front budget check (which needs a realistic budget), then squeezed: no menu can fit.
     const inp = inputsFor(prefs({ budgetEur: 200 }));
@@ -255,5 +266,32 @@ describe("high-protein households", () => {
     const { plan, average } = averageProtein(prefs({ adults: 2, children: 1, childrenAges: [8], budgetEur: 90, diet: "high_protein" }));
     expect(average).toBeLessThan(120);
     expect(plan.notes.find((n) => n.includes("протеин"))).toContain(`${Math.round(average)} g`);
+  });
+});
+
+
+describe("shopping coverage for the whole library", () => {
+  it("buys enough whole packs for every recipe, including repeated servings", () => {
+    const inp = inputsFor(prefs({ budgetEur: 200 }));
+    for (const lib of LIBRARY) {
+      const c = candidates(inp, lib.meals[0]!).find((x) => x.lib.id === lib.id);
+      expect(c, lib.id).toBeDefined();
+      const recipe = c!.recipe;
+      // The same recipe is served twice on shopping day, to two adults each time.
+      const plan = { recipes: [recipe], days: [{ day: 0, meals: [
+        { mealType: recipe.mealType, recipeId: recipe.id },
+        { mealType: recipe.mealType, recipeId: recipe.id },
+      ] }], notes: [] };
+      const grocery = buildGroceryList(plan, CATALOG, inp.offersByIngredient, 2, START, true);
+      expect(grocery.missing, lib.id).toEqual([]);
+      expect(grocery.late, lib.id).toEqual([]);
+      for (const item of recipe.ingredients) {
+        const required = item.quantityPerPortion * 4 / (item.unit === "pc" ? 1 : 1000);
+        const lines = grocery.lines.filter((l) => l.ingredientId === item.ingredientId);
+        expect(lines.reduce((sum, l) => sum + l.packs * l.offer.packSize, 0), `${lib.id}: ${item.ingredientId}`)
+          .toBeGreaterThanOrEqual(required - 1e-9);
+      }
+      expect(grocery.total, lib.id).toBe(Math.round(grocery.lines.reduce((sum, l) => sum + l.cost, 0) * 100) / 100);
+    }
   });
 });
