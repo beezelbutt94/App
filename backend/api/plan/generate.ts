@@ -15,11 +15,11 @@ import { db, must, requireUser } from "../../src/supabase.js";
 import { householdOwnerOf } from "../../src/householdAccess.js";
 import { aiUnavailable } from "../../src/ai/client.js";
 import { reportError } from "../../src/observability.js";
+import { generationQuotaExceeded, DAILY_GENERATION_LIMIT } from "../../src/planner/quota.js";
 
 export const config = { maxDuration: 300 };
 
 const FREE_PLAN_DAYS = 3;
-const DAILY_GENERATION_LIMIT = 10;
 
 const Body = z.object({ start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() });
 
@@ -36,22 +36,24 @@ export const POST = handle(async (request) => {
   const prefs = await loadPreferences(user.id);
   if (!prefs) throw new HttpError(409, "onboarding_incomplete", "Complete onboarding first");
 
-  const [subRes, profileRes, inflightRes, todayRes] = await Promise.all([
+  const [subRes, profileRes, inflightRes, todayRes, adminRes] = await Promise.all([
     db().rpc("has_active_subscription", { uid: user.id }),
     db().from("profiles").select("free_plans_used").eq("id", user.id).single(),
     db().from("menus").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "generating")
       .gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString()),
     db().from("menus").select("id", { count: "exact", head: true }).eq("user_id", user.id)
       .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString()),
+    db().from("app_admins").select("user_id").eq("user_id", user.id).maybeSingle(),
   ]);
   const premium = must(subRes, "subscription check") === true;
+  const isAppAdmin = must(adminRes, "app admin grant") !== null;
   const freeUsed = (must(profileRes, "profile") as { free_plans_used: number }).free_plans_used;
   if (!premium && freeUsed >= 1) {
     throw new HttpError(402, "subscription_required", "Your free plan has been used. Subscribe to generate more.");
   }
   if ((inflightRes.count ?? 0) > 0) throw new HttpError(409, "already_generating", "A plan is already being generated");
-  if ((todayRes.count ?? 0) >= DAILY_GENERATION_LIMIT) {
-    throw new HttpError(429, "rate_limited", "Daily plan limit reached, try again tomorrow");
+  if (generationQuotaExceeded(todayRes.count ?? 0, isAppAdmin)) {
+    throw new HttpError(429, "rate_limited", `Daily plan limit of ${DAILY_GENERATION_LIMIT} reached, try again tomorrow`);
   }
   if (!premium) prefs.days = Math.min(prefs.days, FREE_PLAN_DAYS);
 
