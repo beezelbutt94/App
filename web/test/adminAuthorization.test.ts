@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { getUser, rpc } = vi.hoisted(() => ({ getUser: vi.fn(), rpc: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`redirect:${url}`); } }));
 vi.mock("../lib/supabase", () => ({
-  sessionClient: async () => ({ auth: { getUser } }), serviceClient: () => ({ rpc }),
+  sessionClient: async () => ({ auth: { getUser }, rpc }),
 }));
 import { requireAdmin } from "../lib/admin";
 
@@ -16,7 +16,7 @@ describe("privileged dashboard authorization", () => {
   it("requires a grant for the verified user's immutable ID", async () => {
     rpc.mockResolvedValue({ data: true, error: null });
     await expect(requireAdmin()).resolves.toEqual({ email: "bigar1234@gmail.com" });
-    expect(rpc).toHaveBeenCalledWith("is_app_admin", { uid: "verified-user-id" });
+    expect(rpc).toHaveBeenCalledWith("am_i_admin");
   });
   it("denies an allowlisted email without a database grant and fails closed on lookup errors", async () => {
     for (const result of [{ data: false, error: null }, { data: null, error: { message: "unavailable" } }]) {

@@ -39,6 +39,10 @@ Current follow-up supersedes older access observations below. Prepared on `secur
 - [!] Main protection, account-level GitHub security access, migration reconciliation, fresh ingestion and
   signed APK publication remain open. GoDaddy dashboard context does not supply a controllable session.
 - Detailed findings, limitations and verification: `docs/SECURITY_REVIEW_2026-11-02.md`.
+- Follow-up: integrated main PRs #35–#37. Fixed the combined website build failure with a
+  session-bound grant RPC, admin ban enforcement, and lost callback cookies on failure redirects.
+  PR #37's Vercel checks are rate-limited; the live API still serves PR #35. The revised PR #34
+  must pass fresh checks and receive approval for its new head before landing.
 
 ## 2 November 2026 — planner, recipe and market follow-up
 

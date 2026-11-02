@@ -26,7 +26,9 @@ links to these pages.
 ## Admin dashboard
 
 Sign-in uses Supabase Auth (Google, email/password, or a magic link; accounts are never created here). Access is
-granted only to a confirmed e-mail listed in `ADMIN_EMAILS`. Dashboard data is fetched from the
+granted only to a confirmed e-mail listed in `ADMIN_EMAILS` whose user ID has an `app_admins` grant.
+The website checks its own grant through the session-bound `am_i_admin` RPC; it needs no service-role key.
+Dashboard data is fetched from the
 KoShiYam API server, which verifies the session JWT and database administrator permission before
 using its existing service-role key to query the `admin_*` SQL functions:
 
@@ -42,7 +44,7 @@ For Google sign-in, add `https://admin.viraltrending.online/admin/auth/callback`
 ## Develop
 
 ```bash
-cp .env.example .env.local   # fill SUPABASE_SERVICE_ROLE_KEY for the dashboard
+cp .env.example .env.local   # configure public auth values and ADMIN_API_BASE_URL
 npm install
 npm run dev                  # http://localhost:3000 and http://localhost:3000/admin
 npm run typecheck && npm test && npm run build

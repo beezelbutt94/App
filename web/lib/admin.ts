@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { isAdmin } from "./adminAccess";
-import { serviceClient, sessionClient } from "./supabase";
+import { sessionClient } from "./supabase";
 
 export { adminEmails, isAdmin } from "./adminAccess";
 
@@ -11,7 +11,8 @@ export async function requireAdmin(): Promise<{ email: string }> {
   const user = data.user;
   if (authError || !user) redirect("/admin/login");
   if (!user.email || !user.email_confirmed_at || !isAdmin(user.email)) redirect("/admin/login?denied=1");
-  const { data: granted, error } = await serviceClient().rpc("is_app_admin", { uid: user.id });
+  // This RPC checks auth.uid() itself; the website never needs a service-role credential.
+  const { data: granted, error } = await supabase.rpc("am_i_admin");
   if (error || granted !== true) redirect("/admin/login?denied=1");
   return { email: user.email };
 }

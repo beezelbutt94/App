@@ -4,10 +4,17 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 import { isAdmin } from "@/lib/adminAccess";
 import { classifyAuthFailure, type LoginIssue } from "@/lib/authFeedback";
 
-function failed(request: NextRequest, issue: LoginIssue): NextResponse {
+function redirectWithCookies(url: URL, cookiesFrom?: NextResponse): NextResponse {
+  const response = NextResponse.redirect(url, { status: 303 });
+  response.headers.set("cache-control", "no-store");
+  for (const cookie of cookiesFrom?.cookies.getAll() ?? []) response.cookies.set(cookie);
+  return response;
+}
+
+function failed(request: NextRequest, issue: LoginIssue, cookiesFrom?: NextResponse): NextResponse {
   const url = new URL("/admin/login", request.nextUrl.origin);
   url.searchParams.set("error", issue);
-  return NextResponse.redirect(url, { status: 303 });
+  return redirectWithCookies(url, cookiesFrom);
 }
 
 /** OAuth PKCE and token-hash email callback. Always land on a real page, never a blank response. */
@@ -25,7 +32,7 @@ export async function GET(request: NextRequest) {
 
   // Set the refreshed cookies on the SAME response returned by this route. This is required
   // for the admin middleware to see the session on the very next request.
-  const response = NextResponse.redirect(new URL("/admin", request.nextUrl.origin), { status: 303 });
+  const response = redirectWithCookies(new URL("/admin", request.nextUrl.origin));
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     cookies: {
       getAll: () => request.cookies.getAll(),
@@ -42,18 +49,18 @@ export async function GET(request: NextRequest) {
     const result = code
       ? await supabase.auth.exchangeCodeForSession(code)
       : await supabase.auth.verifyOtp({ token_hash: tokenHash!, type: type as "email" | "magiclink" | "recovery" });
-    if (result.error) return failed(request, classifyAuthFailure(result.error.message, "expired_link"));
+    if (result.error) return failed(request, classifyAuthFailure(result.error.message, "expired_link"), response);
 
     const { data: { user }, error } = await supabase.auth.getUser();
-    if (error || !user) return failed(request, "login_failed");
+    if (error || !user) return failed(request, "login_failed", response);
     if (!user.email || !user.email_confirmed_at || !isAdmin(user.email)) {
       const denied = new URL("/admin/login", request.nextUrl.origin);
       denied.searchParams.set("denied", "1");
-      return NextResponse.redirect(denied, { status: 303 });
+      return redirectWithCookies(denied, response);
     }
 
     return response;
   } catch {
-    return failed(request, "login_failed");
+    return failed(request, "login_failed", response);
   }
 }

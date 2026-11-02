@@ -113,3 +113,56 @@ Local backend typecheck and 160 tests pass; website's 17 tests and production bu
 scraper lint and 95 tests pass (3 skipped); both npm audits report zero vulnerabilities.
 Android validation must also pass in CI: the local Gradle bootstrap could not reach its distribution
 server. See the PR checks for final integrated build results.
+
+## Follow-up review after PRs #35–#37
+
+Reviewed `84981af`, `e40586d` and `2bade99`, the three later changes merged into main.
+The original approval for PR #34 covered `8445638`; subsequent integration changes its head, so
+the old approval cannot be used to merge the revised commit.
+
+Findings and fixes:
+
+- **Build regression when combining the changes:** PR #36 removed `serviceClient` from the website,
+  while PR #34 imported it for the admin grant check. Typechecking the combined code reproduced
+  TS2305. The grant check now calls the existing `am_i_admin()` RPC with the verified session.
+  Live SQL inspection confirmed it binds to `auth.uid()`, allows authenticated execution, and
+  denies anonymous execution. Backend-only service credentials remain in the backend.
+- **Banned administrator access:** the new backend authorization refreshed account details but
+  ignored `banned_until`, allowing a previously issued JWT to authorize a currently banned admin.
+  A failing regression test reproduced this; the check now denies a future ban timestamp. Existing
+  email, grant and token checks remain, and expired bans do not permanently lock out administrators.
+- **Callback cookie loss:** PR #35 set cookies on its successful redirect but discarded them when
+  session verification failed or the authenticated account was denied admin access. Both paths
+  failed regression tests. Every final callback redirect now propagates the cookie changes,
+  including verifier cleanup, and has `Cache-Control: no-store`.
+- **Documentation:** the updated website README still instructed developers to add a service-role
+  key. That obsolete instruction was removed.
+
+Deployment findings remain unresolved by source changes alone:
+
+- The custom API alias still points to READY deployment `dpl_E6vZMfdKHueg5Vskk212AbNB3zti`
+  at main commit `84981af` (PR #35). No private dashboard data leaked in the read-only check:
+  `/api/health?admin=dashboard` returned the older public health object, not dashboard metrics.
+  The new website expects dashboard metrics and cannot work correctly with that old API response.
+- PR #36 production deployment `dpl_FKyzFrm3fK86jwLdKVwzrCbWNgn4` failed with
+  `exceeded_serverless_functions_per_deployment`. PR #37 consolidates the routes to at most 12
+  entrypoints, and its function-count regression passes locally.
+- PR #37's Vercel checks report **“Deployment rate limited — retry in 24 hours.”** Its GitHub CI
+  jobs passed, but this is not a successful production deployment. Its CodeRabbit check was
+  cancelled because the PR was closed, not completed as a review. No paid upgrade or protection
+  bypass was attempted.
+- The live Google provider remains disabled. The new website's capability endpoint reports this,
+  and its error callback correctly redirects with a stable error code. Password login is still
+  available; Google configuration has not been silently enabled.
+- No signed-APK auto-publisher exists in the inspected remote branch named
+  `fix/apk-auto-publish-google-auth-20261102`; it has no unique changes relative to main.
+  The separately unmerged `6851827` contains a market-roadmap document, not application fixes.
+- Live `sold_by_weight` columns are still absent and prices were last observed on 28 October.
+
+One proposed live POST probe was rejected by automatic approval review because it could resolve
+a production error record. It was not retried. Live follow-up probes used GET only; local tests
+exercise unauthenticated admin mutation denial without changing production data.
+
+Follow-up local validation: 174 backend tests and typecheck, 24 website tests and production build,
+and both dependency audits pass. New authorization/callback tests first reproduced the regressions.
+Fresh GitHub checks are required for the revised branch; a previous green head is not sufficient.
