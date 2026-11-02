@@ -71,6 +71,7 @@ def _ingest(db: Database | None, source: str, chain: str, produce: Callable[[], 
 REQUIRED_COLUMNS = {
     "prices.quarantined": "20261027001600_glitch_prices.sql",
     "prices.loyalty_price_eur": "20261028000100_loyalty_prices.sql",
+    "products.sold_by_weight": "20261101000200_sold_by_weight.sql",
 }
 # Needed only to keep Google Places points (their age is tracked for Google's 30-day cache limit).
 PLACES_COLUMNS = {
@@ -85,7 +86,7 @@ def run(sources: list[str], dry_run: bool = False) -> int:
     if not dry_run and not dsn:
         log.error("DATABASE_URL is not set")
         return 2
-    db = None if dry_run else Database(dsn)
+    db = None if dry_run else Database(dsn, host=os.getenv("DATABASE_HOST_OVERRIDE", "").strip() or None)
     if db:
         missing = db.missing_columns(REQUIRED_COLUMNS)
         if missing:

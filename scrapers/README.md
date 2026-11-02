@@ -75,3 +75,20 @@ Termux works for local runs too (`pkg install python libxml2 libxslt && pip inst
 
 Changing the ingredient dictionary: edit `koshiyam_scrapers/catalog_data.py`, then regenerate the
 seed migration with `python tools/gen_seed_sql.py > ../supabase/migrations/20261027000300_seed_catalog.sql`.
+
+## Session pooler connection
+
+For this project the owner-confirmed session endpoint is
+`aws-1-eu-central-1.pooler.supabase.com:5432`, database `postgres`, user
+`postgres.vrmcostsvticqtyqycky`. Keep the password in `DATABASE_URL` as a secret.
+The nightly workflow sets `DATABASE_HOST_OVERRIDE` to override the stale aws-0 host
+without rewriting or exposing credentials. A repository variable of the same name can
+change this endpoint later. Never infer the cluster index from the region.
+
+The latest failed nightly job connected to aws-0 and received `tenant/user not found`.
+`DATABASE_URL` was present in that run. Correcting the endpoint does not prove the
+password is valid; a successful live run is still required. The local workspace cannot
+reach database TCP endpoints; Supabase MCP remains available for database inspection.
+
+Apply the reviewed sold_by_weight migration before running this writer against production.
+Startup now names that missing migration before any source fetch or product write.
