@@ -15,7 +15,7 @@ endpoints); fix failing builds from their logs; tick this file as items land.
 
 Every new app version also goes on the website: bump `versionCode`/`versionName`
 (`android/app/build.gradle.kts`), `LATEST` (`backend/src/version.ts`) and `APK_VERSION`/`APK_SIZE_MB`
-(`web/components/Landing.tsx`), sign with the same key as the previous APK, and replace
+(`web/lib/download.ts`), sign with the same key as the previous APK, and replace
 `web/public/download/koshiyam.apk`. Keep the certificate pins alive: if `pin-set expiration` in
 `network_security_config.xml` is less than a year away, move it a year ahead (the daily "Certificate pins"
 workflow checks the live chain and fails 60 days before it expires).
@@ -77,6 +77,20 @@ Prepared on `fix/seven-day-week`:
   Existing generation uses stored duration and the original library already loops over all days.
 - Android changes are source changes pending a signed app release. The hosted signed 1.3.9 APK
   has not been replaced; the original signing key is not available in this workspace.
+
+## Website onboarding recovery — 2 November 2026
+
+The initial website improvements were delivered only as a ZIP and had not reached GitHub.
+Restored on `fix/restore-website-onboarding`: bilingual APK installation/setup instructions,
+pricing-to-download actions, FAQ, keyboard focus/skip navigation and shared download configuration.
+Preserved the confirmed company name Peshets LTD and the signed 1.3.9 APK. No new Android release.
+
+Plugin access was checked: Supabase, Vercel, Cloudflare, TinyFish and Railway authenticate.
+Base44 is a separate project and remains unchanged. Google Cloud/Play Console access is unavailable.
+The live database is reachable through Supabase MCP, while its direct PostgreSQL host is IPv6-only
+and unreachable from this workspace. The latest nightly log shows DATABASE_URL exists but its
+pooler returns tenant/user not found; its hostname needs correction. GitHub Actions secrets write
+access is denied to this integration. Live prices remain expired and sold_by_weight is unapplied.
 
 ## Blockers for the owner (nothing else gets the app working end to end)
 
