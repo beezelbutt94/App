@@ -114,7 +114,9 @@ export interface GroceryLine {
  * products are only used when nothing else covers the ingredient and the user allows it.
  */
 export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: boolean): { offer: Offer; packs: number } | null {
-  let pool = offers.filter((o) => o.packSize > 0 && effectivePrice(o) > 0);
+  if (!Number.isFinite(quantity) || quantity <= 0) return null;
+  let pool = offers.filter((o) => Number.isFinite(o.packSize) && o.packSize > 0 &&
+    Number.isFinite(o.price) && o.price > 0 && Number.isFinite(effectivePrice(o)) && effectivePrice(o) > 0);
   if (avoidLowQuality) {
     const good = pool.filter((o) => !o.lowQuality);
     if (good.length) pool = good;
