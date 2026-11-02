@@ -103,7 +103,7 @@ async function adminApi(path: string, body?: Record<string, unknown>): Promise<u
   const { data, error } = await client.auth.getSession();
   if (error || !data.session?.access_token) throw new Error("Your administrator session expired. Please sign in again.");
 
-  const base = (process.env.ADMIN_API_BASE_URL || "https://api.viraltrending.online").replace(/\\/$/, "");
+  const base = (process.env.ADMIN_API_BASE_URL || "https://api.viraltrending.online").replace(new RegExp("/$"), "");
   const response = await fetch(`${base}${path}`, {
     method: body ? "POST" : "GET",
     headers: {
