@@ -40,6 +40,27 @@ Prepared on `fix/planner-budget-variety` after PR #25 merged (not deployed):
 - Access limits: Supabase lists no accessible projects; Actions secret listing is denied (403).
   Production price freshness, matching completeness and secret configuration remain unverified.
 
+## Balanced weekly menus — 2 November 2026
+
+Prepared on `fix/balanced-weekly-menus`:
+
+- After fitting the actual shopping basket to the budget, improve food-group balance within the
+  remaining headroom. Penalize concentrated protein families, repeated dishes and dominant starches;
+  improve vegetable portions across individual days. Potatoes do not count toward the vegetable goal.
+- Group chicken/turkey together and pork/beef/mince together so changing a recipe name does not
+  disguise repetition. Existing allowed candidates preserve diet, allergies and store availability;
+  freshness and pack-rounded budget checks remain mandatory for each accepted change.
+- Keep calorie coverage and protect achieved high-protein targets while balancing. The bounded
+  improvement search is not a globally optimal solver or a guarantee of nutritional adequacy.
+- Goals are soft: approximately 100 g vegetables per main-meal slot (up to 200 g/day), at most
+  about 40% of mains from one available protein family, and no starch dominating more than half
+  the mains. Restrictions and a tight budget can leave goals unmet; BG/EN notes explain this.
+- AI Chef instructions now prioritize balance within budget and explain unmet goals as well.
+- Regression cases cover €90/€150 budgets across three seeds and honest limitations at €55.
+  The reported €300 household (2 adults, children aged 5 and 1, no allergies) passes with full
+  catalogue and Lidl fallback coverage. All 155 backend tests and typechecking pass. Existing
+  diet/allergy, mixed-household, high-protein, calorie, freshness and thin-store tests remain.
+
 ## Blockers for the owner (nothing else gets the app working end to end)
 
 0. `[!]` **Anthropic API credit** (28 Oct, 11:40): every menu fails because the API key's account is out of

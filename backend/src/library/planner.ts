@@ -323,7 +323,73 @@ export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): Library
     current = best.total;
   }
 
-  // 3. Final plan with readable ids, checked exactly like an AI menu.
+  // 3. Spend available headroom on balance, rather than returning the cheapest feasible basket.
+  // These are menu-variety goals, not medical nutrition requirements. Restricted stores/diets
+  // may not cover every group; safety, freshness and the actual basket budget remain hard limits.
+  const vegetables = new Set(["carrots", "cabbage", "tomatoes", "canned_tomatoes", "tomato_passata", "peppers",
+    "spinach", "frozen_spinach", "frozen_peas", "frozen_mixed_veg", "zucchini", "pumpkin", "cucumbers",
+    "lettuce", "mushrooms", "leeks"]);
+  const starches = new Set(["potatoes", "rice", "pasta", "bulgur", "bread_white", "bread_wholegrain", "oats"]);
+  const family = (p: Protein): string => ["chicken", "turkey"].includes(p) ? "poultry" :
+    ["pork", "beef", "mince"].includes(p) ? "red_meat" : p;
+  const profile = new Map([...byId].map(([id, c]) => [id, {
+    family: family(c.lib.protein), dish: c.lib.id, kcal: c.recipe.kcalPerPortion, protein: c.protein,
+    veg: c.recipe.ingredients.reduce((sum, x) => sum + (vegetables.has(x.ingredientId) ? x.quantityPerPortion : 0), 0),
+    starch: c.recipe.ingredients.filter((x) => starches.has(x.ingredientId))
+      .sort((a, b) => b.quantityPerPortion - a.quantityPerPortion)[0]?.ingredientId,
+  }]));
+  const mainSlots = slots.filter((s) => isMain(s.mealType)).length;
+  const families = new Set([...byId.values()].filter((c) => isMain(c.recipe.mealType)).map((c) => family(c.lib.protein)));
+  const familyLimit = Math.ceil(mainSlots * Math.max(0.4, 1 / Math.max(1, families.size)));
+  const dailyVegGoal = Math.min(200, types.filter(isMain).length * 100);
+  const proteinAverage = () => days.reduce((sum, d) => sum + d.meals.reduce((n, m) => n + profile.get(m.recipeId)!.protein, 0), 0) / days.length;
+  const keepProtein = proteinTarget > 0 ? Math.min(proteinTarget, proteinAverage()) : 0;
+  const balanceCost = (): number => {
+    let penalty = 0;
+    const groups = new Map<string, number>(), dishes = new Map<string, number>(), staples = new Map<string, number>();
+    for (const d of days) {
+      let veg = 0, kcal = 0, protein = 0;
+      for (const m of d.meals) {
+        const p = profile.get(m.recipeId)!;
+        veg += p.veg; kcal += p.kcal; protein += p.protein;
+        dishes.set(p.dish, (dishes.get(p.dish) ?? 0) + 1);
+        if (isMain(m.mealType)) {
+          groups.set(p.family, (groups.get(p.family) ?? 0) + 1);
+          if (p.starch) staples.set(p.starch, (staples.get(p.starch) ?? 0) + 1);
+        }
+      }
+      penalty += 4 * (Math.max(0, dailyVegGoal - veg) / 100) ** 2;
+      penalty += 4 * (Math.max(0, (prefs.calorieTargetPerAdult ?? DEFAULT_ADULT_KCAL) * 0.8 - kcal) / 200) ** 2;
+      if (proteinTarget) penalty += 5 * (Math.max(0, proteinTarget - protein) / 20) ** 2;
+    }
+    for (const count of groups.values()) penalty += 2 * Math.max(0, count - familyLimit) ** 2;
+    for (const count of dishes.values()) penalty += 0.8 * Math.max(0, count - 2) ** 2;
+    for (const count of staples.values()) penalty += 0.4 * Math.max(0, count - Math.ceil(mainSlots / 2)) ** 2;
+    return penalty;
+  };
+  let balance = balanceCost();
+  if (current <= prefs.budgetEur) for (let round = 0; round < 30 && balance > 0.001; round++) {
+    let best: { s: Slot; c: Candidate; total: number; score: number } | null = null;
+    for (const s of slots) {
+      const was = days[s.day]!.meals[s.index]!.recipeId;
+      for (const c of pools.get(s.mealType)!) {
+        if (key(c) === was || !allowedIn(c, s, days, true)) continue;
+        days[s.day]!.meals[s.index]!.recipeId = key(c);
+        const score = balanceCost();
+        if (score < (best?.score ?? balance) - 0.001 && proteinAverage() >= keepProtein - 0.001) {
+          const total = totalOf(days);
+          if (total <= prefs.budgetEur) best = { s, c, total, score };
+        }
+      }
+      days[s.day]!.meals[s.index]!.recipeId = was;
+    }
+    if (!best) break;
+    days[best.s.day]!.meals[best.s.index]!.recipeId = key(best.c);
+    current = best.total;
+    balance = best.score;
+  }
+
+  // 4. Final plan with readable ids, checked exactly like an AI menu.
   const draft = draftOf(days);
   const rename = new Map<string, string>();
   for (const r of draft.recipes) {
@@ -335,6 +401,22 @@ export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): Library
     days: draft.days.map((d) => ({ day: d.day, meals: d.meals.map((m) => ({ mealType: m.mealType, recipeId: rename.get(m.recipeId)! })) })),
     notes: [prefs.locale === "bg" ? "Менюто е съставено от рецептите на КоШиЯм." : "This menu was put together from the КоШиЯм recipe library."],
   };
+  const chosenGroups = new Map<string, number>();
+  let lowVegDays = 0;
+  for (const day of days) {
+    let veg = 0;
+    for (const meal of day.meals) {
+      const p = profile.get(meal.recipeId)!;
+      veg += p.veg;
+      if (isMain(meal.mealType)) chosenGroups.set(p.family, (chosenGroups.get(p.family) ?? 0) + 1);
+    }
+    if (veg < dailyVegGoal) lowVegDays++;
+  }
+  if (lowVegDays || [...chosenGroups.values()].some((count) => count > familyLimit)) {
+    plan.notes.push(prefs.locale === "bg"
+      ? "При този бюджет, избраните магазини и хранителните ограничения не постигнахме всички цели за разнообразие и зеленчуци. Опитайте по-голям бюджет или допълнителни магазини."
+      : "With this budget, selected stores and dietary restrictions, not all variety and vegetable goals were met. Try a larger budget or additional stores.");
+  }
   if (proteinTarget) {
     const perDay = days.map((d) => d.meals.reduce((sum, m) => sum + byId.get(m.recipeId)!.protein, 0));
     const average = Math.round(perDay.reduce((x, y) => x + y, 0) / perDay.length);
