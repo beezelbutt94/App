@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import { serviceClient } from "./supabase";
+import { sessionClient } from "./supabase";
 
 export interface Metrics {
   users_total: number; users_30d: number; active_subscriptions: number;
@@ -95,58 +95,72 @@ async function stripeTotals(): Promise<StripeTotals | null> {
   return totals;
 }
 
+/** Backend owns the service-role key. The website forwards only the user's existing session.
+ * The backend validates the JWT, confirmed email, dashboard allowlist AND app_admins membership.
+ */
+async function adminApi(path: string, body?: Record<string, unknown>): Promise<unknown> {
+  const client = await sessionClient();
+  const { data, error } = await client.auth.getSession();
+  if (error || !data.session?.access_token) throw new Error("Your administrator session expired. Please sign in again.");
+
+  const base = (process.env.ADMIN_API_BASE_URL || "https://api.viraltrending.online").replace(new RegExp("/$"), "");
+  const response = await fetch(`${base}${path}`, {
+    method: body ? "POST" : "GET",
+    headers: {
+      Authorization: `Bearer ${data.session.access_token}`,
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    if (response.status === 401) throw new Error("Your session expired. Sign in again.");
+    if (response.status === 403) throw new Error("This account is not authorized to view the dashboard.");
+    throw new Error(`Dashboard backend is unavailable (HTTP ${response.status}).`);
+  }
+  return response.json();
+}
+
+interface AdminSnapshot {
+  metrics: Metrics;
+  scrapers: ScraperHealth[];
+  costs: UserCost[];
+  errors: { id: number; created_at: string; source: string; level: string; route: string | null; message: string; fingerprint: string }[];
+  events: FailedEvent[];
+  infra: InfraMetrics;
+  requests: StoreRequest[];
+  tickets: SupportTicket[];
+  glitches: QuarantinedPrice[];
+}
+
 export async function loadDashboard() {
-  const db = serviceClient();
-  const weekAgo = new Date(Date.now() - 7 * 86400_000).toISOString();
-  const [metrics, scrapers, costs, errors, events, infra, requests, tickets, glitches, stripe] = await Promise.all([
-    db.rpc("admin_metrics"),
-    db.rpc("admin_scraper_health", { p_days: 7 }),
-    db.rpc("admin_ai_cost_by_user", { p_days: 30, p_limit: 20 }),
-    db.from("app_errors").select("id, created_at, source, level, route, message, fingerprint")
-      .is("resolved_at", null).order("created_at", { ascending: false }).limit(500),
-    db.from("stripe_events").select("id, type, received_at, error")
-      .not("error", "is", null).order("received_at", { ascending: false }).limit(20),
-    db.rpc("admin_infra_metrics"),
-    db.from("store_requests").select("id, chain_code, city, note, created_at")
-      .eq("status", "open").order("created_at", { ascending: false }).limit(50),
-    db.from("support_tickets")
-      .select("id, user_id, category, tag, message, menu_id, recipe_name, app_version, device, locale, created_at")
-      .eq("status", "open").order("created_at", { ascending: false }).limit(200),
-    db.from("prices").select("id, observed_at, quarantine_reason, products(raw_name, chain_code)")
-      .eq("quarantined", true).gte("observed_at", weekAgo).order("observed_at", { ascending: false }).limit(50),
+  const [raw, stripe] = await Promise.all([
+    adminApi("/api/health?admin=dashboard"),
     stripeTotals().catch(() => null),
   ]);
-  const failure = [metrics, scrapers, costs, errors, events, infra, requests, tickets, glitches].find((r) => r.error)?.error;
-  if (failure) throw new Error(`dashboard query failed: ${failure.message}`);
+  const data = raw as AdminSnapshot;
   return {
-    metrics: metrics.data as Metrics,
-    scrapers: (scrapers.data ?? []) as ScraperHealth[],
-    costs: (costs.data ?? []) as UserCost[],
-    errors: groupErrors(errors.data ?? []),
-    failedEvents: (events.data ?? []) as FailedEvent[],
-    infra: infra.data as InfraMetrics,
-    storeRequests: (requests.data ?? []) as StoreRequest[],
-    tickets: (tickets.data ?? []) as SupportTicket[],
-    glitches: (glitches.data ?? []) as unknown as QuarantinedPrice[],
+    metrics: data.metrics,
+    scrapers: data.scrapers ?? [],
+    costs: data.costs ?? [],
+    errors: groupErrors(data.errors ?? []),
+    failedEvents: data.events ?? [],
+    infra: data.infra,
+    storeRequests: data.requests ?? [],
+    tickets: data.tickets ?? [],
+    glitches: data.glitches ?? [],
     stripe,
   };
 }
 
 export async function resolveStoreRequest(id: number, status: "added" | "rejected") {
-  const { error } = await serviceClient().from("store_requests")
-    .update({ status, resolved_at: new Date().toISOString() }).eq("id", id).eq("status", "open");
-  if (error) throw new Error(error.message);
+  await adminApi("/api/health?admin=action", { action: "resolve_store_request", id, status });
 }
 
 export async function resolveTicket(id: number, note: string | null) {
-  const { error } = await serviceClient().from("support_tickets")
-    .update({ status: "resolved", resolved_at: new Date().toISOString(), admin_note: note })
-    .eq("id", id).eq("status", "open");
-  if (error) throw new Error(error.message);
+  await adminApi("/api/health?admin=action", { action: "resolve_ticket", id, note });
 }
 
 export async function resolveErrors(fingerprint: string) {
-  const { error } = await serviceClient().from("app_errors").update({ resolved_at: new Date().toISOString() })
-    .eq("fingerprint", fingerprint).is("resolved_at", null);
-  if (error) throw new Error(error.message);
+  await adminApi("/api/health?admin=action", { action: "resolve_errors", fingerprint });
 }

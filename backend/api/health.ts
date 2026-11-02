@@ -4,8 +4,12 @@ import { env } from "../src/env.js";
 import { json } from "../src/http.js";
 import { LIBRARY } from "../src/library/recipes.js";
 import { db, must } from "../src/supabase.js";
+import { adminDashboard, adminAction } from "../src/adminApi.js";
 
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
+  // Authenticated admin requests reuse this function to keep the deployment within
+  // Vercel Hobby\'s 12-function limit. Public health responses are unchanged.
+  if (new URL(request.url).searchParams.get("admin") === "dashboard") return adminDashboard(request);
   const rows = must(await db().from("chains").select("code").order("code"), "load chains") as { code: string }[];
   const chains = rows.map((r) => r.code);
   const [fresh, gateway] = await Promise.all([
@@ -20,3 +24,6 @@ export async function GET(): Promise<Response> {
     planner: { mode: env().PLANNER, library_recipes: LIBRARY.length },
   });
 }
+
+/** Dashboard actions share the same deployed function; all actions verify the admin JWT. */
+export const POST = adminAction;
