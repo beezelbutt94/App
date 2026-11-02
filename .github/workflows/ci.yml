@@ -90,7 +90,8 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with: { distribution: temurin, java-version: 17 }
-      - run: sdkmanager 'build-tools;35.0.0'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with: { packages: 'build-tools;35.0.0', log-accepted-android-sdk-licenses: false }
       - name: Check signed website artifact and publication safety tests
         run: |
           export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
@@ -122,6 +123,9 @@ jobs:
       - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         if: steps.gate.outputs.needed == 'true'
         with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        if: steps.gate.outputs.needed == 'true'
+        with: { packages: 'platforms;android-35 build-tools;35.0.0', log-accepted-android-sdk-licenses: false }
       - name: Build and verify signed replacement, preserving the installed signing identity
         if: steps.gate.outputs.needed == 'true'
         env:
@@ -136,7 +140,6 @@ jobs:
             if [ -z "${!name}" ]; then echo "::error::Missing $name; see docs/APK_PUBLICATION.md. Existing download preserved."; exit 1; fi
           done
           [[ "$GOOGLE_WEB_CLIENT_ID" =~ ^[A-Za-z0-9-]+\.apps\.googleusercontent\.com$ ]]
-          sdkmanager 'build-tools;35.0.0'
           export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           export KOSHIYAM_KEYSTORE="$RUNNER_TEMP/koshiyam-release.jks"
           export GRADLE_USER_HOME="$RUNNER_TEMP/koshiyam-release-gradle"
