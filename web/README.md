@@ -46,3 +46,5 @@ npm install
 npm run dev                  # http://localhost:3000 and http://localhost:3000/admin
 npm run typecheck && npm test && npm run build
 ```
+
+For development, set `ADMIN_API_BASE_URL` to the KoShiYam API address. Its `DASHBOARD_ADMIN_EMAILS` may optionally override the backend owner allowlist. Never put the Supabase service-role key into `NEXT_PUBLIC_` variables.
