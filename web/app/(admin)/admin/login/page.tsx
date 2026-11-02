@@ -20,6 +20,15 @@ function LoginForm() {
     setIssue(null);
     setBusy("google");
     try {
+      // Supabase returns an opaque 400 page when a disabled provider is invoked.
+      // Check the public provider status first and keep the user on the login screen instead.
+      const availability = await fetch("/admin/auth/provider", { cache: "no-store" });
+      if (!availability.ok) throw new Error("Cannot check Google provider");
+      const { enabled } = await availability.json() as { enabled: boolean };
+      if (!enabled) {
+        setIssue("provider_disabled");
+        return;
+      }
       const { error } = await supabase().auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: callback() },
