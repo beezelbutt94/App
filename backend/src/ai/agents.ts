@@ -291,6 +291,12 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
         "fat up to 20 % in enriched doughs. Give the flour first and keep every other quantity consistent with it."
       : "- Keep recipes simple; avoid baking from scratch.",
     "- Recipes may repeat (leftovers, batch cooking), but keep variety across the week.",
+    "- Optimize balance within the budget, not minimum spending alone. Include substantial vegetables daily; " +
+      "potatoes, rice and pasta are starches, not substitutes for vegetables. Rotate permitted protein groups " +
+      "(legumes, fish, poultry, eggs, dairy or tofu) rather than relying on chicken, eggs and potatoes. " +
+      "Respect every diet and allergy; never add meat to a vegetarian/vegan shared base. " +
+      "Use available budget to improve variety without reducing calorie targets or buying unnecessary packs. " +
+      "If available prices or restrictions prevent these goals, say which goals were not met in the notes.",
     ...(groups ? mixedDietRules(groups) : []),
     "- Never mention, suggest or garnish with any food that is not in the table — not in names, not in steps.",
     `- Write recipe names, steps and notes in ${languageName(prefs.locale)}.`,
