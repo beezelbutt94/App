@@ -125,7 +125,14 @@ export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChain
   const push = (o: Offer) => byIngredient.set(o.ingredientId, [...(byIngredient.get(o.ingredientId) ?? []), o]);
   const covered = new Set<string>(); // "chain:ingredient" with a real offer
   for (const r of rows) {
-    if (r.pack_size === null || Number(r.pack_size) <= 0) continue;
+    // Reject invalid price and pack data before it can affect grocery totals or suppress a baseline.
+    const packSize = Number(r.pack_size);
+    const price = Number(r.price_eur);
+    if (r.pack_size == null || !Number.isFinite(packSize) || packSize <= 0 || r.price_eur == null || !Number.isFinite(price) || price <= 0) continue;
+    const promo = r.promo_price_eur == null ? null : Number(r.promo_price_eur);
+    const loyalty = r.loyalty_price_eur == null ? null : Number(r.loyalty_price_eur);
+    if ((promo !== null && (!Number.isFinite(promo) || promo <= 0 || promo > price)) ||
+        (loyalty !== null && (!Number.isFinite(loyalty) || loyalty <= 0 || loyalty > price))) continue;
     covered.add(`${r.chain_code as string}:${r.ingredient_id as string}`);
     push({
       ingredientId: r.ingredient_id as string,
@@ -133,10 +140,10 @@ export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChain
       storeId: r.store_id as string,
       chain: r.chain_code as string,
       name: r.raw_name as string,
-      packSize: Number(r.pack_size),
-      price: Number(r.price_eur),
-      promoPrice: r.promo_price_eur === null ? null : Number(r.promo_price_eur),
-      loyaltyPrice: r.loyalty_price_eur == null ? null : Number(r.loyalty_price_eur),
+      packSize,
+      price,
+      promoPrice: promo,
+      loyaltyPrice: loyalty,
       lowQuality: Boolean(r.is_low_quality),
       qualityScore: (r.quality_score as number | null) ?? null,
       source: r.source as PriceSource,
@@ -144,7 +151,8 @@ export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChain
     });
   }
   for (const b of baseline) {
-    if (!staleChains.includes(b.chain_code) || covered.has(`${b.chain_code}:${b.ingredient_id}`)) continue;
+    if (!staleChains.includes(b.chain_code) || covered.has(`${b.chain_code}:${b.ingredient_id}`) ||
+        !Number.isFinite(Number(b.avg_price_per_unit)) || Number(b.avg_price_per_unit) <= 0) continue;
     const store = stores.find((s) => s.chain === b.chain_code);
     push({
       ingredientId: b.ingredient_id,
