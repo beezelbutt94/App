@@ -16,6 +16,8 @@ function isDevHost(host: string): boolean {
 }
 
 export function routeFor(host: string, pathname: string): RouteDecision {
+  // Public download assets must never be rewritten into the authenticated dashboard.
+  if (pathname === "/download/koshiyam.apk" || pathname === "/download/koshiyam.json") return { kind: "next" };
   if (isAdminHost(host)) {
     if (pathname.startsWith("/admin")) return { kind: "next" };
     if (pathname.startsWith("/_next") || pathname === "/favicon.ico") return { kind: "next" };
@@ -25,3 +27,4 @@ export function routeFor(host: string, pathname: string): RouteDecision {
   if (pathname.startsWith("/admin") && !isDevHost(host)) return { kind: "not_found" };
   return { kind: "next" };
 }
+

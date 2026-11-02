@@ -6,6 +6,13 @@ import { routeFor } from "../lib/routing";
 import { estimateSavings, formatEur, PLAN_PER_WEEK } from "../lib/savings";
 
 describe("routeFor", () => {
+  it("serves the public APK and its provenance without an admin session on every host", () => {
+    for (const host of ["admin.viraltrending.online", "koshiyam-web.vercel.app", "viraltrending.online"]) {
+      expect(routeFor(host, "/download/koshiyam.apk")).toEqual({ kind: "next" });
+      expect(routeFor(host, "/download/koshiyam.json")).toEqual({ kind: "next" });
+    }
+    expect(routeFor("admin.viraltrending.online", "/download/private")).toEqual({ kind: "rewrite", path: "/admin/download/private" });
+  });
   it("serves the admin app at the root of the admin host", () => {
     expect(routeFor("admin.viraltrending.online", "/")).toEqual({ kind: "rewrite", path: "/admin" });
     expect(routeFor("admin.viraltrending.online", "/login")).toEqual({ kind: "rewrite", path: "/admin/login" });
@@ -111,3 +118,4 @@ describe("adminGate", () => {
     expect(adminGate("/admin/login", null)).toBeNull();
   });
 });
+
