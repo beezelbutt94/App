@@ -245,6 +245,11 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    FilterChip(
+                        selected = prefs.timeframeDays == 7,
+                        onClick = { vm.update { it.copy(timeframeDays = 7) } },
+                        label = { Text(stringResource(R.string.full_week)) },
+                    )
                     Text("${stringResource(R.string.timeframe_days)}: ${prefs.timeframeDays}")
                     Slider(
                         value = prefs.timeframeDays.toFloat(), valueRange = 1f..31f, steps = 29,

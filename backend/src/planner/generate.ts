@@ -120,6 +120,8 @@ export async function generatePlan(
       offersByIngredient: inputs.offers.byIngredient, prices, allowedIds: new Set(codeAllowed.map((i) => i.id)) },
       owner.menuId ?? randomUUID());
     if (library.ok) {
+      const problems = structureFeedback(library.plan, prefs);
+      if (problems.length) throw new PlanningError("ai_failed", "Generated menu has an incomplete timeframe", { problems });
       return { plan: library.plan, grocery: finalList(library.plan, inputs), attempts: 1, guidance: [], feasibility, source: "library" };
     }
     if (mode === "library") {
@@ -259,6 +261,8 @@ export function allergyNotes(prefs: Preferences): string[] {
 export async function savePlan(menuId: string, userId: string, inputs: PlanInputs, result: PlanResult): Promise<void> {
   const { prefs, startDate, stores, ingredients } = inputs;
   const { plan, grocery } = result;
+  const problems = structureFeedback(plan, prefs);
+  if (problems.length) throw new PlanningError("ai_failed", "Cannot save an incomplete menu", { problems });
   const name = (id: string) => {
     const i = ingredients.get(id);
     return i ? (prefs.locale === "bg" ? i.nameBg : i.nameEn) : id;

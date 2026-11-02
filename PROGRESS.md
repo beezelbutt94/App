@@ -61,6 +61,23 @@ Prepared on `fix/balanced-weekly-menus`:
   catalogue and Lidl fallback coverage. All 155 backend tests and typechecking pass. Existing
   diet/allergy, mixed-household, high-protein, calorie, freshness and thin-store tests remain.
 
+## Seven-day week and visible weekends — 2 November 2026
+
+Prepared on `fix/seven-day-week`:
+
+- Added a BG/EN "Full week (7 days)" duration shortcut that saves `timeframe_days = 7`.
+- Replaced the menu's horizontally clipped day selector with wrapping buttons and an explicit
+  total day count, so Saturday/Sunday cannot disappear off-screen on narrow phones.
+- Enforced requested day coverage for library results and again before persistence; a five-day
+  result or duplicate day indices cannot be saved as a completed seven-day request.
+- Regression: €300, two adults, children aged five and one; Monday 2 Nov through Sunday 8 Nov,
+  seven day indices and 21 meals. Custom durations and the existing three-day free-plan entitlement
+  remain as configured; a weekly billing subscription does not override a custom duration.
+- The five-day report cannot be conclusively attributed without the live saved menu/preferences.
+  Existing generation uses stored duration and the original library already loops over all days.
+- Android changes are source changes pending a signed app release. The hosted signed 1.3.9 APK
+  has not been replaced; the original signing key is not available in this workspace.
+
 ## Blockers for the owner (nothing else gets the app working end to end)
 
 0. `[!]` **Anthropic API credit** (28 Oct, 11:40): every menu fails because the API key's account is out of

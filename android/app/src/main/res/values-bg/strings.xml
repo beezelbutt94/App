@@ -335,4 +335,6 @@
     <string name="online_rate_limited">Твърде много търсения. Опитайте след минута.</string>
     <string name="online_offline">Няма връзка. Опитайте отново, когато сте онлайн.</string>
     <string name="online_note">Цени от сайтовете на магазините; важи цената на рафта. Докоснете, за да отворите.</string>
+    <string name="full_week">Цяла седмица (7 дни)</string>
+    <string name="menu_day_count">Меню за %1$d дни</string>
 </resources>

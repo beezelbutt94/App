@@ -347,4 +347,6 @@
     <string name="online_rate_limited">Too many searches. Try again in a minute.</string>
     <string name="online_offline">No connection. Try again when you are online.</string>
     <string name="online_note">Prices from the stores\' websites; the price on the shelf decides. Tap to open.</string>
+    <string name="full_week">Full week (7 days)</string>
+    <string name="menu_day_count">Menu: %1$d days</string>
 </resources>
