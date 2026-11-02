@@ -9,6 +9,14 @@ One Next.js 16 project serves two hosts (see `proxy.ts` and `lib/routing.ts`):
 
 `/admin` returns 404 on the public host. Preview (`*.vercel.app`) and `localhost` can open `/admin` directly.
 
+## Download and onboarding
+
+Hero and pricing actions lead to `#download`, with installation guidance and setup steps in BG/EN.
+The `#faq` section covers subscriptions, refunds, platforms, offline use and allergy limitations.
+Leave `NEXT_PUBLIC_PLAY_STORE_URL` empty until a public listing exists; downloads then use the
+bundled signed APK. Update `lib/download.ts` when replacing the APK. Play instructions apply when
+a listing URL is configured.
+
 ## Legal documents
 
 The Markdown sources live in `content/legal/{bg,en}/` and are rendered at build time. Fill the

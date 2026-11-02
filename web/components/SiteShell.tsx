@@ -13,17 +13,19 @@ export function SiteShell({ lang, children, alternate }: { lang: Lang; children:
   const t = T[lang];
   return (
     <>
+      <a className="skip-link" href="#main-content">{lang === "en" ? "Skip to content" : "Към съдържанието"}</a>
       <header className="site">
         <div className="wrap">
           <Link className="logo" href={t.home}>КоШиЯм</Link>
           <nav className="site" aria-label="main">
             <a href={`${t.home}#how`}>{t.how}</a>
             <a href={`${t.home}#pricing`}>{t.pricing}</a>
+            <a href={`${t.home}#faq`}>{lang === "en" ? "Help" : "Помощ"}</a>
             <Link className="lang" href={alternate ?? t.otherHref} hrefLang={lang === "bg" ? "en" : "bg"}>{t.other}</Link>
           </nav>
         </div>
       </header>
-      <main>{children}</main>
+      <main id="main-content">{children}</main>
       <footer className="site">
         <div className="wrap">
           <div className="links">
