@@ -21,7 +21,7 @@ Renewal payments are not covered by the 48-hour refund. Refunds go back to the c
 
 (Complete and return this form only if you wish to withdraw from the contract.)
 
-> To: **Peshets Ltd**, **[ADDRESS]**, **[SUPPORT E-MAIL]**
+> To: **Peshtes LTD**, **[ADDRESS]**, **[SUPPORT E-MAIL]**
 >
 > I hereby give notice that I withdraw from my contract for the provision of the following service: КоШиЯм Premium subscription
 >
