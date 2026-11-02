@@ -19,8 +19,8 @@ describe("price ingestion validation", () => {
   it("does not allow an invalid offer to hide a usable baseline", () => {
     const result = assembleOffers(stores, [offer(0)], ["kaufland"],
       [{ ingredient_id: "apples", chain_code: "kaufland", avg_price_per_unit: 2 }]);
-    expect(result.byIngredient.get("apples")?.[0].price).toBe(2);
-    expect(result.byIngredient.get("apples")?.[0].source).toBe("baseline");
+    expect(result.byIngredient.get("apples")?.[0]?.price).toBe(2);
+    expect(result.byIngredient.get("apples")?.[0]?.source).toBe("baseline");
   });
   it("rejects impossible discounts and invalid baseline prices", () => {
     const result = assembleOffers(stores, [offer(2, 3)], ["kaufland"],
