@@ -6,7 +6,7 @@
 
 ## 1. Acceptance of terms
 
-The КоШиЯм mobile application and related services (the "App" or "Service") are operated via **viraltrending.online** by **Peshtes LTD**, UIC/EIK **[NUMBER]**, registered office **[ADDRESS]**, Bulgaria, e-mail **[SUPPORT E-MAIL]**, phone **[PHONE]** ("we", "us"). VAT number: **[VAT NUMBER, if registered]**.
+The КоШиЯм mobile application and related services (the "App" or "Service") are operated via **viraltrending.online** by **Peshets LTD**, UIC/EIK **[NUMBER]**, registered office **[ADDRESS]**, Bulgaria, e-mail **[SUPPORT E-MAIL]**, phone **[PHONE]** ("we", "us"). VAT number: **[VAT NUMBER, if registered]**.
 
 By downloading or using the App you agree to these terms and to the [End-User Licence Agreement](/en/eula). If you do not agree, do not use the App.
 
@@ -84,4 +84,4 @@ We may update the Service. We may change these terms for valid reasons (legal ch
 
 Contact us first at **[SUPPORT E-MAIL]**; we reply within 14 days. You may also turn to the Commission for Consumer Protection or the conciliation committees under the Consumer Protection Act. These terms are governed by Bulgarian law; the mandatory consumer protections of your EU country of residence still apply. Disputes go to the competent Bulgarian court, without prejudice to your right as a consumer to sue in your home courts.
 
-**Peshtes LTD**, **[ADDRESS]**, **[SUPPORT E-MAIL]** · viraltrending.online
+**Peshets LTD**, **[ADDRESS]**, **[SUPPORT E-MAIL]** · viraltrending.online
