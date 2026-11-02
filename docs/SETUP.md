@@ -47,8 +47,13 @@ Old projects from earlier attempts can only be deleted by you (the tools refuse 
    Under *Authorized Client IDs* add the Web client ID (the app signs in with an ID token).
 2. *Authentication → URL Configuration*: Site URL `https://viraltrending.online`; add redirect URLs
    `koshiyam://auth` (app) and `https://admin.viraltrending.online/admin/auth/callback` (dashboard).
-3. *Authentication → Email*: keep "Confirm email" on. Optionally set up custom SMTP (Resend, Brevo…)
-   so confirmation e-mails come from `@viraltrending.online`.
+3. *Authentication → Email*: keep "Confirm email" on. Configure custom SMTP (Resend, Brevo…)
+   before accepting public registrations; the built-in sender has strict quotas and recipient restrictions.
+   Verify the sending domain with the provider's exact DNS records (including DKIM and SPF) before switching.
+   Signup uses the public Auth endpoint and sends its confirmation link back to `koshiyam://auth`;
+   that redirect must be in the allowlist above. Never bypass email confirmation to work around mail limits.
+   After changing mail or URL settings, test delivery to an external address, verify the link destination,
+   and confirm that sign-in is denied until the email link is used. The default Site URL must not be localhost.
 4. *Project Settings → API Keys*: copy the **service_role** key (servers only — never in the app).
 5. *Project Settings → Database → Connection string → Session pooler*: copy it for the scrapers.
 

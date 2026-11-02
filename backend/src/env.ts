@@ -4,6 +4,7 @@ const optional = z.preprocess((v) => (typeof v === "string" && v.trim() !== "" ?
 
 const EnvSchema = z.object({
   SUPABASE_URL: z.string().url(),
+  SUPABASE_ANON_KEY: optional,
   // Admin access: the new secret key (sb_secret_…) when set, else the legacy service-role JWT.
   SUPABASE_SECRET_KEY: optional,
   SUPABASE_SERVICE_ROLE_KEY: optional,
