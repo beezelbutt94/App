@@ -55,8 +55,10 @@ class PriceRow:
 
 
 class Database:
-    def __init__(self, dsn: str) -> None:
-        self.conn = psycopg.connect(dsn, autocommit=False)
+    def __init__(self, dsn: str, *, host: str | None = None) -> None:
+        # Keyword options override the DSN host without rewriting its credentials.
+        options = {"host": host} if host else {}
+        self.conn = psycopg.connect(dsn, autocommit=False, **options)
         # Set once the 20261028000500_store_places migration is in: points then record their source and age.
         self.tracks_locations = False
 
