@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { draftMenu, mealTypesFor, reviewNutrition } from "../ai/agents.js";
 import { AiError } from "../ai/client.js";
 import { assessBudget, type Feasibility } from "../domain/feasibility.js";
@@ -116,7 +117,8 @@ export async function generatePlan(
   const mode = env().PLANNER;
   if (mode !== "ai") {
     const library = planFromLibrary({ prefs, startDate: inputs.startDate, ingredients: inputs.ingredients,
-      offersByIngredient: inputs.offers.byIngredient, prices, allowedIds: new Set(codeAllowed.map((i) => i.id)) });
+      offersByIngredient: inputs.offers.byIngredient, prices, allowedIds: new Set(codeAllowed.map((i) => i.id)) },
+      owner.menuId ?? randomUUID());
     if (library.ok) {
       return { plan: library.plan, grocery: finalList(library.plan, inputs), attempts: 1, guidance: [], feasibility, source: "library" };
     }

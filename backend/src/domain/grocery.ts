@@ -108,15 +108,21 @@ export interface GroceryLine {
   priceSource: PriceSource;
 }
 
+function validOffer(o: Offer): boolean {
+  return Number.isFinite(o.packSize) && o.packSize > 0 && Number.isFinite(o.price) && o.price > 0 &&
+    (o.promoPrice === null || (Number.isFinite(o.promoPrice) && o.promoPrice > 0 && o.promoPrice <= o.price));
+}
+
+
 /**
  * Cheapest way to cover `quantity` from the available packs: the number of packs is rounded up,
  * so a 10 kg METRO sack loses to a 1 kg Lidl bag when the household needs 800 g. Low-quality
  * products are only used when nothing else covers the ingredient and the user allows it.
  */
+
 export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: boolean): { offer: Offer; packs: number } | null {
   if (!Number.isFinite(quantity) || quantity <= 0) return null;
-  let pool = offers.filter((o) => Number.isFinite(o.packSize) && o.packSize > 0 &&
-    Number.isFinite(o.price) && o.price > 0 && Number.isFinite(effectivePrice(o)) && effectivePrice(o) > 0);
+  let pool = offers.filter(validOffer);
   if (avoidLowQuality) {
     const good = pool.filter((o) => !o.lowQuality);
     if (good.length) pool = good;
@@ -218,7 +224,7 @@ export function upgradeQuality(
     lines.forEach((line, index) => {
       const currentQ = line.offer.qualityScore ?? 50;
       for (const o of offersByIngredient.get(line.ingredientId) ?? []) {
-        if (o.lowQuality || o.packSize <= 0 || (o.qualityScore ?? 50) <= currentQ) continue;
+        if (!validOffer(o) || o.lowQuality || (o.qualityScore ?? 50) <= currentQ) continue;
         const packs = Math.max(1, Math.ceil(line.quantityNeeded / o.packSize - EPS));
         const cost = packs * effectivePrice(o);
         const extra = cost - line.cost;
@@ -256,7 +262,7 @@ export interface UnitPrice {
 export function bestUnitPrices(offersByIngredient: Map<string, Offer[]>, avoidLowQuality: boolean) {
   const result = new Map<string, UnitPrice>();
   for (const [id, offers] of offersByIngredient) {
-    let pool = offers.filter((o) => o.packSize > 0);
+    let pool = offers.filter(validOffer);
     if (avoidLowQuality && pool.some((o) => !o.lowQuality)) pool = pool.filter((o) => !o.lowQuality);
     let best: UnitPrice | null = null;
     for (const o of pool) {
