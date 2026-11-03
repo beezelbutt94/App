@@ -81,9 +81,15 @@ This proves the first missing prerequisite; it does not prove the other signing 
   `admin.koshiyam.app` and `api.koshiyam.app` are connected to the existing Vercel projects with
   verified HTTPS responses. API/web environment settings were updated and reviewed main redeployed.
   The public APK download from the new apex passes byte/hash/MIME checks. This migration updates
-  app defaults, branding and legal URLs in source; final source deployment and hosted Auth URL
-  configuration remain pending. Keep the old API alias for existing APKs. See
+  app defaults, branding and legal URLs in source; final source deployment remains pending. The owner confirmed the hosted Auth URL changes
+  saved; redirect probes and full email acceptance are separate checks. Keep the old API alias for existing APKs. See
   [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for exact provider settings and evidence.
+- [ ] **R09 — Verify final delivery.** Agent: compare APK bytes on Vercel, admin and advertised public URLs,
+  direct and version/hash query requests, browser download and revalidation. Acceptance: HTTP 200 without login,
+  APK MIME, attachment disposition, exact byte count/hash and JSON provenance; no HTML disguised as `.apk`.
+- [ ] **R10 — Reconcile version endpoint.** Agent: confirm `/api/version` latest version/code and download URL
+  match the accepted artifact. Current endpoint still reports version 1.3.9/code 13. Do not raise the minimum
+  supported version until the tested replacement is obtainable and the upgrade path passes.
 
 ## 3. P0 — identity, onboarding and real-device quality
 

@@ -28,10 +28,12 @@ API `dpl_2Av3TZFgrdNxa1etnHb7ee8zLvyV`; web `dpl_2KUcqneQcvYuHVVQXnjcsbXqvVnG`.
 Both redeploys reached READY with the intended new and legacy custom aliases.
 Source footer/legal/metadata changes in this migration branch still require normal PR integration.
 
-## Hosted Auth configuration still requires an account-level change
+## Hosted Auth configuration — owner confirmed saved
 
 The connected Supabase tools expose database/functions but not hosted Auth URL configuration, and
-no Management API credential is available in this workspace. Updating `supabase/config.toml` only
+no Management API credential is available in this workspace. The owner confirmed saving the Site URL
+and redirect entries listed below on 3 November. That confirmation does not establish SMTP delivery
+or a successful complete registration flow. Updating `supabase/config.toml` only
 updates local configuration; it does not change the hosted Auth service.
 
 In [Supabase Auth URL Configuration](https://supabase.com/dashboard/project/vrmcostsvticqtyqycky/auth/url-configuration):
