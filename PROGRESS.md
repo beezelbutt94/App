@@ -20,19 +20,6 @@ Every new app version also goes on the website: bump `versionCode`/`versionName`
 `network_security_config.xml` is less than a year away, move it a year ahead (the daily "Certificate pins"
 workflow checks the live chain and fails 60 days before it expires).
 
-## Worker synchronization — 3 November 2026
-
-The current controlling delivery record is `docs/LAUNCH_CHECKLIST.md`. It supersedes historical
-blocker counts below. Synchronized main through merged PR #40 (`dd4a2a1`); security PR #34,
-scraper PR #38 and verified APK publication PR #39 are merged. Fresh price ingestion and the
-sold-by-weight columns are now verified live. The launch decision remains HOLD; the existing
-signed 1.3.9 APK is not a rebuild of current source and no acceptance gate has been fabricated.
-
-Continued on `continue/worker-handoff-20261103`: Checkout cannot remove required terms consent
-or silently convert an unavailable trial check into immediate payment. Full handoff/evidence:
-`docs/WORKER_SYNC_2026-11-03.md`. Signing-key recovery, external authentication, domain/DNS,
-billing sandbox/device acceptance and legal details remain prerequisites in the launch checklist.
-
 ## Security and registration email review — 2 November 2026
 
 Current follow-up supersedes older access observations below. Prepared on `security/full-system-review`:
@@ -488,3 +475,16 @@ Waiting on the owner: blockers 1-8 above, plus:
   menu (dishes rejected for taste are not served again; two "too hard" or "too expensive" swaps make every
   meal novice/moderate or the cheapest recipes) (`backend/src/domain/swapLessons.ts`).
 - `[x]` Autonomous maintenance agent (daily incidents, weekly model check, PRs only).
+
+## Worker synchronization — 3 November 2026
+
+The current controlling delivery record is `docs/LAUNCH_CHECKLIST.md`. It supersedes historical
+blocker counts above. Synchronized main through merged PR #40 (`dd4a2a1`); security PR #34,
+scraper PR #38 and verified APK publication PR #39 are merged. Fresh price ingestion and the
+sold-by-weight columns are now verified live. The launch decision remains HOLD; the existing
+signed 1.3.9 APK is not a rebuild of current source and no acceptance gate has been fabricated.
+
+Continued on `continue/worker-handoff-20261103`: Checkout cannot remove required terms consent
+or silently convert an unavailable trial check into immediate payment. Full handoff/evidence:
+`docs/WORKER_SYNC_2026-11-03.md`. Signing-key recovery, external authentication, domain/DNS,
+billing sandbox/device acceptance and legal details remain prerequisites in the launch checklist.
