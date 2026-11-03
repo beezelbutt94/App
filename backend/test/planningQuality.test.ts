@@ -66,4 +66,3 @@ describe("whole-pack spending and reserve", () => {
     // The 90% ceiling is for optional upgrades; nutrition/essential purchases may use the actual budget.
   });
 });
-

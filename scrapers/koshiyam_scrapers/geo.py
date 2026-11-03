@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import re
 import time
 
@@ -80,9 +81,17 @@ EKATTE_CITIES: dict[str, str] = {
     "87374": "Ямбол",
 }
 
-_CITY_IN_NAME = re.compile(r"(?:гр\.\s*|^)([А-Я][а-я]+(?:\s[А-Я][а-я]+)?)\s*/")
+_CITY_IN_NAME = re.compile(r"(?:гр\.\s*|^)([А-Я][а-я]+(?:\s[А-Яа-я][а-я]+)?)\s*/")
+# Two-word towns keep their second word, capital or not ("гр. Бобов дол,", "гр. Момин проход,", "гр. Стара Загора"),
+# when the name is followed by a comma, a slash or the end; otherwise only the first word is the town.
+_GR_CITY_TWO = re.compile(r"гр\.\s*([А-Я][а-я]+[\s-][А-Яа-я][а-я]+)\s*(?=,|/|$)")
 _GR_CITY = re.compile(r"гр\.\s*([А-Я][а-я]+(?:\s[А-Я][а-я]+)?)")
 # Smaller chains name stores after the town in capitals: "КУБРАТ - ул. ...", "БУРЛЕКС ДЕВНЯ - БУЛ. ...", "БАНКЯ".
+# BILLA's KZP store names: "Билла 205 САНДАНСКИ УЛ. МАЛАШЕВСКА 13", "Билла 405 НОВА ЗАГОРА УЛ. ...".
+_STREET_WORD = r"(?:УЛ|БУЛ|ПЛ|ПЛОЩАД|Ж\.?К|КВ|ГП)\b"
+_CHAIN_NO_TOWN = re.compile(
+    rf"^Билла\s+\d+\s+((?!{_STREET_WORD})[А-Я]{{3,}}(?:\s(?!{_STREET_WORD})[А-Я]{{3,}})?)\s+{_STREET_WORD}"
+)
 _UPPER_TOWN = re.compile(r"^(?:БУРЛЕКС\s+)?([А-Я]{3,}(?:\s[А-Я]{2,})?)(?:\s+-\s|\s*$)")
 
 
@@ -90,11 +99,11 @@ def city_for(ekatte: str | None, store_name: str | None) -> str | None:
     if ekatte and ekatte in EKATTE_CITIES:
         return EKATTE_CITIES[ekatte]
     if store_name:
-        for pattern in (_CITY_IN_NAME, _GR_CITY):
+        for pattern in (_CITY_IN_NAME, _GR_CITY_TWO, _GR_CITY):
             m = pattern.search(store_name)
             if m:
                 return m.group(1)
-        m = _UPPER_TOWN.match(store_name.strip())
+        m = _CHAIN_NO_TOWN.match(store_name.strip()) or _UPPER_TOWN.match(store_name.strip())
         if m:
             return m.group(1).title()
     return None
@@ -115,6 +124,20 @@ def clean_address(address: str | None) -> str | None:
     a = a.replace("№", " ").replace("  ", " ")
     a = re.sub(r"\s+,", ",", re.sub(r"\s{2,}", " ", a)).strip(" ,")
     return a or None
+
+
+MAX_VILLAGE_KM = 60
+
+
+def _km(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Distance in km, flat-earth approximation (fine within Bulgaria)."""
+    dy = (a[0] - b[0]) * 111.2
+    dx = (a[1] - b[1]) * 111.2 * math.cos(math.radians((a[0] + b[0]) / 2))
+    return math.hypot(dx, dy)
+
+
+# OpenStreetMap address types that are a settlement (not a district, region or street).
+SETTLEMENT_TYPES = {"city", "town", "village", "hamlet", "suburb", "quarter", "municipality"}
 
 
 class Geocoder:
@@ -164,6 +187,39 @@ class Geocoder:
             if self._remaining <= 0:
                 break
         return None
+
+    def city_centroid(self, city: str, near: tuple[float, float] | None = None) -> tuple[float, float] | None:
+        """The centre of a Bulgarian town or village. Several places share a name (Николово near Русе and near
+        Хасково), so with `near` (the chain's other stores) the closest one wins, otherwise OpenStreetMap's first."""
+        if self._remaining <= 0 or not city.strip():
+            return None
+        self._remaining -= 1
+        wait = 1.1 - (time.monotonic() - self._last)
+        if wait > 0:
+            time.sleep(wait)
+        self._last = time.monotonic()
+        try:
+            resp = self._client.get(self.URL, params={"q": f"{city}, България", "format": "json", "limit": 5,
+                                                      "countrycodes": "bg", "featuretype": "settlement"})
+            resp.raise_for_status()
+            hits = [h for h in resp.json() if h.get("addresstype") in SETTLEMENT_TYPES]
+        except (httpx.HTTPError, ValueError) as exc:
+            log.warning("locating town %r failed: %s", city, exc)
+            return None
+        if not hits:
+            return None
+        # A town wins over a village of the same name (Банкя near Sofia, not the village near Трън; the town of
+        # Стражица, not the village near Добрич): chains name stores after towns far more often.
+        towns = [h for h in hits if h.get("addresstype") in ("city", "town")]
+        points = [(float(h["lat"]), float(h["lon"])) for h in (towns or hits)]
+        if not near:
+            return points[0]
+        best = min(points, key=lambda p: _km(p, near))
+        # Only villages, and the nearest is far from the chain's other stores: probably the wrong namesake.
+        if not towns and _km(best, near) > MAX_VILLAGE_KM:
+            log.info("town %r: nearest match is %.0f km from the chain's stores; left out", city, _km(best, near))
+            return None
+        return best
 
     def reverse(self, lat: float, lng: float) -> tuple[str | None, str | None] | None:
         """(street, house number) at a point, from the same budget; None when out of budget or on error."""

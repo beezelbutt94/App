@@ -3,13 +3,6 @@ import type { LibraryRecipe } from "./recipes.js";
 
 export const EXTRA_RECIPES: LibraryRecipe[] = [
   {
-    id: "lib-savory-oats-egg", name: { bg: "Солена овесена каша с яйце", en: "Savory oats with egg" },
-    meals: ["breakfast"], prepMinutes: 15, difficulty: "novice", cuisine: "international", protein: "eggs",
-    ingredients: [["oats", 65, "g"], ["eggs", 1, "pc"], ["spinach", 80, "g"], ["sunflower_oil", 5, "ml"], ["salt", 1, "g"]],
-    steps: { bg: ["Сварете овесените ядки в 200 мл вода 5 минути.", "Добавете нарязания спанак и солта; гответе още 3 минути.", "Изпържете яйцето в олиото до стегнат белтък и жълтък и го поставете отгоре."],
-      en: ["Simmer the oats in 200 ml water for 5 minutes.", "Add chopped spinach and salt; cook for 3 minutes more.", "Fry the egg in the oil until both white and yolk are set and place on top."] },
-  },
-  {
     id: "lib-pumpkin-rice-porridge", name: { bg: "Оризова каша с тиква", en: "Pumpkin rice porridge" },
     meals: ["breakfast"], prepMinutes: 35, difficulty: "novice", cuisine: "bulgarian", protein: "veg",
     ingredients: [["rice", 70, "g"], ["pumpkin", 180, "g"], ["sugar", 10, "g"], ["walnuts", 10, "g"]],
@@ -22,13 +15,6 @@ export const EXTRA_RECIPES: LibraryRecipe[] = [
     ingredients: [["cottage_cheese", 180, "g"], ["eggs", 1, "pc"], ["apples", 120, "g"], ["oats", 25, "g"], ["sugar", 10, "g"]],
     steps: { bg: ["Загрейте фурната до 180°C. Настържете ябълката.", "Смесете изварата, яйцето, овесените ядки, ябълката и захарта в малка форма върху хартия за печене.", "Печете 25 минути до стегната среда; оставете да се охлади леко."],
       en: ["Heat the oven to 180°C. Grate the apple.", "Mix cottage cheese, egg, oats, apple and sugar in a small lined baking dish.", "Bake for 25 minutes until set in the middle; let cool slightly."] },
-  },
-  {
-    id: "lib-tomato-egg-toast", name: { bg: "Филийки с яйца в доматен сос", en: "Toast with eggs in tomato sauce" },
-    meals: ["breakfast"], prepMinutes: 20, difficulty: "novice", cuisine: "mediterranean", protein: "eggs",
-    ingredients: [["bread_wholegrain", 80, "g"], ["eggs", 2, "pc"], ["canned_tomatoes", 150, "g"], ["sunflower_oil", 5, "ml"], ["salt", 1, "g"]],
-    steps: { bg: ["Загрейте доматите с олиото и солта в малък тиган за 7 минути.", "Направете две вдлъбнатини, счупете яйцата и покрийте; гответе до стегнати белтъци и жълтъци.", "Препечете хляба и сервирайте с яйцата и соса."],
-      en: ["Simmer tomatoes with oil and salt in a small pan for 7 minutes.", "Make two wells, crack in the eggs and cover; cook until whites and yolks are set.", "Toast the bread and serve with the eggs and sauce."] },
   },
   {
     id: "lib-bulgur-banana-breakfast", name: { bg: "Булгур с банан и кисело мляко", en: "Bulgur with banana and yogurt" },

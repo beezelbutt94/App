@@ -55,6 +55,9 @@ def _ingest(db: Database | None, source: str, chain: str, produce: Callable[[], 
         log.info("%s/%s: %d offers, %d products, %d stores, %d prices written, %d unchanged, %.1f MB (%s)", source,
                  chain, batch.offers_seen, len(batch.products), len(batch.stores), written, unchanged,
                  traffic() / 1e6, status)
+        if batch.dropped_invalid_price:
+            log.warning("%s/%s: dropped %d offers with a missing or invalid price", source, chain,
+                        batch.dropped_invalid_price)
         if db and run_id is not None:
             db.finish_run(run_id, status, written, unchanged=unchanged, bytes_downloaded=traffic(),
                           via_proxy=client.via_proxy)
@@ -73,6 +76,8 @@ REQUIRED_COLUMNS = {
     "prices.loyalty_price_eur": "20261028000100_loyalty_prices.sql",
     "products.sold_by_weight": "20261101000200_sold_by_weight.sql",
 }
+# Needed to list towns whose stores have no map pin yet.
+CITY_CENTRE_COLUMNS = {"city_centroids.city": "20261103000100_city_centroids.sql"}
 # Needed only to keep Google Places points (their age is tracked for Google's 30-day cache limit).
 PLACES_COLUMNS = {
     "stores.google_place_id": "20261028000500_store_places.sql",
@@ -167,7 +172,11 @@ def run(sources: list[str], dry_run: bool = False) -> int:
 def ingest_deals(db: Database | None, sources: list[str], not_ok: set[str], matcher: IngredientMatcher,
                  client: PoliteClient) -> int:
     """Weekly deals through the TinyFish agent (sources/deals.py): the deal chains on TINYFISH_DEALS_DAYS (or every run
-    with --sources deals), plus any chain whose own scraper failed this run. Returns the number of failed chains."""
+    with --sources deals), plus any chain whose own scraper failed this run.
+
+    Returns the number of chains left without prices: a failed fallback for a chain whose own scraper failed. A weekly
+    deals page that yields nothing is only a warning (recorded in scraper_runs), so the job's status reflects whether
+    prices are current, not whether an optional extra source worked."""
     # The GitHub secret wins; otherwise the key the operator stored in Supabase Vault (koshiyam_tinyfish_api_key).
     key = tinyfish.api_key() or (db.vault_secret(tinyfish.VAULT_NAME) if db else None)
     if not key:
@@ -186,16 +195,17 @@ def ingest_deals(db: Database | None, sources: list[str], not_ok: set[str], matc
         results = deals.fetch(agent, client, sorted(chains))
     failed = 0
     for chain, outcome in sorted(results.items()):
+        fallback = chain in not_ok
         if isinstance(outcome, Exception):
-            log.error("TinyFish deals %s: %s", chain, outcome)
+            (log.error if fallback else log.warning)("TinyFish deals %s: %s", chain, outcome)
             if db:
                 db.finish_run(db.start_run(deals.RUN_SOURCE, chain), "failed", 0, str(outcome)[:500])
-            failed += 1
+            failed += fallback
             continue
         try:
             _ingest(db, deals.RUN_SOURCE, chain, lambda o=outcome: o, matcher, client, min_mapped=5)
         except Exception:  # noqa: BLE001 — already logged and recorded in scraper_runs
-            failed += 1
+            failed += fallback
     return failed
 
 
@@ -215,6 +225,33 @@ def place_from_openstreetmap(db: Database, geocoder: geo.Geocoder) -> None:
     for store_id, shop, _rule in osm.match(stores, shops):
         placed += db.set_store_location(store_id, shop.lat, shop.lng, source=source)
     log.info("OpenStreetMap: %d chain shops, %d stores placed", len(shops), placed)
+
+
+def place_town_centres(db: Database, geocoder: geo.Geocoder) -> None:
+    """Town centres for towns whose stores have no pin yet: without one the town is missing from the app's city list
+    and its stores cannot be chosen. Cheap (one request per town, once)."""
+    missing = db.missing_columns(CITY_CENTRE_COLUMNS)
+    if missing:
+        log.error("the database is missing %s; towns without pinned stores stay out of the city list", ", ".join(missing))
+        return
+    # Chains with no pinned store at all (a small regional chain) are steered by the towns already placed for them.
+    placed: dict[str, list[tuple[float, float]]] = {}
+    found = 0
+    # Towns with a hint first, so a chain without pins gets one from them before its other towns are looked up.
+    for city, chains, near in sorted(db.cities_missing_centre(), key=lambda row: row[2] is None):
+        if near is None:
+            points = [p for chain in chains for p in placed.get(chain, [])]
+            near = (sum(p[0] for p in points) / len(points), sum(p[1] for p in points) / len(points)) if points else None
+        point = geocoder.city_centroid(city, near)
+        if not point:
+            log.info("no town centre found for %s", city)
+            continue
+        db.set_city_centre(city, *point)
+        for chain in chains:
+            placed.setdefault(chain, []).append(point)
+        found += 1
+    if found:
+        log.info("town centres: %d towns added to the city list", found)
 
 
 def place_from_broshura(db: Database) -> None:
@@ -247,6 +284,7 @@ def locate_stores(db: Database) -> None:
         places = geo.PlacesLocator(key, max_requests=int(os.getenv("GOOGLE_PLACES_MAX_PER_RUN", "400")))
     geocoder = geo.Geocoder(max_requests=int(os.getenv("GEOCODE_MAX_PER_RUN", "250")))
     try:
+        place_town_centres(db, geocoder)
         place_from_openstreetmap(db, geocoder)
         place_from_broshura(db)
         if places:

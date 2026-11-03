@@ -438,18 +438,25 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
     for (const count of staples.values()) penalty += 0.4 * Math.max(0, count - Math.ceil(mainSlots / 2)) ** 2;
     return penalty;
   };
+  // The balance pass fixes real imbalances, not every last fraction of a point: past BALANCED the menu is left as the
+  // varied greedy pass built it. Among equally good fixes the seed decides (balanceNoise), so two generations for
+  // the same household do not converge on the same "optimal" week.
+  const BALANCED = 0.5;
+  const balanceNoise = (c: Candidate, s: Slot) => ((hash(`${seed}|balance|${key(c)}|${s.day}|${s.index}`) % 1000) / 1000) * 0.6 * attempt.jitter;
   let balance = balanceCost();
-  if (current <= prefs.budgetEur) for (let round = 0; round < 30 && balance > 0.001; round++) {
-    let best: { s: Slot; c: Candidate; total: number; score: number } | null = null;
+  if (current <= prefs.budgetEur) for (let round = 0; round < 30 && balance > BALANCED; round++) {
+    let best: { s: Slot; c: Candidate; total: number; score: number; real: number } | null = null;
     for (const s of slots) {
       const was = days[s.day]!.meals[s.index]!.recipeId;
       for (const c of pools.get(s.mealType)!) {
         if (key(c) === was || !allowedIn(c, s, days, true)) continue;
         days[s.day]!.meals[s.index]!.recipeId = key(c);
-        const score = balanceCost();
-        if (score < (best?.score ?? balance) - 0.001 && proteinAverage() >= keepProtein - 0.001) {
+        const real = balanceCost();
+        const score = real + balanceNoise(c, s);
+        // Only a real improvement counts; the noise just picks between them.
+        if (real < balance - 0.05 && score < (best?.score ?? Infinity) && proteinAverage() >= keepProtein - 0.001) {
           const total = totalOf(days);
-          if (total <= prefs.budgetEur) best = { s, c, total, score };
+          if (total <= prefs.budgetEur) best = { s, c, total, score, real };
         }
       }
       days[s.day]!.meals[s.index]!.recipeId = was;
@@ -457,7 +464,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
     if (!best) break;
     days[best.s.day]!.meals[best.s.index]!.recipeId = key(best.c);
     current = best.total;
-    balance = best.score;
+    balance = best.real;
   }
 
   // A financial pass may reduce real checkout spend, but may not buy savings with worse nutrition/variety.

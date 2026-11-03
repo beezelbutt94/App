@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { assessBudget } from "../src/domain/feasibility.js";
 import { bestUnitPrices, buildGroceryList, chooseOffer, frontLoadPerishables, tripFor, upgradeQuality } from "../src/domain/grocery.js";
 import { householdPortions } from "../src/domain/household.js";
-import { loyaltyColumn, loyaltyPrice, type PlanDraft } from "../src/domain/types.js";
+import { formatWeight, loyaltyColumn, loyaltyPrice, weighedColumns, type PlanDraft } from "../src/domain/types.js";
 import { ING, ingredients, offer, prefs } from "./fixtures.js";
 
 describe("household scaling", () => {
@@ -10,6 +10,31 @@ describe("household scaling", () => {
     expect(householdPortions({ adults: 1, children: 0, childrenAges: [] })).toBe(1);
     expect(householdPortions({ adults: 2, children: 2, childrenAges: [3, 7] })).toBe(3);
     expect(householdPortions({ adults: 2, children: 1, childrenAges: [] })).toBe(2.6);
+  });
+});
+
+describe("weighed goods", () => {
+  it("buys the needed weight of a per-kg item instead of whole sacks", () => {
+    const potatoes = offer({ ingredientId: "potatoes", name: "~10КГ КАРТОФИ 50/70", packSize: 1, price: 0.98, soldByWeight: true });
+    const choice = chooseOffer(6.555, [potatoes], true)!;
+    expect(choice.packs).toBe(1);
+    expect(choice.offer.packSize).toBe(6.6); // rounded up to 50 g
+    expect(choice.offer.price).toBe(6.47);
+    expect(chooseOffer(0.03, [potatoes], true)!.offer.packSize).toBe(0.1); // at least 100 g
+  });
+
+  it("still lets a cheaper packed bag win", () => {
+    const loose = offer({ ingredientId: "onions", packSize: 1, price: 1.2, soldByWeight: true });
+    const bag = offer({ ingredientId: "onions", packSize: 2, price: 1.5 });
+    expect(chooseOffer(1.8, [loose, bag], true)?.offer.name).toBe(bag.name);
+    expect(chooseOffer(0.3, [loose, bag], true)?.offer.soldByWeight).toBe(true);
+  });
+
+  it("names the weight to buy and drops the sack size", () => {
+    const o = offer({ ingredientId: "potatoes", name: "~10КГ КАРТОФИ 50/70", packSize: 6.6, price: 6.47, soldByWeight: true });
+    expect(weighedColumns(o, o.name)).toEqual({ display_name: "КАРТОФИ 50/70 · 6,6 кг", sold_by_weight: true });
+    expect(weighedColumns(offer({ ingredientId: "rice", name: "1КГ ОРИЗ", packSize: 1, price: 1.37 }), "1КГ ОРИЗ")).toEqual({ display_name: "1КГ ОРИЗ" });
+    expect(formatWeight(0.45)).toBe("450 г");
   });
 });
 

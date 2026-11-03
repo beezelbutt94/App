@@ -12,12 +12,12 @@ import {
   applySwap, freshRecipeId, leftovers, planFromStored, reasonProblems, reconcileGrocery, withoutSlot,
   type ExistingLine, type StoredPlan, type SwapReason,
 } from "../domain/swap.js";
-import { loyaltyColumn, type Recipe } from "../domain/types.js";
+import { loyaltyColumn, weighedColumns, type Recipe } from "../domain/types.js";
 import { env } from "../env.js";
 import { librarySwap } from "../library/planner.js";
 import { HttpError } from "../http.js";
 import { db, must } from "../supabase.js";
-import { loadIngredients, loadOffers, loadPreferences, loadStores } from "./data.js";
+import { loadIngredients, loadOffers, loadPreferences, loadStores, withEstimates } from "./data.js";
 import { allowedIngredients, MAX_ATTEMPTS, PlanningError, storedRecipe, type PlanInputs } from "./generate.js";
 
 export interface SwapRequest {
@@ -76,11 +76,12 @@ export async function swapMeal(req: SwapRequest) {
   if (!dayPlan || !slot || !rejected) throw new HttpError(400, "no_such_meal", "That meal does not exist in this menu");
 
   const stores = await loadStores(menu.store_ids);
-  const [ingredients, offers, rows] = await Promise.all([
+  const [ingredients, liveOffers, rows] = await Promise.all([
     loadIngredients(),
     loadOffers(stores, req.today), // prices as they are now, for anything still to be bought
     db().from("grocery_items").select(GROCERY_COLUMNS).eq("menu_id", menu.id),
   ]);
+  const offers = withEstimates(liveOffers, ingredients, stores);
   const grocery = must(rows, "load grocery list") as GroceryRow[];
   const existing: ExistingLine[] = grocery.map((r) => ({
     id: r.id, ingredientId: r.ingredient_id, trip: r.trip, packs: r.packs, packSize: packSizeOf(r, menu.cost_breakdown),
@@ -177,7 +178,7 @@ async function saveSwap(
       ingredient_id: l.ingredientId,
       product_id: l.offer.productId,
       store_id: l.offer.storeId,
-      display_name: l.offer.source === "baseline" ? name(l.ingredientId) : l.offer.name,
+      ...weighedColumns(l.offer, l.offer.source === "baseline" ? name(l.ingredientId) : l.offer.name, locale),
       trip: l.trip,
       shop_on: l.shopOn,
       packs: l.packs,

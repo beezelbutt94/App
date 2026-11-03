@@ -142,6 +142,28 @@ export function offersForShoppingDate(offers: Offer[], date: string): Offer[] {
  * products are only used when nothing else covers the ingredient and the user allows it.
  */
 
+/** Weighed goods are bought to the nearest 50 g above the need, never less than 100 g. */
+export const WEIGH_STEP = 0.05;
+export const MIN_WEIGHED = 0.1;
+
+/**
+ * A weighed offer as the one "pack" the shopper takes home: exactly the needed weight (rounded up to 50 g), priced
+ * from the per-kg shelf price. Packed offers are returned unchanged.
+ */
+export function weighOut(offer: Offer, quantity: number): Offer {
+  if (!offer.soldByWeight) return offer;
+  const weight = Math.max(MIN_WEIGHED, Math.ceil(quantity / WEIGH_STEP - EPS) * WEIGH_STEP);
+  const scale = weight / offer.packSize;
+  const r = (n: number) => Math.round(n * scale * 100) / 100;
+  return {
+    ...offer,
+    packSize: Math.round(weight * 1000) / 1000,
+    price: r(offer.price),
+    promoPrice: offer.promoPrice === null ? null : r(offer.promoPrice),
+    loyaltyPrice: offer.loyaltyPrice == null ? offer.loyaltyPrice : r(offer.loyaltyPrice),
+  };
+}
+
 export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: boolean): { offer: Offer; packs: number } | null {
   if (!Number.isFinite(quantity) || quantity <= 0) return null;
   let pool = offers.filter(validOffer);
@@ -150,8 +172,9 @@ export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: 
     if (good.length) pool = good;
   }
   let best: { offer: Offer; packs: number; cost: number; waste: number } | null = null;
-  for (const offer of pool) {
-    const packs = Math.max(1, Math.ceil(quantity / offer.packSize - EPS));
+  for (const listed of pool) {
+    const offer = weighOut(listed, quantity);
+    const packs = offer.soldByWeight ? 1 : Math.max(1, Math.ceil(quantity / offer.packSize - EPS));
     const cost = packs * effectivePrice(offer);
     const waste = packs * offer.packSize - quantity;
     const better =

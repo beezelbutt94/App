@@ -20,6 +20,23 @@ Every new app version also goes on the website: bump `versionCode`/`versionName`
 `network_security_config.xml` is less than a year away, move it a year ahead (the daily "Certificate pins"
 workflow checks the live chain and fails 60 days before it expires).
 
+## 3 November 2026 — verified release gates and financial isolation
+
+- [x] PR #40 merged into main (commit `dd4a2a104efada938bbef8bc9066a290f05ad574`).
+  Adds release-unit tests, Android lint, minified release compilation and a strict, default-HOLD
+  signed APK acceptance record. This does **not** certify or replace the legacy website APK.
+  The current launch requirements and physical-device matrix are in `docs/LAUNCH_CHECKLIST.md`.
+- [~] Admin reporting must show only KoShiYam money, not aggregate charges from the shared
+  Stripe account. This branch removes the optional website-wide Stripe key and cross-product gross
+  KPI; app-scoped MRR, subscription and refund metrics remain from the authenticated backend.
+  Restore gross-volume reporting only when charges can be securely attributed to KoShiYam.
+- [~] Online product links from TinyFish are restricted to verified HTTPS retailer hosts;
+  reject unexpected credentials, ports, oversized or malformed upstream results and bound
+  returned text. Regressions added; merge/CI and production smoke tests still required.
+- [!] P0 owner prerequisites remain: original signed-release keystore, Google OAuth/SMTP and
+  redirect configuration, validated live Stripe lifecycle, main branch protection and physical
+  install/upgrade acceptance. Do not claim full end-to-end readiness from CI alone.
+
 ## Security and registration email review — 2 November 2026
 
 Current follow-up supersedes older access observations below. Prepared on `security/full-system-review`:
@@ -488,3 +505,38 @@ Continued on `continue/worker-handoff-20261103`: Checkout cannot remove required
 or silently convert an unavailable trial check into immediate payment. Full handoff/evidence:
 `docs/WORKER_SYNC_2026-11-03.md`. Signing-key recovery, external authentication, domain/DNS,
 billing sandbox/device acceptance and legal details remain prerequisites in the launch checklist.
+
+## 3 November 2026: security pass, store and pricing data fixes
+- **Domain:** the move to koshiyam.app landed separately in PR #44; this work only adds headers on top of it.
+- **Security:** HSTS (includeSubDomains, preload), a Content Security Policy and COOP on the site; HSTS, nosniff,
+  no framing, no-referrer and `default-src 'none'` on the API (the billing return page has its own narrow policy).
+  Dependabot (npm, pip, Gradle, Actions; weekly). Code scanning is switched on in GitHub settings (default setup).
+  npm audit: 0 issues (minor/patch updates applied); pip-audit: pytest raised to 9.0.3; all 229 Android runtime
+  artifacts clean on OSV.
+- **Data:** 16 BILLA and 2 Minimart stores had no town and were unreachable; the parser now reads BILLA's
+  "Билла 205 САНДАНСКИ УЛ. …" names, and production rows were fixed (126 towns listed).
+- **Owner actions:** Supabase leaked-password protection; GitHub code scanning (CodeQL default setup), secret
+  scanning and push protection.
+- **Weighed goods:** METRO's "~10КГ КАРТОФИ" style items are priced per kg. The list used to say "7 × ~10КГ КАРТОФИ"
+  for 7 kg (it read as 70 kg). Per-kg and variable-weight items are now bought by the weight the menu needs (rounded
+  up to 50 g, at least 100 g) and listed as "КАРТОФИ 50/70 · 6,6 кг". `current_offers_v2` returns
+  `products.sold_by_weight` (applied in production; 519 products flagged); the scraper marks "~N КГ" / "около N кг"
+  items as weighed.
+
+## 3 November 2026 (evening): menus vary again; Bulgarian dishes; price pipeline audit
+- **Why menus repeated:** a recipe was only eligible when every ingredient had a price in the chosen stores. METRO's
+  KZP feed has no fresh tomatoes or peppers, so only 7/29 breakfasts and 15/60 lunches qualified. Now an ingredient
+  without a store price is listed at the national median (reference price as last resort), labelled
+  "(ориентировъчна цена)", and the menu note names those items. Measured on METRO coverage: 19–20 distinct dishes
+  a week (was 12) and 22–34% overlap between generations (was 64–92%). The balance pass no longer converges every
+  generation onto the same week.
+- **Recipes:** removed 11 filler dishes (fried potatoes with eggs, peas with eggs, potato omelette, eggs in tomato
+  sauce on toast, savoury oats with egg, plain chicken with rice, rice with peas and carrots, duplicate oat bowls);
+  added 26 traditional Bulgarian dishes in original wording (`backend/src/library/bulgarianRecipes.ts`): тутманик,
+  катми, принцеси, пърленки, курбан чорба, супа топчета, доматена супа, спаначена супа, крем супа от тиквички,
+  зелеви сарми, пълнени тиквички, кюфтета по чирпански, пилешко фрикасе, пиле по селски, пилешка яхния, телешко
+  варено, чомлек, свинско с картофи, свинско с праз, рибна плакия, хек пане, чушки с боб, чушки бюрек, сирене по
+  шопски, кашкавал пане, снежанка, плодова салата. Library: 115 recipes. Recipe sites were not scraped (gotvach.bg
+  disallows AI crawlers; bulk copying would infringe copyright and EU database rights).
+- **Price pipeline:** see `docs/PRICE_PIPELINE_AUDIT.md`. Fixed: chains with no price valid today count as stale;
+  optional TinyFish deals failures no longer fail the nightly job.

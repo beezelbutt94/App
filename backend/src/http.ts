@@ -20,12 +20,41 @@ export function json(body: unknown, status = 200, headers: Record<string, string
   });
 }
 
+// Most endpoints accept small typed command objects. A bounded read prevents malformed or
+// intentionally huge requests from consuming unbounded memory before Zod can validate them.
+export const MAX_JSON_BODY_BYTES = 64 * 1024;
+
 export async function readJson<T>(request: Request, schema: ZodType<T>): Promise<T> {
+  const declared = request.headers.get("content-length");
+  if (declared !== null && /^\\d+$/.test(declared) && Number(declared) > MAX_JSON_BODY_BYTES) {
+    throw new HttpError(413, "payload_too_large", "Request body is too large");
+  }
+
   let raw: unknown;
+  const stream = request.body;
+  if (!stream) throw new HttpError(400, "invalid_json", "Request body must be JSON");
+  const reader = stream.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let total = 0;
+  let text = "";
   try {
-    raw = await request.json();
-  } catch {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_JSON_BODY_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        throw new HttpError(413, "payload_too_large", "Request body is too large");
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    raw = JSON.parse(text);
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
     throw new HttpError(400, "invalid_json", "Request body must be JSON");
+  } finally {
+    reader.releaseLock();
   }
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {

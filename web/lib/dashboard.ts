@@ -1,4 +1,3 @@
-import Stripe from "stripe";
 import { sessionClient } from "./supabase";
 
 export interface Metrics {
@@ -20,7 +19,6 @@ export interface ErrorGroup {
   count: number; first_seen: string; last_seen: string; ids: number[];
 }
 export interface FailedEvent { id: string; type: string; received_at: string; error: string | null }
-export interface StripeTotals { gross_eur: number; refunded_eur: number; charges: number }
 export interface InfraMetrics {
   database_bytes: number;
   tables: { name: string; rows: number; bytes: number }[];
@@ -79,22 +77,6 @@ export function groupErrors(rows: { id: number; created_at: string; source: stri
   return [...groups.values()].sort((a, b) => b.last_seen.localeCompare(a.last_seen));
 }
 
-async function stripeTotals(): Promise<StripeTotals | null> {
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) return null;
-  const stripe = new Stripe(key);
-  const since = Math.floor(Date.now() / 1000) - 30 * 86400;
-  const totals: StripeTotals = { gross_eur: 0, refunded_eur: 0, charges: 0 };
-  for await (const c of stripe.charges.list({ created: { gte: since }, limit: 100 })) {
-    if (c.status !== "succeeded" || c.currency !== "eur") continue;
-    totals.charges++;
-    totals.gross_eur += c.amount / 100;
-    totals.refunded_eur += c.amount_refunded / 100;
-    if (totals.charges >= 2000) break;
-  }
-  return totals;
-}
-
 /** Backend owns the service-role key. The website forwards only the user's existing session.
  * The backend validates the JWT, confirmed email, dashboard allowlist AND app_admins membership.
  */
@@ -134,10 +116,9 @@ interface AdminSnapshot {
 }
 
 export async function loadDashboard() {
-  const [raw, stripe] = await Promise.all([
-    adminApi("/api/health?admin=dashboard"),
-    stripeTotals().catch(() => null),
-  ]);
+  // Use only the app-scoped metrics returned by the authenticated API. Never fetch or
+  // display account-wide Stripe charges: the connected Stripe account hosts other products.
+  const raw = await adminApi("/api/health?admin=dashboard");
   const data = raw as AdminSnapshot;
   return {
     metrics: data.metrics,
@@ -149,7 +130,6 @@ export async function loadDashboard() {
     storeRequests: data.requests ?? [],
     tickets: data.tickets ?? [],
     glitches: data.glitches ?? [],
-    stripe,
   };
 }
 

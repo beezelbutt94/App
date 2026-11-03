@@ -276,7 +276,7 @@ private fun GroceryRow(
         Checkbox(checked = item.checked, onCheckedChange = { onToggle() })
         Column(Modifier.weight(1f)) {
             Text(
-                "${stringResource(R.string.packs, item.packs)} ${item.displayName}",
+                if (item.soldByWeight) item.displayName else "${stringResource(R.string.packs, item.packs)} ${item.displayName}",
                 style = MaterialTheme.typography.bodyLarge,
                 textDecoration = if (item.checked) TextDecoration.LineThrough else null,
             )

@@ -90,6 +90,61 @@ export interface OfferSet {
   byIngredient: Map<string, Offer[]>;
   staleChains: string[]; // chains whose data is missing or stale: their gaps are priced from the baseline
   storesWithoutPrices?: string[]; // chosen stores with no price at all (no offers and no baseline)
+  /** National median price per base unit and ingredient (every chain's 30-day baseline), for gaps. */
+  nationalPrices?: Map<string, number>;
+  /** Ingredients no chosen store has a price for, listed with an approximate price (see withEstimates). */
+  estimatedIngredients?: string[];
+}
+
+/**
+ * Rough shelf prices in EUR per base unit for the few ingredients no chain has a mapped price for yet (spices,
+ * yeast, tofu, minced beef...). Only used when neither the chosen stores nor any chain's baseline has a price; the
+ * line is labelled "approximate price" and real data replaces it as soon as products are mapped.
+ */
+export const REFERENCE_PRICES: Record<string, number> = {
+  dry_yeast: 35, fresh_yeast: 6, baking_powder: 25, black_pepper: 28, paprika: 16, tofu: 10, chickpeas: 3.2,
+  frozen_spinach: 3.5, beef_mince: 11, pork_mince: 7.5, mushrooms: 5.5,
+};
+
+/**
+ * Everything a recipe needs goes on the list, priced or not. An ingredient none of the chosen stores has a price
+ * for (the open data does not list it, or its products are not mapped yet) gets one line at the national median
+ * per-unit price, or the reference price, bought by weight in the amount the menu needs, from the first chosen
+ * store that has prices. Without this, a store whose feed lacks peppers or fresh tomatoes would rule out every
+ * recipe that uses them and leave the planner a handful of egg-and-potato dishes.
+ */
+export function withEstimates(set: OfferSet, ingredients: Map<string, Ingredient>, stores: StoreInfo[]): OfferSet {
+  const pricedChains = new Set([...set.byIngredient.values()].flat().map((o) => o.chain));
+  const home = stores.find((s) => pricedChains.has(s.chain)) ?? stores[0];
+  if (!home) return set;
+  const byIngredient = new Map(set.byIngredient);
+  const estimated: string[] = [];
+  for (const ing of ingredients.values()) {
+    if (byIngredient.get(ing.id)?.length) continue;
+    const perUnit = set.nationalPrices?.get(ing.id) ?? REFERENCE_PRICES[ing.id];
+    if (!perUnit || !Number.isFinite(perUnit) || perUnit <= 0) continue;
+    byIngredient.set(ing.id, [{
+      ingredientId: ing.id, productId: null, storeId: home.id, chain: home.chain, name: ing.id, packSize: 1,
+      price: Math.max(0.01, Math.round(perUnit * 100) / 100), promoPrice: null, lowQuality: false, qualityScore: null,
+      source: "baseline", validTo: null, soldByWeight: ing.baseUnit !== "pc",
+    }]);
+    estimated.push(ing.id);
+  }
+  return { ...set, byIngredient, estimatedIngredients: estimated };
+}
+
+/** Median of each ingredient's per-unit baseline across chains. */
+export function nationalMedians(rows: BaselineRow[]): Map<string, number> {
+  const by = new Map<string, number[]>();
+  for (const r of rows) {
+    const v = Number(r.avg_price_per_unit);
+    if (Number.isFinite(v) && v > 0) by.set(r.ingredient_id, [...(by.get(r.ingredient_id) ?? []), v]);
+  }
+  return new Map([...by].map(([id, vs]) => {
+    const s = [...vs].sort((a, b) => a - b);
+    const mid = Math.floor(s.length / 2);
+    return [id, s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2];
+  }));
 }
 
 /**
@@ -102,21 +157,30 @@ export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<O
   const storeIds = stores.map((s) => s.id);
   const chains = [...new Set(stores.map((s) => s.chain))];
   const [offersRes, ...freshness] = await Promise.all([
-    db().rpc("current_offers", { p_store_ids: storeIds, p_on: onDate }),
+    db().rpc("current_offers_v2", { p_store_ids: storeIds, p_on: onDate }),
     ...chains.map((c) => db().rpc("chain_data_fresh", { p_chain: c, p_max_age_hours: 48 })),
   ]);
   const rows = must(offersRes, "load offers") as OfferRow[];
-  const staleChains = chains.filter((_, i) => freshness[i]?.data !== true);
-  const baseline = staleChains.length
-    ? must(
-      await db().from("baseline_prices").select("ingredient_id, chain_code, avg_price_per_unit").in("chain_code", staleChains),
-      "load baseline prices",
-    ) as BaselineRow[]
-    : [];
-  return assembleOffers(stores, rows, staleChains, baseline);
+  // Stale: no successful scrape in 48 h, or none of its prices is valid today. KZP prices are valid for about a day,
+  // so one failed night leaves a chain "freshly scraped" but with nothing current; it must count as stale then too,
+  // so its gaps come from its own baseline and the menu says the prices are approximate.
+  const staleChains = staleChainsOf(chains, freshness.map((f) => f?.data === true), rows);
+  // Every chain's baseline: the chosen chains' own for stale data, all of them for the national median of gaps.
+  const baseline = must(
+    await db().from("baseline_prices").select("ingredient_id, chain_code, avg_price_per_unit"),
+    "load baseline prices",
+  ) as BaselineRow[];
+  const set = assembleOffers(stores, rows, staleChains, baseline.filter((b) => staleChains.includes(b.chain_code)));
+  return { ...set, nationalPrices: nationalMedians(baseline) };
 }
 
 export type OfferRow = Record<string, unknown>;
+
+/** Chains to treat as stale: no successful scrape within the window, or no price valid on the planning day. */
+export function staleChainsOf(chains: string[], scrapedRecently: boolean[], rows: OfferRow[]): string[] {
+  const current = new Set(rows.map((r) => r.chain_code as string));
+  return chains.filter((c, i) => !scrapedRecently[i] || !current.has(c));
+}
 export interface BaselineRow { ingredient_id: string; chain_code: string; avg_price_per_unit: number }
 
 /** The offer set from the database rows (pure, so the rules are testable). */
@@ -148,6 +212,7 @@ export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChain
       qualityScore: (r.quality_score as number | null) ?? null,
       source: r.source as PriceSource,
       validTo: (r.valid_to as string | null) ?? null,
+      soldByWeight: Boolean(r.sold_by_weight),
     });
   }
   for (const b of baseline) {
