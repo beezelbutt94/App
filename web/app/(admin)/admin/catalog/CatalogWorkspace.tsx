@@ -179,7 +179,10 @@ export default function CatalogWorkspace({ snapshot, operations }: {
             onChange={(e) => setSpecialOnly(e.target.checked)} /> Само специални</label>
         </div>
         <p className="catalog-hint">Статусът и филтърът „само специални“ се прилагат върху текущата страница.
-          Специалните етикети от имена са <strong>tentative</strong>; цената не доказва наличност.</p>
+          Промоционалните и лоялните ценови категории също се филтрират в текущата страница.
+          Специалните етикети от имена са <strong>tentative</strong>; цената не доказва наличност.
+          {snapshot.partialPrices && <strong> Историята на цените е ограничена до 1000 записа;
+            показаните стойности са предварителни.</strong>}</p>
         <div className="catalog-product-grid">{shown.length ? shown.map(productCard) :
           <div className="catalog-empty">Няма продукти за този избор. Променете филтрите или проверете други вериги.</div>}</div>
         <div className="catalog-pagination">
