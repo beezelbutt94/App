@@ -38,7 +38,11 @@ export function priceFrom(snippet: string): number | null {
 function chainOf(url: string, chains: string[]): string | null {
   let host: string;
   try {
-    host = new URL(url).hostname.toLowerCase();
+    const target = new URL(url);
+    // External search results are untrusted. Never return an insecure, credential-bearing,
+    // nonstandard-port, or non-retailer link for the app to open.
+    if (target.protocol !== "https:" || target.username || target.password || target.port) return null;
+    host = target.hostname.toLowerCase();
   } catch {
     return null;
   }
@@ -51,12 +55,13 @@ export function pickResults(raw: RawSearchResult[], chains: string[]): OnlineRes
   const seen = new Set<string>();
   const out: OnlineResult[] = [];
   for (const r of raw) {
-    if (!r.url || seen.has(r.url)) continue;
+    if (!r || typeof r.url !== "string" || r.url.length > 2048 || seen.has(r.url)) continue;
     const chain = chainOf(r.url, chains);
     if (!chain) continue;
     seen.add(r.url);
-    const snippet = (r.snippet ?? "").trim();
-    out.push({ chain, title: (r.title ?? "").trim() || r.url, url: r.url, snippet, price_eur: priceFrom(snippet) });
+    const snippet = typeof r.snippet === "string" ? r.snippet.trim().slice(0, 500) : "";
+    const title = typeof r.title === "string" ? r.title.trim().slice(0, 180) : "";
+    out.push({ chain, title: title || r.url, url: r.url, snippet, price_eur: priceFrom(snippet) });
   }
   return out.sort((a, b) => Number(b.price_eur !== null) - Number(a.price_eur !== null)).slice(0, MAX_RESULTS);
 }
@@ -74,6 +79,18 @@ export async function searchOnline(query: string, chains: string[], fetcher: typ
     throw new HttpError(503, "search_unavailable", "Online search did not answer in time");
   }
   if (!response.ok) throw new HttpError(503, "search_unavailable", `Online search failed (${response.status})`);
-  const data = (await response.json()) as { results?: RawSearchResult[] };
-  return pickResults(data.results ?? [], known);
+  // A third-party response is not trusted just because its HTTP status is 200.
+  // Reject oversized or malformed payloads instead of leaking a 500 to the app.
+  const declaredBytes = Number(response.headers.get("content-length") ?? "0");
+  if (declaredBytes > 262_144) throw new HttpError(503, "search_unavailable", "Online search returned too much data");
+  try {
+    const body = await response.text();
+    if (new TextEncoder().encode(body).length > 262_144) throw new Error("large response");
+    const data: unknown = JSON.parse(body);
+    if (!data || typeof data !== "object" || !("results" in data) ||
+        !Array.isArray(data.results) || data.results.length > 500) throw new Error("invalid results");
+    return pickResults(data.results as RawSearchResult[], known);
+  } catch {
+    throw new HttpError(503, "search_unavailable", "Online search returned an invalid response");
+  }
 }
