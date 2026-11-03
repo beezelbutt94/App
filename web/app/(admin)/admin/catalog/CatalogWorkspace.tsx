@@ -89,7 +89,7 @@ export default function CatalogWorkspace({ snapshot, operations }: {
     old.some((x) => x.id === p.id) ? old.filter((x) => x.id !== p.id) : old.length >= 4 ? old : [...old, p]);
   const addPlan = (p: CatalogProduct) => setPlan((old) =>
     old.some((x) => x.product.id === p.id) ? old :
-      [{ product: p, status: "backlog", addedAt: new Date().toISOString() }, ...old].slice(0, 150));
+      [{ product: p, status: "backlog" as const, addedAt: new Date().toISOString() }, ...old].slice(0, 150));
   const setPlanStatus = (id: string, next: PlanStatus) =>
     setPlan((old) => old.map((x) => x.product.id === id ? { ...x, status: next } : x));
 
