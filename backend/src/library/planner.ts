@@ -70,6 +70,12 @@ const SIDES: { id: string; qty: number; unit: "g" | "pc"; note: { bg: string; en
 const strictPrefs = (prefs: Preferences): Preferences => ({ ...prefs, allergies: effectiveAllergies(prefs) });
 
 /** How a day's calories are spread over its meals (normalised over the meals the household actually eats). */
+/** A day's energy should come at least this much from protein and at most this much from fat. */
+export const MIN_PROTEIN_SHARE = 0.12;
+export const MAX_FAT_SHARE = 0.36;
+/** Eggs per adult a week before the balance step looks for other protein. */
+export const MAX_EGGS_PER_WEEK = 10;
+
 const KCAL_SHARE: Record<MealType, number> = { breakfast: 0.25, lunch: 0.35, dinner: 0.3, snack: 0.1 };
 
 /** Portions are scaled to the calorie target within these bounds, so a dish never turns into a trough or a taste. */
@@ -190,7 +196,30 @@ interface Slot { day: number; index: number; mealType: MealType }
 const othersOn = (days: PlanDay[], day: number, except: number) =>
   (days[day]?.meals ?? []).filter((_, i) => i !== except).map((m) => m.recipeId).filter(Boolean);
 
+interface Attempt { jitter: number; strictNeighbours: boolean }
+
+/**
+ * Most varied first: a strong per-generation variation and no dish on two days running (whatever meal it was).
+ * A budget that cannot carry that gets the same planner with less variation and the older neighbour rule (the same
+ * dish in the same meal slot), so a tight budget is never failed for the sake of variety.
+ */
+const ATTEMPTS: Attempt[] = [
+  { jitter: 0.45, strictNeighbours: true },
+  { jitter: 0.15, strictNeighbours: true },
+  { jitter: 0.15, strictNeighbours: false },
+  { jitter: 0, strictNeighbours: false },
+];
+
 export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): LibraryPlan {
+  let last: LibraryPlan | null = null;
+  for (const attempt of ATTEMPTS) {
+    last = planOnce(inp, variationSeed, attempt);
+    if (last.ok || last.reason !== "over_budget") return last;
+  }
+  return last!;
+}
+
+function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): LibraryPlan {
   const { prefs, ingredients, offersByIngredient, startDate } = inp;
   const types = mealTypesFor(prefs.mealsPerDay);
   const portions = householdPortions(prefs);
@@ -223,17 +252,19 @@ export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): Library
   // A euro scale for the variety costs: what one slot may spend on average.
   const perSlot = prefs.budgetEur / Math.max(1, slots.length);
   const seed = hash(`${startDate}|${prefs.diet}|${prefs.allergies.join(",")}|${variationSeed}`);
-  const jitter = (c: Candidate, s: Slot) => ((hash(`${seed}|${key(c)}|${s.day}|${s.index}`) % 1000) / 1000) * 0.15 * perSlot;
+  // Strong enough that two generations for the same household differ, small next to the safety, budget and
+  // balance rules, which stay hard or dominant.
+  const jitter = (c: Candidate, s: Slot) => ((hash(`${seed}|${key(c)}|${s.day}|${s.index}`) % 1000) / 1000) * attempt.jitter * perSlot;
   const proteinOf = (recipeId: string) => byId.get(recipeId)?.lib.protein;
 
   /** Hard rules, then a relaxed fallback so a small pool never leaves a slot empty. */
   const allowedIn = (c: Candidate, s: Slot, d: PlanDay[], strict: boolean): boolean => {
     if (!c.fitsDay(s.day)) return false;
-    const k = key(c);
     if (othersOn(d, s.day, s.index).some((r) => r.split(":")[1] === c.lib.id)) return false; // never twice in a day
     if (!strict) return true;
+    // Not on two days running either, whichever meal it was (a dinner repeated as the next day's lunch counts).
     const near = [s.day - 1, s.day + 1].flatMap((x) => (d[x]?.meals ?? []).map((m) => m.recipeId));
-    return !near.includes(k);
+    return attempt.strictNeighbours ? !near.some((r) => r.split(":")[1] === c.lib.id) : !near.includes(key(c));
   };
 
   const isMain = (t: MealType) => t === "lunch" || t === "dinner";
@@ -334,6 +365,8 @@ export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): Library
     ["pork", "beef", "mince"].includes(p) ? "red_meat" : p;
   const profile = new Map([...byId].map(([id, c]) => [id, {
     family: family(c.lib.protein), dish: c.lib.id, kcal: c.recipe.kcalPerPortion, protein: c.protein,
+    eggs: c.recipe.ingredients.reduce((sum, x) => sum + (x.ingredientId === "eggs" ? x.quantityPerPortion : 0), 0),
+    fat: c.recipe.ingredients.reduce((sum, x) => sum + toBaseQuantity(x.quantityPerPortion, x.unit) * (ingredients.get(x.ingredientId)?.fatPerUnit ?? 0), 0),
     veg: c.recipe.ingredients.reduce((sum, x) => sum + (vegetables.has(x.ingredientId) ? x.quantityPerPortion : 0), 0),
     starch: c.recipe.ingredients.filter((x) => starches.has(x.ingredientId))
       .sort((a, b) => b.quantityPerPortion - a.quantityPerPortion)[0]?.ingredientId,
@@ -346,12 +379,13 @@ export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): Library
   const keepProtein = proteinTarget > 0 ? Math.min(proteinTarget, proteinAverage()) : 0;
   const balanceCost = (): number => {
     let penalty = 0;
+    let eggs = 0;
     const groups = new Map<string, number>(), dishes = new Map<string, number>(), staples = new Map<string, number>();
     for (const d of days) {
-      let veg = 0, kcal = 0, protein = 0;
+      let veg = 0, kcal = 0, protein = 0, fat = 0;
       for (const m of d.meals) {
         const p = profile.get(m.recipeId)!;
-        veg += p.veg; kcal += p.kcal; protein += p.protein;
+        veg += p.veg; kcal += p.kcal; protein += p.protein; fat += p.fat; eggs += p.eggs;
         dishes.set(p.dish, (dishes.get(p.dish) ?? 0) + 1);
         if (isMain(m.mealType)) {
           groups.set(p.family, (groups.get(p.family) ?? 0) + 1);
@@ -361,8 +395,17 @@ export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): Library
       penalty += 4 * (Math.max(0, dailyVegGoal - veg) / 100) ** 2;
       penalty += 4 * (Math.max(0, (prefs.calorieTargetPerAdult ?? DEFAULT_ADULT_KCAL) * 0.8 - kcal) / 200) ** 2;
       if (proteinTarget) penalty += 5 * (Math.max(0, proteinTarget - protein) / 20) ** 2;
+      // Energy balance of the day (EFSA reference ranges): at least ~12% from protein, at most ~36% from fat.
+      if (kcal > 0) {
+        penalty += 4 * (Math.max(0, MIN_PROTEIN_SHARE - (protein * 4) / kcal) / 0.03) ** 2;
+        penalty += 4 * (Math.max(0, (fat * 9) / kcal - MAX_FAT_SHARE) / 0.04) ** 2;
+      }
     }
     for (const count of groups.values()) penalty += 2 * Math.max(0, count - familyLimit) ** 2;
+    // Eggs are cheap protein, but not every meal: about ten per adult a week at most (scaled to the plan length).
+    penalty += 0.5 * Math.max(0, eggs - (MAX_EGGS_PER_WEEK * days.length) / 7);
+    // And not too few: a week of mains should draw on at least four protein families when the stores offer them.
+    penalty += 3 * Math.max(0, Math.min(4, families.size) - groups.size);
     for (const count of dishes.values()) penalty += 0.8 * Math.max(0, count - 2) ** 2;
     for (const count of staples.values()) penalty += 0.4 * Math.max(0, count - Math.ceil(mainSlots / 2)) ** 2;
     return penalty;
