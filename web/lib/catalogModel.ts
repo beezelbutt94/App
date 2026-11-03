@@ -69,7 +69,7 @@ export type Special = keyof typeof SPECIALS;
 export function specialTags(p: ProductRaw, price: PriceRaw | null): string[] {
   const name = p.raw_name.toLocaleLowerCase("bg");
   const labels: [string, RegExp][] = [
-    ["Organic", /(?:\borganic\b|\bbio\b|\bбио\b|биологичн)/iu],
+    ["Organic", /(?:\borganic\b|\bbio\b|(?:^|[^\p{L}])био(?:$|[^\p{L}])|биологичн)/iu],
     ["Vegan", /(?:\bvegan\b|веган)/iu],
     ["Gluten free", /(?:gluten[ -]?free|без\s+глутен)/iu],
     ["Lactose free", /(?:lactose[ -]?free|без\s+лактоза)/iu],
