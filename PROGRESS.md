@@ -488,3 +488,17 @@ Continued on `continue/worker-handoff-20261103`: Checkout cannot remove required
 or silently convert an unavailable trial check into immediate payment. Full handoff/evidence:
 `docs/WORKER_SYNC_2026-11-03.md`. Signing-key recovery, external authentication, domain/DNS,
 billing sandbox/device acceptance and legal details remain prerequisites in the launch checklist.
+
+## 3 November 2026: move to koshiyam.app, security pass, data fixes
+- **Domain:** koshiyam.app (site), www (308 to the apex), admin.koshiyam.app, api.koshiyam.app. The app (1.4.0) calls
+  api.koshiyam.app with the same CA pins; api.viraltrending.online stays live for 1.3.9 and earlier. Old website
+  hosts redirect (308) to the same path on koshiyam.app; APK download paths keep working on every host.
+- **Security:** HSTS (includeSubDomains, preload), a Content Security Policy and COOP on the site; HSTS, nosniff,
+  no framing, no-referrer and `default-src 'none'` on the API (the billing return page has its own narrow policy).
+  Dependabot (npm, pip, Gradle, Actions; weekly) and CodeQL (JS/TS, Python, Actions; every PR and weekly).
+  npm audit: 0 issues (minor/patch updates applied); pip-audit: pytest raised to 9.0.3; all 229 Android runtime
+  artifacts clean on OSV.
+- **Data:** 16 BILLA and 2 Minimart stores had no town and were unreachable; the parser now reads BILLA's
+  "Билла 205 САНДАНСКИ УЛ. …" names, and production rows were fixed (126 towns listed).
+- **Owner actions:** Supabase Auth URL configuration (Site URL https://koshiyam.app; redirect
+  https://admin.koshiyam.app/admin/auth/callback); leaked-password protection; GitHub secret scanning + push protection.

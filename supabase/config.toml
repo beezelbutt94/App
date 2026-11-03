@@ -11,8 +11,8 @@ port = 54322
 major_version = 17
 
 [auth]
-site_url = "https://viraltrending.online"
-additional_redirect_urls = ["koshiyam://auth", "https://admin.viraltrending.online/auth/callback", "https://viraltrending.online"]
+site_url = "https://koshiyam.app"
+additional_redirect_urls = ["koshiyam://auth", "https://admin.koshiyam.app/admin/auth/callback", "https://koshiyam.app", "https://admin.viraltrending.online/admin/auth/callback"]
 enable_signup = true
 
 [auth.email]

@@ -133,3 +133,13 @@ def test_two_word_towns_keep_their_second_word():
     assert city_for(None, "гр. Стара Загора, ул. Цар Симеон Велики 6") == "Стара Загора"
     assert city_for(None, "гр. Варна ул. Тича 1") == "Варна"
     assert city_for(None, "гр. Варна, ул. Тича 1") == "Варна"
+
+
+def test_billa_store_names_carry_the_town_in_capitals():
+    from koshiyam_scrapers.geo import city_for
+
+    assert city_for(None, "Билла 205 САНДАНСКИ УЛ. МАЛАШЕВСКА 13") == "Сандански"
+    assert city_for(None, "Билла 405 НОВА ЗАГОРА УЛ. АНГЕЛ КЪНЧЕВ 68") == "Нова Загора"
+    assert city_for(None, "Билла 339 ГРАФ ИГНАТИЕВО УЛ КАРЛОВСКО ШОСЕ 93") == "Граф Игнатиево"
+    assert city_for(None, "Билла 706 СВИЩОВ ПЛОЩАД СВОБОДА 2") == "Свищов"
+    assert city_for(None, "ГП I-6 KM 195 ДЯСНО 1 ОБЕКТ 6") is None

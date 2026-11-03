@@ -2,7 +2,7 @@
   "name": "koshiyam-web",
   "version": "1.0.0",
   "private": true,
-  "description": "viraltrending.online: КоШиЯм landing page, legal documents and the admin dashboard (admin.viraltrending.online)",
+  "description": "koshiyam.app: КоШиЯм landing page, legal documents and the admin dashboard (admin.koshiyam.app)",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

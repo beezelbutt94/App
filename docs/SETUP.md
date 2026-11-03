@@ -5,9 +5,9 @@ legal details. Do the steps in order; each lists exactly what to copy where.
 
 | Address | What runs there | Where it is hosted |
 |---|---|---|
-| `viraltrending.online` | Landing page + legal documents (`/terms`, `/privacy`, `/eula`, `/refund`, `/disclaimer`, English under `/en/…`) | Vercel project **koshiyam-web** (`web/`) |
-| `admin.viraltrending.online` | Admin dashboard (MRR, scrapers, AI cost per user, errors) | same project **koshiyam-web** |
-| `api.viraltrending.online` | App API (plans, billing, account deletion, crons) | Vercel project **koshiyam-api** (`backend/`) |
+| `koshiyam.app` | Landing page + legal documents (`/terms`, `/privacy`, `/eula`, `/refund`, `/disclaimer`, English under `/en/…`) | Vercel project **koshiyam-web** (`web/`) |
+| `admin.koshiyam.app` | Admin dashboard (MRR, scrapers, AI cost per user, errors) | same project **koshiyam-web** |
+| `api.koshiyam.app` | App API (plans, billing, account deletion, crons) | Vercel project **koshiyam-api** (`backend/`) |
 | `…supabase.co/functions/v1/stripe-webhook` | Stripe webhooks + automatic 48-hour refunds | Supabase Edge Function (already deployed) |
 | Railway | Price scrapers, twice a day | Railway service (`scrapers/`) |
 
@@ -20,11 +20,11 @@ Old projects from earlier attempts can only be deleted by you (the tools refuse 
 - **Vercel** → https://vercel.com/bigar1234-7811 → for each of `viraltrending-landing`, `josh`,
   `unseen-reels`, `unseen-reels-static`, `provenly`, `provenly-web`, `provenly-classifier-test`,
   `api-server`, `mockup-sandbox`: *Settings → General → Delete Project*.
-  Deleting **`viraltrending-landing` is required**: it currently owns `viraltrending.online`, and
+  Deleting **`viraltrending-landing` is required**: it currently owns `koshiyam.app`, and
   the domain can only be attached to the new project once it is free.
 - **Stripe**: in your old account, archive any old products and delete old webhook endpoints
   (*Developers → Webhooks*), or create a fresh Stripe account for КоШиЯм.
-- **GoDaddy DNS** (*My Products → viraltrending.online → DNS*): delete records left by earlier
+- **GoDaddy DNS** (*My Products → koshiyam.app → DNS*): delete records left by earlier
   attempts (old CNAMEs, TXT verifications for services you no longer use). Keep the `NS` and
   `SOA` records and the apex `A` record `@ → 216.198.79.1` (Vercel). Step 5 adds the rest.
 
@@ -32,8 +32,8 @@ Old projects from earlier attempts can only be deleted by you (the tools refuse 
 
 1. https://console.cloud.google.com → create project **koshiyam**.
 2. *APIs & Services → OAuth consent screen*: External, app name "КоШиЯм", support e-mail,
-   home page `https://viraltrending.online`, privacy policy `https://viraltrending.online/privacy`,
-   terms `https://viraltrending.online/terms`, authorised domain `viraltrending.online`,
+   home page `https://koshiyam.app`, privacy policy `https://koshiyam.app/privacy`,
+   terms `https://koshiyam.app/terms`, authorised domain `koshiyam.app`,
    scopes `email`, `profile`, `openid`.
 3. *Credentials → Create OAuth client ID*:
    - **Web application** (used by Supabase and the app): redirect URI
@@ -45,8 +45,8 @@ Old projects from earlier attempts can only be deleted by you (the tools refuse 
 
 1. *Authentication → Sign In / Providers → Google*: enable, paste the **Web** client ID and secret.
    Under *Authorized Client IDs* add the Web client ID (the app signs in with an ID token).
-2. *Authentication → URL Configuration*: Site URL `https://viraltrending.online`; add redirect URLs
-   `koshiyam://auth` (app) and `https://admin.viraltrending.online/admin/auth/callback` (dashboard).
+2. *Authentication → URL Configuration*: Site URL `https://koshiyam.app`; add redirect URLs
+   `koshiyam://auth` (app) and `https://admin.koshiyam.app/admin/auth/callback` (dashboard).
 3. *Authentication → Email*: keep "Confirm email" on. Configure custom SMTP (Resend, Brevo…)
    before accepting public registrations; the built-in sender has strict quotas and recipient restrictions.
    Verify the sending domain with the provider's exact DNS records (including DKIM and SPF) before switching.
@@ -60,8 +60,8 @@ Old projects from earlier attempts can only be deleted by you (the tools refuse 
 ## 3. Stripe
 
 1. Activate your account for Bulgaria (company details, IBAN). Use **test mode** first.
-2. *Settings → Public details*: Terms of Service URL `https://viraltrending.online/terms`, privacy
-   policy `https://viraltrending.online/privacy` (Checkout asks customers to accept the terms).
+2. *Settings → Public details*: Terms of Service URL `https://koshiyam.app/terms`, privacy
+   policy `https://koshiyam.app/privacy` (Checkout asks customers to accept the terms).
 3. *Settings → Billing → Customer portal*: enable cancellation and invoice history.
    *Settings → Billing → Subscriptions and emails*: enable "Send emails about upcoming renewals".
 4. Create the products, prices and webhook:
@@ -84,7 +84,7 @@ Old projects from earlier attempts can only be deleted by you (the tools refuse 
    comes from `vercel.json`).
 2. Environment variables (Production + Preview) from `backend/.env.example`: `SUPABASE_URL`,
    `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `STRIPE_SECRET_KEY`,
-   `PUBLIC_BASE_URL=https://api.viraltrending.online`, `CRON_SECRET` (any long random string),
+   `PUBLIC_BASE_URL=https://api.koshiyam.app`, `CRON_SECRET` (any long random string),
    `APP_DEEP_LINK=koshiyam://billing`, optionally `SENTRY_DSN`. Mark secrets as *Sensitive*.
 3. Deploy, then open `https://<deployment>/api/health` — it should return `{"ok": true, ...}`.
 
@@ -98,9 +98,9 @@ Old projects from earlier attempts can only be deleted by you (the tools refuse 
 
 ## 5. Domains (GoDaddy DNS → Vercel)
 
-1. Vercel → **koshiyam-web** → *Settings → Domains*: add `viraltrending.online`,
-   `www.viraltrending.online` (set it to redirect to the apex) and `admin.viraltrending.online`.
-2. Vercel → **koshiyam-api** → *Settings → Domains*: add `api.viraltrending.online`.
+1. Vercel → **koshiyam-web** → *Settings → Domains*: add `koshiyam.app`,
+   `www.koshiyam.app` (set it to redirect to the apex) and `admin.koshiyam.app`.
+2. Vercel → **koshiyam-api** → *Settings → Domains*: add `api.koshiyam.app`.
 3. GoDaddy → DNS → add the records Vercel shows for each domain. Typically:
 
    | Type | Name | Value |
@@ -113,8 +113,8 @@ Old projects from earlier attempts can only be deleted by you (the tools refuse 
    If Vercel shows a project-specific value (for example `…vercel-dns-0xx.com`) or asks for a
    `TXT _vercel` verification record, use exactly what it shows.
 4. Wait until every domain shows *Valid Configuration* (certificates are issued automatically),
-   then check `https://api.viraltrending.online/api/health` and
-   `https://admin.viraltrending.online` (it redirects to the sign-in page).
+   then check `https://api.koshiyam.app/api/health` and
+   `https://admin.koshiyam.app` (it redirects to the sign-in page).
 
 ## 6. Railway (price scrapers)
 
@@ -158,8 +158,8 @@ Old projects from earlier attempts can only be deleted by you (the tools refuse 
    KOSHIYAM_KEY_ALIAS=upload
    KOSHIYAM_KEY_PASSWORD=...
    ```
-   `API_BASE_URL` (default `https://api.viraltrending.online`) and `WEBSITE_URL` (default
-   `https://viraltrending.online`) only need setting for testing against another deployment.
+   `API_BASE_URL` (default `https://api.koshiyam.app`) and `WEBSITE_URL` (default
+   `https://koshiyam.app`) only need setting for testing against another deployment.
 2. Upload key: `keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000`.
    Back it up safely; losing it blocks updates.
 3. `cd android && ./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`.
@@ -178,7 +178,7 @@ service fee. Options:
 
 Decide this before submitting to Play; the current build uses Stripe Checkout in a Custom Tab.
 
-Play listing checklist: privacy policy URL `https://viraltrending.online/privacy`, Data safety form
+Play listing checklist: privacy policy URL `https://koshiyam.app/privacy`, Data safety form
 (e-mail, approximate location, health info = allergies, purchase history; encrypted in transit;
 deletion available in-app), content rating, target audience 16+, screenshots in BG and EN.
 

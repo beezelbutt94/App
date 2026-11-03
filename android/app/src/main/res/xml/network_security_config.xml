@@ -19,6 +19,8 @@
       release moves it a year ahead (release checklist in PROGRESS.md).
     -->
     <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">api.koshiyam.app</domain>
+        <!-- Old API host: 1.3.9 and earlier pin it with these same keys; listing it keeps it in the daily pin check. -->
         <domain includeSubdomains="false">api.viraltrending.online</domain>
         <pin-set expiration="2027-10-28">
             <pin digest="SHA-256">C5+lpZ7tcVwmwQIMcRtPbsQtWLABXhQzejna0wHFr8M=</pin>
