@@ -77,10 +77,13 @@ This proves the first missing prerequisite; it does not prove the other signing 
 - [ ] **R07 — Complete the acceptance record.** QA/owner: fill all 13 gates in `release/acceptance.json` with real
   dated evidence and named testers; approve only after all pass. Agent: run `release-acceptance.py` against the
   exact APK and source CI. Acceptance: no pending, skipped, stale, wrong-source or wrong-hash gate can pass.
-- [ ] **R08 — Repair the public website domain.** Owner/domain administrator: attach the intended apex/www to
-  `koshiyam-web` and apply the exact current Vercel DNS instructions. Current apex returns a 503 Coming Soon page
-  and resolves to `160.153.0.183`; do not delete unrelated projects to work around this. Acceptance: HTTPS landing,
-  legal pages and APK work from the advertised domain, with correct redirects and no parking/interstitial page.
+- [ ] **R08 — Complete the primary-domain cutover.** `koshiyam.app`, its `www` redirect,
+  `admin.koshiyam.app` and `api.koshiyam.app` are connected to the existing Vercel projects with
+  verified HTTPS responses. API/web environment settings were updated and reviewed main redeployed.
+  The public APK download from the new apex passes byte/hash/MIME checks. This migration updates
+  app defaults, branding and legal URLs in source; final source deployment remains pending. The owner confirmed the hosted Auth URL changes
+  saved; redirect probes and full email acceptance are separate checks. Keep the old API alias for existing APKs. See
+  [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for exact provider settings and evidence.
 - [ ] **R09 — Verify final delivery.** Agent: compare APK bytes on Vercel, admin and advertised public URLs,
   direct and version/hash query requests, browser download and revalidation. Acceptance: HTTP 200 without login,
   APK MIME, attachment disposition, exact byte count/hash and JSON provenance; no HTML disguised as `.apk`.

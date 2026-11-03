@@ -49,8 +49,8 @@ Set `ANDROID_BUILD_TOOLS` to installed Android SDK Build Tools 35.0.0, with Java
 ```sh
 python3 .github/scripts/apk-publication.py check
 python3 .github/scripts/apk-publication.py live --base-url https://koshiyam-web.vercel.app
-python3 .github/scripts/apk-publication.py live --base-url https://admin.viraltrending.online
-python3 .github/scripts/apk-publication.py live --base-url https://viraltrending.online
+python3 .github/scripts/apk-publication.py live --base-url https://admin.koshiyam.app
+python3 .github/scripts/apk-publication.py live --base-url https://koshiyam.app
 ```
 
 The live check refuses redirects, HTML/login pages, incorrect MIME/disposition, wrong length,

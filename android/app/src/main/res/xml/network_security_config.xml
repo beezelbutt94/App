@@ -19,6 +19,8 @@
       release moves it a year ahead (release checklist in PROGRESS.md).
     -->
     <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">api.koshiyam.app</domain>
+        <!-- Keep the legacy API pinned during the installed-app migration. -->
         <domain includeSubdomains="false">api.viraltrending.online</domain>
         <pin-set expiration="2027-10-28">
             <pin digest="SHA-256">C5+lpZ7tcVwmwQIMcRtPbsQtWLABXhQzejna0wHFr8M=</pin>

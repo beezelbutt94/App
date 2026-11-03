@@ -1,4 +1,4 @@
-# Certificate pins: the app only talks to api.viraltrending.online when the server's chain contains one of the
+# Certificate pins: the app only talks to api.koshiyam.app when the server's chain contains one of the
 # pinned CA keys. This checks the live chain every day and on every change to the pins, so a CA change at Vercel
 # (or a pin set about to expire) is caught long before it locks users out.
 name: Certificate pins

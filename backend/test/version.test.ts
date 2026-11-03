@@ -7,7 +7,7 @@ describe("versionPolicy", () => {
     expect(p.min_version_code).toBe(1);
     expect(p.latest_version_code).toBe(LATEST.code);
     expect(p.latest_version_name).toBe(LATEST.name);
-    expect(p.download_url).toMatch(/koshiyam\.apk$/);
+    expect(p.download_url).toBe("https://koshiyam.app/download/koshiyam.apk");
   });
 
   it("takes the minimum from the environment but never above the latest build", () => {

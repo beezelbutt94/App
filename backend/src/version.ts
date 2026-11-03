@@ -11,7 +11,7 @@ export interface VersionPolicy {
 }
 
 export const LATEST = { code: 13, name: "1.3.9" }; // bump with android/app/build.gradle.kts and web/components/Landing.tsx
-const DEFAULT_DOWNLOAD_URL = "https://koshiyam-web.vercel.app/download/koshiyam.apk";
+const DEFAULT_DOWNLOAD_URL = "https://koshiyam.app/download/koshiyam.apk";
 
 const positiveInt = (raw: string | undefined, fallback: number): number => {
   const n = Number(raw);

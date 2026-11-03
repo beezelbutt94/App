@@ -1,7 +1,7 @@
 /**
  * Host-based routing: one Next.js project serves both
- *   viraltrending.online        -> landing page and legal documents
- *   admin.viraltrending.online  -> the admin dashboard (app/(admin)/admin/*)
+ *   koshiyam.app        -> landing page and legal documents
+ *   admin.koshiyam.app  -> the admin dashboard (app/(admin)/admin/*)
  * Preview and local hosts can reach /admin directly for testing.
  */
 export type RouteDecision = { kind: "next" } | { kind: "rewrite"; path: string } | { kind: "not_found" };
