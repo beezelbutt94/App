@@ -9,7 +9,8 @@ export function allowedDashboardEmail(email: string | null | undefined, list: st
 export async function requireDashboardAdmin(request: Request): Promise<void> {
   const signedIn = await requireUser(request); // locally verifies the Supabase access JWT
   const { data, error } = await db().auth.admin.getUserById(signedIn.id);
-  if (error || !data.user || !data.user.email_confirmed_at) {
+  if (error || !data.user || !data.user.email_confirmed_at ||
+      (data.user.banned_until && Date.parse(data.user.banned_until) > Date.now())) {
     throw new HttpError(403, "admin_required", "Dashboard access is restricted");
   }
   // Explicit owner fallback matches the current web allowlist. Future accounts must be

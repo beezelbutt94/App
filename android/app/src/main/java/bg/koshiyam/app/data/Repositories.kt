@@ -66,12 +66,7 @@ class AuthRepository(private val supabase: SupabaseClient, private val api: Back
     val userId: String? get() = supabase.auth.currentUserOrNull()?.id
     val email: String? get() = supabase.auth.currentUserOrNull()?.email
 
-    /** Returns true when a session exists right away, false when the e-mail must be confirmed first. */
-    /**
-     * Creates the account through the API (already confirmed: Supabase's own confirmation e-mails are capped
-     * at a couple an hour) and signs in. Throws [bg.koshiyam.app.data.remote.ApiException] with code
-     * already_registered, weak_password, invalid_email or rate_limited.
-     */
+    /** Requests a confirmation email. Sign-in and consent recording follow proof of email ownership. */
     suspend fun signUp(email: String, password: String, locale: String) {
         api.postPublic("/api/auth/signup", buildJsonObject {
             put("email", email)
@@ -79,7 +74,6 @@ class AuthRepository(private val supabase: SupabaseClient, private val api: Back
             put("locale", locale)
             put("terms_version", LEGAL_VERSION)
         })
-        signIn(email, password)
     }
 
     suspend fun signIn(email: String, password: String) {

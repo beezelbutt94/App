@@ -1,11 +1,7 @@
-/**
- * Account creation through the API. Supabase's built-in mail sender allows about two e-mails an hour, so
- * sign-ups that wait for a confirmation e-mail mostly never complete. Accounts are created confirmed and the
- * app signs in straight away; abuse is held back per address (hashed, never stored in clear).
- */
+/** Account creation through Supabase's confirmation flow. Email ownership is required before sign-in. */
 import { createHash } from "node:crypto";
 import { HttpError } from "./http.js";
-import { db, must } from "./supabase.js";
+import { db, must, signupAuth } from "./supabase.js";
 
 /** Same rules as the app's PasswordPolicy: 8+ characters, lower and upper case, a digit and a symbol. */
 export function isStrongPassword(password: string): boolean {
@@ -46,27 +42,15 @@ export interface NewAccount {
   termsVersion?: string;
 }
 
-/**
- * Creates a confirmed account. An e-mail whose earlier sign-up never got confirmed (its e-mail never arrived)
- * is completed with the new password, since nobody could ever sign in to it; a confirmed one is refused.
- */
-export async function createAccount(a: NewAccount): Promise<"created" | "completed"> {
-  const metadata = { locale: a.locale, terms_version: a.termsVersion };
-  const created = await db().auth.admin.createUser({ email: a.email, password: a.password, email_confirm: true, user_metadata: metadata });
-  if (!created.error) return "created";
-  const exists = created.error.code === "email_exists" || /already (been )?registered/i.test(created.error.message);
-  if (!exists) {
-    if (created.error.code === "weak_password") throw new HttpError(422, "weak_password", created.error.message);
-    if (created.error.code === "email_address_invalid") throw new HttpError(422, "invalid_email", created.error.message);
-    throw new Error(`create user: ${created.error.code ?? ""} ${created.error.message}`);
-  }
-  const rows = must(await db().rpc("auth_user_state", { p_email: a.email }), "user state") as
-    { id: string; confirmed: boolean; signed_in: boolean }[];
-  const user = rows[0];
-  if (!user || user.confirmed || user.signed_in) {
-    throw new HttpError(409, "already_registered", "This e-mail already has an account. Sign in instead.");
-  }
-  const { error } = await db().auth.admin.updateUserById(user.id, { password: a.password, email_confirm: true, user_metadata: metadata });
-  if (error) throw new Error(`complete pending sign-up: ${error.message}`);
-  return "completed";
+/** Never administratively confirm or replace a pending account's password. Do not disclose account existence. */
+export async function createAccount(a: NewAccount): Promise<"confirmation_required"> {
+  const { error } = await signupAuth().signUp({
+    email: a.email, password: a.password,
+    options: { emailRedirectTo: "koshiyam://auth", data: { locale: a.locale, terms_version: a.termsVersion } },
+  });
+  if (!error || error.code === "email_exists" || error.code === "user_already_exists") return "confirmation_required";
+  if (error.code === "weak_password") throw new HttpError(422, "weak_password", "Choose a stronger password.");
+  if (error.code === "email_address_invalid") throw new HttpError(422, "invalid_email", "Enter a valid email address.");
+  if (error.status === 429) throw new HttpError(429, "rate_limited", "Too many sign-ups. Try again later.");
+  throw new HttpError(503, "signup_unavailable", "Registration is temporarily unavailable. Please try again later.");
 }

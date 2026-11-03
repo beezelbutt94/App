@@ -17,6 +17,20 @@ export function db(): SupabaseClient {
   return admin;
 }
 
+/** Isolated Auth client: signup may change its session, so never use the shared RLS-bypassing client. */
+export function signupAuth() {
+  const { SUPABASE_URL, SUPABASE_ANON_KEY } = env();
+  // Public RLS-protected anon key already shipped by this project's Android app and website.
+  // A different project must supply its own public key; never fall back to an administrative credential.
+  const publicKey = SUPABASE_ANON_KEY ?? (SUPABASE_URL.replace(/\/$/, "") === "https://vrmcostsvticqtyqycky.supabase.co"
+    ? "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZybWNvc3RzdnRpY3F0eXF5Y2t5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwNjEzNjIsImV4cCI6MjEwODYzNzM2Mn0.-uyD6cL7unxzS75QtJITX2jplpo38gKE-5QrZipHf4w"
+    : undefined);
+  if (!publicKey) throw new Error("SUPABASE_ANON_KEY is required for signup on this project");
+  return createClient(SUPABASE_URL, publicKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  }).auth;
+}
+
 export interface AuthUser {
   id: string;
   email: string | null;

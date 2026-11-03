@@ -20,6 +20,30 @@ Every new app version also goes on the website: bump `versionCode`/`versionName`
 `network_security_config.xml` is less than a year away, move it a year ahead (the daily "Certificate pins"
 workflow checks the live chain and fails 60 days before it expires).
 
+## Security and registration email review — 2 November 2026
+
+Current follow-up supersedes older access observations below. Prepared on `security/full-system-review`:
+
+- [~] Removed the public API's automatic email confirmation and pending-account password replacement.
+  Standard Supabase signup uses an isolated public-key client; Android displays the confirmation message.
+  Source ready for review; merge/deployment and a signed native release remain necessary.
+- [~] Dashboard privileged operations now require an `app_admins` grant tied to the verified user ID.
+- [x] Controlled emails reached the owner's tagged Gmail inbox. The first test account became confirmed.
+- [!] Both actual confirmation links redirect to localhost, including a request for the app redirect.
+  Supabase Site URL/redirect allowlist and production SMTP must be configured; no auth-settings write tool.
+- [x] Reviewed live RLS, protected profile-column privileges, sensitive RPC grants and administrator count;
+  anonymous protected API calls rejected, private-data reads denied/empty. No extra admin grant found.
+- [x] Scanned 138 reachable commits/891 small blobs for secret patterns; candidates are fixtures/placeholders.
+  Backend/web package audits report zero vulnerabilities. This is not a complete forensic breach clearance.
+- [!] Database password exposed in chat needs coordinated rotation and deployment-secret updates.
+- [!] Main protection, account-level GitHub security access, migration reconciliation, fresh ingestion and
+  signed APK publication remain open. GoDaddy dashboard context does not supply a controllable session.
+- Detailed findings, limitations and verification: `docs/SECURITY_REVIEW_2026-11-02.md`.
+- Follow-up: integrated main PRs #35–#37. Fixed the combined website build failure with a
+  session-bound grant RPC, admin ban enforcement, and lost callback cookies on failure redirects.
+  PR #37's Vercel checks are rate-limited; the live API still serves PR #35. The revised PR #34
+  must pass fresh checks and receive approval for its new head before landing.
+
 ## 2 November 2026 — planner, recipe and market follow-up
 
 Prepared on `fix/planner-budget-variety` after PR #25 merged (not deployed):

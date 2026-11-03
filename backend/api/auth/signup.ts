@@ -1,4 +1,4 @@
-/** POST /api/auth/signup — public; creates a confirmed account (see src/signup.ts). The app then signs in. */
+/** POST /api/auth/signup — public; asks Supabase to send a confirmation, never signs the caller in. */
 import { z } from "zod";
 import { HttpError, handle, json, readJson } from "../../src/http.js";
 import { checkSignupRate, clientAddress, createAccount, isStrongPassword } from "../../src/signup.js";

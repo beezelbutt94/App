@@ -111,7 +111,7 @@ class AuthViewModel(private val auth: AuthRepository) : ViewModel() {
 
     fun signUp(email: String, password: String, locale: String) = run {
         auth.signUp(email.trim(), password, locale)
-        auth.recordConsents(locale)
+        _state.update { it.copy(message = R.string.confirm_email_sent, messageArg = email.trim()) }
     }
 
     fun google(activity: Context, locale: String) = run {
