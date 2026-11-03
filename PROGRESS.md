@@ -20,6 +20,23 @@ Every new app version also goes on the website: bump `versionCode`/`versionName`
 `network_security_config.xml` is less than a year away, move it a year ahead (the daily "Certificate pins"
 workflow checks the live chain and fails 60 days before it expires).
 
+## 3 November 2026 — verified release gates and financial isolation
+
+- [x] PR #40 merged into main (commit `dd4a2a104efada938bbef8bc9066a290f05ad574`).
+  Adds release-unit tests, Android lint, minified release compilation and a strict, default-HOLD
+  signed APK acceptance record. This does **not** certify or replace the legacy website APK.
+  The current launch requirements and physical-device matrix are in `docs/LAUNCH_CHECKLIST.md`.
+- [~] Admin reporting must show only KoShiYam money, not aggregate charges from the shared
+  Stripe account. This branch removes the optional website-wide Stripe key and cross-product gross
+  KPI; app-scoped MRR, subscription and refund metrics remain from the authenticated backend.
+  Restore gross-volume reporting only when charges can be securely attributed to KoShiYam.
+- [~] Online product links from TinyFish are restricted to verified HTTPS retailer hosts;
+  reject unexpected credentials, ports, oversized or malformed upstream results and bound
+  returned text. Regressions added; merge/CI and production smoke tests still required.
+- [!] P0 owner prerequisites remain: original signed-release keystore, Google OAuth/SMTP and
+  redirect configuration, validated live Stripe lifecycle, main branch protection and physical
+  install/upgrade acceptance. Do not claim full end-to-end readiness from CI alone.
+
 ## Security and registration email review — 2 November 2026
 
 Current follow-up supersedes older access observations below. Prepared on `security/full-system-review`:
