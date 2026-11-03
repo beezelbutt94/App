@@ -107,9 +107,13 @@ export function buildCatalogProducts(products: ProductRaw[], prices: PriceRaw[],
       const store = row.store_id ?? "_chain";
       if (!latestByStore.has(store)) latestByStore.set(store, row);
     }
+    const effectiveOffer = (offer: PriceRaw): number => {
+      const base = validEuro(offer.price_eur);
+      const promo = validEuro(offer.promo_price_eur);
+      return base === null ? Infinity : promo !== null && promo < base ? promo : base;
+    };
     const current = [...latestByStore.values()].sort((a, b) =>
-      (validEuro(a.promo_price_eur) ?? validEuro(a.price_eur) ?? Infinity) -
-      (validEuro(b.promo_price_eur) ?? validEuro(b.price_eur) ?? Infinity))[0] ?? null;
+      effectiveOffer(a) - effectiveOffer(b))[0] ?? null;
     const base = validEuro(current?.price_eur);
     const promo = validEuro(current?.promo_price_eur);
     const effective = base === null ? null : promo !== null && promo < base ? promo : base;
