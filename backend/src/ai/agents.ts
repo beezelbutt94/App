@@ -14,6 +14,8 @@ import type { UnitPrice } from "../domain/grocery.js";
 import type { Ingredient, Locale, PlanDraft, Preferences, Recipe } from "../domain/types.js";
 import { seasonalContext } from "../domain/season.js";
 import { dietPortions } from "../domain/household.js";
+import { chooseOffer } from "../domain/grocery.js";
+import { effectivePrice, type Offer } from "../domain/types.js";
 import { dietsAllowing, exclusionReason } from "../domain/safety.js";
 import type { AddOn, Diet } from "../domain/types.js";
 
@@ -155,6 +157,7 @@ export interface ChefContext {
   startDate?: string; // ISO date of day 0, for the season and holidays
   history?: string[]; // lessons from this household's earlier swaps
   owner?: Omit<UsageContext, "agent">;
+  offersByIngredient?: Map<string, Offer[]>;
 }
 
 const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"] as const;
@@ -258,12 +261,18 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
 
   const { prefs } = ctx;
   const budgetPerDay = prefs.budgetEur / prefs.days;
+  const nutrient = (value: number | null, i: Ingredient) => value !== null && Number.isFinite(value) && value >= 0
+    ? String(Math.round(value / (i.baseUnit === "pc" ? 1 : 10) * 10) / 10) : "?";
   const table = ctx.ingredients
     .map((i) => {
       const p = ctx.prices.get(i.id)!;
+      const packs = (ctx.offersByIngredient?.get(i.id) ?? [])
+        .filter((o) => chooseOffer(o.packSize, [o], prefs.avoidLowQuality) !== null)
+        .sort((a, b) => effectivePrice(a) - effectivePrice(b)).slice(0, 3)
+        .map((o) => `${o.packSize} ${i.baseUnit} @ ${effectivePrice(o).toFixed(2)} EUR${o.source === "baseline" ? " estimated" : ""}${o.validTo ? ` valid through ${o.validTo}` : ""}`).join("; ");
       return `${i.id} | ${prefs.locale === "bg" ? i.nameBg : i.nameEn} | unit ${unitFor(i)} | ` +
         `${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""}${groups ? addOnMark(i, prefs) : ""} | ${i.perishability}, keeps ${i.shelfLifeDays}d | ` +
-        `${i.kcalPerUnit ? Math.round(i.kcalPerUnit / (i.baseUnit === "pc" ? 1 : 10)) : "?"} kcal/${i.baseUnit === "pc" ? "pc" : "100" + unitFor(i)}`;
+        `${nutrient(i.kcalPerUnit, i)} kcal, P ${nutrient(i.proteinPerUnit, i)}g C ${nutrient(i.carbsPerUnit, i)}g F ${nutrient(i.fatPerUnit, i)}g per ${i.baseUnit === "pc" ? "pc" : "100" + unitFor(i)}${packs ? ` | PACKS ${packs}` : ""}`;
     })
     .join("\n");
   const meals = mealTypesFor(prefs.mealsPerDay);
@@ -279,6 +288,10 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
     `- The whole plan must cost at most ${prefs.budgetEur.toFixed(2)} EUR (about ${budgetPerDay.toFixed(2)} EUR/day for the household). ` +
       "Prefer PROMO items and cheap staples; reuse ingredients across recipes so packs are used up and nothing is wasted.",
     "- AT HOME items are already in the household's pantry and cost nothing; use them in normal home-cooking amounts.",
+    "- Quantities refer to raw edible ingredients before cooking; canned foods use drained contents. Water absorbed by rice/pasta is not extra dry grain. Keep cooking directions and those weights consistent.",
+    "- Compare the cash price of whole PACKS, not just price/kg. Reuse open packs across different dishes. Leftovers are already paid for; never subtract their value from checkout spend. Aim to leave 10% of budget for price changes when nutrition permits; do not spend money just because it is available.",
+    "- Adult calorie/high-protein targets are for adults, not children. Child portions have a separate reference allowance. For young children set aside food before salt/sweeteners, cook animal foods thoroughly, remove bones and soften/chop choking hazards. Do not claim the adult macro pattern meets a child's needs.",
+    "- For a full adult day aim for at least 400 g fruit and non-starchy vegetables; potatoes do not count. Use the supplied P/C/F values for energy balance and rotate permitted protein sources. A '?' is unknown, never zero; do not invent fibre, sodium, micronutrient or clinical adequacy claims.",
     "- Perishability: 'high' items (fresh meat, fish, fresh dairy, ripe produce) must be eaten within their 'keeps' days " +
       "of shopping. Schedule them in the first 1-2 days of each week; use frozen and stable items later in the week.",
     "- Shopping happens every 7 days (day 0, 7, 14, ...).",

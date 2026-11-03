@@ -11,9 +11,10 @@
  * recipes until it fits; if it never fits, the caller falls back to the AI planner or reports the budget problem.
  */
 import { mealTypesFor } from "../ai/agents.js";
-import { buildGroceryList, toBaseQuantity, type GroceryResult, type UnitPrice } from "../domain/grocery.js";
-import { DEFAULT_ADULT_KCAL, dietPortions, householdPortions } from "../domain/household.js";
+import { addDays, buildGroceryList, chooseOffer, offersForShoppingDate, toBaseQuantity, type GroceryResult, type UnitPrice } from "../domain/grocery.js";
+import { adultCalorieTarget, dietPortions, householdPortions } from "../domain/household.js";
 import { atHome } from "../domain/pantry.js";
+import { ADULT_PRODUCE_GOAL_G, adultFatCeiling, nutritionFeedback, nutritionShortfallNote, planningAdvice, recipeProfile } from "../domain/planningQuality.js";
 import { addOnExclusionReason, effectiveAllergies, exclusionReason, findAllergenWords, validatePlanSafety } from "../domain/safety.js";
 import { applySwap, freshRecipeId, reasonProblems, reconcileGrocery, type ExistingLine, type Reconciled, type SwapReason } from "../domain/swap.js";
 import type { AddOn, Diet, Ingredient, MealType, Offer, PlanDraft, PlanDay, Preferences, Recipe } from "../domain/types.js";
@@ -32,7 +33,7 @@ export interface LibraryInputs {
 
 export type LibraryPlan =
   | { ok: true; plan: PlanDraft; grocery: GroceryResult }
-  | { ok: false; reason: "no_recipes" | "over_budget" | "unsafe"; problems: string[]; totalEur?: number };
+  | { ok: false; reason: "no_recipes" | "over_budget" | "unsafe"; problems: string[]; totalEur?: number; retryable?: boolean };
 
 /** A library recipe ready for one household: localised, calories computed, add-ons for mixed diets. */
 export interface Candidate {
@@ -70,6 +71,12 @@ const SIDES: { id: string; qty: number; unit: "g" | "pc"; note: { bg: string; en
 const strictPrefs = (prefs: Preferences): Preferences => ({ ...prefs, allergies: effectiveAllergies(prefs) });
 
 /** How a day's calories are spread over its meals (normalised over the meals the household actually eats). */
+/** A day's energy should come at least this much from protein and at most this much from fat. */
+export const MIN_PROTEIN_SHARE = 0.12;
+export const MAX_FAT_SHARE = 0.35;
+/** Eggs per adult a week before the balance step looks for other protein. */
+export const MAX_EGGS_PER_WEEK = 10;
+
 const KCAL_SHARE: Record<MealType, number> = { breakfast: 0.25, lunch: 0.35, dinner: 0.3, snack: 0.1 };
 
 /** Portions are scaled to the calorie target within these bounds, so a dish never turns into a trough or a taste. */
@@ -79,12 +86,12 @@ const MAX_SCALE = 1.75;
 function kcalTarget(prefs: Preferences, mealType: MealType): number {
   const types = mealTypesFor(prefs.mealsPerDay);
   const total = types.reduce((s, t) => s + KCAL_SHARE[t], 0);
-  return ((prefs.calorieTargetPerAdult ?? DEFAULT_ADULT_KCAL) * KCAL_SHARE[mealType]) / total;
+  return (adultCalorieTarget(prefs) * KCAL_SHARE[mealType]) / total;
 }
 
 /** High-protein diets: at least 120 g of protein per adult a day, or 22% of the calories if that is more. */
 export function proteinTargetPerDay(prefs: Preferences): number {
-  return Math.max(120, ((prefs.calorieTargetPerAdult ?? DEFAULT_ADULT_KCAL) * 0.22) / 4);
+  return Math.max(120, (adultCalorieTarget(prefs) * 0.22) / 4);
 }
 
 /** Quantities stay readable after scaling: 5 g steps for bigger amounts, half units for eggs and pinches. */
@@ -179,7 +186,17 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
     const servingCost = items.reduce((s, x) => s + toBaseQuantity(x.quantityPerPortion, x.unit) * unit(x.ingredientId) * portions, 0) +
       (addOns ?? []).reduce((s, a) => s + a.ingredients.reduce((t, x) => t + toBaseQuantity(x.quantityPerPortion, x.unit) * unit(x.ingredientId) * a.portions, 0), 0);
     const protein = proteinOf(items, ingredients);
-    out.push({ recipe, lib, servingCost, protein, fromHome, fitsDay: (day) => day % 7 <= keepsDays - 1 });
+    const available = new Map<number, boolean>();
+    out.push({ recipe, lib, servingCost, protein, fromHome, fitsDay: (day) => {
+      if (day % 7 > keepsDays - 1) return false;
+      const trip = Math.floor(day / 7);
+      if (!available.has(trip)) {
+        const date = addDays(inp.startDate, trip * 7);
+        available.set(trip, used.every((i) => prices.get(i.id)?.atHome ||
+          chooseOffer(1, offersForShoppingDate(inp.offersByIngredient.get(i.id) ?? [], date), prefs.avoidLowQuality) !== null));
+      }
+      return available.get(trip)!;
+    } });
   }
   return out;
 }
@@ -190,7 +207,30 @@ interface Slot { day: number; index: number; mealType: MealType }
 const othersOn = (days: PlanDay[], day: number, except: number) =>
   (days[day]?.meals ?? []).filter((_, i) => i !== except).map((m) => m.recipeId).filter(Boolean);
 
+interface Attempt { jitter: number; strictNeighbours: boolean }
+
+/**
+ * Most varied first: a strong per-generation variation and no dish on two days running (whatever meal it was).
+ * A budget that cannot carry that gets the same planner with less variation and the older neighbour rule (the same
+ * dish in the same meal slot), so a tight budget is never failed for the sake of variety.
+ */
+const ATTEMPTS: Attempt[] = [
+  { jitter: 0.45, strictNeighbours: true },
+  { jitter: 0.15, strictNeighbours: true },
+  { jitter: 0.15, strictNeighbours: false },
+  { jitter: 0, strictNeighbours: false },
+];
+
 export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): LibraryPlan {
+  let last: LibraryPlan | null = null;
+  for (const attempt of ATTEMPTS) {
+    last = planOnce(inp, variationSeed, attempt);
+    if (last.ok || (last.reason !== "over_budget" && !last.retryable)) return last;
+  }
+  return last!;
+}
+
+function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): LibraryPlan {
   const { prefs, ingredients, offersByIngredient, startDate } = inp;
   const types = mealTypesFor(prefs.mealsPerDay);
   const portions = householdPortions(prefs);
@@ -217,23 +257,33 @@ export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): Library
       notes: [],
     };
   };
-  const totalOf = (d: PlanDay[]) =>
-    buildGroceryList(draftOf(d), ingredients, offersByIngredient, portions, startDate, prefs.avoidLowQuality, home).total;
+  const basketCosts = new Map<string, number>();
+  const totalOf = (d: PlanDay[]): number => {
+    const signature = d.map((day) => day.meals.map((meal) => meal.recipeId).join("|")).join("/");
+    const cached = basketCosts.get(signature);
+    if (cached !== undefined) return cached;
+    const total = buildGroceryList(draftOf(d), ingredients, offersByIngredient, portions, startDate, prefs.avoidLowQuality, home).total;
+    if (basketCosts.size >= 4000) basketCosts.clear();
+    basketCosts.set(signature, total);
+    return total;
+  };
 
   // A euro scale for the variety costs: what one slot may spend on average.
   const perSlot = prefs.budgetEur / Math.max(1, slots.length);
   const seed = hash(`${startDate}|${prefs.diet}|${prefs.allergies.join(",")}|${variationSeed}`);
-  const jitter = (c: Candidate, s: Slot) => ((hash(`${seed}|${key(c)}|${s.day}|${s.index}`) % 1000) / 1000) * 0.15 * perSlot;
+  // Strong enough that two generations for the same household differ, small next to the safety, budget and
+  // balance rules, which stay hard or dominant.
+  const jitter = (c: Candidate, s: Slot) => ((hash(`${seed}|${key(c)}|${s.day}|${s.index}`) % 1000) / 1000) * attempt.jitter * perSlot;
   const proteinOf = (recipeId: string) => byId.get(recipeId)?.lib.protein;
 
   /** Hard rules, then a relaxed fallback so a small pool never leaves a slot empty. */
   const allowedIn = (c: Candidate, s: Slot, d: PlanDay[], strict: boolean): boolean => {
     if (!c.fitsDay(s.day)) return false;
-    const k = key(c);
     if (othersOn(d, s.day, s.index).some((r) => r.split(":")[1] === c.lib.id)) return false; // never twice in a day
     if (!strict) return true;
+    // Not on two days running either, whichever meal it was (a dinner repeated as the next day's lunch counts).
     const near = [s.day - 1, s.day + 1].flatMap((x) => (d[x]?.meals ?? []).map((m) => m.recipeId));
-    return !near.includes(k);
+    return attempt.strictNeighbours ? !near.some((r) => r.split(":")[1] === c.lib.id) : !near.includes(key(c));
   };
 
   const isMain = (t: MealType) => t === "lunch" || t === "dinner";
@@ -259,7 +309,7 @@ export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): Library
     }
     // High protein: every meal is steered towards its share of the day's protein target.
     if (proteinTarget) {
-      const target = proteinTarget * kcalTarget(prefs, s.mealType) / (prefs.calorieTargetPerAdult ?? DEFAULT_ADULT_KCAL);
+      const target = proteinTarget * kcalTarget(prefs, s.mealType) / adultCalorieTarget(prefs);
       cost += 1.5 * perSlot * Math.max(0, 1 - c.protein / target);
     }
     return cost + jitter(c, s);
@@ -334,6 +384,8 @@ export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): Library
     ["pork", "beef", "mince"].includes(p) ? "red_meat" : p;
   const profile = new Map([...byId].map(([id, c]) => [id, {
     family: family(c.lib.protein), dish: c.lib.id, kcal: c.recipe.kcalPerPortion, protein: c.protein,
+    eggs: c.recipe.ingredients.reduce((sum, x) => sum + (x.ingredientId === "eggs" ? x.quantityPerPortion : 0), 0),
+    nutrition: recipeProfile(c.recipe, ingredients),
     veg: c.recipe.ingredients.reduce((sum, x) => sum + (vegetables.has(x.ingredientId) ? x.quantityPerPortion : 0), 0),
     starch: c.recipe.ingredients.filter((x) => starches.has(x.ingredientId))
       .sort((a, b) => b.quantityPerPortion - a.quantityPerPortion)[0]?.ingredientId,
@@ -346,12 +398,17 @@ export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): Library
   const keepProtein = proteinTarget > 0 ? Math.min(proteinTarget, proteinAverage()) : 0;
   const balanceCost = (): number => {
     let penalty = 0;
+    let eggs = 0;
     const groups = new Map<string, number>(), dishes = new Map<string, number>(), staples = new Map<string, number>();
     for (const d of days) {
-      let veg = 0, kcal = 0, protein = 0;
+      let veg = 0, kcal = 0, protein = 0, fat = 0, produce = 0;
+      let knownMacros = true;
       for (const m of d.meals) {
         const p = profile.get(m.recipeId)!;
-        veg += p.veg; kcal += p.kcal; protein += p.protein;
+        veg += p.veg; kcal += p.kcal; protein += p.protein; eggs += p.eggs;
+        produce += p.nutrition.produceG;
+        if (p.nutrition.macros) fat += p.nutrition.macros.fat_g;
+        else knownMacros = false;
         dishes.set(p.dish, (dishes.get(p.dish) ?? 0) + 1);
         if (isMain(m.mealType)) {
           groups.set(p.family, (groups.get(p.family) ?? 0) + 1);
@@ -359,10 +416,24 @@ export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): Library
         }
       }
       penalty += 4 * (Math.max(0, dailyVegGoal - veg) / 100) ** 2;
-      penalty += 4 * (Math.max(0, (prefs.calorieTargetPerAdult ?? DEFAULT_ADULT_KCAL) * 0.8 - kcal) / 200) ** 2;
+      if (prefs.mealsPerDay >= 3) penalty += 3 * (Math.max(0, ADULT_PRODUCE_GOAL_G - produce) / 100) ** 2;
+      penalty += 4 * (Math.max(0, adultCalorieTarget(prefs) * 0.9 - kcal) / 200) ** 2;
+      penalty += 4 * (Math.max(0, kcal - adultCalorieTarget(prefs) * 1.1) / 200) ** 2;
       if (proteinTarget) penalty += 5 * (Math.max(0, proteinTarget - protein) / 20) ** 2;
+      // General adult planning goals. Restricted diets keep their intent; children are not assessed against these.
+      if (kcal > 0 && knownMacros) {
+        penalty += 4 * (Math.max(0, MIN_PROTEIN_SHARE - (protein * 4) / kcal) / 0.03) ** 2;
+        if (adultFatCeiling(prefs) !== null) {
+          penalty += 4 * (Math.max(0, (fat * 9) / kcal - MAX_FAT_SHARE) / 0.04) ** 2;
+          penalty += 2 * (Math.max(0, 0.2 - (fat * 9) / kcal) / 0.04) ** 2;
+        }
+      }
     }
     for (const count of groups.values()) penalty += 2 * Math.max(0, count - familyLimit) ** 2;
+    // Eggs are cheap protein, but not every meal: about ten per adult a week at most (scaled to the plan length).
+    penalty += 0.5 * Math.max(0, eggs - (MAX_EGGS_PER_WEEK * days.length) / 7);
+    // And not too few: a week of mains should draw on at least four protein families when the stores offer them.
+    penalty += 12 * Math.max(0, Math.min(4, families.size) - groups.size);
     for (const count of dishes.values()) penalty += 0.8 * Math.max(0, count - 2) ** 2;
     for (const count of staples.values()) penalty += 0.4 * Math.max(0, count - Math.ceil(mainSlots / 2)) ** 2;
     return penalty;
@@ -389,6 +460,31 @@ export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): Library
     balance = best.score;
   }
 
+  // A financial pass may reduce real checkout spend, but may not buy savings with worse nutrition/variety.
+  // Compare complete rounded baskets: nominal €/kg does not tell us whether another pack is necessary.
+  const selectedFamilyCount = () => new Set(days.flatMap((d) => d.meals.filter((m) => isMain(m.mealType))
+    .map((m) => profile.get(m.recipeId)!.family))).size;
+  const keepFamilies = Math.min(4, selectedFamilyCount());
+  if (current <= prefs.budgetEur) for (let round = 0; round < 3; round++) {
+    let best: { s: Slot; c: Candidate; total: number; score: number } | null = null;
+    for (const s of slots) {
+      const was = days[s.day]!.meals[s.index]!.recipeId;
+      for (const c of pools.get(s.mealType)!) {
+        if (key(c) === was || !allowedIn(c, s, days, true)) continue;
+        days[s.day]!.meals[s.index]!.recipeId = key(c);
+        const score = balanceCost();
+        if (score <= balance + 0.001 && proteinAverage() >= keepProtein - 0.001 && selectedFamilyCount() >= keepFamilies) {
+          const total = totalOf(days);
+          if (total < (best?.total ?? current) - 0.005) best = { s, c, total, score };
+        }
+      }
+      days[s.day]!.meals[s.index]!.recipeId = was;
+    }
+    if (!best) break;
+    days[best.s.day]!.meals[best.s.index]!.recipeId = key(best.c);
+    current = best.total; balance = best.score;
+  }
+
   // 4. Final plan with readable ids, checked exactly like an AI menu.
   const draft = draftOf(days);
   const rename = new Map<string, string>();
@@ -402,21 +498,34 @@ export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): Library
     notes: [prefs.locale === "bg" ? "Менюто е съставено от рецептите на КоШиЯм." : "This menu was put together from the КоШиЯм recipe library."],
   };
   const chosenGroups = new Map<string, number>();
-  let lowVegDays = 0;
+  let lowVegDays = 0, lowProduceDays = 0, unknownNutrition = false;
   for (const day of days) {
-    let veg = 0;
+    let veg = 0, produce = 0;
     for (const meal of day.meals) {
       const p = profile.get(meal.recipeId)!;
       veg += p.veg;
+      produce += p.nutrition.produceG;
+      if (!p.nutrition.macros || p.nutrition.kcal === null) unknownNutrition = true;
       if (isMain(meal.mealType)) chosenGroups.set(p.family, (chosenGroups.get(p.family) ?? 0) + 1);
     }
     if (veg < dailyVegGoal) lowVegDays++;
+    if (prefs.mealsPerDay >= 3 && produce < ADULT_PRODUCE_GOAL_G) lowProduceDays++;
   }
   if (lowVegDays || [...chosenGroups.values()].some((count) => count > familyLimit)) {
     plan.notes.push(prefs.locale === "bg"
       ? "При този бюджет, избраните магазини и хранителните ограничения не постигнахме всички цели за разнообразие и зеленчуци. Опитайте по-голям бюджет или допълнителни магазини."
       : "With this budget, selected stores and dietary restrictions, not all variety and vegetable goals were met. Try a larger budget or additional stores.");
   }
+  if (lowProduceDays) plan.notes.push(prefs.locale === "bg"
+    ? `${lowProduceDays} дни са под ориентировъчната цел от 400 g плодове и зеленчуци за възрастен. Избраните магазини, бюджетът и ограниченията може да ограничават избора.`
+    : `${lowProduceDays} days fall below the general adult reference of 400 g fruit and vegetables. Selected stores, budget and restrictions may limit the choices.`);
+  if (unknownNutrition) plan.notes.push(prefs.locale === "bg"
+    ? "Част от хранителните данни липсват. Не може да се потвърди пълен хранителен баланс."
+    : "Some nutrition data is missing. Complete nutritional balance cannot be verified.");
+  const eggCount = days.reduce((n, d) => n + d.meals.reduce((s, m) => s + profile.get(m.recipeId)!.eggs, 0), 0);
+  if (eggCount > MAX_EGGS_PER_WEEK * prefs.days / 7 + 0.01) plan.notes.push(prefs.locale === "bg"
+    ? "Яйцата се повтарят често в този ограничен избор. Допълнителни магазини или по-гъвкави предпочитания могат да подобрят разнообразието; това е цел за разнообразие, не медицинска граница."
+    : "Eggs recur often in this restricted selection. Additional stores or more flexible preferences may improve variety; this is a variety goal, not a medical limit.");
   if (proteinTarget) {
     const perDay = days.map((d) => d.meals.reduce((sum, m) => sum + byId.get(m.recipeId)!.protein, 0));
     const average = Math.round(perDay.reduce((x, y) => x + y, 0) / perDay.length);
@@ -445,6 +554,10 @@ export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): Library
     return { ok: false, reason: "over_budget", totalEur: grocery.total,
       problems: [`The library menu found costs ${grocery.total.toFixed(2)} EUR, over the ${prefs.budgetEur.toFixed(2)} EUR budget`] };
   }
+  const energyProblems = nutritionFeedback(plan, prefs, ingredients, true);
+  if (energyProblems.length) return { ok: false, reason: "unsafe", problems: energyProblems, retryable: true };
+  if (nutritionFeedback(plan, prefs, ingredients).length) plan.notes.push(nutritionShortfallNote(prefs));
+  plan.notes.push(...planningAdvice(prefs, grocery.lines.some((line) => line.priceSource === "baseline")));
   return { ok: true, plan, grocery };
 }
 

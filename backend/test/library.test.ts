@@ -259,13 +259,13 @@ describe("high-protein households", () => {
     const normal = averageProtein(prefs({ ...household, diet: "omnivore" }));
     expect(high.average).toBeGreaterThanOrEqual(120);
     expect(high.average - normal.average).toBeGreaterThan(20);
-    expect(high.plan.notes.some((n) => n.includes("протеин"))).toBe(false);
+    expect(high.plan.notes.some((n) => n.includes("g протеин на възрастен на ден"))).toBe(false);
   });
 
   it("says how much protein a tight budget allows", () => {
     const { plan, average } = averageProtein(prefs({ adults: 2, children: 1, childrenAges: [8], budgetEur: 90, diet: "high_protein" }));
     expect(average).toBeLessThan(120);
-    expect(plan.notes.find((n) => n.includes("протеин"))).toContain(`${Math.round(average)} g`);
+    expect(plan.notes.find((n) => n.includes("g протеин на възрастен на ден"))).toContain(`${Math.round(average)} g`);
   });
 });
 
@@ -292,6 +292,60 @@ describe("shopping coverage for the whole library", () => {
           .toBeGreaterThanOrEqual(required - 1e-9);
       }
       expect(grocery.total, lib.id).toBe(Math.round(grocery.lines.reduce((sum, l) => sum + l.cost, 0) * 100) / 100);
+    }
+  });
+});
+
+describe("varied and balanced weeks", () => {
+  const family = prefs({ adults: 2, children: 1, childrenAges: [8], budgetEur: 120 });
+  const plan = (p: Preferences, seed: string) => {
+    const r = planFromLibrary(inputsFor(p), seed);
+    if (!r.ok) throw new Error(`${r.reason}: ${r.problems.join("; ")}`);
+    return r.plan;
+  };
+  const dishesOn = (pl: ReturnType<typeof plan>, day: number) =>
+    new Set(pl.days[day]!.meals.map((m) => pl.recipes.find((r) => r.id === m.recipeId)!.name));
+
+  it("never serves a dish on two days running, even as lunch one day and dinner the next", () => {
+    for (const seed of ["a", "b", "c", "d"]) {
+      const pl = plan(family, seed);
+      for (let d = 1; d < pl.days.length; d++) {
+        const before = dishesOn(pl, d - 1);
+        expect([...dishesOn(pl, d)].filter((n) => before.has(n)), `${seed} day ${d + 1}`).toEqual([]);
+      }
+    }
+  });
+
+  it("keeps every day within the protein and fat energy ranges", () => {
+    const pl = plan(family, "macros");
+    const c = CATALOG;
+    for (const d of pl.days) {
+      let kcal = 0, protein = 0, fat = 0;
+      for (const m of d.meals) for (const x of pl.recipes.find((r) => r.id === m.recipeId)!.ingredients) {
+        const i = c.get(x.ingredientId)!; const q = x.unit === "pc" ? x.quantityPerPortion : x.quantityPerPortion / 1000;
+        kcal += q * i.kcalPerUnit!; protein += q * i.proteinPerUnit!; fat += q * i.fatPerUnit!;
+      }
+      expect(protein * 4 / kcal, `day ${d.day + 1} protein share`).toBeGreaterThanOrEqual(0.115);
+      expect(fat * 9 / kcal, `day ${d.day + 1} fat share`).toBeLessThanOrEqual(0.37);
+    }
+  });
+
+  it("keeps eggs to about ten per adult a week when the stores offer other protein", () => {
+    const pl = plan(prefs({ adults: 2, children: 2, childrenAges: [5, 1], budgetEur: 300 }), "eggs");
+    const eggs = pl.days.flatMap((d) => d.meals).reduce((sum, m) =>
+      sum + pl.recipes.find((r) => r.id === m.recipeId)!.ingredients.filter((x) => x.ingredientId === "eggs")
+        .reduce((n, x) => n + x.quantityPerPortion, 0), 0);
+    expect(eggs).toBeLessThanOrEqual(10);
+  });
+
+  it("gives a different week on each generation for the same household", () => {
+    const weeks = ["g1", "g2", "g3"].map((seed) => {
+      const pl = plan(family, seed);
+      return new Set(pl.days.flatMap((d) => d.meals.map((m) => pl.recipes.find((r) => r.id === m.recipeId)!.name)));
+    });
+    for (let a = 0; a < weeks.length; a++) for (let b = a + 1; b < weeks.length; b++) {
+      const shared = [...weeks[a]!].filter((n) => weeks[b]!.has(n)).length;
+      expect(shared / new Set([...weeks[a]!, ...weeks[b]!]).size).toBeLessThan(0.6);
     }
   });
 });
