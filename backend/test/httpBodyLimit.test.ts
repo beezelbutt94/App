@@ -27,7 +27,7 @@ describe("bounded JSON API input", () => {
 
   it("rejects an oversized request with and without a declared content length", async () => {
     const huge = JSON.stringify({ name: "x".repeat(MAX_JSON_BODY_BYTES) });
-    for (const headers of [{}, { "content-length": String(MAX_JSON_BODY_BYTES + 1000) }]) {
+    for (const headers of [{}, { "content-length": String(MAX_JSON_BODY_BYTES + 1000) }] as Record<string, string>[]) {
       await expect(readJson(req(huge, headers), schema)).rejects.toMatchObject({
         status: 413, code: "payload_too_large",
       });
