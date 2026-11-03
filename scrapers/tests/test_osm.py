@@ -128,3 +128,37 @@ def test_fetch_falls_back_to_a_mirror():
 def test_fetch_gives_up_when_every_instance_fails():
     with pytest.raises(RuntimeError):
         osm.fetch_shops(transport=httpx.MockTransport(lambda r: httpx.Response(503)))
+
+
+def test_town_centre_prefers_the_namesake_near_the_chain():
+    import httpx
+
+    from koshiyam_scrapers.geo import Geocoder
+
+    hits = [
+        {"lat": "42.0", "lon": "25.6", "addresstype": "village", "name": "Николово"},  # near Хасково
+        {"lat": "43.8", "lon": "26.0", "addresstype": "village", "name": "Николово"},  # near Русе
+        {"lat": "43.8", "lon": "26.0", "addresstype": "county", "name": "Николово"},  # not a settlement
+    ]
+    geocoder = Geocoder(max_requests=5)
+    geocoder._client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=hits)))
+    geocoder._last = 0.0
+    assert geocoder.city_centroid("Николово", near=(43.85, 25.95)) == (43.8, 26.0)
+    assert geocoder.city_centroid("Николово") == (42.0, 25.6)
+
+
+def test_town_centre_prefers_towns_and_skips_far_villages():
+    import httpx
+
+    from koshiyam_scrapers.geo import Geocoder
+
+    def geocoder(hits):
+        g = Geocoder(max_requests=5)
+        g._client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=hits)))
+        return g
+
+    bankya = [{"lat": "42.86", "lon": "22.68", "addresstype": "village"}, {"lat": "42.71", "lon": "23.15", "addresstype": "town"}]
+    assert geocoder(bankya).city_centroid("Банкя", near=(42.92, 22.94)) == (42.71, 23.15)
+    far_village = [{"lat": "43.06", "lon": "25.62", "addresstype": "village"}]
+    assert geocoder(far_village).city_centroid("Лака", near=(43.83, 26.30)) is None
+    assert geocoder(far_village).city_centroid("Лака") == (43.06, 25.62)

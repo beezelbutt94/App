@@ -123,6 +123,44 @@ class Database:
         self.conn.rollback()
         return [f"{col} ({migration})" for col, migration in required.items() if col not in present]
 
+    def cities_missing_centre(self, limit: int = 60) -> list[tuple[str, list[str], tuple[float, float] | None]]:
+        """Towns with active stores but no pinned store and no known centre (missing from the app's city list):
+        (normalised name, chains there, average point of those chains' pinned stores or None)."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                r"""
+                with norm as (
+                  select s.chain_code, s.lat, s.lng,
+                         initcap(btrim(regexp_replace(s.city, '^\s*(гр\.|с\.|град)\s*', '', 'i'))) as city
+                  from public.stores s where s.is_active and s.city is not null
+                ), missing as (
+                  select city, array_agg(distinct chain_code order by chain_code) chains from norm where city <> ''
+                  group by city having count(lat) = 0
+                )
+                select m.city, m.chains, avg(n.lat), avg(n.lng)
+                from missing m
+                left join public.city_centroids cc on cc.city = m.city
+                left join norm n on n.chain_code = any(m.chains) and n.lat is not null
+                where cc.city is null
+                group by m.city, m.chains
+                order by m.city
+                limit %s
+                """,
+                (limit,),
+            )
+            rows = [(city, chains, (lat, lng) if lat is not None else None) for city, chains, lat, lng in cur.fetchall()]
+        self.conn.rollback()
+        return rows
+
+    def set_city_centre(self, city: str, lat: float, lng: float) -> None:
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "insert into public.city_centroids (city, lat, lng) values (%s, %s, %s)"
+                " on conflict (city) do update set lat = excluded.lat, lng = excluded.lng, updated_at = now()",
+                (city, lat, lng),
+            )
+        self.conn.commit()
+
     def set_store_location(self, store_id: str, lat: float, lng: float, source: str = "nominatim",
                            place_id: str | None = None) -> bool:
         """Saves the point unless another store of the same chain already sits on it (a street or town centroid,

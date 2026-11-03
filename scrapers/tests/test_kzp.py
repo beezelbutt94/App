@@ -121,3 +121,15 @@ def test_chain_fallback_only_for_a_single_store_in_the_city(monkeypatch):
     g.locate("Lidl", None, "Перник", chain_stores_in_city=1)
     assert asked == ["Lidl, Перник, България"]
     g.close()
+
+
+def test_two_word_towns_keep_their_second_word():
+    # Production, 3 Nov: "Бобов", "Долни" and "Момин" were stored for these stores.
+    from koshiyam_scrapers.geo import city_for
+
+    assert city_for(None, "гр. Бобов дол, ул. Димитър Благоев №28") == "Бобов дол"
+    assert city_for(None, "гр. Долни чифлик, ул. Тича №25") == "Долни чифлик"
+    assert city_for(None, "Минимарт, 2503 гр. Момин проход, ул. Христо Ботев №33") == "Момин проход"
+    assert city_for(None, "гр. Стара Загора, ул. Цар Симеон Велики 6") == "Стара Загора"
+    assert city_for(None, "гр. Варна ул. Тича 1") == "Варна"
+    assert city_for(None, "гр. Варна, ул. Тича 1") == "Варна"

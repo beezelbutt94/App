@@ -73,6 +73,8 @@ REQUIRED_COLUMNS = {
     "prices.loyalty_price_eur": "20261028000100_loyalty_prices.sql",
     "products.sold_by_weight": "20261101000200_sold_by_weight.sql",
 }
+# Needed to list towns whose stores have no map pin yet.
+CITY_CENTRE_COLUMNS = {"city_centroids.city": "20261103000100_city_centroids.sql"}
 # Needed only to keep Google Places points (their age is tracked for Google's 30-day cache limit).
 PLACES_COLUMNS = {
     "stores.google_place_id": "20261028000500_store_places.sql",
@@ -217,6 +219,33 @@ def place_from_openstreetmap(db: Database, geocoder: geo.Geocoder) -> None:
     log.info("OpenStreetMap: %d chain shops, %d stores placed", len(shops), placed)
 
 
+def place_town_centres(db: Database, geocoder: geo.Geocoder) -> None:
+    """Town centres for towns whose stores have no pin yet: without one the town is missing from the app's city list
+    and its stores cannot be chosen. Cheap (one request per town, once)."""
+    missing = db.missing_columns(CITY_CENTRE_COLUMNS)
+    if missing:
+        log.error("the database is missing %s; towns without pinned stores stay out of the city list", ", ".join(missing))
+        return
+    # Chains with no pinned store at all (a small regional chain) are steered by the towns already placed for them.
+    placed: dict[str, list[tuple[float, float]]] = {}
+    found = 0
+    # Towns with a hint first, so a chain without pins gets one from them before its other towns are looked up.
+    for city, chains, near in sorted(db.cities_missing_centre(), key=lambda row: row[2] is None):
+        if near is None:
+            points = [p for chain in chains for p in placed.get(chain, [])]
+            near = (sum(p[0] for p in points) / len(points), sum(p[1] for p in points) / len(points)) if points else None
+        point = geocoder.city_centroid(city, near)
+        if not point:
+            log.info("no town centre found for %s", city)
+            continue
+        db.set_city_centre(city, *point)
+        for chain in chains:
+            placed.setdefault(chain, []).append(point)
+        found += 1
+    if found:
+        log.info("town centres: %d towns added to the city list", found)
+
+
 def place_from_broshura(db: Database) -> None:
     """Stores still without a point take the one on their Broshura.bg store page (see broshura.py).
 
@@ -247,6 +276,7 @@ def locate_stores(db: Database) -> None:
         places = geo.PlacesLocator(key, max_requests=int(os.getenv("GOOGLE_PLACES_MAX_PER_RUN", "400")))
     geocoder = geo.Geocoder(max_requests=int(os.getenv("GEOCODE_MAX_PER_RUN", "250")))
     try:
+        place_town_centres(db, geocoder)
         place_from_openstreetmap(db, geocoder)
         place_from_broshura(db)
         if places:

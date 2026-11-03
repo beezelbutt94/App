@@ -44,3 +44,20 @@ def test_duplicate_rows_in_one_feed_are_written_once(db):
         cur.execute("select price_eur, promo_price_eur from public.prices pr join public.products p on p.id = pr.product_id"
                     " where p.external_code = 'test-p1'")
         assert cur.fetchall() == [(Decimal("2.10"), Decimal("1.80"))]  # the offer, not the shelf price
+
+
+def test_towns_without_pinned_stores_get_a_centre_and_join_the_city_list(db):
+    with db.conn.cursor() as cur:
+        cur.execute("delete from public.city_centroids where city = 'Тестово Поле'")
+        cur.execute("insert into public.stores (chain_code, external_id, name, city) values"
+                    " ('patsoni', 'test-town-1', 'ТЕСТОВО ПОЛЕ - център', 'Тестово Поле')"
+                    " on conflict (chain_code, external_id) do nothing")
+    db.conn.commit()
+    missing = {city: (chains, near) for city, chains, near in db.cities_missing_centre(limit=500)}
+    assert missing["Тестово Поле"][0] == ["patsoni"]
+    db.set_city_centre("Тестово Поле", 43.9, 26.1)
+    assert "Тестово Поле" not in {city for city, _, _ in db.cities_missing_centre(limit=500)}
+    with db.conn.cursor() as cur:
+        cur.execute("select lat, lng from public.store_cities() where city = 'Тестово Поле'")
+        assert cur.fetchone() == (43.9, 26.1)
+    db.conn.rollback()
