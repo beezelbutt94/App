@@ -328,13 +328,19 @@ class Database:
                 """
                 insert into public.prices (product_id, store_id, price_eur, promo_price_eur, valid_from, valid_to, source,
                                            loyalty_price_eur)
-                select pr.id, st.id, sp.price_eur, sp.promo_price_eur, sp.valid_from, sp.valid_to,
+                -- A feed can list the same product twice for one store and day (KZP did for Kaufland on 2 Nov):
+                -- one row per conflict key, preferring the one with an offer price, then the cheapest.
+                select distinct on (pr.id, coalesce(st.id, '00000000-0000-0000-0000-000000000000'::uuid), sp.valid_from,
+                                    sp.source)
+                       pr.id, st.id, sp.price_eur, sp.promo_price_eur, sp.valid_from, sp.valid_to,
                        sp.source::public.price_source, sp.loyalty_price_eur
                 from stage_prices sp
                 join public.products pr on pr.chain_code = sp.chain and pr.external_code = sp.product_code
                 left join public.stores st on st.chain_code = sp.chain and st.external_id = sp.store_external_id
                 where pr.ingredient_id is not null
                   and (sp.store_external_id is null or st.id is not null)
+                order by pr.id, coalesce(st.id, '00000000-0000-0000-0000-000000000000'::uuid), sp.valid_from, sp.source,
+                         sp.promo_price_eur nulls last, sp.price_eur
                 on conflict (product_id, coalesce(store_id, '00000000-0000-0000-0000-000000000000'::uuid),
                              valid_from, source)
                 do update set price_eur = excluded.price_eur, promo_price_eur = excluded.promo_price_eur,
