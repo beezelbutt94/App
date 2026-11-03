@@ -15,6 +15,7 @@ export interface CatalogSnapshot {
   loaded: boolean;
   error: string | null;
   observedAt: string;
+  partialPrices: boolean;
 }
 
 const SPECIAL_PATTERNS: Partial<Record<Special, string>> = {
@@ -64,6 +65,7 @@ export async function loadCatalog(input: Record<string, string | string[] | unde
   const products = (productRes.data ?? []) as ProductRaw[];
   const ids = products.map((p) => p.id);
   let prices: PriceRaw[] = [];
+  let partialPrices = false;
   if (ids.length) {
     // The last 60 days of verified feed observations allow price movement from the same shop
     // to be compared without assuming inventory availability.
@@ -74,6 +76,7 @@ export async function loadCatalog(input: Record<string, string | string[] | unde
       .order("observed_at", { ascending: false }).limit(1000);
     if (priceRes.error) throw new Error("Catalogue prices unavailable");
     prices = (priceRes.data ?? []) as PriceRaw[];
+    partialPrices = prices.length >= 1000;
   }
   // Counts are computed against the live database (including unmapped candidates), not
   // hardcoded as a marketing claim or inferred from this one page of products.
@@ -83,14 +86,15 @@ export async function loadCatalog(input: Record<string, string | string[] | unde
       client.from("products").select("id", { head: true, count: "exact" }).eq("chain_code", chain.code)
         .not("ingredient_id", "is", null),
     ]);
-    if (all.error || mapped.error) return { chain: chain.code, count: 0, mapped: 0, unmapped: 0 };
+    if (all.error || mapped.error) throw new Error("Chain coverage metrics unavailable");
     const count = all.count ?? 0, mappedCount = mapped.count ?? 0;
     return { chain: chain.code, count, mapped: mappedCount, unmapped: Math.max(0, count - mappedCount) };
   }));
   return {
-    items: buildCatalogProducts(products, prices, ingredients, new Date()),
+    items: buildCatalogProducts(products, prices, ingredients, new Date())
+      .map((p) => partialPrices && p.confidence === "confirmed" ? { ...p, confidence: "tentative" as const } : p),
     filters, chains, categories, stats,
     count: productRes.count ?? 0, pageCount: Math.ceil((productRes.count ?? 0) / CATALOG_PAGE_SIZE),
-    loaded: true, error: null, observedAt: new Date().toISOString(),
+    loaded: true, error: null, observedAt: new Date().toISOString(), partialPrices,
   };
 }
