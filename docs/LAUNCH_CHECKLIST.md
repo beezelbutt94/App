@@ -33,6 +33,7 @@ safety, access control, money, privacy or data loss is P0 regardless of its orig
 | Production database | Supabase is ACTIVE_HEALTHY; migrations exist; no public table without RLS | Read-only metadata checks; database advisor warnings require review, not blind permission changes |
 | Data volume | 15,791 products; 3,880 mapped to ingredients; 191,123 price rows | Live aggregate query on 3 November; about 24.6% mapping coverage, not complete catalogue coverage |
 | Billing code | Checkout, recurring plans, trial controls, portal, cancellation and 48-hour refund logic implemented; webhook function ACTIVE | No Stripe events or subscriptions recorded; no live end-to-end acceptance yet |
+| Stripe connection | Stripe plugin is installed/enabled; owner reconnected the Peshets account in live mode | Connection verified. No product tagged `app=koshiyam` and no KoShiYam Supabase webhook are present in that account; charges/payout activation remains unverified |
 | Admin and privacy controls | Verified admin backend, confirmed-email checks, user scoping, issue reporting, account deletion and consent controls implemented | PR #34/#36/#37 and tests; complete signed-device checks and live deletion verification still needed |
 
 Current served APK is still legacy **1.3.9 / code 13**:
@@ -57,6 +58,8 @@ This proves the first missing prerequisite; it does not prove the other signing 
   `KOSHIYAM_KEYSTORE_PASSWORD`, `KOSHIYAM_KEY_ALIAS`, `KOSHIYAM_KEY_PASSWORD` in `android-release`.
   Acceptance: private key produces the pinned existing certificate; secure backup and recovery owner confirmed.
   Never send the keystore/passwords in chat or commit them. A newly generated unrelated key is not a fix.
+  Owner requested recovery help; see [SIGNING_KEY_RECOVERY.md](SIGNING_KEY_RECOVERY.md) for findings and the
+  original build-session link. No candidate was found in the checked accessible local folders.
 - [ ] **R03 — Protect release credentials.** Owner: restrict `android-release` to main, require an accountable
   reviewer and configure the scoped `APK_PUBLISH_TOKEN`. Agent: verify resulting workflow behavior without
   printing secrets. Acceptance: unreviewed PR code cannot access signing credentials; failure preserves downloads.
@@ -143,13 +146,16 @@ This proves the first missing prerequisite; it does not prove the other signing 
 
 ## 5. P0 — billing, consumer information and privacy
 
-- [ ] **B01 — Confirm the Stripe account and live capability.** Owner: reconnect the already-installed Stripe
-  plugin and identify the KoShiYam account; verify activation, payout details and charges/payout capability.
+- [ ] **B01 — Confirm the Stripe account and live capability.** DONE: owner reconnected the already-installed
+  Stripe plugin; Peshets account is accessible in live mode. Owner: verify activation, payout details and charges/payout capability.
   Test keys shared earlier are not live credentials. Rotate the exposed test secret in Stripe. Agent: inspect
   metadata only; never print/store secret values or switch modes silently.
 - [ ] **B02 — Provision verified live configuration.** Owner/agent within approved scope: protected live/restricted
   server credential, correct EUR catalogue, live webhook endpoint/signing secret and portal. Current API has a
-  protected `STRIPE_SECRET_KEY` variable, but presence does not prove mode, validity or account identity. No
+  protected `STRIPE_SECRET_KEY` variable, but presence does not prove mode, validity or account identity.
+  Read-only inspection of the connected live account found no product tagged `app=koshiyam` and no webhook
+  for `https://vrmcostsvticqtyqycky.supabase.co/functions/v1/stripe-webhook`. Existing unrelated integrations
+  must be preserved. No
   browser-public secret variables; add a publishable key only if the actual frontend integration needs one.
 - [ ] **B03 — Complete sandbox lifecycle tests.** Agent/QA: trial eligibility, first payment, renewal, decline,
   SCA/3DS, duplicate checkout, cancel during trial, cancel after payment, 48-hour refund boundary, after-window
@@ -255,8 +261,15 @@ legal or payment tests, and a human must review the linked evidence. The committ
 build CI; run them, fix evidenced defects, re-run required checks and keep the release decision on HOLD.
 Continue source/configuration fixes on reviewed PRs without inventing credentials or completion evidence.
 
+**Launch preparation verification:** initial PR #40 code commit `1ccfea71131e7dcd3f8d5a5bf113fc670617f8b5`
+passed all eight automated jobs in [CI run 41552931757](https://github.com/beezelbutt94/App/actions/runs/41552931757),
+including release unit tests, release lint and minified compilation. The six publication tests and eleven
+acceptance tests also passed locally. The actual pending record was rejected as intended. No signed APK,
+physical-device acceptance or live payment acceptance is implied by those results. Later documentation-only
+updates preserve the tested application/workflow code; their own CI status must still be inspected before merge.
+
 **Owner prerequisites:** original signing keystore and safe credential configuration; Google OAuth + SMTP;
-domain/DNS access; functioning Stripe connection/account and live configuration; public company/contact data;
+domain/DNS access; Stripe live activation/configuration (connection now verified); public company/contact data;
 named device testers and release approver. Supply secrets directly in protected settings, not chat.
 
 **Release acceptance is currently blocked.** No corporate/production-ready certification or final APK is being
