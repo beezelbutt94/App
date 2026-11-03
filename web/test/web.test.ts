@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { adminGate, isProtectedAdminPath } from "../lib/adminAccess";
 import { formatBytes, groupErrors, ticketCounts } from "../lib/dashboard";
 import { isLegalSlug, LEGAL_DOCS, renderLegal } from "../lib/legal";
-import { movedHost, routeFor } from "../lib/routing";
+import { routeFor } from "../lib/routing";
 import { estimateSavings, formatEur, PLAN_PER_WEEK } from "../lib/savings";
 
 describe("routeFor", () => {
   it("serves the public APK and its provenance without an admin session on every host", () => {
-    for (const host of ["admin.koshiyam.app", "koshiyam-web.vercel.app", "koshiyam.app", "admin.viraltrending.online"]) {
+    for (const host of ["admin.koshiyam.app", "koshiyam-web.vercel.app", "koshiyam.app", "www.koshiyam.app", "admin.viraltrending.online", "viraltrending.online"]) {
       expect(routeFor(host, "/download/koshiyam.apk")).toEqual({ kind: "next" });
       expect(routeFor(host, "/download/koshiyam.json")).toEqual({ kind: "next" });
     }
@@ -26,18 +26,6 @@ describe("routeFor", () => {
   it("passes public pages through", () => {
     expect(routeFor("koshiyam.app", "/terms")).toEqual({ kind: "next" });
     expect(routeFor("koshiyam.app", "/en/privacy")).toEqual({ kind: "next" });
-  });
-  it("moves the old viraltrending.online hosts to the same path on koshiyam.app", () => {
-    expect(movedHost("viraltrending.online")).toBe("koshiyam.app");
-    expect(movedHost("www.viraltrending.online:443")).toBe("koshiyam.app");
-    expect(movedHost("admin.viraltrending.online")).toBe("admin.koshiyam.app");
-    expect(movedHost("koshiyam.app")).toBeNull();
-    expect(movedHost("evilviraltrending.online")).toBeNull();
-    expect(routeFor("admin.viraltrending.online", "/login", "?next=%2Fadmin")).toEqual({
-      kind: "redirect",
-      url: "https://admin.koshiyam.app/login?next=%2Fadmin",
-    });
-    expect(routeFor("viraltrending.online", "/en/privacy")).toEqual({ kind: "redirect", url: "https://koshiyam.app/en/privacy" });
   });
 });
 

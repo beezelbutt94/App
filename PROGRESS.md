@@ -489,10 +489,8 @@ or silently convert an unavailable trial check into immediate payment. Full hand
 `docs/WORKER_SYNC_2026-11-03.md`. Signing-key recovery, external authentication, domain/DNS,
 billing sandbox/device acceptance and legal details remain prerequisites in the launch checklist.
 
-## 3 November 2026: move to koshiyam.app, security pass, data fixes
-- **Domain:** koshiyam.app (site), www (308 to the apex), admin.koshiyam.app, api.koshiyam.app. The app (1.4.0) calls
-  api.koshiyam.app with the same CA pins; api.viraltrending.online stays live for 1.3.9 and earlier. Old website
-  hosts redirect (308) to the same path on koshiyam.app; APK download paths keep working on every host.
+## 3 November 2026: security pass, store and pricing data fixes
+- **Domain:** the move to koshiyam.app landed separately in PR #44; this work only adds headers on top of it.
 - **Security:** HSTS (includeSubDomains, preload), a Content Security Policy and COOP on the site; HSTS, nosniff,
   no framing, no-referrer and `default-src 'none'` on the API (the billing return page has its own narrow policy).
   Dependabot (npm, pip, Gradle, Actions; weekly). Code scanning is switched on in GitHub settings (default setup).
@@ -500,8 +498,8 @@ billing sandbox/device acceptance and legal details remain prerequisites in the 
   artifacts clean on OSV.
 - **Data:** 16 BILLA and 2 Minimart stores had no town and were unreachable; the parser now reads BILLA's
   "Билла 205 САНДАНСКИ УЛ. …" names, and production rows were fixed (126 towns listed).
-- **Owner actions:** Supabase Auth URL configuration (Site URL https://koshiyam.app; redirect
-  https://admin.koshiyam.app/admin/auth/callback); leaked-password protection; GitHub code scanning (CodeQL default setup), secret scanning + push protection.
+- **Owner actions:** Supabase leaked-password protection; GitHub code scanning (CodeQL default setup), secret
+  scanning and push protection.
 - **Weighed goods:** METRO's "~10КГ КАРТОФИ" style items are priced per kg. The list used to say "7 × ~10КГ КАРТОФИ"
   for 7 kg (it read as 70 kg). Per-kg and variable-weight items are now bought by the weight the menu needs (rounded
   up to 50 g, at least 100 g) and listed as "КАРТОФИ 50/70 · 6,6 кг". `current_offers_v2` returns

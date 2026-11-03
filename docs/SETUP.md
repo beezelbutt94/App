@@ -1,7 +1,7 @@
 # КоШиЯм — setup and launch guide
 
-Everything in the repository is built and tested. What remains needs **your** accounts, keys and
-legal details. Do the steps in order; each lists exactly what to copy where.
+Use [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md) for the controlling release status and acceptance gates.
+This guide describes configuration; connecting a domain does not mean the APK is accepted for launch.
 
 | Address | What runs there | Where it is hosted |
 |---|---|---|
@@ -11,22 +11,14 @@ legal details. Do the steps in order; each lists exactly what to copy where.
 | `…supabase.co/functions/v1/stripe-webhook` | Stripe webhooks + automatic 48-hour refunds | Supabase Edge Function (already deployed) |
 | Railway | Price scrapers, twice a day | Railway service (`scrapers/`) |
 
-## 0. Clean up the old projects
+## 0. Domain ownership and compatibility
 
-Old projects from earlier attempts can only be deleted by you (the tools refuse to delete them):
-
-- **Supabase** → https://supabase.com/dashboard → open each of `viralsync`, `provenly`,
-  `Gemini-Suite` → *Project Settings → General → Delete project*.
-- **Vercel** → https://vercel.com/bigar1234-7811 → for each of `viraltrending-landing`, `josh`,
-  `unseen-reels`, `unseen-reels-static`, `provenly`, `provenly-web`, `provenly-classifier-test`,
-  `api-server`, `mockup-sandbox`: *Settings → General → Delete Project*.
-  Deleting **`viraltrending-landing` is required**: it currently owns `koshiyam.app`, and
-  the domain can only be attached to the new project once it is free.
-- **Stripe**: in your old account, archive any old products and delete old webhook endpoints
-  (*Developers → Webhooks*), or create a fresh Stripe account for КоШиЯм.
-- **GoDaddy DNS** (*My Products → koshiyam.app → DNS*): delete records left by earlier
-  attempts (old CNAMEs, TXT verifications for services you no longer use). Keep the `NS` and
-  `SOA` records and the apex `A` record `@ → 216.198.79.1` (Vercel). Step 5 adds the rest.
+`koshiyam.app` is registered in Vercel and connected directly to the existing KoShiYam projects.
+`www.koshiyam.app` redirects to the apex. Keep `api.viraltrending.online` connected for APKs that
+already have that API hostname compiled in. Existing APKs need a signed update to use the new URLs.
+Do not delete or reassign unrelated projects, StudioForge, the old domain's DNS/email records or
+its AdSense `ads.txt`. The historical GoDaddy handoff does not describe this new primary domain.
+See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding provider settings.
 
 ## 1. Google Cloud (Sign in with Google)
 
@@ -96,25 +88,21 @@ Old projects from earlier attempts can only be deleted by you (the tools refuse 
    app is listed. The Supabase URL and public anon key have built-in defaults.
 3. Deploy and check `https://<deployment>/`, `/terms` and `/admin` (preview hosts may open `/admin`).
 
-## 5. Domains (GoDaddy DNS → Vercel)
+## 5. Domains (Vercel-managed `koshiyam.app`)
 
-1. Vercel → **koshiyam-web** → *Settings → Domains*: add `koshiyam.app`,
-   `www.koshiyam.app` (set it to redirect to the apex) and `admin.koshiyam.app`.
-2. Vercel → **koshiyam-api** → *Settings → Domains*: add `api.koshiyam.app`.
-3. GoDaddy → DNS → add the records Vercel shows for each domain. Typically:
-
-   | Type | Name | Value |
-   |---|---|---|
-   | A | `@` | `216.198.79.1` (already present) |
-   | CNAME | `www` | `cname.vercel-dns.com` |
-   | CNAME | `admin` | `cname.vercel-dns.com` |
-   | CNAME | `api` | `cname.vercel-dns.com` |
-
-   If Vercel shows a project-specific value (for example `…vercel-dns-0xx.com`) or asks for a
-   `TXT _vercel` verification record, use exactly what it shows.
-4. Wait until every domain shows *Valid Configuration* (certificates are issued automatically),
-   then check `https://api.koshiyam.app/api/health` and
-   `https://admin.koshiyam.app` (it redirects to the sign-in page).
+1. In Vercel team `bigar1234-7811`, connect `koshiyam.app`, `www.koshiyam.app` (308 redirect
+   to the apex) and `admin.koshiyam.app` to **koshiyam-web**. Connect `api.koshiyam.app` to
+   **koshiyam-api**. These assignments have been made for the migration.
+2. This domain uses Vercel nameservers and managed DNS. Inspect each project's domain configuration;
+   use the exact records Vercel returns if a correction is required. Do not copy old GoDaddy records
+   or hardcoded IP addresses, and preserve any existing mail/verification records.
+3. Verify HTTPS and valid DNS configuration for all four hosts, the API health endpoint, admin
+   sign-in routing, legal pages and the hash of the actual APK download.
+4. Keep the old API alias working for installed APKs; do not redirect API requests across hosts.
+   Update Android API/website defaults and certificate-pin monitoring in the next accepted signed APK.
+5. Vercel environment settings: API `PUBLIC_BASE_URL=https://api.koshiyam.app` and
+   `APP_DOWNLOAD_URL=https://koshiyam.app/download/koshiyam.apk`; web
+   `ADMIN_API_BASE_URL=https://api.koshiyam.app`. Redeploy reviewed code to apply changes.
 
 ## 6. Railway (price scrapers)
 

@@ -25,8 +25,8 @@ android {
     applicationId = "bg.koshiyam.app"
     minSdk = 26
     targetSdk = 35
-    versionCode = System.getenv("KOSHIYAM_VERSION_CODE")?.toInt() ?: 14
-    versionName = "1.4.0"
+    versionCode = System.getenv("KOSHIYAM_VERSION_CODE")?.toInt() ?: 13
+    versionName = "1.3.9"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     buildConfigField("String", "SUPABASE_URL", "\"${config("SUPABASE_URL", "https://vrmcostsvticqtyqycky.supabase.co")}\"")

@@ -6,9 +6,8 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./lib/config";
 
 export async function proxy(request: NextRequest) {
   const host = request.headers.get("host") ?? "";
-  const decision = routeFor(host, request.nextUrl.pathname, request.nextUrl.search);
+  const decision = routeFor(host, request.nextUrl.pathname);
   if (decision.kind === "not_found") return new NextResponse("Not found", { status: 404 });
-  if (decision.kind === "redirect") return NextResponse.redirect(decision.url, 308);
 
   const url = request.nextUrl.clone();
   if (decision.kind === "rewrite") url.pathname = decision.path;
