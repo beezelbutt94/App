@@ -1,6 +1,6 @@
 import "server-only";
 import { sessionClient } from "./supabase";
-import { buildCatalogProducts, SPECIALS, type CatalogFilters, type CatalogProduct, type CatalogStats,
+import { buildCatalogProducts, sanitizeCatalogFilters, type CatalogFilters, type CatalogProduct, type CatalogStats,
   type IngredientRaw, type PriceRaw, type ProductRaw, type Special } from "./catalogModel";
 
 export const CATALOG_PAGE_SIZE = 48;
@@ -25,19 +25,6 @@ const SPECIAL_PATTERNS: Partial<Record<Special, string>> = {
   baby: "raw_name.ilike.%бебеш%,raw_name.ilike.%baby food%",
   seasonal: "raw_name.ilike.%колед%,raw_name.ilike.%великден%,raw_name.ilike.%seasonal%",
 };
-
-export function sanitizeCatalogFilters(input: Record<string, string | string[] | undefined>,
-  validChains: string[], validCategories: string[]): CatalogFilters {
-  const scalar = (key: string) => typeof input[key] === "string" ? input[key] as string : "";
-  const q = scalar("q").replace(/[%_*(),]/g, " ").trim().slice(0, 75);
-  const chain = validChains.includes(scalar("chain")) ? scalar("chain") : "all";
-  const category = validCategories.includes(scalar("category")) ? scalar("category") : "all";
-  const special = Object.prototype.hasOwnProperty.call(SPECIALS, scalar("special"))
-    ? scalar("special") : "all";
-  const parsed = Number(scalar("page"));
-  const page = Number.isSafeInteger(parsed) && parsed >= 1 ? Math.min(parsed, 10000) : 1;
-  return { query: q, chain, category, special, page };
-}
 
 export async function loadCatalog(input: Record<string, string | string[] | undefined>): Promise<CatalogSnapshot> {
   // Caller must invoke requireAdmin() FIRST. This client carries the existing signed-in user's
