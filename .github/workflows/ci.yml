@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   secrets:
@@ -95,7 +96,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with: { persist-credentials: false }
+        with: { fetch-depth: 0, persist-credentials: false }
       - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with: { distribution: temurin, java-version: 17 }
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
@@ -104,12 +105,40 @@ jobs:
         run: |
           export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           python3 -m unittest discover -s .github/scripts -p 'test_apk_publication.py' -v
+          python3 -m unittest discover -s .github/scripts -p 'test_release_acceptance.py' -v
           python3 .github/scripts/apk-publication.py check
+      - name: Require exact APK acceptance before changing the public binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BASE_SHA" ] || [[ "$BASE_SHA" =~ ^0+$ ]]; then
+            echo '::error::A known base commit is required for APK acceptance'; exit 1
+          fi
+          if ! git diff --quiet "$BASE_SHA" HEAD -- web/public/download/koshiyam.apk; then
+            python3 .github/scripts/release-acceptance.py --verify-ci --verify-source
+          else
+            echo 'Public APK is unchanged. This does not certify it for launch.'
+          fi
+
+  release-quality:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: android } }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with: { packages: 'platforms;android-35 build-tools;35.0.0', log-accepted-android-sdk-licenses: false }
+      - name: Release unit tests, Android lint and minified build (no distributable artifact)
+        run: ./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease --no-daemon
 
   publish-apk:
     # No PR code or PR artifacts ever receive signing or publication credentials.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [secrets, backend, web, scrapers, database, android, apk-download]
+    needs: [secrets, backend, web, scrapers, database, android, apk-download, release-quality]
     runs-on: ubuntu-latest
     environment: android-release
     concurrency:
@@ -191,5 +220,3 @@ jobs:
           print('\nReview CI and the Vercel preview. After merge, verify production download hashes using docs/APK_PUBLICATION.md. This PR does not enable auto-merge.')
           PY
           gh pr create --base main --head "$branch" --title "Publish signed KoShiYam APK for ${GITHUB_SHA:0:7}" --body-file "$RUNNER_TEMP/apk-pr.md"
-
-
