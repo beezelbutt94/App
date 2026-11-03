@@ -51,6 +51,8 @@ export interface Offer {
   qualityScore: number | null;
   source: PriceSource;
   validTo: string | null;
+  /** Priced per kg/l and weighed for the customer (counter, bulk, produce, "~10КГ" variable weight): any amount can be bought. */
+  soldByWeight?: boolean;
 }
 
 export interface Preferences {
@@ -132,6 +134,22 @@ export const loyaltyPrice = (o: Offer): number | null =>
  * The grocery_items column for [loyaltyPrice], left out when there is none: a bulk insert only names the
  * columns its rows carry, so this keeps working on a database without the column.
  */
+/**
+ * grocery_items columns for a weighed line, left out for packed goods so a bulk insert keeps working on a database
+ * without the column. The name drops the "~10КГ" / "около 2 кг" size and carries the weight to buy, so even an app
+ * that only prints "packs × name" shows "1 × КАРТОФИ 50/70 · 6,6 кг" rather than a sack count.
+ */
+export const weighedColumns = (o: Offer, displayName: string): { display_name: string; sold_by_weight?: boolean } => {
+  if (!o.soldByWeight || o.source === "baseline") return { display_name: displayName };
+  const name = displayName.replace(/(?:около|ок\.|~|прибл\.?)\s*\d+(?:[.,]\d+)?\s*(?:кг|kg|л|l)\.?/giu, " ")
+    .replace(/\s{2,}/g, " ").trim();
+  return { display_name: `${name} · ${formatWeight(o.packSize)}`, sold_by_weight: true };
+};
+
+/** 6.55 -> "6,55 кг", 0.4 -> "400 г" (the base unit is kg; litres read the same way for liquids). */
+export const formatWeight = (kg: number): string =>
+  kg < 1 ? `${Math.round(kg * 1000)} г` : `${(Math.round(kg * 100) / 100).toString().replace(".", ",")} кг`;
+
 export const loyaltyColumn = (o: Offer): { loyalty_unit_price_eur?: number } => {
   const price = loyaltyPrice(o);
   return price === null ? {} : { loyalty_unit_price_eur: price };

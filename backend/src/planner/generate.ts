@@ -10,7 +10,7 @@ import { macrosPerPortion } from "../domain/nutrition.js";
 import { atHome, withPantry } from "../domain/pantry.js";
 import { dietsAllowing, effectiveAllergies, validatePlanSafety } from "../domain/safety.js";
 import { recentPublicHoliday } from "../domain/season.js";
-import { loyaltyColumn, type Ingredient, type PlanDraft, type Preferences, type Recipe } from "../domain/types.js";
+import { loyaltyColumn, weighedColumns, type Ingredient, type PlanDraft, type Preferences, type Recipe } from "../domain/types.js";
 import { env } from "../env.js";
 import { planFromLibrary } from "../library/planner.js";
 import { db, must } from "../supabase.js";
@@ -296,7 +296,10 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
       regular_price_eur: l.offer.price,
       cost_eur: l.cost,
       saved_eur: Math.round((l.regularCost - l.cost) * 100) / 100,
-      formula: `${l.packs} × ${l.unitPrice.toFixed(2)} € = ${l.cost.toFixed(2)} €`,
+      sold_by_weight: Boolean(l.offer.soldByWeight),
+      formula: l.offer.soldByWeight
+        ? `${l.offer.packSize} × ${(l.unitPrice / l.offer.packSize).toFixed(2)} €/kg = ${l.cost.toFixed(2)} €`
+        : `${l.packs} × ${l.unitPrice.toFixed(2)} € = ${l.cost.toFixed(2)} €`,
     })),
   };
   const recipes = plan.recipes.map((r) => storedRecipe(r, name, portions, ingredients));
@@ -317,7 +320,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
         ingredient_id: l.ingredientId,
         product_id: l.offer.productId,
         store_id: l.offer.storeId,
-        display_name: l.offer.source === "baseline" ? name(l.ingredientId) : l.offer.name,
+        ...weighedColumns(l.offer, l.offer.source === "baseline" ? name(l.ingredientId) : l.offer.name),
         trip: l.trip,
         shop_on: l.shopOn,
         packs: l.packs,

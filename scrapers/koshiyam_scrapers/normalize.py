@@ -62,8 +62,9 @@ def parse_pack_size(name: str, unit_hint: str | None = None) -> PackSize | None:
     # actually meant the whole pack, this over- rather than under-estimates the cost (budget-safe).
     approx = _APPROX_WEIGHT.search(text)
     if approx:
-        # A piece of about this weight, priced per kg: it cannot be cut to size, so it is not loose.
-        return PackSize(1.0, "l" if approx.group(1).lower() in ("л", "l") else "kg")
+        # A variable-weight item priced per kg ("~10КГ КАРТОФИ", "около 2 кг"): the shopper takes what the week's
+        # menu needs and pays the per-kg price for it, so it is bought by weight.
+        return PackSize(1.0, "l" if approx.group(1).lower() in ("л", "l") else "kg", loose=True)
     for pattern, unit, mult in _SIZE_PATTERNS:
         m = pattern.search(text)
         if not m:

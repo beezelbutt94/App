@@ -502,3 +502,8 @@ billing sandbox/device acceptance and legal details remain prerequisites in the 
   "Билла 205 САНДАНСКИ УЛ. …" names, and production rows were fixed (126 towns listed).
 - **Owner actions:** Supabase Auth URL configuration (Site URL https://koshiyam.app; redirect
   https://admin.koshiyam.app/admin/auth/callback); leaked-password protection; GitHub code scanning (CodeQL default setup), secret scanning + push protection.
+- **Weighed goods:** METRO's "~10КГ КАРТОФИ" style items are priced per kg. The list used to say "7 × ~10КГ КАРТОФИ"
+  for 7 kg (it read as 70 kg). Per-kg and variable-weight items are now bought by the weight the menu needs (rounded
+  up to 50 g, at least 100 g) and listed as "КАРТОФИ 50/70 · 6,6 кг". `current_offers_v2` returns
+  `products.sold_by_weight` (applied in production; 519 products flagged); the scraper marks "~N КГ" / "около N кг"
+  items as weighed.
