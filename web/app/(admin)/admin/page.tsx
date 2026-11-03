@@ -46,7 +46,7 @@ function Kpi({ label, value, sub }: { label: string; value: string; sub?: string
 
 export default async function Dashboard() {
   const { email } = await requireAdmin();
-  const { metrics: m, scrapers, costs, errors, failedEvents, infra, storeRequests, tickets, glitches, stripe } = await loadDashboard();
+  const { metrics: m, scrapers, costs, errors, failedEvents, infra, storeRequests, tickets, glitches } = await loadDashboard();
   const changedShare = infra.scraper_24h.rows_written + infra.scraper_24h.rows_unchanged > 0
     ? Math.round((100 * infra.scraper_24h.rows_written) / (infra.scraper_24h.rows_written + infra.scraper_24h.rows_unchanged))
     : 0;
@@ -67,7 +67,6 @@ export default async function Dashboard() {
         <Kpi label="Menus (7 d)" value={int(m.menus_7d)} sub={`${int(m.menus_failed_7d)} failed`} />
         <Kpi label="AI cost (30 d)" value={usd(m.ai_cost_usd_30d)} sub={`${usd(m.ai_cost_usd_per_menu_30d, 4)} per menu`} />
         <Kpi label="Open errors (24 h)" value={int(m.open_errors_24h)} />
-        {stripe && <Kpi label="Stripe gross (30 d)" value={eur(stripe.gross_eur)} sub={`${eur(stripe.refunded_eur)} refunded · ${int(stripe.charges)} charges`} />}
       </div>
 
       <h2>Scrapers (7 days)</h2>
