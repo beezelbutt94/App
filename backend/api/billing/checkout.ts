@@ -25,6 +25,10 @@ const Body = z.object({
 export const POST = handle(async (request) => {
   const user = await requireUser(request);
   const body = await readJson(request, Body);
+  // Keep the old configuration parseable for other endpoints, but never sell a subscription without consent.
+  if (env().STRIPE_REQUIRE_TOS !== "1") {
+    throw new HttpError(503, "billing_not_configured", "Payments are not available yet.");
+  }
 
   const active = must(
     await db().from("subscriptions").select("id").eq("user_id", user.id).in("status", ["active", "trialing", "past_due"]),
@@ -35,8 +39,12 @@ export const POST = handle(async (request) => {
     throw new HttpError(409, "already_subscribed", "You already have an active subscription");
   }
 
+  const eligibility = await db().rpc("trial_available", { p_user: user.id, p_device_hash: body.device_hash ?? "" });
+  if (eligibility.error || typeof eligibility.data !== "boolean") {
+    throw new HttpError(503, "billing_unavailable", "Payments are temporarily unavailable. Please try again later.");
+  }
+  const trial = eligibility.data;
   await ensureBilling();
-  const trial = (await db().rpc("trial_available", { p_user: user.id, p_device_hash: body.device_hash ?? "" })).data === true;
   const customer = await ensureCustomer(user.id, user.email);
   const price = await priceIdFor(body.plan);
   const base = env().PUBLIC_BASE_URL;
@@ -54,6 +62,9 @@ export const POST = handle(async (request) => {
 
   const params: Stripe.Checkout.SessionCreateParams = {
       mode: "subscription",
+      // Stable integration label so retries retain identical Stripe idempotency parameters.
+      integration_identifier: "koshiyam-checkout-hirwowta",
+      consent_collection: { terms_of_service: "required" },
       customer,
       client_reference_id: user.id,
       line_items: [{ price, quantity: 1 }],
@@ -77,15 +88,13 @@ export const POST = handle(async (request) => {
   let session: Stripe.Checkout.Session;
   try {
     session = await stripe().checkout.sessions.create(
-      env().STRIPE_REQUIRE_TOS === "1" ? { ...params, consent_collection: { terms_of_service: "required" } } : params,
+      params,
       { idempotencyKey: `${key}-tos` },
     );
   } catch (err) {
-    // Stripe refuses the terms checkbox until a terms URL is set in its Dashboard (Settings > Public details).
-    // The app already records acceptance of our terms at sign-up, so checkout goes on without the checkbox.
+    // Missing provider configuration is a launch blocker, never permission to remove required consent.
     if (!(err instanceof Error && /terms of service/i.test(err.message))) throw err;
-    console.warn("Stripe has no terms of service URL; checkout without the terms checkbox");
-    session = await stripe().checkout.sessions.create(params, { idempotencyKey: key });
+    throw new HttpError(503, "billing_not_configured", "Payments are not available yet.");
   }
   return json({ url: session.url, session_id: session.id, amount_eur: amount, trial_days: trial ? TRIAL_DAYS : 0 });
 });
