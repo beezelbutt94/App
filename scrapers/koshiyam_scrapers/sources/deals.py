@@ -22,6 +22,7 @@ from decimal import Decimal, InvalidOperation
 
 from ..http import PoliteClient
 from ..models import RawOffer
+from ..ingestion_guardrails import verified_money, valid_promotion_window
 from ..tinyfish import RunResult, TinyFish
 
 log = logging.getLogger(__name__)
@@ -129,10 +130,10 @@ def parse_offers(chain: str, result: object, today: date) -> list[RawOffer]:
         if not isinstance(item, dict):
             continue
         name = re.sub(r"\s+", " ", str(item.get("name") or "")).strip()
-        deal = _money(item.get("promo_price_eur"))
+        deal = verified_money(item.get("promo_price_eur"))
         if not name or deal is None:
             continue
-        regular = _money(item.get("regular_price_eur"))
+        regular = verified_money(item.get("regular_price_eur"))
         if regular is not None and regular <= deal:
             regular = None  # not a reduction; keep the offer price as the shelf price
         pack = str(item.get("pack_size") or "").strip() or None
@@ -140,7 +141,7 @@ def parse_offers(chain: str, result: object, today: date) -> list[RawOffer]:
         end = _date_near(item.get("valid_to"), today)
         if end is None or end < start:
             end = start + timedelta(days=6)
-        if end < today:
+        if not valid_promotion_window(start, end, today):
             continue
         code = _code(chain, name, pack)
         # The pack size goes into the name ("Масло 250 g"), where the pack-size parser and the shopping list read it;
