@@ -55,6 +55,9 @@ def _ingest(db: Database | None, source: str, chain: str, produce: Callable[[], 
         log.info("%s/%s: %d offers, %d products, %d stores, %d prices written, %d unchanged, %.1f MB (%s)", source,
                  chain, batch.offers_seen, len(batch.products), len(batch.stores), written, unchanged,
                  traffic() / 1e6, status)
+        if batch.dropped_invalid_price:
+            log.warning("%s/%s: dropped %d offers with a missing or invalid price", source, chain,
+                        batch.dropped_invalid_price)
         if db and run_id is not None:
             db.finish_run(run_id, status, written, unchanged=unchanged, bytes_downloaded=traffic(),
                           via_proxy=client.via_proxy)
@@ -169,7 +172,11 @@ def run(sources: list[str], dry_run: bool = False) -> int:
 def ingest_deals(db: Database | None, sources: list[str], not_ok: set[str], matcher: IngredientMatcher,
                  client: PoliteClient) -> int:
     """Weekly deals through the TinyFish agent (sources/deals.py): the deal chains on TINYFISH_DEALS_DAYS (or every run
-    with --sources deals), plus any chain whose own scraper failed this run. Returns the number of failed chains."""
+    with --sources deals), plus any chain whose own scraper failed this run.
+
+    Returns the number of chains left without prices: a failed fallback for a chain whose own scraper failed. A weekly
+    deals page that yields nothing is only a warning (recorded in scraper_runs), so the job's status reflects whether
+    prices are current, not whether an optional extra source worked."""
     # The GitHub secret wins; otherwise the key the operator stored in Supabase Vault (koshiyam_tinyfish_api_key).
     key = tinyfish.api_key() or (db.vault_secret(tinyfish.VAULT_NAME) if db else None)
     if not key:
@@ -188,16 +195,17 @@ def ingest_deals(db: Database | None, sources: list[str], not_ok: set[str], matc
         results = deals.fetch(agent, client, sorted(chains))
     failed = 0
     for chain, outcome in sorted(results.items()):
+        fallback = chain in not_ok
         if isinstance(outcome, Exception):
-            log.error("TinyFish deals %s: %s", chain, outcome)
+            (log.error if fallback else log.warning)("TinyFish deals %s: %s", chain, outcome)
             if db:
                 db.finish_run(db.start_run(deals.RUN_SOURCE, chain), "failed", 0, str(outcome)[:500])
-            failed += 1
+            failed += fallback
             continue
         try:
             _ingest(db, deals.RUN_SOURCE, chain, lambda o=outcome: o, matcher, client, min_mapped=5)
         except Exception:  # noqa: BLE001 — already logged and recorded in scraper_runs
-            failed += 1
+            failed += fallback
     return failed
 
 

@@ -84,6 +84,19 @@ export const POST = handle(async (request) => {
     "create menu",
   ) as { id: string };
 
+  // Two requests fired at the same moment both pass the in-flight check above. Only the oldest generating menu
+  // proceeds; the others are removed, so parallel calls cannot buy extra free plans or extra AI spend.
+  const racing = must(
+    await db().from("menus").select("id").eq("user_id", user.id).eq("status", "generating")
+      .gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString())
+      .order("created_at", { ascending: true }).order("id", { ascending: true }).limit(1),
+    "check concurrent generation",
+  ) as { id: string }[];
+  if (racing[0] && racing[0].id !== menu.id) {
+    await db().from("menus").delete().eq("id", menu.id);
+    throw new HttpError(409, "already_generating", "A plan is already being generated");
+  }
+
   waitUntil(runGeneration(menu.id, user.id, inputs, premium));
   return json({ menu_id: menu.id, status: "generating", days: prefs.days, free_plan: !premium }, 202);
 });
