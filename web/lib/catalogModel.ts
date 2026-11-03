@@ -74,7 +74,7 @@ export function specialTags(p: ProductRaw, price: PriceRaw | null): string[] {
 }
 
 export function buildCatalogProducts(products: ProductRaw[], prices: PriceRaw[], ingredients: IngredientRaw[],
-  now = new Date("2026-11-03T12:00:00Z")): CatalogProduct[] {
+  now = new Date()): CatalogProduct[] {
   const ingredientMap = new Map(ingredients.map((i) => [i.id, i]));
   const priceMap = new Map<string, PriceRaw[]>();
   for (const p of prices) {
