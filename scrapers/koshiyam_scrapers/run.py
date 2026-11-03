@@ -55,6 +55,9 @@ def _ingest(db: Database | None, source: str, chain: str, produce: Callable[[], 
         log.info("%s/%s: %d offers, %d products, %d stores, %d prices written, %d unchanged, %.1f MB (%s)", source,
                  chain, batch.offers_seen, len(batch.products), len(batch.stores), written, unchanged,
                  traffic() / 1e6, status)
+        if batch.dropped_invalid_price:
+            log.warning("%s/%s: dropped %d offers with a missing or invalid price", source, chain,
+                        batch.dropped_invalid_price)
         if db and run_id is not None:
             db.finish_run(run_id, status, written, unchanged=unchanged, bytes_downloaded=traffic(),
                           via_proxy=client.via_proxy)

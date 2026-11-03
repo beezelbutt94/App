@@ -71,6 +71,9 @@ jobs:
       - name: Household sharing (access rules and invite codes)
         run: |
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/household_sharing.sql | grep -q "household sharing: ok"
+      - name: Shield checks (client privileges and hostile coordinates)
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/shield.sql | grep -q "shield: ok"
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Scraper writes against the migrated schema

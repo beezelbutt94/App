@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from decimal import Decimal, InvalidOperation
 from statistics import median
 
 from .catalog_data import by_id
@@ -23,14 +24,48 @@ class Batch:
     prices: list[PriceRow] = field(default_factory=list)
     offers_seen: int = 0
     mapped: int = 0
+    dropped_invalid_price: int = 0  # a layout change or bad feed row: dropped, never written, never fatal
+
+
+MAX_PRICE_EUR = Decimal(1000)
+
+
+def _amount(value: object) -> Decimal | None:
+    """A usable EUR amount or None: rejects None, NaN, infinities, text, zero, negatives and absurd values."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        d = value if isinstance(value, Decimal) else Decimal(str(value))
+    except (InvalidOperation, ValueError, TypeError):
+        return None
+    if not d.is_finite() or d <= 0 or d > MAX_PRICE_EUR:
+        return None
+    return d
+
+
+def sanitize_offer(offer: RawOffer) -> RawOffer | None:
+    """Drop an offer whose shelf price is missing or broken; clear a promo or card price that is not a discount."""
+    price = _amount(offer.price_eur)
+    if price is None:
+        return None
+    promo = _amount(offer.promo_price_eur)
+    loyalty = _amount(offer.loyalty_price_eur)
+    return replace(
+        offer,
+        price_eur=price,
+        promo_price_eur=promo if promo is not None and promo < price else None,
+        loyalty_price_eur=loyalty if loyalty is not None and loyalty < price else None,
+    )
 
 
 def build_batch(offers: Iterable[RawOffer], matcher: IngredientMatcher,
                 known: dict[str, tuple[str | None, float | None, str | None, str | None]] | None = None) -> Batch:
     """`known` holds mappings already in the database (incl. AI/manual ones) keyed by product code."""
     known = known or {}
-    offers = list(offers)
     batch = Batch()
+    raw = list(offers)
+    offers = [o for o in (sanitize_offer(x) for x in raw) if o is not None]
+    batch.dropped_invalid_price = len(raw) - len(offers)
     for offer in offers:
         pkey = (offer.chain, offer.product_code)
         if pkey not in batch.products:
