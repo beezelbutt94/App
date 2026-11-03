@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
   const raw = await req.text();
   if (enc.encode(raw).length > maxBytes) return respond(413, { error: "payload_too_large" });
   let data: Record<string, unknown>;
-  try { data = JSON.parse(raw); } catch { return respond(400, { error: "invalid_json" }); }
+  try { const parsed: unknown = JSON.parse(raw); if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return respond(422, { error: "invalid_run" }); data = parsed as Record<string, unknown>; } catch { return respond(400, { error: "invalid_json" }); }
   const runId = data.run_id;
   const chain = data.chain_code;
   const items = data.items;
@@ -34,24 +34,30 @@ Deno.serve(async (req) => {
     return respond(422, { error: "invalid_run" });
   // Reject the entire batch if any price is nonsensical; never trust model-extracted prices.
   const validated = [];
+  const seen = new Set<string>();
   for (const item of items) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return respond(422, { error: "invalid_item" });
     const i = item as Record<string, unknown>;
-    if (typeof i.external_code !== "string" || i.external_code.length > 128 ||
-        typeof i.name !== "string" || i.name.length > 300 ||
+    if (typeof i.external_code !== "string" || !i.external_code.trim() || i.external_code.length > 128 ||
+        typeof i.name !== "string" || !i.name.trim() || i.name.length > 300 ||
         typeof i.price_eur !== "number" || !Number.isFinite(i.price_eur) ||
-        i.price_eur <= 0 || i.price_eur > 10000)
+        i.price_eur <= 0 || i.price_eur > 10000 ||
+        !Number.isSafeInteger(Math.round(i.price_eur * 100)) ||
+        Math.abs(i.price_eur * 100 - Math.round(i.price_eur * 100)) > 1e-7)
       return respond(422, { error: "invalid_item" });
-    validated.push({ external_code: i.external_code, name: i.name, price_eur: i.price_eur });
+    if (seen.has(i.external_code)) return respond(422, { error: "duplicate_external_code" });
+    seen.add(i.external_code);
+    validated.push({ external_code: i.external_code, name: i.name.trim(), price_eur: i.price_eur });
   }
   // Quarantine by design: do not insert directly into trusted prices.
   const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) return respond(503, { error: "database_not_configured" });
   const db = createClient(url, key, { auth: { persistSession: false } });
-  const { error } = await db.from("tinyfish_ingestion_batches").upsert({
+  const { error } = await db.from("tinyfish_ingestion_batches").insert({
     run_id: runId, chain_code: chain, status: validated.length ? "pending_review" : "empty",
     item_count: validated.length, payload: validated,
-  }, { onConflict: "run_id", ignoreDuplicates: true });
+  });
+  if (error?.code === "23505") return respond(409, { error: "run_already_received", run_id: runId });
   if (error) return respond(503, { error: "ingestion_unavailable" });
   return respond(202, { run_id: runId, accepted: validated.length, state: validated.length ? "pending_review" : "empty" });
 });
