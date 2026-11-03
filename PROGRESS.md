@@ -495,10 +495,10 @@ billing sandbox/device acceptance and legal details remain prerequisites in the 
   hosts redirect (308) to the same path on koshiyam.app; APK download paths keep working on every host.
 - **Security:** HSTS (includeSubDomains, preload), a Content Security Policy and COOP on the site; HSTS, nosniff,
   no framing, no-referrer and `default-src 'none'` on the API (the billing return page has its own narrow policy).
-  Dependabot (npm, pip, Gradle, Actions; weekly) and CodeQL (JS/TS, Python, Actions; every PR and weekly).
+  Dependabot (npm, pip, Gradle, Actions; weekly). Code scanning is switched on in GitHub settings (default setup).
   npm audit: 0 issues (minor/patch updates applied); pip-audit: pytest raised to 9.0.3; all 229 Android runtime
   artifacts clean on OSV.
 - **Data:** 16 BILLA and 2 Minimart stores had no town and were unreachable; the parser now reads BILLA's
   "Билла 205 САНДАНСКИ УЛ. …" names, and production rows were fixed (126 towns listed).
 - **Owner actions:** Supabase Auth URL configuration (Site URL https://koshiyam.app; redirect
-  https://admin.koshiyam.app/admin/auth/callback); leaked-password protection; GitHub secret scanning + push protection.
+  https://admin.koshiyam.app/admin/auth/callback); leaked-password protection; GitHub code scanning (CodeQL default setup), secret scanning + push protection.
