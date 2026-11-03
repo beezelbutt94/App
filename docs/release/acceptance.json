@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "status": "not_ready",
+  "candidate": null,
+  "gates": [
+    {
+      "id": "automated_tests",
+      "status": "pending",
+      "testedBy": null,
+      "testedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "release_build",
+      "status": "pending",
+      "testedBy": null,
+      "testedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "install_and_upgrade",
+      "status": "pending",
+      "testedBy": null,
+      "testedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "authentication",
+      "status": "pending",
+      "testedBy": null,
+      "testedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "onboarding",
+      "status": "pending",
+      "testedBy": null,
+      "testedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "menus_and_safety",
+      "status": "pending",
+      "testedBy": null,
+      "testedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "shopping_and_offline",
+      "status": "pending",
+      "testedBy": null,
+      "testedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "billing",
+      "status": "pending",
+      "testedBy": null,
+      "testedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "privacy_and_deletion",
+      "status": "pending",
+      "testedBy": null,
+      "testedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "security",
+      "status": "pending",
+      "testedBy": null,
+      "testedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "data_and_operations",
+      "status": "pending",
+      "testedBy": null,
+      "testedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "delivery_and_legal",
+      "status": "pending",
+      "testedBy": null,
+      "testedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "pilot_approval",
+      "status": "pending",
+      "testedBy": null,
+      "testedAt": null,
+      "evidence": []
+    }
+  ],
+  "approval": {
+    "approvedBy": null,
+    "approvedAt": null
+  }
+}
