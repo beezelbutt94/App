@@ -50,8 +50,8 @@ class LogicTest {
     }
 
     @Test fun `legal links point at the website in the app language`() {
-        assertEquals("https://viraltrending.online/terms", Legal.url("https://viraltrending.online/", "terms", "bg"))
-        assertEquals("https://viraltrending.online/en/refund", Legal.url("https://viraltrending.online", "refund", "en"))
+        assertEquals("https://koshiyam.app/terms", Legal.url("https://koshiyam.app/", "terms", "bg"))
+        assertEquals("https://koshiyam.app/en/refund", Legal.url("https://koshiyam.app", "refund", "en"))
     }
 
     @Test fun `device hash is stable, hex and never the raw id`() {

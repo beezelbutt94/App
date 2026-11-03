@@ -93,8 +93,8 @@ After publication and production readiness:
 
 ```sh
 python3 .github/scripts/apk-publication.py live --base-url https://koshiyam-web.vercel.app
-python3 .github/scripts/apk-publication.py live --base-url https://admin.viraltrending.online
-python3 .github/scripts/apk-publication.py live --base-url https://viraltrending.online
+python3 .github/scripts/apk-publication.py live --base-url https://admin.koshiyam.app
+python3 .github/scripts/apk-publication.py live --base-url https://koshiyam.app
 ```
 
 Keep the final verification report and release decision with the accepted artifact. A failed domain,

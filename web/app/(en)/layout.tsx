@@ -4,7 +4,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import "../globals.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://viraltrending.online"),
+  metadataBase: new URL("https://koshiyam.app"),
   title: { default: "КоШиЯм — menus from this week's supermarket offers", template: "%s · КоШиЯм" },
   description: "Weekly menus and shopping lists from the current offers of Lidl, Kaufland, BILLA, T Market, Fantastico, CBA and more — for your budget, family and allergies.",
   alternates: { languages: { bg: "/", en: "/en" } },

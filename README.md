@@ -6,10 +6,10 @@ for your budget, your household and your allergies.** Android app in Bulgarian a
 ```
 android/    Kotlin + Jetpack Compose app (Supabase Auth: e-mail & Google, Room offline cache,
             WorkManager reminders, osmdroid map, Stripe Checkout, BG/EN)
-backend/    Vercel serverless API at api.viraltrending.online (TypeScript): AI meal planning,
+backend/    Vercel serverless API at api.koshiyam.app (TypeScript): AI meal planning,
             Stripe Checkout/portal/cancel, GDPR account deletion, maintenance-agent scripts
-web/        Next.js site: viraltrending.online (landing + legal documents, BG/EN) and
-            admin.viraltrending.online (MRR, scraper health, AI cost per user, error log)
+web/        Next.js site: koshiyam.app (landing + legal documents, BG/EN) and
+            admin.koshiyam.app (MRR, scraper health, AI cost per user, error log)
 scrapers/   Python price ingestion for Railway: KZP "Колко струва" open data (Lidl, METRO,
             BILLA, Fantastico, T Market, CBA, Minimart, Patsoni, Kome — per store), Kaufland
             offers + store finder, BILLA store locations

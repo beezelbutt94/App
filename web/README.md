@@ -1,11 +1,11 @@
-# КоШиЯм web — viraltrending.online
+# КоШиЯм web — koshiyam.app
 
 One Next.js 16 project serves two hosts (see `proxy.ts` and `lib/routing.ts`):
 
 | Host | Serves |
 |---|---|
-| `viraltrending.online` | BG landing page `/`, EN landing `/en`, legal documents `/terms` `/privacy` `/eula` `/refund` `/disclaimer` (EN under `/en/…`) |
-| `admin.viraltrending.online` | Admin dashboard (`app/(admin)/admin`), served at the host root |
+| `koshiyam.app` | BG landing page `/`, EN landing `/en`, legal documents `/terms` `/privacy` `/eula` `/refund` `/disclaimer` (EN under `/en/…`) |
+| `admin.koshiyam.app` | Admin dashboard (`app/(admin)/admin`), served at the host root |
 
 `/admin` returns 404 on the public host. Preview (`*.vercel.app`) and `localhost` can open `/admin` directly.
 
@@ -38,7 +38,7 @@ using its existing service-role key to query the `admin_*` SQL functions:
 - Unresolved errors grouped by fingerprint, with a **Resolve** action
 - Failed Stripe webhook events, and (optional) Stripe 30-day gross/refunds
 
-For Google sign-in, add `https://admin.viraltrending.online/admin/auth/callback` to
+For Google sign-in, add `https://admin.koshiyam.app/admin/auth/callback` to
 **Supabase → Authentication → URL Configuration → Redirect URLs**.
 
 ## Develop

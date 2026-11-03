@@ -7,25 +7,25 @@ import { estimateSavings, formatEur, PLAN_PER_WEEK } from "../lib/savings";
 
 describe("routeFor", () => {
   it("serves the public APK and its provenance without an admin session on every host", () => {
-    for (const host of ["admin.viraltrending.online", "koshiyam-web.vercel.app", "viraltrending.online"]) {
+    for (const host of ["admin.koshiyam.app", "koshiyam-web.vercel.app", "koshiyam.app", "www.koshiyam.app", "admin.viraltrending.online", "viraltrending.online"]) {
       expect(routeFor(host, "/download/koshiyam.apk")).toEqual({ kind: "next" });
       expect(routeFor(host, "/download/koshiyam.json")).toEqual({ kind: "next" });
     }
-    expect(routeFor("admin.viraltrending.online", "/download/private")).toEqual({ kind: "rewrite", path: "/admin/download/private" });
+    expect(routeFor("admin.koshiyam.app", "/download/private")).toEqual({ kind: "rewrite", path: "/admin/download/private" });
   });
   it("serves the admin app at the root of the admin host", () => {
-    expect(routeFor("admin.viraltrending.online", "/")).toEqual({ kind: "rewrite", path: "/admin" });
-    expect(routeFor("admin.viraltrending.online", "/login")).toEqual({ kind: "rewrite", path: "/admin/login" });
-    expect(routeFor("admin.viraltrending.online", "/admin/auth/callback")).toEqual({ kind: "next" });
+    expect(routeFor("admin.koshiyam.app", "/")).toEqual({ kind: "rewrite", path: "/admin" });
+    expect(routeFor("admin.koshiyam.app", "/login")).toEqual({ kind: "rewrite", path: "/admin/login" });
+    expect(routeFor("admin.koshiyam.app", "/admin/auth/callback")).toEqual({ kind: "next" });
   });
   it("hides /admin on the public site but not in local development", () => {
-    expect(routeFor("viraltrending.online", "/admin")).toEqual({ kind: "not_found" });
-    expect(routeFor("www.viraltrending.online", "/admin/login")).toEqual({ kind: "not_found" });
+    expect(routeFor("koshiyam.app", "/admin")).toEqual({ kind: "not_found" });
+    expect(routeFor("www.koshiyam.app", "/admin/login")).toEqual({ kind: "not_found" });
     expect(routeFor("localhost:3000", "/admin")).toEqual({ kind: "next" });
   });
   it("passes public pages through", () => {
-    expect(routeFor("viraltrending.online", "/terms")).toEqual({ kind: "next" });
-    expect(routeFor("viraltrending.online", "/en/privacy")).toEqual({ kind: "next" });
+    expect(routeFor("koshiyam.app", "/terms")).toEqual({ kind: "next" });
+    expect(routeFor("koshiyam.app", "/en/privacy")).toEqual({ kind: "next" });
   });
 });
 
