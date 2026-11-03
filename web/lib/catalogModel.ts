@@ -29,6 +29,19 @@ export interface CatalogFilters {
   query: string; chain: string; category: string; special: string; page: number;
 }
 
+export function sanitizeCatalogFilters(input: Record<string, string | string[] | undefined>,
+  validChains: string[], validCategories: string[]): CatalogFilters {
+  const scalar = (key: string) => typeof input[key] === "string" ? input[key] as string : "";
+  const q = scalar("q").replace(/[%_*(),]/g, " ").trim().slice(0, 75);
+  const chain = validChains.includes(scalar("chain")) ? scalar("chain") : "all";
+  const category = validCategories.includes(scalar("category")) ? scalar("category") : "all";
+  const special = Object.prototype.hasOwnProperty.call(SPECIALS, scalar("special"))
+    ? scalar("special") : "all";
+  const parsed = Number(scalar("page"));
+  const page = Number.isSafeInteger(parsed) && parsed >= 1 ? Math.min(parsed, 10000) : 1;
+  return { query: q, chain, category, special, page };
+}
+
 const validEuro = (value: unknown): number | null => {
   if (typeof value !== "number" && typeof value !== "string") return null;
   const n = Number(value);
