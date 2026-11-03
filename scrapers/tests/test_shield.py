@@ -27,3 +27,19 @@ def test_a_promo_or_card_price_that_is_not_a_discount_is_cleared():
     assert o is not None and o.promo_price_eur is None
     o = sanitize_offer(_offer("x", "2.00", promo="1.50", loyalty="abc"))
     assert o is not None and (o.price_eur, o.promo_price_eur, o.loyalty_price_eur) == (Decimal("2.00"), Decimal("1.50"), None)
+
+
+def test_an_optional_weekly_deals_failure_does_not_fail_the_nightly_job(monkeypatch):
+    from contextlib import nullcontext
+
+    from koshiyam_scrapers import run, tinyfish
+    from koshiyam_scrapers.sources import deals
+
+    monkeypatch.setattr(tinyfish, "api_key", lambda: "test-key")
+    monkeypatch.setattr(tinyfish, "TinyFish", lambda key: nullcontext(object()))
+    monkeypatch.setattr(deals, "fetch", lambda agent, client, chains: {c: RuntimeError("no usable offers") for c in chains})
+    # Weekly deals only: the chains' own prices came in, so the job stays green.
+    assert run.ingest_deals(None, ["deals"], set(), IngredientMatcher(), None) == 0
+    # The fallback for a chain whose own scraper failed is a real failure: that chain has no fresh prices.
+    fallback = min(deals.SITES)
+    assert run.ingest_deals(None, [], {fallback}, IngredientMatcher(), None) == 1

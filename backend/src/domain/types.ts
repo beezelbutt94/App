@@ -139,11 +139,13 @@ export const loyaltyPrice = (o: Offer): number | null =>
  * without the column. The name drops the "~10КГ" / "около 2 кг" size and carries the weight to buy, so even an app
  * that only prints "packs × name" shows "1 × КАРТОФИ 50/70 · 6,6 кг" rather than a sack count.
  */
-export const weighedColumns = (o: Offer, displayName: string): { display_name: string; sold_by_weight?: boolean } => {
-  if (!o.soldByWeight || o.source === "baseline") return { display_name: displayName };
+export const weighedColumns = (o: Offer, displayName: string, locale: "bg" | "en" = "bg"): { display_name: string; sold_by_weight?: boolean } => {
+  // A baseline line is an estimate (stale chain data, or no price in the chosen stores): say so on the line.
+  const approx = o.source === "baseline" ? (locale === "bg" ? " (ориентировъчна цена)" : " (approximate price)") : "";
+  if (!o.soldByWeight) return { display_name: `${displayName}${approx}` };
   const name = displayName.replace(/(?:около|ок\.|~|прибл\.?)\s*\d+(?:[.,]\d+)?\s*(?:кг|kg|л|l)\.?/giu, " ")
     .replace(/\s{2,}/g, " ").trim();
-  return { display_name: `${name} · ${formatWeight(o.packSize)}`, sold_by_weight: true };
+  return { display_name: `${name} · ${formatWeight(o.packSize)}${approx}`, sold_by_weight: true };
 };
 
 /** 6.55 -> "6,55 кг", 0.4 -> "400 г" (the base unit is kg; litres read the same way for liquids). */

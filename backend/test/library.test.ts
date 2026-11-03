@@ -8,7 +8,7 @@ import { candidates, librarySwap, planFromLibrary, type LibraryInputs } from "..
 import { LIBRARY } from "../src/library/recipes.js";
 import { checkFeasibility, type PlanInputs } from "../src/planner/generate.js";
 import { BASELINE_COVERAGE } from "./baselines.js";
-import { catalog, catalogOffers } from "./catalog.js";
+import { catalog, catalogOffers, estimatedOffers } from "./catalog.js";
 import { prefs } from "./fixtures.js";
 
 const CATALOG = catalog();
@@ -51,6 +51,8 @@ describe("the recipe library", () => {
     }
   });
 });
+
+const estimated = estimatedOffers;
 
 function inputsFor(p: Preferences, offers = catalogOffers()): LibraryInputs {
   const planInputs: PlanInputs = { prefs: p, startDate: START, stores: [], ingredients: CATALOG,
@@ -206,17 +208,19 @@ describe("swaps from the library", () => {
 
 describe("thin price data (only a chain's fallback prices)", () => {
   // Production on 1 Nov: the open-data prices had expired, so each store had only its chain's baseline list.
-  it.each(Object.entries(BASELINE_COVERAGE).filter(([chain]) => chain !== "kaufland"))("%s: still a full, safe week", (_, ids) => {
+  it.each(Object.entries(BASELINE_COVERAGE))("%s: a full, safe, varied week, gaps at an approximate price", (_, ids) => {
     for (const p of [prefs({ budgetEur: 200 }), prefs({ adults: 2, children: 2, childrenAges: [5, 1], budgetEur: 300 })]) {
-      const inp = inputsFor(p, catalogOffers((id) => ids.includes(id)));
+      const offers = estimated(ids);
+      const inp = inputsFor(p, offers);
       const result = planFromLibrary(inp);
       if (!result.ok) throw new Error(`${result.reason}: ${result.problems.join("; ")}`);
       expect(validatePlanSafety(result.plan, CATALOG, inp.allowedIds, p)).toEqual([]);
       expect(result.grocery.missing).toEqual([]);
       expect(result.grocery.late).toEqual([]);
-      // Everything on the plan is either on sale or one of the seasonings the note tells them to use from home.
-      const used = new Set(result.plan.recipes.flatMap((r) => r.ingredients.map((x) => x.ingredientId)));
-      expect([...used].filter((id) => !ids.includes(id))).toEqual([]);
+      // What the chain does not price is still on the list, at the national estimate (labelled as approximate).
+      for (const l of result.grocery.lines) if (!ids.includes(l.ingredientId)) expect(l.offer.source, l.ingredientId).toBe("baseline");
+      const mains = result.plan.days.flatMap((d) => d.meals.filter((m) => m.mealType !== "breakfast").map((m) => m.recipeId));
+      expect(new Set(mains).size, "distinct lunches and dinners").toBeGreaterThanOrEqual(10);
     }
   });
 
@@ -347,5 +351,25 @@ describe("varied and balanced weeks", () => {
       const shared = [...weeks[a]!].filter((n) => weeks[b]!.has(n)).length;
       expect(shared / new Set([...weeks[a]!, ...weeks[b]!]).size).toBeLessThan(0.6);
     }
+  });
+});
+
+describe("variety with real-world thin coverage (METRO's open data)", () => {
+  const FILLER = ["lib-eggs-potatoes-pan", "lib-peas-eggs", "lib-potato-omelette", "lib-tomato-egg-toast", "lib-savory-oats-egg",
+    "lib-chicken-rice-pan", "lib-rice-peas-carrots"];
+  it("draws on the whole library and differs between generations", () => {
+    const p = prefs({ adults: 2, children: 2, childrenAges: [5, 1], budgetEur: 300 });
+    const inp = inputsFor(p, estimated(BASELINE_COVERAGE.metro!));
+    expect(candidates(inp, "lunch").length).toBeGreaterThanOrEqual(50);
+    expect(candidates(inp, "breakfast").length).toBeGreaterThanOrEqual(20);
+    const weeks = ["menu-a", "menu-b", "menu-c"].map((seed) => {
+      const r = planFromLibrary(inp, seed);
+      if (!r.ok) throw new Error(r.problems.join("; "));
+      return new Set(r.plan.days.flatMap((d) => d.meals.map((m) => m.recipeId.replace(/-(breakfast|lunch|dinner|snack)$/, ""))));
+    });
+    for (const w of weeks) for (const id of FILLER) expect(w.has(id), id).toBe(false);
+    const jaccard = (a: Set<string>, b: Set<string>) => [...a].filter((x) => b.has(x)).length / new Set([...a, ...b]).size;
+    expect(jaccard(weeks[0]!, weeks[1]!)).toBeLessThan(0.5);
+    expect(jaccard(weeks[1]!, weeks[2]!)).toBeLessThan(0.5);
   });
 });

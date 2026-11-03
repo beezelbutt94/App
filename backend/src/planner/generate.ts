@@ -14,7 +14,7 @@ import { loyaltyColumn, weighedColumns, type Ingredient, type PlanDraft, type Pr
 import { env } from "../env.js";
 import { planFromLibrary } from "../library/planner.js";
 import { db, must } from "../supabase.js";
-import { loadIngredients, loadOffers, loadStores, loadSwapLessons, type StoreInfo } from "./data.js";
+import { loadIngredients, loadOffers, loadStores, loadSwapLessons, withEstimates, type StoreInfo } from "./data.js";
 
 export const MAX_ATTEMPTS = 3;
 
@@ -45,7 +45,7 @@ export async function loadInputs(prefs: Preferences, startDate: string, userId?:
     loadOffers(stores, startDate),
     userId ? loadSwapLessons(userId) : Promise.resolve([]),
   ]);
-  return { prefs, startDate, stores, ingredients, offers, swapLessons };
+  return { prefs, startDate, stores, ingredients, offers: withEstimates(offers, ingredients, stores), swapLessons };
 }
 
 /** The ingredients this household may use at all, decided by code (not by the AI). */
@@ -238,12 +238,21 @@ export function storedRecipe(r: Recipe, name: (ingredientId: string) => string, 
 }
 
 /** What the menu tells the user about its prices: chosen stores that have none, so nothing is bought there. */
-export function priceNotes(inputs: Pick<PlanInputs, "prefs" | "offers">): string[] {
+export function priceNotes(inputs: Pick<PlanInputs, "prefs" | "offers">, estimatedOnList: string[] = []): string[] {
+  const bg = inputs.prefs.locale === "bg";
+  const notes: string[] = [];
   const missing = inputs.offers.storesWithoutPrices ?? [];
-  if (!missing.length) return [];
-  return [inputs.prefs.locale === "bg"
-    ? `Няма цени за: ${missing.join(", ")}. Списъкът за пазаруване е само от другите избрани магазини.`
-    : `No prices for: ${missing.join(", ")}. The shopping list uses only your other chosen stores.`];
+  if (missing.length) {
+    notes.push(bg
+      ? `Няма цени за: ${missing.join(", ")}. Списъкът за пазаруване е само от другите избрани магазини.`
+      : `No prices for: ${missing.join(", ")}. The shopping list uses only your other chosen stores.`);
+  }
+  if (estimatedOnList.length) {
+    notes.push(bg
+      ? `${estimatedOnList.length} продукта нямат цена в избраните магазини (${estimatedOnList.join(", ")}). Те са в списъка с ориентировъчна цена по средните цени в страната.`
+      : `${estimatedOnList.length} items have no price in your stores (${estimatedOnList.join(", ")}). They are on the list at an approximate price from national averages.`);
+  }
+  return notes;
 }
 
 /**
@@ -320,7 +329,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
         ingredient_id: l.ingredientId,
         product_id: l.offer.productId,
         store_id: l.offer.storeId,
-        ...weighedColumns(l.offer, l.offer.source === "baseline" ? name(l.ingredientId) : l.offer.name),
+        ...weighedColumns(l.offer, l.offer.source === "baseline" ? name(l.ingredientId) : l.offer.name, prefs.locale),
         trip: l.trip,
         shop_on: l.shopOn,
         packs: l.packs,
@@ -348,7 +357,9 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
         total_cost_eur: grocery.total,
         regular_cost_eur: grocery.regularTotal,
         savings_eur: grocery.savings,
-        plan: { recipes, days, notes: [...plan.notes, ...priceNotes(inputs), ...allergyNotes(prefs)], guidance: result.guidance, source: result.source ?? "ai" },
+        plan: { recipes, days, notes: [...plan.notes, ...priceNotes(inputs, grocery.lines
+          .filter((l) => inputs.offers.estimatedIngredients?.includes(l.ingredientId)).map((l) => name(l.ingredientId))),
+        ...allergyNotes(prefs)], guidance: result.guidance, source: result.source ?? "ai" },
         cost_breakdown: costBreakdown,
         price_data_stale: inputs.offers.staleChains.length > 0,
         safety_check_passed: true,

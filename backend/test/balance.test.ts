@@ -4,7 +4,7 @@ import { LIBRARY } from "../src/library/recipes.js";
 import { checkFeasibility } from "../src/planner/generate.js";
 import { validatePlanSafety } from "../src/domain/safety.js";
 import { BASELINE_COVERAGE } from "./baselines.js";
-import { catalog, catalogOffers } from "./catalog.js";
+import { catalog, catalogOffers, estimatedOffers } from "./catalog.js";
 import { prefs } from "./fixtures.js";
 
 const VEGETABLES = new Set(["carrots", "cabbage", "tomatoes", "canned_tomatoes", "tomato_passata", "peppers", "spinach", "frozen_spinach", "frozen_peas", "frozen_mixed_veg", "zucchini", "pumpkin", "cucumbers", "lettuce", "mushrooms", "leeks"]);
@@ -57,7 +57,7 @@ describe("reported family menu: 300 EUR, two adults, children aged five and one"
   it.each(["full", "lidl"])("balances the family menu with %s store coverage", (coverage) => {
     const p = prefs({ budgetEur: 300, adults: 2, children: 2, childrenAges: [5, 1], allergies: [] });
     const ingredients = catalog();
-    const offers = catalogOffers(coverage === "full" ? undefined : (id) => BASELINE_COVERAGE.lidl!.includes(id));
+    const offers = coverage === "full" ? catalogOffers() : estimatedOffers(BASELINE_COVERAGE.lidl!);
     const input = { prefs: p, startDate: "2026-11-02", stores: [], ingredients, offers: { byIngredient: offers, staleChains: [] } };
     const { prices, allowed } = checkFeasibility(input);
     const allowedIds = new Set(allowed.map((i) => i.id));

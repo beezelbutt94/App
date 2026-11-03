@@ -522,3 +522,21 @@ billing sandbox/device acceptance and legal details remain prerequisites in the 
   up to 50 g, at least 100 g) and listed as "КАРТОФИ 50/70 · 6,6 кг". `current_offers_v2` returns
   `products.sold_by_weight` (applied in production; 519 products flagged); the scraper marks "~N КГ" / "около N кг"
   items as weighed.
+
+## 3 November 2026 (evening): menus vary again; Bulgarian dishes; price pipeline audit
+- **Why menus repeated:** a recipe was only eligible when every ingredient had a price in the chosen stores. METRO's
+  KZP feed has no fresh tomatoes or peppers, so only 7/29 breakfasts and 15/60 lunches qualified. Now an ingredient
+  without a store price is listed at the national median (reference price as last resort), labelled
+  "(ориентировъчна цена)", and the menu note names those items. Measured on METRO coverage: 19–20 distinct dishes
+  a week (was 12) and 22–34% overlap between generations (was 64–92%). The balance pass no longer converges every
+  generation onto the same week.
+- **Recipes:** removed 11 filler dishes (fried potatoes with eggs, peas with eggs, potato omelette, eggs in tomato
+  sauce on toast, savoury oats with egg, plain chicken with rice, rice with peas and carrots, duplicate oat bowls);
+  added 26 traditional Bulgarian dishes in original wording (`backend/src/library/bulgarianRecipes.ts`): тутманик,
+  катми, принцеси, пърленки, курбан чорба, супа топчета, доматена супа, спаначена супа, крем супа от тиквички,
+  зелеви сарми, пълнени тиквички, кюфтета по чирпански, пилешко фрикасе, пиле по селски, пилешка яхния, телешко
+  варено, чомлек, свинско с картофи, свинско с праз, рибна плакия, хек пане, чушки с боб, чушки бюрек, сирене по
+  шопски, кашкавал пане, снежанка, плодова салата. Library: 115 recipes. Recipe sites were not scraped (gotvach.bg
+  disallows AI crawlers; bulk copying would infringe copyright and EU database rights).
+- **Price pipeline:** see `docs/PRICE_PIPELINE_AUDIT.md`. Fixed: chains with no price valid today count as stale;
+  optional TinyFish deals failures no longer fail the nightly job.

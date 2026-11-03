@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { BaseUnit, Ingredient, Offer, Perishability } from "../src/domain/types.js";
+import { withEstimates } from "../src/planner/data.js";
 
 const SEED = fileURLToPath(new URL("../../supabase/migrations/20261027000300_seed_catalog.sql", import.meta.url));
 
@@ -57,4 +58,14 @@ export function catalogOffers(only?: (id: string) => boolean): Map<string, Offer
     }]);
   }
   return out;
+}
+
+/**
+ * A chain's own prices for `ids`, every other ingredient at its national estimate: the offers production plans from
+ * (planner/data.ts withEstimates).
+ */
+export function estimatedOffers(ids: string[]): Map<string, Offer[]> {
+  const national = new Map([...catalogOffers()].map(([id, [o]]) => [id, o!.price / o!.packSize]));
+  return withEstimates({ byIngredient: catalogOffers((id) => ids.includes(id)), staleChains: [], nationalPrices: national },
+    catalog(), [{ id: "store-1", chain: "lidl", name: "Store", city: null }]).byIngredient;
 }
