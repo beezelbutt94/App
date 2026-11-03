@@ -198,6 +198,7 @@ data class GroceryItemDto(
     @SerialName("is_promo") val isPromo: Boolean,
     /** Per pack with the chain's loyalty card (e.g. Kaufland Card), when that is cheaper. Not in the totals. */
     @SerialName("loyalty_unit_price_eur") val loyaltyUnitPriceEur: Double? = null,
+    @SerialName("sold_by_weight") val soldByWeight: Boolean = false,
     val risk: String,
     @SerialName("cook_by") val cookBy: String? = null,
     val category: String,

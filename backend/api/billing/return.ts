@@ -24,5 +24,14 @@ a{display:inline-block;margin-top:16px;padding:12px 20px;border-radius:12px;back
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments);};</script>
 <script defer src="/_vercel/insights/script.js"></script>
 </head><body><main style="text-align:center"><h1>${bg}</h1><p>${en}</p><a href="${deepLink}">Към приложението / Open the app</a></main></body></html>`;
-  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+  return new Response(html, {
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      // The only HTML the API serves: its own inline style and analytics stub, nothing from elsewhere.
+      "content-security-policy":
+        "default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; " +
+        "img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    },
+  });
 }

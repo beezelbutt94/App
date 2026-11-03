@@ -59,7 +59,8 @@ This proves the first missing prerequisite; it does not prove the other signing 
   Acceptance: private key produces the pinned existing certificate; secure backup and recovery owner confirmed.
   Never send the keystore/passwords in chat or commit them. A newly generated unrelated key is not a fix.
   Owner requested recovery help; see [SIGNING_KEY_RECOVERY.md](SIGNING_KEY_RECOVERY.md) for findings and the
-  original build-session link. No candidate was found in the checked accessible local folders.
+  original build-session link. **3 Nov: the original keystore was located and matches the pinned certificate;
+  it was handed to the owner privately. Remaining: owner backup plus the four `android-release` secrets.**
 - [ ] **R03 — Protect release credentials.** Owner: restrict `android-release` to main, require an accountable
   reviewer and configure the scoped `APK_PUBLISH_TOKEN`. Agent: verify resulting workflow behavior without
   printing secrets. Acceptance: unreviewed PR code cannot access signing credentials; failure preserves downloads.

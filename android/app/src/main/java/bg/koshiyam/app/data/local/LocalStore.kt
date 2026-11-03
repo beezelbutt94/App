@@ -1,6 +1,7 @@
 package bg.koshiyam.app.data.local
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -46,6 +47,8 @@ data class GroceryItemEntity(
     /** Ticked offline; pushed to Supabase by [bg.koshiyam.app.work.SyncWorker]. */
     val pendingSync: Boolean = false,
     val loyaltyUnitPriceEur: Double? = null,
+    /** Weighed per kg: the name already carries the weight to buy ("КАРТОФИ · 6,6 кг"), so no "N ×" in front. */
+    @ColumnInfo(defaultValue = "0") val soldByWeight: Boolean = false,
 )
 
 @Dao
@@ -106,7 +109,7 @@ interface GroceryDao {
     }
 }
 
-@Database(entities = [MenuEntity::class, GroceryItemEntity::class], version = 2, exportSchema = true)
+@Database(entities = [MenuEntity::class, GroceryItemEntity::class], version = 3, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun menus(): MenuDao
     abstract fun grocery(): GroceryDao
@@ -114,7 +117,7 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "koshiyam.db")
-                .addMigrations(MIGRATION_1_2) // keeps ticks made offline that are not synced yet
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3) // keeps ticks made offline that are not synced yet
                 .fallbackToDestructiveMigration() // it is only a cache of server data
                 .build()
     }
@@ -124,5 +127,12 @@ abstract class AppDatabase : RoomDatabase() {
 val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE grocery_items ADD COLUMN loyaltyUnitPriceEur REAL")
+    }
+}
+
+/** 2 → 3: goods bought by weight. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE grocery_items ADD COLUMN soldByWeight INTEGER NOT NULL DEFAULT 0")
     }
 }

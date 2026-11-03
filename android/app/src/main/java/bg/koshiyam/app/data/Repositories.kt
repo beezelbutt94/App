@@ -356,7 +356,7 @@ class MenuRepository(
         id = id, menuId = menuId, ingredientId = ingredientId, displayName = displayName, storeName = storeName,
         trip = trip, shopOn = shopOn, packs = packs, unitPriceEur = unitPriceEur, costEur = costEur,
         regularCostEur = regularCostEur, isPromo = isPromo, risk = risk, cookBy = cookBy, category = category,
-        checked = checked, loyaltyUnitPriceEur = loyaltyUnitPriceEur,
+        checked = checked, loyaltyUnitPriceEur = loyaltyUnitPriceEur, soldByWeight = soldByWeight,
     )
 }
 

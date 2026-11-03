@@ -3,6 +3,23 @@
 Release remains HOLD. Do not generate an unrelated replacement or substitute an Android Debug key.
 The currently installed website APK must be updated with the original signing identity.
 
+## Update 3 November 2026: key located
+
+The original keystore was found in the original build session's private workspace (the session linked below)
+and its certificate matches the pinned identity exactly:
+
+```text
+Alias: koshiyam-test
+Certificate SHA-256: a225c1c84a872886c0bff5a9d95343768651ffd330fa4b22e589841b88f45119
+Subject: CN=KoShiYam test build, O=Peshets Ltd, C=BG, valid until 24 Oct 2036
+```
+
+It was handed to the owner privately (keystore, base64 form and passwords; never in the repository or chat
+text). Remaining owner steps for R02: keep an encrypted backup with a named custodian, then add
+`KOSHIYAM_KEYSTORE_BASE64`, `KOSHIYAM_KEYSTORE_PASSWORD`, `KOSHIYAM_KEY_ALIAS` (`koshiyam-test`) and
+`KOSHIYAM_KEY_PASSWORD` to the protected `android-release` environment. Then run the signed publisher and
+verify the upgrade over the served 1.3.9 APK.
+
 ## Findings so far
 
 - The signed publisher failed with `Missing KEYSTORE_BASE64`, corresponding to the configured secret

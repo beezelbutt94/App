@@ -102,7 +102,7 @@ export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<O
   const storeIds = stores.map((s) => s.id);
   const chains = [...new Set(stores.map((s) => s.chain))];
   const [offersRes, ...freshness] = await Promise.all([
-    db().rpc("current_offers", { p_store_ids: storeIds, p_on: onDate }),
+    db().rpc("current_offers_v2", { p_store_ids: storeIds, p_on: onDate }),
     ...chains.map((c) => db().rpc("chain_data_fresh", { p_chain: c, p_max_age_hours: 48 })),
   ]);
   const rows = must(offersRes, "load offers") as OfferRow[];
@@ -148,6 +148,7 @@ export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChain
       qualityScore: (r.quality_score as number | null) ?? null,
       source: r.source as PriceSource,
       validTo: (r.valid_to as string | null) ?? null,
+      soldByWeight: Boolean(r.sold_by_weight),
     });
   }
   for (const b of baseline) {

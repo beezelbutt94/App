@@ -505,3 +505,20 @@ Continued on `continue/worker-handoff-20261103`: Checkout cannot remove required
 or silently convert an unavailable trial check into immediate payment. Full handoff/evidence:
 `docs/WORKER_SYNC_2026-11-03.md`. Signing-key recovery, external authentication, domain/DNS,
 billing sandbox/device acceptance and legal details remain prerequisites in the launch checklist.
+
+## 3 November 2026: security pass, store and pricing data fixes
+- **Domain:** the move to koshiyam.app landed separately in PR #44; this work only adds headers on top of it.
+- **Security:** HSTS (includeSubDomains, preload), a Content Security Policy and COOP on the site; HSTS, nosniff,
+  no framing, no-referrer and `default-src 'none'` on the API (the billing return page has its own narrow policy).
+  Dependabot (npm, pip, Gradle, Actions; weekly). Code scanning is switched on in GitHub settings (default setup).
+  npm audit: 0 issues (minor/patch updates applied); pip-audit: pytest raised to 9.0.3; all 229 Android runtime
+  artifacts clean on OSV.
+- **Data:** 16 BILLA and 2 Minimart stores had no town and were unreachable; the parser now reads BILLA's
+  "Билла 205 САНДАНСКИ УЛ. …" names, and production rows were fixed (126 towns listed).
+- **Owner actions:** Supabase leaked-password protection; GitHub code scanning (CodeQL default setup), secret
+  scanning and push protection.
+- **Weighed goods:** METRO's "~10КГ КАРТОФИ" style items are priced per kg. The list used to say "7 × ~10КГ КАРТОФИ"
+  for 7 kg (it read as 70 kg). Per-kg and variable-weight items are now bought by the weight the menu needs (rounded
+  up to 50 g, at least 100 g) and listed as "КАРТОФИ 50/70 · 6,6 кг". `current_offers_v2` returns
+  `products.sold_by_weight` (applied in production; 519 products flagged); the scraper marks "~N КГ" / "около N кг"
+  items as weighed.
