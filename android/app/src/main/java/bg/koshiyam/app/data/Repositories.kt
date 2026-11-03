@@ -182,9 +182,19 @@ class SupportRepository(private val supabase: SupabaseClient) {
     }
 }
 
+@kotlinx.serialization.Serializable
+private data class NearestStoreMatch(
+    @kotlinx.serialization.SerialName("store_id") val storeId: String,
+)
+
 class StoreRepository(private val supabase: SupabaseClient) {
-    suspend fun nearest(lat: Double, lng: Double, limit: Int = 25): List<StoreDto> =
-        supabase.postgrest.rpc(
+    /**
+     * Prefer the authenticated PostGIS match inside 500 m while retaining the existing
+     * nearest_stores list for users who want to compare shops or pick another city.
+     * Failure of the optional preference must never hide otherwise available stores.
+     */
+    suspend fun nearest(lat: Double, lng: Double, limit: Int = 25): List<StoreDto> {
+        val nearby = supabase.postgrest.rpc(
             "nearest_stores",
             buildJsonObject {
                 put("p_lat", lat)
@@ -192,6 +202,26 @@ class StoreRepository(private val supabase: SupabaseClient) {
                 put("p_limit", limit)
             },
         ).decodeList<StoreDto>()
+        if (nearby.isEmpty() || limit <= 0) return nearby
+
+        val preferredId = try {
+            val match = supabase.postgrest.rpc(
+                "match_nearest_store",
+                buildJsonObject {
+                    put("p_lat", lat)
+                    put("p_lng", lng)
+                },
+            ).decodeList<NearestStoreMatch>()
+            match.firstOrNull()?.storeId
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null // Legacy RPC remains usable if the 500 m matcher is unavailable.
+        }
+        if (preferredId == null) return nearby
+        val preferred = nearby.firstOrNull { it.id == preferredId } ?: return nearby
+        return listOf(preferred) + nearby.filterNot { it.id == preferredId }
+    }
 
     /** Every store in a city, those without a map pin first (they are listed by address). */
     suspend fun inCity(city: String): List<StoreDto> =
