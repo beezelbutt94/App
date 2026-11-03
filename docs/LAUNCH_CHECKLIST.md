@@ -161,6 +161,9 @@ This proves the first missing prerequisite; it does not prove the other signing 
   SCA/3DS, duplicate checkout, cancel during trial, cancel after payment, 48-hour refund boundary, after-window
   cancellation, portal plan change, webhook duplicates/retries/out-of-order delivery and invalid signatures.
   Acceptance: correct Stripe and Supabase state, no double charge/refund or entitlement drift.
+  Follow-up source fix on `continue/worker-handoff-20261103`: unavailable or malformed trial-eligibility
+  results now stop Checkout instead of silently removing the trial. Confirmed ineligibility still offers
+  the paid plan. Regression tests use isolated service boundaries; live sandbox acceptance remains OPEN.
 - [ ] **B04 — Review missing risk events.** Agent: source currently subscribes to subscription/invoice lifecycle
   events; assess refund/dispute/fraud-warning reconciliation and implement any needed handlers with tests before
   paid launch. Acceptance: real charge reversals and billing risks cannot leave incorrect Premium entitlement.
@@ -171,8 +174,10 @@ This proves the first missing prerequisite; it does not prove the other signing 
 - [ ] **B06 — Legal and Checkout consistency.** Owner + qualified reviewer: fill company UIC/EIK, address,
   support/privacy contacts, launch date and applicable VAT details in both languages; finalize terms/privacy/
   refund/health disclosures and actual recurring prices/trial conditions. Templates still contain placeholders.
-  Agent: audit links/labels and review the Checkout fallback that proceeds without a required terms checkbox
-  when Stripe has no terms URL. Acceptance: approved documents and required consent cannot silently disappear.
+  Agent: audit links/labels. Follow-up source fix on `continue/worker-handoff-20261103` removes the
+  terms-free retry and blocks the legacy `STRIPE_REQUIRE_TOS=0` setting before billing setup. Missing
+  Stripe terms configuration returns a safe unavailable response. Acceptance: approved documents and
+  required consent cannot silently disappear; company details, legal review and real Checkout QA remain OPEN.
 - [ ] **B07 — Tax/invoicing decision.** Owner/accountant: determine applicable registrations, VAT treatment,
   invoice details and evidence retention. `automatic_tax` is currently false. Do not call tax collection ready,
   or enable it on assumption; Stripe Tax needs the appropriate active registrations and verified configuration.

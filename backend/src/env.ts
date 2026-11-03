@@ -25,6 +25,7 @@ const EnvSchema = z.object({
   PUBLIC_BASE_URL: z.string().url(), // e.g. https://api.viraltrending.online
   APP_DEEP_LINK: z.string().default("koshiyam://billing"),
   CRON_SECRET: z.string().min(16),
+  // Legacy 0 stays parseable so other API routes keep working; checkout rejects it before Stripe calls.
   STRIPE_REQUIRE_TOS: z.enum(["0", "1"]).default("1"),
   AI_MODEL: z.string().default("claude-opus-5-5"),
 });
