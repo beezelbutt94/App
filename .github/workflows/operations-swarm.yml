@@ -1,0 +1,91 @@
+name: KoShiYam Operations Swarm
+
+on:
+  schedule:
+    - cron: "19 */4 * * *" # independent checks every four hours
+  workflow_dispatch:
+
+concurrency:
+  group: koshiyam-operations-swarm
+  cancel-in-progress: false
+
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      critical: ${{ steps.probe.outputs.critical }}
+      retry_scrapers: ${{ steps.probe.outputs.retry_scrapers }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install pinned monitoring dependencies
+        run: npm ci --ignore-scripts
+        working-directory: backend
+      - name: Run independent agents and supervisory rewards
+        id: probe
+        working-directory: backend
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # No retries by default. An owner must explicitly set this to true.
+          ENABLE_SCRAPER_RETRY: ${{ vars.ENABLE_SWARM_SCRAPER_RETRY == 'true' && 'true' || 'false' }}
+        run: npx tsx scripts/ops/swarm-run.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: koshiyam-operations-report
+          path: |
+            backend/ops-report/swarm.json
+            backend/ops-report/swarm.md
+          retention-days: 30
+
+  alert:
+    needs: observe
+    if: needs.observe.outputs.critical == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: koshiyam-operations-report
+          path: report
+      - name: Open exactly one operational issue until it is resolved
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          title="Operation Swarm: production attention required"
+          existing=$(gh issue list --state open --limit 100 --json number,title --jq '[.[] | select(.title == "Operation Swarm: production attention required")][0].number // ""')
+          if [ -z "$existing" ]; then
+            gh issue create --title "$title" --body-file report/swarm.md
+          else
+            echo "Existing operations issue #$existing — monitoring report saved as an artifact."
+          fi
+
+  retry-stale-prices:
+    needs: observe
+    if: needs.observe.outputs.retry_scrapers == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Dispatch existing single-flight Nightly prices workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run scrapers.yml --ref main
