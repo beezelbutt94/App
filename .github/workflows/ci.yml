@@ -90,3 +90,106 @@ jobs:
       - run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with: { name: koshiyam-debug-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
+
+  apk-download:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with: { packages: 'build-tools;35.0.0', log-accepted-android-sdk-licenses: false }
+      - name: Check signed website artifact and publication safety tests
+        run: |
+          export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          python3 -m unittest discover -s .github/scripts -p 'test_apk_publication.py' -v
+          python3 .github/scripts/apk-publication.py check
+
+  publish-apk:
+    # No PR code or PR artifacts ever receive signing or publication credentials.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [secrets, backend, web, scrapers, database, android, apk-download]
+    runs-on: ubuntu-latest
+    environment: android-release
+    concurrency:
+      group: signed-apk-publication
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with: { fetch-depth: 2, persist-credentials: false }
+      - name: Skip generated publication commits and superseded main builds
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          needed=$(python3 .github/scripts/apk-publication.py needed)
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$current" != "$GITHUB_SHA" ]; then needed=false; fi
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        if: steps.gate.outputs.needed == 'true'
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        if: steps.gate.outputs.needed == 'true'
+        with: { packages: 'platforms;android-35 build-tools;35.0.0', log-accepted-android-sdk-licenses: false }
+      - name: Build and verify signed replacement, preserving the installed signing identity
+        if: steps.gate.outputs.needed == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KOSHIYAM_KEYSTORE_BASE64 }}
+          KOSHIYAM_KEYSTORE_PASSWORD: ${{ secrets.KOSHIYAM_KEYSTORE_PASSWORD }}
+          KOSHIYAM_KEY_ALIAS: ${{ secrets.KOSHIYAM_KEY_ALIAS }}
+          KOSHIYAM_KEY_PASSWORD: ${{ secrets.KOSHIYAM_KEY_PASSWORD }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          set -euo pipefail
+          for name in KEYSTORE_BASE64 KOSHIYAM_KEYSTORE_PASSWORD KOSHIYAM_KEY_ALIAS KOSHIYAM_KEY_PASSWORD GOOGLE_WEB_CLIENT_ID; do
+            if [ -z "${!name}" ]; then echo "::error::Missing $name; see docs/APK_PUBLICATION.md. Existing download preserved."; exit 1; fi
+          done
+          [[ "$GOOGLE_WEB_CLIENT_ID" =~ ^[A-Za-z0-9-]+\.apps\.googleusercontent\.com$ ]]
+          export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          export KOSHIYAM_KEYSTORE="$RUNNER_TEMP/koshiyam-release.jks"
+          export GRADLE_USER_HOME="$RUNNER_TEMP/koshiyam-release-gradle"
+          trap 'rm -f "$KOSHIYAM_KEYSTORE"' EXIT
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KOSHIYAM_KEYSTORE"
+          unset KEYSTORE_BASE64
+          export KOSHIYAM_VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER))
+          export KOSHIYAM_VERSION_SUFFIX="+${GITHUB_RUN_NUMBER}.${GITHUB_SHA:0:7}"
+          (cd android && ./gradlew :app:testReleaseUnitTest :app:assembleRelease --no-daemon --no-build-cache)
+          python3 .github/scripts/apk-publication.py prepare \
+            --candidate android/app/build/outputs/apk/release/app-release.apk \
+            --source "$GITHUB_SHA" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - name: Open APK publication PR for normal CI and Vercel preview
+        if: steps.gate.outputs.needed == 'true'
+        env:
+          # Dedicated token is required so the resulting PR runs normal CI / Git integrations.
+          GH_TOKEN: ${{ secrets.APK_PUBLISH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then echo '::error::Missing APK_PUBLISH_TOKEN; no APK published. See docs/APK_PUBLICATION.md.'; exit 1; fi
+          gh auth setup-git
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$current" != "$GITHUB_SHA" ]; then echo 'Main advanced; leaving the download unchanged.'; exit 0; fi
+          branch="automation/apk-${GITHUB_SHA:0:12}"
+          existing=$(gh pr list --head "$branch" --base main --state open --json url --jq '.[0].url // empty')
+          if [ -n "$existing" ]; then echo "$existing"; exit 0; fi
+          git switch -c "$branch"
+          git config user.name 'KoShiYam APK publisher'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add web/public/download/koshiyam.apk web/public/download/koshiyam.json web/lib/download.ts
+          git commit -m "Publish verified signed APK for ${GITHUB_SHA:0:7}"
+          git push origin "$branch"
+          python3 - <<'PY' > "$RUNNER_TEMP/apk-pr.md"
+          import json
+          from pathlib import Path
+          metadata = json.loads(Path('web/public/download/koshiyam.json').read_text())
+          print('Replace the public download with the verified signed release built from `' + metadata['sourceCommit'] + '`.')
+          print('\nSignature, package, increasing versionCode, supported SDKs, and static metadata passed verification.')
+          print('\n```json\n' + json.dumps(metadata, indent=2) + '\n```')
+          print('\nReview CI and the Vercel preview. After merge, verify production download hashes using docs/APK_PUBLICATION.md. This PR does not enable auto-merge.')
+          PY
+          gh pr create --base main --head "$branch" --title "Publish signed KoShiYam APK for ${GITHUB_SHA:0:7}" --body-file "$RUNNER_TEMP/apk-pr.md"
+
+

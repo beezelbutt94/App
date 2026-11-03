@@ -25,7 +25,7 @@ android {
     applicationId = "bg.koshiyam.app"
     minSdk = 26
     targetSdk = 35
-    versionCode = 13
+    versionCode = System.getenv("KOSHIYAM_VERSION_CODE")?.toInt() ?: 13
     versionName = "1.3.9"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -57,6 +57,7 @@ android {
 
   buildTypes {
     release {
+      versionNameSuffix = System.getenv("KOSHIYAM_VERSION_SUFFIX") ?: ""
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -125,3 +126,4 @@ dependencies {
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
 }
+
