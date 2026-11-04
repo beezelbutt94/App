@@ -21,8 +21,29 @@ Deno.serve(async (req) => {
   const supplied = req.headers.get("x-ingest-secret") ?? "";
   if (!await equalsSecret(supplied, expected)) return respond(401, { error: "unauthorized" });
   if (Number(req.headers.get("content-length") || 0) > maxBytes) return respond(413, { error: "payload_too_large" });
-  const raw = await req.text();
-  if (enc.encode(raw).length > maxBytes) return respond(413, { error: "payload_too_large" });
+  // Stream with a hard cap: req.text() would allocate the entire attacker-supplied body.
+  if (!req.body) return respond(400, { error: "empty_body" });
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel();
+        return respond(413, { error: "payload_too_large" });
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return respond(400, { error: "invalid_body" });
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  const raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   let data: Record<string, unknown>;
   try { const parsed: unknown = JSON.parse(raw); if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return respond(422, { error: "invalid_run" }); data = parsed as Record<string, unknown>; } catch { return respond(400, { error: "invalid_json" }); }
   const runId = data.run_id;
