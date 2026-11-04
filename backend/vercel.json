@@ -45,5 +45,11 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/stores/match",
+      "destination": "/api/health?operation=store_match"
+    }
   ]
 }
