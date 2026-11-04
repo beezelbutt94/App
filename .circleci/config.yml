@@ -21,8 +21,8 @@ jobs:
           name: Backend TypeScript compilation
           command: cd backend && npm run build
       - run:
-          name: Store matching contract tests
-          command: cd backend && npx vitest run test/store-match.test.ts
+          name: Full backend test suite
+          command: cd backend && npm test
       - run:
           name: Production rejects anonymous POST
           command: |
