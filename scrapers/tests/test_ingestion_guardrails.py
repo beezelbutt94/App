@@ -2,7 +2,9 @@ from datetime import date
 from decimal import Decimal
 
 from koshiyam_scrapers.ingestion_guardrails import (
-    allergy_decision, valid_promotion_window, verified_money,
+    allergy_decision,
+    valid_promotion_window,
+    verified_money,
 )
 
 
