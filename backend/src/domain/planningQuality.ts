@@ -11,6 +11,43 @@ export const WHOLEGRAINS = new Set(["bread_wholegrain", "oats", "bulgur"]);
 export const PULSES = new Set(["dry_beans", "lentils", "chickpeas", "tofu"]);
 export const ADULT_PRODUCE_GOAL_G = 400;
 
+/**
+ * A practical basket sanity ceiling, not a medical dietary prescription.
+ * A one-day plan may still include a three-egg dish, but weeks cannot accumulate
+ * dozens of eggs per person simply because the same cheap dishes repeat.
+ */
+export const MAX_EGGS_PER_WEEK_HARD = 14;
+export function maxEggsForDays(days: number): number {
+  return Math.max(3, Math.ceil(MAX_EGGS_PER_WEEK_HARD * Math.max(1, days) / 7));
+}
+
+/** Count both the shared recipe and optional diet-group sides, in adult-portion equivalents. */
+export function recipeEggsPerPortion(recipe: Pick<Recipe, "ingredients" | "addOns">, householdPortions: number): number {
+  const count = (items: Recipe["ingredients"]) =>
+    items.reduce((sum, item) => sum + (item.ingredientId === "eggs" && item.unit === "pc" ? item.quantityPerPortion : 0), 0);
+  if (!Number.isFinite(householdPortions) || householdPortions <= 0) return Number.NaN;
+  return count(recipe.ingredients) + (recipe.addOns ?? []).reduce((sum, side) =>
+    sum + count(side.ingredients) * side.portions / householdPortions, 0);
+}
+
+/** Reject clearly excessive egg shopping before ANY generated plan can be persisted. */
+export function eggQuantityProblems(plan: PlanDraft, householdPortions: number): string[] {
+  if (!Number.isFinite(householdPortions) || householdPortions <= 0)
+    return ["Invalid household serving count for grocery quantities."];
+  const byId = new Map(plan.recipes.map((recipe) => [recipe.id, recipe]));
+  let eggs = 0;
+  for (const day of plan.days) for (const meal of day.meals) {
+    const recipe = byId.get(meal.recipeId);
+    if (recipe) eggs += recipeEggsPerPortion(recipe, householdPortions);
+  }
+  const limit = maxEggsForDays(plan.days.length);
+  if (!Number.isFinite(eggs))
+    return ["Invalid egg quantities in the meal plan."];
+  return eggs > limit + 0.01
+    ? [`Menu uses ${Math.round(eggs * householdPortions)} eggs for ${plan.days.length} days (${eggs.toFixed(1)} per adult portion); practical grocery limit is ${limit} per adult portion. Replace repeated egg-based dishes.`]
+    : [];
+}
+
 export function recipeProfile(recipe: Pick<Recipe, "ingredients">, ingredients: Map<string, Ingredient>) {
   const completeEnergy = recipe.ingredients.length > 0 && recipe.ingredients.every((x) => {
     const value = ingredients.get(x.ingredientId)?.kcalPerUnit;
