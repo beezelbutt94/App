@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import tempfile
 from pathlib import Path
 import unittest
@@ -54,6 +55,25 @@ class PublicationSafety(unittest.TestCase):
                     publication.prepare(Path('candidate.apk'), 'a' * 40, 'https://github.com/beezelbutt94/App/actions/runs/123', root)
             for path in publication.PUBLICATION_PATHS:
                 self.assertEqual((root / path).read_bytes(), b'existing published bytes')
+
+    def test_circleci_run_url_is_scoped_to_this_repository(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            candidate_file = root / "candidate.apk"
+            candidate_file.write_bytes(b"verified candidate placeholder")
+            replacement = self.metadata()
+            replacement["versionCode"] = 14
+            with patch.object(publication, "check_static", return_value=self.metadata()), \
+                 patch.object(publication, "inspect_apk", return_value=replacement):
+                publication.prepare(candidate_file, "a" * 40,
+                                    "https://circleci.com/gh/beezelbutt94/App/578", root)
+            metadata = json.loads((root / publication.MANIFEST_PATH).read_text())
+            self.assertEqual(metadata["sourceRun"], "https://circleci.com/gh/beezelbutt94/App/578")
+            for url in ("https://circleci.com/gh/attacker/App/578",
+                        "https://circleci.com/gh/beezelbutt94/App/578/extra",
+                        "https://example.com/gh/beezelbutt94/App/578"):
+                with self.subTest(url=url), self.assertRaisesRegex(ValueError, "verified GitHub Actions or CircleCI"):
+                    publication.prepare(candidate_file, "a" * 40, url, root)
 
     def test_download_redirect_is_not_followed(self):
         self.assertIsNone(publication.NoRedirect().redirect_request(None, None, 307, '', {}, 'https://example.test/login'))
