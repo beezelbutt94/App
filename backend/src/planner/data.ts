@@ -154,6 +154,7 @@ export function nationalMedians(rows: BaselineRow[]): Map<string, number> {
  * cover is priced from `baseline_prices`.
  */
 export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<OfferSet> {
+  const observedAt = new Date();
   const storeIds = stores.map((s) => s.id);
   const chains = [...new Set(stores.map((s) => s.chain))];
   const [offersRes, ...freshness] = await Promise.all([
@@ -166,10 +167,10 @@ export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<O
   // so its gaps come from its own baseline and the menu says the prices are approximate.
   const staleChains = staleChainsOf(chains, freshness.map((f) => f?.data === true), rows);
   // Every chain's baseline: the chosen chains' own for stale data, all of them for the national median of gaps.
-  const baseline = must(
-    await db().from("baseline_prices").select("ingredient_id, chain_code, avg_price_per_unit"),
+  const baseline = usableBaselines(must(
+    await db().from("baseline_prices").select("ingredient_id, chain_code, avg_price_per_unit, refreshed_at, sample_size"),
     "load baseline prices",
-  ) as BaselineRow[];
+  ) as BaselineSample[], observedAt);
   const set = assembleOffers(stores, rows, staleChains, baseline.filter((b) => staleChains.includes(b.chain_code)));
   return { ...set, nationalPrices: nationalMedians(baseline) };
 }
@@ -182,6 +183,31 @@ export function staleChainsOf(chains: string[], scrapedRecently: boolean[], rows
   return chains.filter((c, i) => !scrapedRecently[i] || !current.has(c));
 }
 export interface BaselineRow { ingredient_id: string; chain_code: string; avg_price_per_unit: number }
+export interface BaselineSample extends BaselineRow { refreshed_at?: unknown; sample_size?: unknown }
+
+/** Retained aggregates expire after 30 days, independently of the menu's planning date.
+ * Allow at most five minutes of clock skew; missing/invalid metadata cannot establish freshness.
+ * Filter once before both stale-chain offers and national medians consume the same samples.
+ */
+export function usableBaselines(rows: BaselineSample[], now: Date): BaselineRow[] {
+  const observed = now.getTime();
+  if (!Number.isFinite(observed)) return [];
+  return rows.filter((row) => {
+    if (typeof row.refreshed_at !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(row.refreshed_at) ||
+        typeof row.sample_size !== "number" || !Number.isSafeInteger(row.sample_size) || row.sample_size <= 0 ||
+        !Number.isFinite(row.avg_price_per_unit) || row.avg_price_per_unit <= 0) return false;
+    // Date.parse normalizes impossible dates (e.g. February 30); reject those explicitly.
+    const [year, month, day, hour, minute, second] = row.refreshed_at.slice(0, 19).split(/[-T:]/).map(Number);
+    if (month! < 1 || month! > 12 || day! < 1 ||
+        day! > new Date(Date.UTC(year!, month!, 0)).getUTCDate() ||
+        hour! > 23 || minute! > 59 || second! > 59) return false;
+    const refreshed = Date.parse(row.refreshed_at);
+    const age = observed - refreshed;
+    return Number.isFinite(refreshed) && age >= -5 * 60_000 && age <= 30 * 24 * 60 * 60_000;
+  });
+}
+
 
 /** The offer set from the database rows (pure, so the rules are testable). */
 export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChains: string[], baseline: BaselineRow[]): OfferSet {
