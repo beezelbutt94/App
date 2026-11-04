@@ -23,7 +23,7 @@ function request(body: unknown, path = "/api/stores/match"): Request {
   });
 }
 
-describe.each(["/api/stores/match", "/api/health?operation=store_match"])("POST %s", (path) => {
+describe.each(["/api/stores/match", "/api/health?operation=store_match", "/api/health?operation=store-match"])("POST %s", (path) => {
   const route = (body: unknown) => request(body, path);
   beforeEach(() => {
     vi.resetAllMocks();

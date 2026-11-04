@@ -16,6 +16,7 @@ import { householdOwnerOf } from "../../src/householdAccess.js";
 import { aiUnavailable } from "../../src/ai/client.js";
 import { reportError } from "../../src/observability.js";
 import { generationQuotaExceeded, DAILY_GENERATION_LIMIT } from "../../src/planner/quota.js";
+import { runBoardPlan } from "../../src/board/controller.js";
 
 export const config = { maxDuration: 300 };
 
@@ -106,7 +107,7 @@ async function runGeneration(menuId: string, userId: string, inputs: Awaited<Ret
     const allergens = must(await db().from("allergens").select("code, name_en, name_bg"), "allergens") as
       { code: string; name_en: string; name_bg: string }[];
     const names = new Map(allergens.map((a) => [a.code, inputs.prefs.locale === "bg" ? a.name_bg : a.name_en]));
-    const result = await generatePlan(inputs, names, { userId, menuId });
+    const result = await runBoardPlan(inputs, names, { userId, menuId });
     await savePlan(menuId, userId, inputs, result);
   } catch (err) {
     const planning = err instanceof PlanningError ? err : null;

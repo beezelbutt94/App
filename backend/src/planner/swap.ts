@@ -14,6 +14,8 @@ import {
 } from "../domain/swap.js";
 import { loyaltyColumn, weighedColumns, type Recipe } from "../domain/types.js";
 import { env } from "../env.js";
+import { cartQuantityProblems, scrapsProblems, shortLifeIngredients } from "../board/guards.js";
+import { nutritionFeedback, recalculatePlanCalories } from "../domain/planningQuality.js";
 import { librarySwap } from "../library/planner.js";
 import { HttpError } from "../http.js";
 import { db, must } from "../supabase.js";
@@ -74,13 +76,16 @@ export async function swapMeal(req: SwapRequest) {
   const slot = dayPlan?.meals[req.mealIndex];
   const rejected = slot && plan.recipes.find((r) => r.id === slot.recipeId);
   if (!dayPlan || !slot || !rejected) throw new HttpError(400, "no_such_meal", "That meal does not exist in this menu");
+  // A later preference change cannot turn an existing full-day plan into a partial-plan validation bypass.
+  prefs.mealsPerDay = Math.max(...plan.days.map((d) => d.meals.length));
 
   const stores = await loadStores(menu.store_ids);
-  const [ingredients, liveOffers, rows] = await Promise.all([
+  const [rawIngredients, liveOffers, rows] = await Promise.all([
     loadIngredients(),
     loadOffers(stores, req.today), // prices as they are now, for anything still to be bought
     db().from("grocery_items").select(GROCERY_COLUMNS).eq("menu_id", menu.id),
   ]);
+  const ingredients = shortLifeIngredients(rawIngredients);
   const offers = withEstimates(liveOffers, ingredients, stores);
   const grocery = must(rows, "load grocery list") as GroceryRow[];
   const existing: ExistingLine[] = grocery.map((r) => ({
@@ -90,7 +95,10 @@ export async function swapMeal(req: SwapRequest) {
   const inputs: PlanInputs = { prefs, startDate: menu.start_date, stores, ingredients, offers };
   const home = atHome(prefs, ingredients);
   const prices = withPantry(bestUnitPrices(offers.byIngredient, prefs.avoidLowQuality), home);
-  const allowed = allowedIngredients(inputs, prices);
+  const cartIds = new Set([...existing.map((l) => l.ingredientId), ...home]);
+  const available = new Map<string, number>();
+  for (const l of existing) available.set(`${l.trip}:${l.ingredientId}`, (available.get(`${l.trip}:${l.ingredientId}`) ?? 0) + l.packs * l.packSize);
+  const allowed = allowedIngredients(inputs, prices).filter((i) => cartIds.has(i.id));
   const allowedIds = new Set(allowed.map((i) => i.id));
   const portions = Number(menu.household_portions);
   const oldTotal = round2(existing.reduce((s, l) => s + l.cost, 0));
@@ -131,13 +139,16 @@ export async function swapMeal(req: SwapRequest) {
       feedback = [];
       continue;
     }
-    const recipe: Recipe = { ...draft, id: freshRecipeId(plan, rejected.id) };
+    const recipe = recalculatePlanCalories({ recipes: [{ ...draft, id: freshRecipeId(plan, rejected.id) }], days: [], notes: [] }, ingredients).recipes[0]!;
     const next = applySwap(plan, req.day, req.mealIndex, recipe);
     const safety = validatePlanSafety({ recipes: [recipe], days: [], notes: [] }, ingredients, allowedIds, prefs);
     const reconciled = reconcileGrocery(next, existing, ingredients, offers.byIngredient, portions, menu.start_date,
       prefs.avoidLowQuality, home);
     const used = new Set(recipe.ingredients.map((x) => x.ingredientId));
     const problems = [
+      ...scrapsProblems(recipe, cartIds),
+      ...cartQuantityProblems(next, ingredients, prefs, available, home, portions),
+      ...nutritionFeedback(next, prefs, ingredients, true),
       ...safety.map((v) => `${v.detail}. Do not use it.`),
       ...reconciled.missing.map((id) => `${id} cannot be bought in the chosen stores.`),
       ...reconciled.late.filter((l) => used.has(l.ingredientId))
@@ -146,6 +157,7 @@ export async function swapMeal(req: SwapRequest) {
         ? [`The extra items cost ${reconciled.extraCost.toFixed(2)} EUR, which puts the list ${(reconciled.total - prefs.budgetEur).toFixed(2)} EUR over budget.`]
         : []),
       ...reasonProblems(req.reason, rejected, recipe, oldTotal, reconciled.total),
+      ...(reconciled.extraCost > 0.005 ? ["Scraps mode cannot buy any extra packs."] : []),
     ];
     if (problems.length) {
       lastProblem = new PlanningError(safety.length ? "unsafe" : "over_budget", "The replacement did not pass the checks", { problems });

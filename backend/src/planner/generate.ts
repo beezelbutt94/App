@@ -5,8 +5,9 @@ import { assessBudget, type Feasibility } from "../domain/feasibility.js";
 import {
   addDays, bestUnitPrices, buildGroceryList, consolidateStores, frontLoadPerishables, upgradeQuality, type GroceryResult,
 } from "../domain/grocery.js";
-import { householdKcalPerDay, householdPortions } from "../domain/household.js";
+import { adultCalorieTarget, householdPortions } from "../domain/household.js";
 import { macrosPerPortion } from "../domain/nutrition.js";
+import { hasCompleteNutrition, nutritionFeedback, planningAdvice, recalculatePlanCalories } from "../domain/planningQuality.js";
 import { atHome, withPantry } from "../domain/pantry.js";
 import { dietsAllowing, effectiveAllergies, validatePlanSafety } from "../domain/safety.js";
 import { recentPublicHoliday } from "../domain/season.js";
@@ -15,6 +16,8 @@ import { env } from "../env.js";
 import { planFromLibrary } from "../library/planner.js";
 import { db, must } from "../supabase.js";
 import { loadIngredients, loadOffers, loadStores, loadSwapLessons, withEstimates, type StoreInfo } from "./data.js";
+import type { FinanceAudit } from "../board/controller.js";
+import { expertAdvice } from "../board/experts.js";
 
 export const MAX_ATTEMPTS = 3;
 
@@ -81,17 +84,22 @@ export function checkFeasibility(inputs: PlanInputs): { feasibility: Feasibility
 /** Structural checks the schema cannot express: day count and meal slots. */
 function structureFeedback(plan: PlanDraft, prefs: Preferences): string[] {
   const feedback: string[] = [];
+  if (new Set(plan.recipes.map((r) => r.id)).size !== plan.recipes.length) feedback.push("Recipe ids must be unique.");
   const expected = mealTypesFor(prefs.mealsPerDay);
   const days = new Set(plan.days.map((d) => d.day));
   for (let d = 0; d < prefs.days; d++) if (!days.has(d)) feedback.push(`Day ${d} is missing.`);
   if (plan.days.length !== prefs.days) feedback.push(`Return exactly ${prefs.days} days, not ${plan.days.length}.`);
   for (const day of plan.days) {
+    if (!Number.isInteger(day.day) || day.day < 0 || day.day >= prefs.days) feedback.push(`Invalid day index ${day.day}.`);
     if (day.meals.length !== expected.length) feedback.push(`Day ${day.day} must have ${expected.length} meals (${expected.join(", ")}).`);
+    else if (day.meals.some((m, index) => m.mealType !== expected[index]))
+      feedback.push(`Day ${day.day} must use the ordered meal types ${expected.join(", ")}.`);
   }
   return feedback;
 }
 
 export interface PlanResult {
+  financeAudit?: FinanceAudit;
   plan: PlanDraft;
   grocery: GroceryResult;
   attempts: number;
@@ -131,20 +139,38 @@ export async function generatePlan(
     }
   }
 
+  const logistics = await expertAdvice("logistics", {locale: prefs.locale, days: prefs.days,
+    selected_store_count: inputs.stores.length, shopping_interval_days: 7,
+    confirmed_pantry_ingredient_ids: prefs.pantry ?? [], pantry_quantities: "unknown",
+    short_life_window_hours: 48}, owner);
   const review = await reviewNutrition(prefs, codeAllowed, allergenNames, owner);
+  const economics = await expertAdvice("financist", {locale: prefs.locale, budget_eur: prefs.budgetEur,
+    minimum_estimate_eur: feasibility.estimatedMinimumEur, reserve_fraction: 0.1,
+    basket_status: "pending Chef quantities; final SQL audit is mandatory",
+    currency: "EUR", reference_bgn_rate: 1.95583}, owner);
+  review.guidance.push(...logistics, ...economics);
   const aiExcluded = new Set(review.exclude.map((e) => e.ingredientId));
   const allowed = codeAllowed.filter((i) => !aiExcluded.has(i.id));
   const allowedIds = new Set(allowed.map((i) => i.id));
   const portions = householdPortions(prefs);
-  const dailyKcal = review.dailyKcalPerAdult > 0 ? review.dailyKcalPerAdult : householdKcalPerDay(prefs) / portions;
+  const dailyKcal = adultCalorieTarget(prefs);
 
   let feedback: string[] = [];
   let lastProblem: PlanningError | null = null;
+  const finish = (plan: PlanDraft, attempts: number): PlanResult => {
+    const grocery = finalList(plan, inputs);
+    plan.notes.push(...planningAdvice(prefs, grocery.lines.some((line) => line.priceSource === "baseline")));
+    if (!hasCompleteNutrition(plan, inputs.ingredients)) plan.notes.push(prefs.locale === "bg"
+      ? "Липсват хранителни данни за част от съставките; калориите и макросите не са напълно потвърдени."
+      : "Some ingredient nutrition data is missing; calories and macros are not fully verified.");
+    return { plan, grocery, attempts, guidance: review.guidance, feasibility, source: "ai" };
+  };
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let draft: PlanDraft;
     try {
       draft = await draftMenu({ prefs, portions, ingredients: allowed, prices, guidance: review.guidance,
-        dailyKcalPerAdult: Math.round(dailyKcal), feedback, startDate: inputs.startDate, history: inputs.swapLessons, owner });
+        dailyKcalPerAdult: Math.round(dailyKcal), feedback, startDate: inputs.startDate, history: inputs.swapLessons, owner,
+        offersByIngredient: inputs.offers.byIngredient });
     } catch (err) {
       if (err instanceof AiError) {
         lastProblem = new PlanningError("ai_failed", `Menu generation failed: ${err.message}`);
@@ -167,10 +193,10 @@ export async function generatePlan(
       continue;
     }
 
-    const plan = frontLoadPerishables(draft, inputs.ingredients);
+    const plan = frontLoadPerishables(recalculatePlanCalories(draft, inputs.ingredients), inputs.ingredients);
     const grocery = buildGroceryList(plan, inputs.ingredients, inputs.offers.byIngredient, portions, inputs.startDate,
       prefs.avoidLowQuality, atHome(prefs, inputs.ingredients));
-    const problems: string[] = [];
+    const problems: string[] = nutritionFeedback(plan, prefs, inputs.ingredients);
     if (grocery.missing.length) problems.push(`These ingredients cannot be bought in the chosen stores: ${grocery.missing.join(", ")}.`);
     for (const l of grocery.late) {
       problems.push(`${l.ingredientId} is used on day ${l.day} but spoils by ${l.cookBy}; use it earlier in the week or drop it.`);
@@ -181,9 +207,7 @@ export async function generatePlan(
       problems.push(`The menu costs ${grocery.total.toFixed(2)} EUR, ${(grocery.total - prefs.budgetEur).toFixed(2)} EUR over the ` +
         `${prefs.budgetEur.toFixed(2)} EUR budget. Biggest costs: ${top}. Use cheaper staples and smaller portions of these.`);
     }
-    if (!problems.length) {
-      return { plan, grocery: finalList(plan, inputs), attempts: attempt, guidance: review.guidance, feasibility, source: "ai" };
-    }
+    if (!problems.length) return finish(plan, attempt);
     lastProblem = new PlanningError(grocery.total > prefs.budgetEur ? "over_budget" : "ai_failed",
       "Generated menu did not fit the budget or freshness rules", { problems, total_eur: grocery.total });
     feedback = problems;
@@ -199,7 +223,8 @@ export function finalList(plan: PlanDraft, inputs: Pick<PlanInputs, "prefs" | "s
   const { prefs } = inputs;
   const { grocery, offers } = consolidateStores(plan, inputs.ingredients, inputs.offers.byIngredient, householdPortions(prefs),
     inputs.startDate, prefs.avoidLowQuality, atHome(prefs, inputs.ingredients), prefs.budgetEur);
-  return prefs.avoidLowQuality ? upgradeQuality(grocery, offers, prefs.budgetEur) : grocery;
+  // Optional product upgrades must not spend the household's entire price-change reserve.
+  return prefs.avoidLowQuality ? upgradeQuality(grocery, offers, prefs.budgetEur, 0.1) : grocery;
 }
 
 /** A recipe in the shape stored in menus.plan (also used by the swap engine). */
@@ -287,6 +312,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
   }
   const estimatedLines = grocery.lines.filter((l) => l.offer.source === "baseline");
   const costBreakdown = {
+    numeric_audit: result.financeAudit ?? null,
     budget_eur: prefs.budgetEur,
     total_eur: grocery.total,
     regular_total_eur: grocery.regularTotal,

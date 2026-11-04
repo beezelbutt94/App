@@ -4,6 +4,7 @@ import { getVercelOidcToken } from "@vercel/oidc";
 import type { z } from "zod";
 import { env } from "../env.js";
 import { recordUsage, type UsageContext } from "../observability.js";
+import { redactSecrets } from "../security/redact.js";
 
 export const GATEWAY_URL = "https://ai-gateway.vercel.sh";
 
@@ -89,6 +90,7 @@ export async function structuredCall<S extends z.ZodType>(opts: {
   user: string;
   effort: Effort;
   maxTokens?: number;
+  timeoutMs?: number;
   usage: UsageContext;
 }): Promise<z.infer<S>> {
   const order = providers();
@@ -99,14 +101,14 @@ export async function structuredCall<S extends z.ZodType>(opts: {
     } catch (err) {
       lastError = err;
       if (!aiUnavailable(err) || index === order.length - 1) throw err;
-      console.warn(`AI provider ${provider} unavailable, trying ${order[index + 1]}:`, err instanceof Error ? err.message : err);
+      console.warn(`AI provider ${provider} unavailable, trying ${order[index + 1]}:`, redactSecrets(err instanceof Error ? err.message : String(err)));
     }
   }
   throw lastError;
 }
 
 async function callOnce<S extends z.ZodType>(provider: Provider, opts: {
-  schema: S; system: string; user: string; effort: Effort; maxTokens?: number; usage: UsageContext;
+  schema: S; system: string; user: string; effort: Effort; maxTokens?: number; timeoutMs?: number; usage: UsageContext;
 }): Promise<z.infer<S>> {
   const common = {
     // Non-streaming requests must stay under the SDK's 10-minute expected-duration guard.
@@ -115,11 +117,12 @@ async function callOnce<S extends z.ZodType>(provider: Provider, opts: {
     messages: [{ role: "user" as const, content: opts.user }],
     output_config: { effort: opts.effort, format: betaZodOutputFormat(opts.schema) },
   };
+  const requestOptions = opts.timeoutMs ? { timeout: opts.timeoutMs, maxRetries: 0 } : undefined;
   const response = provider === "anthropic"
     ? await anthropic().beta.messages.parse({
       ...common, model: env().AI_MODEL, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-    })
-    : await (await gateway()).beta.messages.parse({ ...common, model: env().AI_GATEWAY_MODEL });
+    }, requestOptions)
+    : await (await gateway()).beta.messages.parse({ ...common, model: env().AI_GATEWAY_MODEL }, requestOptions);
   // Every call is costed, including declined and truncated ones (they are billed too).
   await recordUsage(opts.usage, response.model, response.usage, response.stop_reason);
   if (response.stop_reason === "refusal") {

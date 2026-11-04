@@ -37,6 +37,52 @@ workflow checks the live chain and fails 60 days before it expires).
   redirect configuration, validated live Stripe lifecycle, main branch protection and physical
   install/upgrade acceptance. Do not claim full end-to-end readiness from CI alone.
 
+## 3 November 2026 — expert board, full-system testing and platform containment
+
+Active branch: `enhance/nutrition-budget-system-tests`. Source is not a production deployment.
+
+- [x] Nutrition/basket improvements and reproducible system evidence committed as `adb672b`.
+  Backend 209 tests; web 25; Android 18 debug + 18 release; scraper 99; publication 17.
+  Full results and explicit live/device gaps: `docs/SYSTEM_TEST_2026-11-03.md`.
+- [x] Six versioned expert prompts and typed sequential controller implemented on this branch. Deterministic safety,
+  finances and permissions remain authoritative; an LLM title is not clinical certification.
+- [x] Strict-carb rejection, cart-only scraps swaps and 48-hour short-life scheduling implemented.
+  Unsupported replacements return constraints; no invented GI values or diabetes-treatment claim.
+- [x] SQL numeric basket audit implemented; EUR source currency with explicitly converted BGN reference totals.
+  Compare whole checkout packs and shelf life before bulk buying; lower €/kg alone cannot force waste.
+- [~] TinyFish ingestion/search boundary, bounded runs, schema validation and prompt-injection containment
+  implemented. Owner confirmed adding GitHub TINYFISH_API_KEY on 4 November; secret metadata API still returns
+  403. The schedule stays explicitly in legacy mode until provider credentials and scoped DATABASE_URL are
+  verified, then PRICE_INGESTION_PROVIDER=tinyfish. A manual provider override/dry run allows validation without database writes.
+  Legacy direct-source commands remain for compatibility; retailer coverage is limited, not universal.
+  Provider errors/empty mapped results now fail required TinyFish-only runs; optional legacy deals remain warnings.
+  Six follow-up regressions pass (two exposed the original false-success bug). Final non-DB suite: 117 pass / 5 DB skips.
+  Manual no-write run 41820473533 was dispatched but GitHub blocked it before startup for account billing/spending.
+  Credentials remain unverified; see `docs/TINYFISH_VALIDATION_2026-11-04.md`.
+- [x] CMO approval queue and CEO metrics/tripwire implemented behind verified admin grants, active-session
+  checks, a signed server bridge and replay protection. No mobile grants or automatic publication.
+  Current domain is `admin.koshiyam.app`; keep legacy aliases compatible during migration.
+- [~] Audit connected platform configuration and reduce shared secrets/privileges. User authorized
+  concern fixes and settings updates. Preserve unrelated projects, accounts and existing billing.
+- [~] Integrated main through `8c48712` (PR #85), retaining security, store matching, weighed prices,
+  recipe variety, catalog control and operations gates. Fresh isolated PostgreSQL/PostGIS: 37 migrations
+  and household/Shield/board SQL passed. Integrated backend 290 and web 37 tests pass. The earlier full DB-backed
+  scraper run passed 116 tests with zero skips; the six new provider-status cases pass in the current 117-pass/5-DB-skip run. Ruff, backend/web compilation, production web build and both npm audits pass.
+  Fresh evidence and coverage limits: `docs/SYSTEM_TEST_2026-11-04.md`. PR #86 is open; final CI/device acceptance remains incomplete.
+- [!] GitHub branch protection API refused writes (403). Authenticated TinyFish browser reached
+  GitHub sudo re-authentication; rule was not saved. Owner authorized secure sign-in; saving the profile and protection remains pending.
+- [x] Vercel TinyFish/Anthropic/cron secrets restricted to production for future deployments.
+  Existing immutable preview deployments retain old secret snapshots; coordinated rotation remains open.
+- [!] Google Cloud inspection found only `vertical-airway-478800-k9`, without an identifiable
+  KoShiYam project. Correct app OAuth configuration could not be established.
+- [x] Both new board/store-match migrations applied live; numeric audit, mobile/scraper denial and
+  API store-match privilege verified. Production-only board bridge configured in web/API. Source deployment
+  and authenticated board/CMO acceptance remain pending; scheduled CMO is disabled until smoke validation.
+- [!] GitHub Actions cannot start because of an account billing/spending-limit error. CircleCI reports failed
+  jobs; owner-authorized secure CircleCI sign-in is open, saving the separate profile remains pending. No passing duplicate status is treated as proof the failed jobs passed.
+- [!] Hosted Auth still redirects invalid links to localhost; Google provider disabled. Signed APK,
+  physical-device acceptance and live billing are not verified. No forensic breach clearance claimed.
+
 ## Security and registration email review — 2 November 2026
 
 Current follow-up supersedes older access observations below. Prepared on `security/full-system-review`:

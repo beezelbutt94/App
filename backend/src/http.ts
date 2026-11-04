@@ -26,7 +26,7 @@ export const MAX_JSON_BODY_BYTES = 64 * 1024;
 
 export async function readJson<T>(request: Request, schema: ZodType<T>): Promise<T> {
   const declared = request.headers.get("content-length");
-  if (declared !== null && /^\\d+$/.test(declared) && Number(declared) > MAX_JSON_BODY_BYTES) {
+  if (declared !== null && /^\d+$/.test(declared) && Number(declared) > MAX_JSON_BODY_BYTES) {
     throw new HttpError(413, "payload_too_large", "Request body is too large");
   }
 

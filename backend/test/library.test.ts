@@ -106,6 +106,7 @@ describe("menus from the library", () => {
     ["pescatarian", prefs({ diet: "pescatarian", budgetEur: 100 })],
     ["halal", prefs({ diet: "halal", budgetEur: 90 })],
     ["keto", prefs({ diet: "keto", budgetEur: 200 })],
+    ["strict low-carb", prefs({ diet: "low_carb", budgetEur: 150 })],
     ["gluten-free", prefs({ diet: "gluten_free", budgetEur: 90 })],
     ["milk and egg allergy", prefs({ allergies: ["milk", "eggs"], budgetEur: 90 })],
     ["toddler (no honey, no walnuts)", prefs({ children: 1, childrenAges: [0], budgetEur: 90 })],
@@ -118,6 +119,11 @@ describe("menus from the library", () => {
     const used = plan.recipes.flatMap((r) => r.ingredients.map((x) => x.ingredientId));
     if (p.diet === "vegan") expect(used.filter((id) => CATALOG.get(id)!.isAnimal || id === "honey")).toEqual([]);
     if (p.diet === "keto") expect(used.filter((id) => ["rice", "potatoes", "pasta", "bread_white", "sugar"].includes(id))).toEqual([]);
+    if (p.diet === "keto" || p.diet === "low_carb") for (const day of plan.days) {
+      const carbs = day.meals.reduce((sum, m) => sum + plan.recipes.find((r) => r.id === m.recipeId)!.ingredients
+        .reduce((n, i) => n + i.quantityPerPortion / (i.unit === "pc" ? 1 : 1000) * CATALOG.get(i.ingredientId)!.carbsPerUnit!, 0), 0);
+      expect(carbs, `day ${day.day + 1} total carbs`).toBeLessThanOrEqual(p.diet === "keto" ? 50.01 : 130.01);
+    }
     if (p.childrenAges[0] === 0) expect(used.filter((id) => id === "honey" || id === "walnuts")).toEqual([]);
   });
 
@@ -183,13 +189,18 @@ describe("swaps from the library", () => {
   const mealIndex = 1;
   const base = { ...inp, plan, day, mealIndex, existing, portions: 2, oldTotal: grocery.total };
 
-  it("replaces a disliked dish with a different, safe one within budget", () => {
+  it("does not add packs merely to replace a disliked dish in a tightly allocated cart", () => {
     const result = librarySwap({ ...base, reason: "dislike_taste" });
-    if (!result.ok) throw new Error(result.problems.join("; "));
+    // New scraps contract: when all alternate recipes need additional food, explain the shortage.
+    if (!result.ok) {
+      expect(result.problems.some((p) => p.includes("Scraps mode") || p.includes("scraps mode"))).toBe(true);
+      return;
+    }
     const old = plan.recipes.find((r) => r.id === plan.days[day]!.meals[mealIndex]!.recipeId)!;
     expect(result.recipe.name).not.toBe(old.name);
     expect(result.recipe.mealType).toBe(old.mealType);
     expect(result.reconciled.total).toBeLessThanOrEqual(90);
+    expect(result.reconciled.extraCost).toBeLessThanOrEqual(0.005);
     expect(validatePlanSafety(result.next, CATALOG, inp.allowedIds, p)).toEqual([]);
     expect(new Set(result.next.recipes.map((r) => r.id)).size).toBe(result.next.recipes.length);
   });
@@ -198,6 +209,14 @@ describe("swaps from the library", () => {
     const result = librarySwap({ ...base, reason: "too_expensive" });
     if (result.ok) expect(result.reconciled.total).toBeLessThanOrEqual(grocery.total + 0.005);
     else expect(result.problems.length).toBeGreaterThan(0);
+  });
+
+  it("cannot waive full-day carbohydrate checks during a cart-only swap", () => {
+    // An existing unrestricted week needs regeneration when the household switches to strict low-carb.
+    // A one-meal swap cannot silently approve the remaining high-carbohydrate meals or use a new partial preference.
+    const result = librarySwap({ ...base, prefs: { ...p, diet: "low_carb", mealsPerDay: 1 }, reason: "dislike_taste" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.problems.some((problem) => problem.includes("130 g planning cap"))).toBe(true);
   });
 
   it("uses what the rest of the week leaves over", () => {
@@ -263,13 +282,13 @@ describe("high-protein households", () => {
     const normal = averageProtein(prefs({ ...household, diet: "omnivore" }));
     expect(high.average).toBeGreaterThanOrEqual(120);
     expect(high.average - normal.average).toBeGreaterThan(20);
-    expect(high.plan.notes.some((n) => n.includes("протеин"))).toBe(false);
+    expect(high.plan.notes.some((n) => n.includes("g протеин на възрастен на ден"))).toBe(false);
   });
 
   it("says how much protein a tight budget allows", () => {
     const { plan, average } = averageProtein(prefs({ adults: 2, children: 1, childrenAges: [8], budgetEur: 90, diet: "high_protein" }));
     expect(average).toBeLessThan(120);
-    expect(plan.notes.find((n) => n.includes("протеин"))).toContain(`${Math.round(average)} g`);
+    expect(plan.notes.find((n) => n.includes("g протеин на възрастен на ден"))).toContain(`${Math.round(average)} g`);
   });
 });
 

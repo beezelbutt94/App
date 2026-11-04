@@ -1,6 +1,5 @@
--- Mirrored from production (applied 4 Nov 2026 as "expert_board_boundaries") so a database rebuilt from git matches it.
 -- All new surfaces are server-only. No mobile grants, no user-editable administrator flags.
-create table if not exists public.board_content_drafts (
+create table public.board_content_drafts (
   id uuid primary key default gen_random_uuid(),
   kind text not null default 'cmo' check (kind in ('cmo', 'ceo')),
   created_at timestamptz not null default now(),
@@ -13,19 +12,19 @@ create table if not exists public.board_content_drafts (
   prompt_version text not null,
   reviewed_at timestamptz
 );
-create table if not exists public.board_request_nonces (nonce uuid primary key, created_at timestamptz not null default now());
-create table if not exists public.board_cmo_runs (id uuid primary key default gen_random_uuid(), created_at timestamptz not null default now());
+create table public.board_request_nonces (nonce uuid primary key, created_at timestamptz not null default now());
+create table public.board_cmo_runs (id uuid primary key default gen_random_uuid(), created_at timestamptz not null default now());
 alter table public.board_content_drafts enable row level security;
 alter table public.board_request_nonces enable row level security;
 alter table public.board_cmo_runs enable row level security;
 revoke all on public.board_content_drafts, public.board_request_nonces, public.board_cmo_runs from public, anon, authenticated;
 grant select, insert, update, delete on public.board_content_drafts, public.board_request_nonces, public.board_cmo_runs to service_role;
 
-alter table public.ai_usage drop constraint if exists ai_usage_agent_check;
+alter table public.ai_usage drop constraint ai_usage_agent_check;
 alter table public.ai_usage add constraint ai_usage_agent_check
   check (agent in ('structurer', 'nutrition', 'chef', 'dietologist', 'financist', 'logistics', 'cmo', 'ceo'));
 
-create or replace function public.board_audit_basket(p_lines jsonb, p_budget_eur numeric) returns jsonb
+create function public.board_audit_basket(p_lines jsonb, p_budget_eur numeric) returns jsonb
 language plpgsql immutable security invoker set search_path = '' as $$
 declare
   item jsonb; packs numeric; price numeric; total numeric := 0;
@@ -51,7 +50,7 @@ end $$;
 revoke all on function public.board_audit_basket(jsonb, numeric) from public, anon, authenticated;
 grant execute on function public.board_audit_basket(jsonb, numeric) to service_role;
 
-create or replace function public.board_claim_cmo_run() returns uuid
+create function public.board_claim_cmo_run() returns uuid
 language plpgsql volatile security invoker set search_path = '' as $$
 declare run_id uuid;
 begin
@@ -67,7 +66,7 @@ revoke all on function public.board_claim_cmo_run() from public, anon, authentic
 grant execute on function public.board_claim_cmo_run() to service_role;
 
 -- Only the API can ask, after verifying the JWT and current administrator identity. No raw session data returned.
-create or replace function public.board_dashboard_session_live(p_user_id uuid, p_session_id uuid) returns boolean
+create function public.board_dashboard_session_live(p_user_id uuid, p_session_id uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists(select 1 from auth.sessions s where s.id = p_session_id and s.user_id = p_user_id
     and (s.not_after is null or s.not_after > now()));
@@ -77,7 +76,7 @@ grant execute on function public.board_dashboard_session_live(uuid, uuid) to ser
 
 -- Immediate tripwire: quarantine before the price becomes visible to current_offers/baselines.
 -- Retain the original row for review. Same product AND store, known positive historical comparison.
-create or replace function public.board_price_tripwire() returns trigger
+create function public.board_price_tripwire() returns trigger
 language plpgsql security invoker set search_path = '' as $$
 declare previous_price numeric; incoming numeric;
 begin
@@ -94,6 +93,5 @@ begin
   return new;
 end $$;
 revoke all on function public.board_price_tripwire() from public, anon, authenticated;
-drop trigger if exists board_price_tripwire on public.prices;
 create trigger board_price_tripwire before insert or update of price_eur, promo_price_eur on public.prices
   for each row execute function public.board_price_tripwire();

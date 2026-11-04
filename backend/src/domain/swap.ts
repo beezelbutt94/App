@@ -7,7 +7,7 @@
  * list, but only if the user has not ticked them off as bought.
  */
 import { difficultyRank } from "./culinary.js";
-import { addDays, chooseOffer, computeNeeds, TRIP_LENGTH_DAYS, type GroceryLine } from "./grocery.js";
+import { addDays, chooseOffer, computeNeeds, offersForShoppingDate, TRIP_LENGTH_DAYS, type GroceryLine } from "./grocery.js";
 import {
   effectivePrice, type Cuisine, type Diet, type Difficulty, type Ingredient, type MealType, type Offer, type PlanDraft, type Recipe,
   type RecipeUnit,
@@ -147,7 +147,8 @@ export function reconcileGrocery(
     }
     const extra = need.quantity - (bought.get(key(need.ingredientId, need.trip)) ?? 0);
     if (extra <= EPS) continue;
-    const choice = chooseOffer(extra, offersByIngredient.get(need.ingredientId) ?? [], avoidLowQuality);
+    const choice = chooseOffer(extra, offersForShoppingDate(offersByIngredient.get(need.ingredientId) ?? [],
+      addDays(startDate, tripStart)), avoidLowQuality);
     if (!choice) {
       missing.push(need.ingredientId);
       continue;

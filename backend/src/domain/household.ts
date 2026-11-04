@@ -2,7 +2,13 @@ import type { Diet, Preferences } from "./types.js";
 
 export const DEFAULT_ADULT_KCAL = 2200;
 
-/** Portion size relative to one adult, by child age (EFSA reference intakes, rounded). */
+/** A planning reference or an explicit adult preference, never a model-generated prescription. */
+export function adultCalorieTarget(p: Pick<Preferences, "calorieTargetPerAdult">): number {
+  const value = p.calorieTargetPerAdult;
+  return value !== null && Number.isFinite(value) && value > 0 ? value : DEFAULT_ADULT_KCAL;
+}
+
+/** Approximate age-based serving references, not individual paediatric energy prescriptions. */
 export function childPortion(age: number): number {
   if (age < 4) return 0.4;
   if (age < 9) return 0.6;
@@ -11,15 +17,19 @@ export function childPortion(age: number): number {
 }
 
 /** Household size in adult-portion equivalents: 2 adults + a 6-year-old = 2.6 portions. */
-export function householdPortions(p: Pick<Preferences, "adults" | "children" | "childrenAges">): number {
+export function householdPortions(p: Pick<Preferences, "adults" | "children" | "childrenAges"> &
+  Partial<Pick<Preferences, "calorieTargetPerAdult">>): number {
   const known = p.childrenAges.slice(0, p.children).map(childPortion);
   const unknown = Math.max(0, p.children - known.length) * 0.6;
-  const total = p.adults + known.reduce((a, b) => a + b, 0) + unknown;
-  return Math.round(total * 100) / 100;
+  // Changing adults' calorie preference must not put children on the adults' calorie restriction.
+  // These remain approximate reference portions, not individual paediatric calorie prescriptions.
+  const adultKcal = adultCalorieTarget({ calorieTargetPerAdult: p.calorieTargetPerAdult ?? null });
+  const total = p.adults + (known.reduce((a, b) => a + b, 0) + unknown) * DEFAULT_ADULT_KCAL / adultKcal;
+  return Math.round(total * 10000) / 10000;
 }
 
 export function householdKcalPerDay(p: Preferences): number {
-  return householdPortions(p) * (p.calorieTargetPerAdult ?? DEFAULT_ADULT_KCAL);
+  return householdPortions(p) * adultCalorieTarget(p);
 }
 
 export function youngestChildAge(p: Pick<Preferences, "children" | "childrenAges">): number | null {
@@ -36,12 +46,13 @@ export function dietPortions(p: Preferences): { diet: Diet; portions: number }[]
   const byDiet = new Map<Diet, number>();
   for (const g of p.dietGroups ?? []) {
     if (g.diet === p.diet || g.adults + g.children <= 0) continue;
-    const portions = householdPortions({ adults: g.adults, children: g.children, childrenAges: g.childrenAges ?? [] });
+    const portions = householdPortions({ adults: g.adults, children: g.children, childrenAges: g.childrenAges ?? [],
+      calorieTargetPerAdult: p.calorieTargetPerAdult });
     byDiet.set(g.diet, (byDiet.get(g.diet) ?? 0) + portions);
   }
   const total = householdPortions(p);
-  const groups = [...byDiet].map(([diet, portions]) => ({ diet, portions: Math.round(portions * 100) / 100 }));
-  const main = Math.round(Math.max(0, total - groups.reduce((s, g) => s + g.portions, 0)) * 100) / 100;
+  const groups = [...byDiet].map(([diet, portions]) => ({ diet, portions: Math.round(portions * 10000) / 10000 }));
+  const main = Math.round(Math.max(0, total - groups.reduce((s, g) => s + g.portions, 0)) * 10000) / 10000;
   return [{ diet: p.diet, portions: main }, ...groups].filter((d) => d.portions > 0);
 }
 
