@@ -11,7 +11,7 @@ export interface VersionPolicy {
 }
 
 /** Fallback only. The live value comes from the published APK manifest, so a new APK reaches the app by itself. */
-export const LATEST = { code: 14, name: "1.4.0" };
+export const LATEST = { code: 13, name: "1.3.9" };
 const DEFAULT_DOWNLOAD_URL = "https://koshiyam.app/download/koshiyam.apk";
 
 const positiveInt = (raw: string | undefined, fallback: number): number => {
