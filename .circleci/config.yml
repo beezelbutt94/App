@@ -74,7 +74,7 @@ jobs:
               echo "Main moved or remote verification failed; release candidate rejected"; exit 1;
             }
             for name in KOSHIYAM_KEYSTORE_BASE64 KOSHIYAM_KEYSTORE_PASSWORD KOSHIYAM_KEY_ALIAS KOSHIYAM_KEY_PASSWORD GOOGLE_WEB_CLIENT_ID; do
-              if ! printenv "$name" | grep -q .; then
+              if [ -z "$(printenv "$name" || true)" ]; then
                 echo "Missing protected CircleCI context variable: $name"; exit 1
               fi
             done
