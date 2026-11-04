@@ -88,3 +88,12 @@ def test_goods_sold_by_weight_are_loose():
     for name in ("СИРЕНЕ КРАВЕ ВЕРЕЯ 700 ГР ВАКУУМ", "1КГ ОРИЗ БИСЕРЕН MC", "6БР ЯЙЦА РАЗМЕР L MC"):
         size = parse_pack_size(name)
         assert size is not None and not size.loose, name
+
+def test_retailer_price_unit_overrides_bulk_title():
+    loose = parse_pack_size("10КГ КАРТОФИ 50/70", "кг")
+    assert loose is not None and loose.loose and loose.quantity == 1.0 and loose.unit == "kg"
+    packaged = parse_pack_size("10КГ КАРТОФИ 50/70", "бр.")
+    assert packaged is not None and not packaged.loose and packaged.quantity == 10.0
+    no_hint = parse_pack_size("10КГ КАРТОФИ 50/70")
+    assert no_hint is not None and not no_hint.loose and no_hint.quantity == 10.0
+
