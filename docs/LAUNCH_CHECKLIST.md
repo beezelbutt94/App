@@ -1,6 +1,6 @@
 # KoShiYam launch checklist and delivery record
 
-Updated: 3 November 2026, Europe/Sofia. First launch: **small Android APK pilot, then public launch**.
+Updated: 4 November 2026, Europe/Sofia. First launch: **small Android APK pilot, then public launch**.
 Owner requirement: complete the full test run, finalize the release build, and accept only a working,
 production-quality signed APK before any launch. Current decision: **HOLD — no APK accepted for launch**.
 
@@ -13,6 +13,28 @@ Status: DONE = directly verified; IMPLEMENTED = code exists but the final user f
 OPEN = work remains; BLOCKED = an identified prerequisite is unavailable; LATER = outside this pilot.
 P0 blocks the pilot; P1 must close before public expansion; P2 is a later improvement. A defect affecting
 safety, access control, money, privacy or data loss is P0 regardless of its original classification.
+
+## 4 November continuation evidence
+
+Main `328da40` passes the canonical CI workflow (292 backend, 37 web, 122 DB-backed scraper tests, database
+permission suites, Android debug/release/lint/minified build). Main is now protected by active ruleset
+[26540141](https://github.com/beezelbutt94/App/settings/rules/26540141): nine GitHub Actions checks, strict
+up-to-date PRs, conversation resolution, no bypass actors, no force pushes/deletion. Its effective API rules
+were verified after removing accidental extra creation/update restrictions. This supersedes the older
+`protected: false` observations below.
+
+The publisher restored a verifiable same-certificate candidate in [PR #90](https://github.com/beezelbutt94/App/pull/90):
+version 1.4.0+243.328da40/code 100243, source 328da40, SHA-256
+`a261a67fa1499ecfb26a55421ad3e3b02ce21c5e29b874e8dc450ddde3e70554`.
+CI's official SDK signature/manifest check passes, and downloaded bytes match its metadata. The public APK
+remains 1.3.9/code 13. Publication is correctly BLOCKED because the release acceptance record is unapproved.
+Physical-device, authentication, billing and the other 13-gate evidence must be real and candidate-specific;
+source changes after this build require a new candidate. Signing backup ownership remains unconfirmed.
+
+Google Auth is enabled, but invalid confirmation links still redirect to localhost and fresh mailbox/login
+acceptance is incomplete. The TinyFish key authenticates; all four main dry-run extractions were rejected by
+TinyFish usage policy. Keep legacy ingestion active while that external blocker is resolved. A confirmed
+robots.txt 403 handling defect is being repaired in a separate branch; this is not a provider-policy bypass.
 
 ## 1. Current evidence and work already completed
 
@@ -64,11 +86,11 @@ This proves the first missing prerequisite; it does not prove the other signing 
 - [ ] **R03 — Protect release credentials.** Owner: restrict `android-release` to main, require an accountable
   reviewer and configure the scoped `APK_PUBLISH_TOKEN`. Agent: verify resulting workflow behavior without
   printing secrets. Acceptance: unreviewed PR code cannot access signing credentials; failure preserves downloads.
-- [ ] **R04 — Protect main.** Owner/repository administrator: require current CI including `release-quality`,
-  `apk-download`, normal review and no direct release bypass. Current main is reported `protected: false`.
+- [x] **R04 — Protect main.** Owner/repository administrator: require current CI including `release-quality`,
+  `apk-download`, normal review and no direct release bypass. Current exact-main ruleset is Active, requires all nine GitHub Actions quality checks and has no bypass actors.
   Acceptance: an intentionally failing check prevents a normal merge. A CI failure alone cannot prevent an
   administrator from bypassing it when branch protections are absent.
-- [ ] **R05 — Complete Android release checks.** Agent: release unit tests, Android release lint, minified/R8
+- [x] **R05 — Complete Android release checks.** Agent: release unit tests, Android release lint, minified/R8
   compilation and signed build. Acceptance: no suppressed blocking finding, valid package `bg.koshiyam.app`,
   supported SDKs, non-debuggable/non-test-only manifest, increasing versionCode and expected signing certificate.
   An internal unsigned compilation check is not a launch APK and must never be uploaded as one.

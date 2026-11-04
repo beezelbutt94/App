@@ -20,6 +20,34 @@ Every new app version also goes on the website: bump `versionCode`/`versionName`
 `network_security_config.xml` is less than a year away, move it a year ahead (the daily "Certificate pins"
 workflow checks the live chain and fails 60 days before it expires).
 
+## 4 November 2026 — continuation after the expert-board merge
+
+- [x] PR #86 was merged by the owner at `3e435404fcb82d7d0ec6337087bf051d133a9586`.
+  Continued from main `328da40b7c5e3fbb1441d95630b4a0218c04e667` on `continue/platform-validation-20261104`.
+  This section supersedes the earlier implementation-time blocker counts below.
+- [x] Main CI run 41849536009 passes all quality jobs and signed publishing: 292 backend tests,
+  37 web tests, 122 DB-backed scraper tests, full migrations/household/Shield/board SQL, Android debug/release
+  checks, lint/minified assembly and APK publication checks. The account billing/startup blocker is resolved.
+- [x] Main protection saved and verified via GitHub API: active exact-main ruleset 26540141, nine required
+  GitHub Actions checks, strict current-branch checks, PR/stale-review/conversation requirements, zero mandatory
+  approvals for the solo owner, no bypass actors, no force pushes or deletion. Accidental creation/update
+  restrictions were removed and the final effective rules re-read. PR #90 is correctly BLOCKED by its failed gate.
+- [~] TinyFish Actions key is present and authenticates (four start requests returned HTTP 200). Main dry run
+  41851137099 then failed because TinyFish rejected all four extraction requests under its usage policy.
+  No DB writes occurred; no provider-policy bypass was attempted. Keep the nightly provider in legacy mode.
+- [x] A live T Market robots.txt 403 exposed a crawler bug: denied/unavailable permission lookups were treated
+  as permission. Corrected on this branch; 10 targeted tests pass (seven reproduced the defect before the fix),
+  full local scraper suite 127 pass / 5 DB-only skips; Ruff passes. Integration CI pending for this patch.
+- [x] Fresh live HTTP smoke: 20/20 ordinary routes pass. Google provider now enabled; a completed Google login
+  has not yet been accepted. Registration error redirects still reach localhost. Secure Supabase sign-in was
+  opened at the owner's request; wait for the owner to save/confirm the project session before editing Auth.
+- [~] Signed candidate produced in PR #90: 1.4.0+243.328da40 / code 100243, source main 328da40, SHA-256
+  a261a67fa1499ecfb26a55421ad3e3b02ce21c5e29b874e8dc450ddde3e70554. Downloaded bytes match CI's verified
+  metadata and the original certificate. Public APK remains 1.3.9/code 13. Acceptance is pending, so publication
+  correctly fails with “Release has not been approved”; no acceptance record was fabricated.
+- [!] Remaining: hosted Auth URLs/mailbox journey, real device upgrade/function tests, billing lifecycle,
+  coordinated secret rotation/scoping and all candidate-specific release gates. Full launch remains HOLD.
+
 ## 3 November 2026 — verified release gates and financial isolation
 
 - [x] PR #40 merged into main (commit `dd4a2a104efada938bbef8bc9066a290f05ad574`).
