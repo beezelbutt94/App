@@ -18,6 +18,9 @@ jobs:
           paths:
             - backend/node_modules
       - run:
+          name: Audit backend dependencies
+          command: cd backend && npm audit --audit-level=moderate
+      - run:
           name: Backend TypeScript compilation
           command: cd backend && npm run build
       - run:
@@ -159,6 +162,7 @@ jobs:
           name: Validate hosted APK signature and release acceptance guards
           command: |
             export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+            if [ ! -x "$ANDROID_BUILD_TOOLS/apksigner" ]; then sdkmanager --install "build-tools;35.0.0"; fi
             test -x "$ANDROID_BUILD_TOOLS/apksigner"
             python3 -m unittest discover -s .github/scripts -p 'test_apk_publication.py' -v
             python3 -m unittest discover -s .github/scripts -p 'test_release_acceptance.py' -v
