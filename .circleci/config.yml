@@ -18,20 +18,14 @@ jobs:
           paths:
             - backend/node_modules
       - run:
+          name: Audit backend dependencies
+          command: cd backend && npm audit --audit-level=moderate
+      - run:
           name: Backend TypeScript compilation
           command: cd backend && npm run build
       - run:
           name: Full backend test suite
           command: cd backend && npm test
-      - run:
-          name: Production rejects anonymous POST
-          command: |
-            status=$(curl --silent --show-error --max-time 20 -o /tmp/store-match-response.json -w '%{http_code}' \
-              -X POST -H 'content-type: application/json' \
-              --data '{"latitude":42.6977,"longitude":23.3219}' \
-              https://api.koshiyam.app/api/stores/match)
-            echo "Anonymous POST HTTP status: $status"
-            test "$status" = "401"
 
   android-compile:
     docker:
@@ -55,8 +49,149 @@ jobs:
           path: android/app/build/outputs/apk/debug
           destination: debug-apk
 
+  ops-integrity:
+    docker:
+      - image: cimg/python:3.12
+    steps:
+      - checkout
+      - run:
+          name: Scan repository for committed secrets
+          command: python3 .github/scripts/check-secrets.py
+      - run:
+          name: Freshness and release-acceptance regression tests
+          command: |
+            python3 -m unittest discover -s .github/scripts -p 'test_ops_freshness.py' -v
+            python3 -m unittest discover -s .github/scripts -p 'test_release_acceptance.py' -v
+
+  web-quality:
+    docker:
+      - image: cimg/node:24.10
+    steps:
+      - checkout
+      - run:
+          name: Locked web dependency install
+          command: cd web && npm ci
+      - run:
+          name: Audit web dependencies
+          command: cd web && npm audit --audit-level=moderate
+      - run:
+          name: Web unit tests
+          command: cd web && npm test
+      - run:
+          name: Web production build
+          command: cd web && npm run build
+
+  scrapers-quality:
+    docker:
+      - image: cimg/python:3.12
+    steps:
+      - checkout
+      - run:
+          name: Install scraper with development tools
+          command: cd scrapers && pip install -e '.[dev]'
+      - run:
+          name: Scraper lint
+          command: cd scrapers && ruff check koshiyam_scrapers tests tools
+      - run:
+          name: Scraper regression suite
+          command: cd scrapers && pytest -q
+
+  database-quality:
+    docker:
+      - image: cimg/python:3.12
+      - image: postgres:17
+        environment:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_DB: postgres
+    environment:
+      PGPASSWORD: postgres
+    steps:
+      - checkout
+      - run:
+          name: Install PostgreSQL client
+          command: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - run:
+          name: Await isolated PostgreSQL test database
+          command: |
+            for i in $(seq 1 30); do
+              if pg_isready -h localhost -p 5432 -U postgres; then exit 0; fi
+              sleep 2
+            done
+            exit 1
+      - run:
+          name: Apply all migrations and assert ingredient seed
+          command: |
+            set -euo pipefail
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/tests/auth_stub.sql
+            for f in supabase/migrations/*.sql; do
+              psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f "$f"
+            done
+            psql -h localhost -U postgres -Atc "select count(*) from public.ingredients" | grep -qx '68'
+      - run:
+          name: Validate household access and least privilege
+          command: |
+            set -euo pipefail
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/household_sharing.sql | grep -q 'household sharing: ok'
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/shield.sql | grep -q 'shield: ok'
+      - run:
+          name: Test scraper DB writes against migrated schema
+          command: |
+            cd scrapers
+            pip install -e '.[dev]'
+            KOSHIYAM_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres pytest -q tests/test_db_prices.py
+
+  android-release-quality:
+    docker:
+      - image: cimg/android:2026.08.1
+    resource_class: large
+    steps:
+      - checkout
+      - run:
+          name: Android release tests lint and minified build
+          command: cd android && bash ./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease --no-daemon
+          no_output_timeout: 15m
+
+  signed-apk-integrity:
+    docker:
+      - image: cimg/android:2026.08.1
+    resource_class: large
+    steps:
+      - checkout
+      - run:
+          name: Validate hosted APK signature and release acceptance guards
+          command: |
+            export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+            if [ ! -x "$ANDROID_BUILD_TOOLS/apksigner" ]; then sdkmanager --install "build-tools;35.0.0"; fi
+            test -x "$ANDROID_BUILD_TOOLS/apksigner"
+            python3 -m unittest discover -s .github/scripts -p 'test_apk_publication.py' -v
+            python3 -m unittest discover -s .github/scripts -p 'test_release_acceptance.py' -v
+            python3 .github/scripts/apk-publication.py check
+
+  production-anonymous-auth:
+    docker:
+      - image: cimg/base:stable
+    steps:
+      - run:
+          name: Production store-match endpoint rejects anonymous POST
+          command: |
+            set -euo pipefail
+            status=$(curl --silent --show-error --max-time 20 -o /tmp/store-match-response.json -w '%{http_code}' \
+              -X POST -H 'content-type: application/json' \
+              --data '{"latitude":42.6977,"longitude":23.3219}' \
+              https://api.koshiyam.app/api/stores/match)
+            echo "Anonymous POST HTTP status: $status (expected 401)"
+            test "$status" = "401"
+
 workflows:
   verify:
     jobs:
       - backend-contract
       - android-compile
+      - ops-integrity
+      - web-quality
+      - scrapers-quality
+      - database-quality
+      - android-release-quality
+      - signed-apk-integrity
+      - production-anonymous-auth

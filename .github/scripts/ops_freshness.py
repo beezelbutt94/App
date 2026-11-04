@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read-only freshness gate for KoShiYam scraper run snapshots.
 
-Input is a JSON array of {chain_code,status,started_at} records exported from
+Input is a JSON array of {chain_code,status,finished_at} records exported from
 scraper_runs. This tool never connects to production or reads credentials.
 """
 import argparse
@@ -20,7 +20,7 @@ def evaluate(rows, now, max_age_hours=48, chains=CHAINS):
         if chain not in chains or row.get("status") != "ok":
             continue
         try:
-            timestamp = datetime.fromisoformat(row["started_at"].replace("Z", "+00:00"))
+            timestamp = datetime.fromisoformat(row["finished_at"].replace("Z", "+00:00"))
         except (KeyError, ValueError, AttributeError, TypeError):
             continue
         if timestamp.tzinfo is None:
