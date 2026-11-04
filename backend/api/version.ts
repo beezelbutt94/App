@@ -1,7 +1,7 @@
-/** GET /api/version — public; the app's forced-update check (see src/version.ts). */
+/** GET /api/version — public; the app's update check (see src/version.ts). */
 import { json } from "../src/http.js";
-import { versionPolicy } from "../src/version.js";
+import { currentVersionPolicy } from "../src/version.js";
 
-export function GET(): Response {
-  return json(versionPolicy(), 200, { "cache-control": "public, max-age=300" });
+export async function GET(): Promise<Response> {
+  return json(await currentVersionPolicy(), 200, { "cache-control": "public, max-age=300" });
 }
