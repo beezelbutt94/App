@@ -11,7 +11,7 @@ This is an incremental implementation plan, not a claim that an autonomous produ
 - [Launch authority](LAUNCH_CHECKLIST.md): HOLD until explicit release acceptance.
 
 ## Read-only freshness checker
-`python3 .github/scripts/ops_freshness.py snapshot.json` evaluates a sanitized export of `scraper_runs`, expecting a JSON array with `chain_code`, `status`, `started_at`. Exits 0 only when each of ten chains has a successful run no older than 48 hours. Test with `python3 -m unittest discover -s .github/scripts -p 'test_ops_freshness.py' -v`.
+`python3 .github/scripts/ops_freshness.py snapshot.json` evaluates a sanitized export of `scraper_runs`, expecting a JSON array with `chain_code`, `status`, `finished_at`. Exits 0 only when each of ten chains has a successful run no older than 48 hours. Test with `python3 -m unittest discover -s .github/scripts -p 'test_ops_freshness.py' -v`.
 
 This is an **additional conservative operational signal**, not a substitute for `chain_data_fresh`, valid offer checks, or live database evidence. Some chains may legitimately lack permission to crawl; such exceptions must be reviewed and explicitly reflected in release policy, not silently treated as fresh. No production database access is required to run the checker on an export.
 

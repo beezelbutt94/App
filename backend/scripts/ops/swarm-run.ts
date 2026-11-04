@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
-import { assess, renderReport, allowScraperRetry, type Check, type Role, type Status, type Owner, type WorkflowRun } from "./swarm-core.ts";
+import { assess, renderReport, allowScraperRetry, evaluateSourceCi, type Check, type Role, type Status, type Owner, type WorkflowRun } from "./swarm-core.ts";
 
 const SITE = "https://koshiyam.app";
 const ADMIN = "https://admin.koshiyam.app";
@@ -235,21 +235,23 @@ async function collect(): Promise<{ checks: Check[]; retryAllowed: boolean; stal
 
   push(await guard("incidents", "core_ci", ACTIONS + "/workflows/ci.yml",
     "Repair failed source CI checks before deploying more changes",
-    "Eight required test jobs pass on the current main commit", async () => {
-      const data = await gh("actions/workflows/ci.yml/runs?branch=main&per_page=4");
+    "All nine required test jobs pass on the exact current main commit", async () => {
+      const [data, main] = await Promise.all([
+        gh("actions/workflows/ci.yml/runs?branch=main&per_page=4"),
+        gh("git/ref/heads/main"),
+      ]);
       const runs = Array.isArray(data.workflow_runs) ? data.workflow_runs.map(obj) : [];
       const current = runs[0] ?? {};
-      if (current.status !== "completed") return { status: "unknown", detail: "Main CI not complete" };
+      const mainSha = str(obj(main.object).sha);
+      // Stale runs must never certify newer main commits.
+      if (str(current.head_sha) !== mainSha || current.status !== "completed")
+        return evaluateSourceCi(mainSha, { head_sha: str(current.head_sha), status: str(current.status) }, []);
       const runId = num(current.id);
       if (!runId) return { status: "unknown", detail: "No CI run id" };
       const jobData = await gh("actions/runs/" + runId + "/jobs?per_page=100");
       const jobs = Array.isArray(jobData.jobs) ? jobData.jobs.map(obj) : [];
-      const passed = new Set(jobs.filter((j) => j.conclusion === "success").map((j) => str(j.name)));
-      const required = ["secrets", "database", "backend", "web", "android", "scrapers", "apk-download", "release-quality"];
-      const missing = required.filter((x) => !passed.has(x));
-      return { status: !missing.length ? "pass" : "fail",
-        detail: missing.length ? "Unsuccessful quality jobs: " + missing.join(", ") :
-          "Eight quality jobs passed; signing/release publication is evaluated separately" };
+      return evaluateSourceCi(mainSha, { head_sha: str(current.head_sha), status: str(current.status) },
+        jobs.map((j) => ({ name: str(j.name), conclusion: str(j.conclusion) })));
     }, "agent", true));
 
   push(await guard("incidents", "production_incidents", "https://supabase.com/dashboard/project/vrmcostsvticqtyqycky/editor",

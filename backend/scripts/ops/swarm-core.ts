@@ -91,6 +91,30 @@ export function assess(checks: Check[], commit: string, generatedAt = new Date()
   };
 }
 
+export const REQUIRED_SOURCE_CI_JOBS = [
+  "secrets", "ops-integrity", "backend", "web", "android", "scrapers",
+  "database", "apk-download", "release-quality",
+] as const;
+
+/** No stale run and no absent/skipped/failed job can certify the current main source. */
+export function evaluateSourceCi(
+  mainSha: string,
+  run: { head_sha?: string; status?: string },
+  jobs: Array<{ name?: string; conclusion?: string }>,
+): { status: "pass" | "fail" | "unknown"; detail: string } {
+  if (!/^[a-f0-9]{40}$/.test(mainSha))
+    return { status: "unknown", detail: "Current main commit could not be verified" };
+  if (run.head_sha !== mainSha)
+    return { status: "fail", detail: "Latest CI run does not match current main source" };
+  if (run.status !== "completed")
+    return { status: "unknown", detail: "Current main CI run is not complete" };
+  const succeeded = new Set(jobs.filter((job) => job.conclusion === "success").map((job) => job.name));
+  const incomplete = REQUIRED_SOURCE_CI_JOBS.filter((name) => !succeeded.has(name));
+  return incomplete.length
+    ? { status: "fail", detail: "Unsuccessful quality jobs: " + incomplete.join(", ") }
+    : { status: "pass", detail: "All nine source CI quality jobs passed on current main" };
+}
+
 export interface WorkflowRun {
   status: string;
   conclusion: string | null;

@@ -159,7 +159,8 @@ export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: 
       !best ||
       cost < best.cost - 0.005 ||
       (Math.abs(cost - best.cost) <= 0.005 &&
-        ((offer.qualityScore ?? 50) > (best.offer.qualityScore ?? 50) || waste < best.waste));
+        (waste < best.waste - EPS || (Math.abs(waste - best.waste) <= EPS &&
+          (offer.qualityScore ?? 50) > (best.offer.qualityScore ?? 50))));
     if (better) best = { offer, packs, cost, waste };
   }
   return best ? { offer: best.offer, packs: best.packs } : null;
