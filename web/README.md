@@ -4,7 +4,7 @@ One Next.js 16 project serves two hosts (see `proxy.ts` and `lib/routing.ts`):
 
 | Host | Serves |
 |---|---|
-| `koshiyam.app` | BG landing page `/`, EN landing `/en`, legal documents `/terms` `/privacy` `/eula` `/refund` `/disclaimer` (EN under `/en/…`) |
+| `koshiyam.app` | BG landing page `/`, EN landing `/en`, signed-in user menu viewer `/app`, legal documents `/terms` `/privacy` `/eula` `/refund` `/disclaimer` (EN under `/en/…`) |
 | `admin.koshiyam.app` | Admin dashboard (`app/(admin)/admin`), served at the host root |
 
 `/admin` returns 404 on the public host. Preview (`*.vercel.app`) and `localhost` can open `/admin` directly.
@@ -22,6 +22,15 @@ a listing URL is configured.
 The Markdown sources live in `content/legal/{bg,en}/` and are rendered at build time. Fill the
 `[COMPANY NAME]`-style placeholders and have a lawyer review them before launch. The Android app
 links to these pages.
+
+## User web app (first functional slice)
+
+- `/app/login` supports the same Supabase Google OAuth and existing email/password account as Android.
+- `/app/auth/callback` exchanges the PKCE code with session cookies and redirects to `/app`; `/app/sign-out` clears the session.
+- `/app` is server-side authenticated and reads only the signed-in user's menu history (up to 12) and the latest ready menu's grocery lines (up to 100) through user-scoped Supabase RLS.
+- The user web view deliberately does **not** generate/edit plans, change payments, or offer purchases yet. Those operations require an authenticated onboarding/editor flow and release testing. Shopping quantities are shown as recorded; the source-quality fixes are tracked separately.
+
+**Owner configuration:** Add `https://koshiyam.app/app/auth/callback` to Supabase Auth → URL Configuration → Redirect URLs. This URL is a *Supabase redirect target*, **not** a Google Cloud OAuth redirect URI: the latter remains `https://vrmcostsvticqtyqycky.supabase.co/auth/v1/callback`. Add development/preview callback URLs only for trusted environments. Do not expose service-role credentials to the public website.
 
 ## Admin dashboard
 
