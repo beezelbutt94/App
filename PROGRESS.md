@@ -51,9 +51,12 @@ Active branch: `enhance/nutrition-budget-system-tests`. Source is not a producti
 - [x] SQL numeric basket audit implemented; EUR source currency with explicitly converted BGN reference totals.
   Compare whole checkout packs and shelf life before bulk buying; lower €/kg alone cannot force waste.
 - [~] TinyFish ingestion/search boundary, bounded runs, schema validation and prompt-injection containment
-  implemented. GitHub TINYFISH_API_KEY is confirmed absent; the existing schedule stays explicitly in legacy mode
-  until a dedicated key and scoped DATABASE_URL are verified, then PRICE_INGESTION_PROVIDER=tinyfish.
+  implemented. Owner confirmed adding GitHub TINYFISH_API_KEY on 4 November; secret metadata API still returns
+  403. The schedule stays explicitly in legacy mode until provider credentials and scoped DATABASE_URL are
+  verified, then PRICE_INGESTION_PROVIDER=tinyfish. A manual provider override/dry run allows validation without database writes.
   Legacy direct-source commands remain for compatibility; retailer coverage is limited, not universal.
+  Provider errors/empty mapped results now fail required TinyFish-only runs; optional legacy deals remain warnings.
+  Six follow-up regressions pass (two exposed the original false-success bug). Final non-DB suite: 117 pass / 5 DB skips.
 - [x] CMO approval queue and CEO metrics/tripwire implemented behind verified admin grants, active-session
   checks, a signed server bridge and replay protection. No mobile grants or automatic publication.
   Current domain is `admin.koshiyam.app`; keep legacy aliases compatible during migration.

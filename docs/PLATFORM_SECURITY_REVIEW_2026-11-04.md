@@ -53,8 +53,9 @@ have no client policies/grants. Leaked-password protection remains disabled and 
    TinyFish key. New TinyFish-only mode refuses Vault fallback and owner/bypass credentials. Removal of the
    legacy RPC grant/provider key requires a coordinated credential cutover; complete platform isolation is
    not established by hiding that dependency.
-5. **Ingestion cutover is gated.** GitHub has no `TINYFISH_API_KEY` or `GOOGLE_MAPS_API_KEY` secret. The schedule
-   remains explicitly in legacy mode so a missing key does not disable current prices. TinyFish-only mode is
+5. **Ingestion cutover is gated.** The initial metadata inspection found neither provider secret. The owner has
+   since confirmed adding `TINYFISH_API_KEY`; its validity is still awaiting a successful workflow check.
+   `GOOGLE_MAPS_API_KEY` remains unverified/previously absent. The schedule stays explicitly in legacy mode. TinyFish-only mode is
    implemented and activates with `PRICE_INGESTION_PROVIDER=tinyfish` after key/scoped-DB verification.
    Secret-management API access is also denied; no key was copied into a browser-agent prompt.
 6. **Auth remains a live failure.** A correctly shaped invalid verification link still redirects to

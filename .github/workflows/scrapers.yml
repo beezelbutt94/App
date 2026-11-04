@@ -17,6 +17,18 @@ on:
   schedule:
     - cron: "0 0 * * *"  # 02:00 in Sofia during winter time (EET), 03:00 during summer time
   workflow_dispatch:
+    inputs:
+      provider:
+        description: "Manual provider override; configured preserves the nightly setting"
+        required: true
+        default: configured
+        type: choice
+        options: [configured, tinyfish, legacy]
+      dry_run:
+        description: "Parse and map without database writes (provider usage still applies)"
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -47,11 +59,13 @@ jobs:
       # Explicit migration switch: current schedule keeps its existing sources until the owner provisions
       # a dedicated TinyFish key and verifies the restricted DATABASE_URL. Never silently fall back on error.
       PRICE_INGESTION_PROVIDER: ${{ vars.PRICE_INGESTION_PROVIDER || 'legacy' }}
+      MANUAL_INGESTION_PROVIDER: ${{ github.event.inputs.provider || 'configured' }}
+      INGESTION_DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
     steps:
       - name: Check configuration
         working-directory: .  # runs before checkout, when scrapers/ does not exist yet
         run: |
-          if [ -z "$DATABASE_URL" ]; then
+          if [ "$INGESTION_DRY_RUN" != 'true' ] && [ -z "$DATABASE_URL" ]; then
             echo "::error::Add the DATABASE_URL repository secret (Supabase → Connect → Session pooler URI)."
             exit 1
           fi
@@ -65,8 +79,15 @@ jobs:
       - run: pip install -e .
       - name: Run the explicitly selected ingestion provider
         run: |
-          case "$PRICE_INGESTION_PROVIDER" in
-            tinyfish) python -m koshiyam_scrapers.run --sources tinyfish ;;
-            legacy) python -m koshiyam_scrapers.run --sources kzp,kaufland,billa ;;
+          set -euo pipefail
+          ingestion_provider="$PRICE_INGESTION_PROVIDER"
+          if [ "$MANUAL_INGESTION_PROVIDER" != 'configured' ]; then
+            ingestion_provider="$MANUAL_INGESTION_PROVIDER"
+          fi
+          case "$ingestion_provider" in
+            tinyfish) ingestion_args=(--sources tinyfish) ;;
+            legacy) ingestion_args=(--sources kzp,kaufland,billa) ;;
             *) echo '::error::PRICE_INGESTION_PROVIDER must be tinyfish or legacy'; exit 2 ;;
           esac
+          if [ "$INGESTION_DRY_RUN" = 'true' ]; then ingestion_args+=(--dry-run); fi
+          python -m koshiyam_scrapers.run "${ingestion_args[@]}"

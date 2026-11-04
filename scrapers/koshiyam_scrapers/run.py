@@ -187,9 +187,9 @@ def ingest_deals(db: Database | None, sources: list[str], not_ok: set[str], matc
     """Weekly deals through the TinyFish agent (sources/deals.py): the deal chains on TINYFISH_DEALS_DAYS (or every run
     with --sources deals), plus any chain whose own scraper failed this run.
 
-    Returns the number of chains left without prices: a failed fallback for a chain whose own scraper failed. A weekly
-    deals page that yields nothing is only a warning (recorded in scraper_runs), so the job's status reflects whether
-    prices are current, not whether an optional extra source worked."""
+    Returns failures of required sources: every chain in TinyFish-only mode, or a fallback for a failed scraper.
+    Optional weekly deals remain warnings, but provider errors and degraded mapping cannot pass a TinyFish-only job.
+    """
     # The GitHub secret wins; otherwise the key the operator stored in Supabase Vault (koshiyam_tinyfish_api_key).
     # In the new boundary the scraper receives its own provider secret; a DB credential must not also
     # grant a way to retrieve the TinyFish credential. Legacy manual modes retain compatibility only.
@@ -216,16 +216,19 @@ def ingest_deals(db: Database | None, sources: list[str], not_ok: set[str], matc
     failed = 0
     for chain, outcome in sorted(results.items()):
         fallback = chain in not_ok
+        required = fallback or "tinyfish" in sources
         if isinstance(outcome, Exception):
-            (log.error if fallback else log.warning)("TinyFish deals %s: %s", chain, outcome)
+            (log.error if required else log.warning)("TinyFish deals %s: %s", chain, outcome)
             if db:
                 db.finish_run(db.start_run(deals.RUN_SOURCE, chain), "failed", 0, str(outcome)[:500])
-            failed += fallback
+            failed += required
             continue
         try:
-            _ingest(db, deals.RUN_SOURCE, chain, lambda o=outcome: o, matcher, client, min_mapped=5)
+            status = _ingest(db, deals.RUN_SOURCE, chain, lambda o=outcome: o, matcher, client, min_mapped=5)
+            if required and status != "ok":
+                failed += 1
         except Exception:  # noqa: BLE001 — already logged and recorded in scraper_runs
-            failed += fallback
+            failed += required
     return failed
 
 

@@ -121,9 +121,13 @@ remain available for compatibility. Google Places matching remains available as 
 TinyFish-only mode does not silently run unrelated web scrapers or overwrite verified place IDs.
 
 New TinyFish-only mode requires an explicit `TINYFISH_API_KEY` in its own job environment and refuses database
-Vault fallback. The repository was inspected on 4 November: TINYFISH_API_KEY and GOOGLE_MAPS_API_KEY are absent.
-The existing schedule therefore remains explicitly in legacy mode; set PRICE_INGESTION_PROVIDER=tinyfish
-only after provisioning the key and verifying the restricted DATABASE_URL. No silent runtime fallback occurs. The older narrow
+Vault fallback. The owner confirmed adding GitHub TINYFISH_API_KEY on 4 November, after the initial metadata inspection.
+The secret-management integration still returns 403; credential validity has not yet been established by a successful
+run. GOOGLE_MAPS_API_KEY remains unverified/previously absent. The schedule stays explicitly in legacy mode;
+set PRICE_INGESTION_PROVIDER=tinyfish only after provider validation and verification of the restricted DATABASE_URL. Manual dispatch supports a provider override and `dry_run=true` to parse/map public provider results without
+database writes (provider usage still applies). Required TinyFish-only provider errors or degraded/empty mapping
+fail the job; optional legacy supplements remain warnings. A dry run does not establish the DB identity.
+No silent runtime fallback occurs. The older narrow
 `scraper_secret` capability still exists for legacy jobs; removing it and rotating duplicated provider keys
 requires a coordinated cutover. Do not claim database compromise cannot reach that legacy provider key.
 
