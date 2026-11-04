@@ -8,7 +8,15 @@ import { adminDashboard, adminAction } from "../src/adminApi.js";
 import { boardAdmin } from "../src/board/admin.js";
 import { matchStore } from "../src/storeMatch.js";
 
+// The original URL may survive a Vercel rewrite; the fixed operation also covers
+// runtimes exposing the rewritten destination URL. Both use the same user auth.
+function isStoreMatch(request: Request): boolean {
+  const url = new URL(request.url);
+  return url.pathname === "/api/stores/match" || ["store_match", "store-match"].includes(url.searchParams.get("operation") ?? "");
+}
+
 export async function GET(request: Request): Promise<Response> {
+  if (isStoreMatch(request)) return json({ error: { code: "method_not_allowed" } }, 405, { allow: "POST" });
   // Authenticated admin requests reuse this function to keep the deployment within
   // Vercel Hobby\'s 12-function limit. Public health responses are unchanged.
   if (new URL(request.url).searchParams.get("admin") === "dashboard") return adminDashboard(request);
@@ -28,9 +36,8 @@ export async function GET(request: Request): Promise<Response> {
   });
 }
 
-/** Dashboard actions share the same deployed function; all actions verify the admin JWT. */
-export const POST = (request: Request) => {
-  const query = new URL(request.url).searchParams;
-  if (query.get("operation") === "store-match") return matchStore(request);
-  return query.get("admin") === "board" ? boardAdmin(request) : adminAction(request);
-};
+/** Shared entrypoint preserves user authentication for store matching and admin auth for dashboard actions. */
+export function POST(request: Request): Promise<Response> {
+  if (isStoreMatch(request)) return matchStore(request);
+  return new URL(request.url).searchParams.get("admin") === "board" ? boardAdmin(request) : adminAction(request);
+}
