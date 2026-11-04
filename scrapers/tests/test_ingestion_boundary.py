@@ -1,6 +1,6 @@
 from datetime import date
 from decimal import Decimal
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -60,3 +60,38 @@ def test_required_provider_failures_cannot_report_a_successful_run(monkeypatch, 
         assert failures > 0
     else:
         assert failures == 0
+
+
+def test_optional_deals_cannot_recover_provider_credentials_from_the_database(monkeypatch):
+    monkeypatch.delenv("TINYFISH_API_KEY", raising=False)
+    database = Mock()
+    with patch.object(run.tinyfish, "TinyFish") as provider, PoliteClient() as client:
+        assert run.ingest_deals(database, ["deals"], set(), IngredientMatcher(), client) == 0
+    assert database.mock_calls == []
+    provider.assert_not_called()
+
+
+def test_configuration_check_without_a_dsn_cannot_open_a_connection(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    with patch.object(run, "Database") as database:
+        assert run.main(["--check-config"]) == 2
+    database.assert_not_called()
+
+
+@pytest.mark.parametrize("scenario,expected", [("scoped", 0), ("owner", 2), ("schema", 2), ("connection", 2)])
+def test_configuration_preflight_is_read_only_and_never_fetches_provider_credentials(monkeypatch, caplog, scenario, expected):
+    monkeypatch.setenv("DATABASE_URL", "host=db.example dbname=testdb user=koshiyam_scraper")
+    with patch.object(run, "Database", autospec=True) as database, patch.object(run.tinyfish, "api_key") as provider_key:
+        connection = database.return_value
+        connection.missing_columns.return_value = []
+        if scenario == "owner":
+            connection.assert_ingestion_scope.side_effect = PermissionError("Wrong database role")
+        elif scenario == "schema":
+            connection.missing_columns.return_value = ["products.sold_by_weight"]
+        elif scenario == "connection":
+            database.side_effect = RuntimeError("password=CANARY_SHOULD_NOT_APPEAR")
+        assert run.main(["--check-config"]) == expected
+        provider_key.assert_not_called()
+        if scenario != "connection":
+            connection.close.assert_called_once()
+    assert "CANARY_SHOULD_NOT_APPEAR" not in caplog.text

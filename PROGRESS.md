@@ -35,6 +35,11 @@ workflow checks the live chain and fails 60 days before it expires).
 - [~] TinyFish Actions key is present and authenticates (four start requests returned HTTP 200). Main dry run
   41851137099 then failed because TinyFish rejected all four extraction requests under its usage policy.
   No DB writes occurred; no provider-policy bypass was attempted. Keep the nightly provider in legacy mode.
+- [x] Removed the scraper role's legacy provider-secret capability live (migration 20261104152337).
+  Hosted checks: provider-secret EXECUTE false, Vault usage false, profile SELECT false, price INSERT true.
+  New source removes RPC/direct-Vault fallback in all modes and adds a read-only configuration dispatch.
+  Current local scraper suite: 133 pass / 5 DB-only skips; Ruff and workflow syntax/routing checks pass.
+  Actual GitHub DATABASE_URL identity is not yet inferred; configuration-only run is the next check.
 - [x] A live T Market robots.txt 403 exposed a crawler bug: denied/unavailable permission lookups were treated
   as permission. Corrected on this branch; 10 targeted tests pass (seven reproduced the defect before the fix),
   full local scraper suite 127 pass / 5 DB-only skips; Ruff passes. Integration CI pending for this patch.

@@ -1,7 +1,7 @@
 """TinyFish web agent API (https://docs.tinyfish.ai): an agent that opens a site in a browser, follows a goal written
 in plain language and returns structured JSON. Used for the weekly deals of chains without an open price feed
-(sources/deals.py). The key is TINYFISH_API_KEY (GitHub secret) or, when that is not set, the Supabase Vault secret
-koshiyam_tinyfish_api_key; without either the deals source is skipped.
+(sources/deals.py). The key is TINYFISH_API_KEY in the job environment. Database Vault is never a fallback;
+without a key, optional deals are skipped and required TinyFish-only ingestion fails.
 """
 
 from __future__ import annotations
@@ -17,7 +17,6 @@ import httpx
 log = logging.getLogger(__name__)
 
 AGENT_URL = "https://agent.tinyfish.ai/v1"
-VAULT_NAME = "koshiyam_tinyfish_api_key"  # fallback location of the key: Supabase Vault (see run.ingest_deals)
 DONE = {"COMPLETED", "FAILED", "CANCELLED"}
 
 

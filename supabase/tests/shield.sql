@@ -42,6 +42,7 @@ begin
   if not has_table_privilege('koshiyam_scraper', 'public.prices', 'INSERT')
      or has_table_privilege('koshiyam_scraper', 'public.stores', 'DELETE')
      or has_function_privilege('koshiyam_scraper', 'public.billing_secret(text)', 'EXECUTE')
+     or has_function_privilege('koshiyam_scraper', 'public.scraper_secret(text)', 'EXECUTE')
      or (select rolbypassrls or rolsuper from pg_roles where rolname = 'koshiyam_scraper') then
     raise exception 'the price job role has the wrong privileges';
   end if;

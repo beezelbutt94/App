@@ -201,22 +201,6 @@ class Database:
             cur.execute("select id::text, chain_code, city, address, lat, lng from public.stores where is_active")
             return cur.fetchall()
 
-    def vault_secret(self, name: str) -> str | None:
-        """A secret kept in Supabase Vault (e.g. the TinyFish key), or None when it is missing or not readable."""
-        # The price job's own role (koshiyam_scraper) may read only this one secret, through public.scraper_secret;
-        # an owner connection reads Vault directly.
-        for query in ("select public.scraper_secret(%s)", "select decrypted_secret from vault.decrypted_secrets where name = %s"):
-            try:
-                with self.conn.cursor() as cur:
-                    cur.execute(query, (name,))
-                    row = cur.fetchone()
-                return row[0] if row and row[0] else None
-            except Exception as exc:  # noqa: BLE001 — no Vault on this database, or no right to read it
-                self.conn.rollback()
-                last = exc
-        log.warning("Vault secret %s not readable: %s", name, last)
-        return None
-
     def allows_location_source(self, source: str) -> bool:
         """Whether stores.location_source accepts this value (20261028000600 adds 'osm')."""
         with self.conn.cursor() as cur:

@@ -48,16 +48,16 @@ have no client policies/grants. Leaked-password protection remains disabled and 
 3. **Database owner password was disclosed in chat.** Coordinated rotation and dependent-secret verification
    remain necessary. No credential value is repeated here. Do not blindly rotate Supabase JWT signing secrets:
    that can invalidate installed APK public keys/sessions. Use the supported hosted credential process.
-4. **Legacy provider capability remains.** `koshiyam_scraper` has no superuser/bypass privileges and cannot read
-   profiles, grant admins or use Vault directly, but its narrow `scraper_secret` RPC can retrieve the one legacy
-   TinyFish key. New TinyFish-only mode refuses Vault fallback and owner/bypass credentials. Removal of the
-   legacy RPC grant/provider key requires a coordinated credential cutover; complete platform isolation is
-   not established by hiding that dependency.
-5. **Ingestion cutover is gated.** The initial metadata inspection found neither provider secret. The owner has
-   since confirmed adding `TINYFISH_API_KEY`; its validity is still awaiting a successful workflow check.
-   `GOOGLE_MAPS_API_KEY` remains unverified/previously absent. The schedule stays explicitly in legacy mode. TinyFish-only mode is
-   implemented and activates with `PRICE_INGESTION_PROVIDER=tinyfish` after key/scoped-DB verification.
-   Secret-management API access is also denied; no key was copied into a browser-agent prompt.
+4. **Legacy scraper/provider capability removed.** After the dedicated Actions key authenticated, migration
+   `20261104152337_isolate_scraper_provider_credentials.sql` revoked the ingestion role's `scraper_secret`
+   EXECUTE privilege. Hosted checks confirm false provider-secret access, false Vault schema usage, false profile
+   reads and retained price INSERT. The Vault value and unrelated owner/server consumers were preserved. Source
+   removes the RPC/direct-Vault fallbacks; the existing job already supplies its own key. Actual Actions DB identity
+   still needs the read-only configuration check; do not infer it from role existence alone.
+5. **Ingestion cutover is gated by provider rejection.** The key is present and four main dry-run starts returned
+   HTTP 200; TinyFish then rejected all four extraction runs under its usage policy. No writes occurred. Keep
+   legacy ingestion active pending provider resolution. GOOGLE_MAPS_API_KEY remains unverified/previously absent.
+   A new configuration-only manual check verifies the restricted database role/schema without paid provider calls.
 6. **Auth remains a live failure.** A correctly shaped invalid verification link still redirects to
    `http://localhost:3000`; Google provider is disabled. Email confirmation is required, but a fresh mailbox
    delivery/confirmation run is not established. Hosted Auth configuration is not writable through these MCP tools.
@@ -79,3 +79,12 @@ The website still serves signed 1.3.9/code 13, SHA-256
 No public binary, Stripe charge/refund, user deletion or unrelated platform data was changed. Native install/upgrade,
 SMTP, Google login, real billing and the exact signed release acceptance remain separate unresolved checks.
 See [EXPERT_BOARD.md](EXPERT_BOARD.md), [PLANNER_QUALITY.md](PLANNER_QUALITY.md) and the system-test report.
+
+## Subsequent platform verification
+
+PR #86 is merged. Main CI 41849536009 now passes all quality jobs and signed publishing. Google provider is
+enabled, though confirmation errors still redirect to localhost and end-to-end login/mailbox acceptance is open.
+Main ruleset 26540141 is Active with nine required GitHub Actions contexts, strict up-to-date PR/conversation
+requirements, no bypass actors and force-push/deletion blocks. Effective rules were read through the GitHub API
+after correcting accidental extra creation/update restrictions. PR #90's blocked state demonstrates that its
+failed acceptance gate is not bypassed. The initial access/billing observations above are historical.

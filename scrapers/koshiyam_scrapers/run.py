@@ -86,6 +86,29 @@ PLACES_COLUMNS = {
 }
 
 
+def check_configuration() -> int:
+    """Read-only identity/schema preflight; never scrape, fetch provider credentials or write rows."""
+    dsn = os.getenv("DATABASE_URL")
+    if not dsn:
+        log.error("DATABASE_URL is required for the read-only configuration check")
+        return 2
+    database = None
+    try:
+        database = Database(dsn, host=os.getenv("DATABASE_HOST_OVERRIDE", "").strip() or None)
+        database.assert_ingestion_scope()
+        if database.missing_columns(REQUIRED_COLUMNS):
+            log.error("Ingestion database schema is incomplete; apply the required migrations")
+            return 2
+        log.info("Verified restricted koshiyam_scraper identity and schema; no writes or provider calls")
+        return 0
+    except Exception as exc:  # noqa: BLE001 — report failure without leaking a DSN/provider credential
+        log.error("Ingestion database configuration check failed (%s)", type(exc).__name__)
+        return 2
+    finally:
+        if database is not None:
+            database.close()
+
+
 def run(sources: list[str], dry_run: bool = False) -> int:
     if "tinyfish" in sources and not tinyfish.api_key():
         log.error("TinyFish-only ingestion requires TINYFISH_API_KEY before any database work")
@@ -190,16 +213,14 @@ def ingest_deals(db: Database | None, sources: list[str], not_ok: set[str], matc
     Returns failures of required sources: every chain in TinyFish-only mode, or a fallback for a failed scraper.
     Optional weekly deals remain warnings, but provider errors and degraded mapping cannot pass a TinyFish-only job.
     """
-    # The GitHub secret wins; otherwise the key the operator stored in Supabase Vault (koshiyam_tinyfish_api_key).
-    # In the new boundary the scraper receives its own provider secret; a DB credential must not also
-    # grant a way to retrieve the TinyFish credential. Legacy manual modes retain compatibility only.
-    key = tinyfish.api_key() or (db.vault_secret(tinyfish.VAULT_NAME) if db and "tinyfish" not in sources else None)
+    # Provider credentials are job-scoped in every mode; database access is never a second key source.
+    key = tinyfish.api_key()
     if not key:
         if "tinyfish" in sources:
             log.error("TinyFish-only ingestion requires its own TINYFISH_API_KEY; database Vault fallback is disabled")
             return 1
         if "deals" in sources or not_ok:
-            log.warning("TinyFish deals skipped: no TINYFISH_API_KEY and no %s in Supabase Vault", tinyfish.VAULT_NAME)
+            log.warning("TinyFish deals skipped: TINYFISH_API_KEY is not configured in the job environment")
         return 0
     days = {int(d) for d in os.getenv("TINYFISH_DEALS_DAYS", "0,3").split(",") if d.strip().isdigit()}
     chains = set(not_ok) & set(deals.SITES)
@@ -352,8 +373,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sources", default=os.getenv("SCRAPER_SOURCES", "tinyfish"))
     parser.add_argument("--dry-run", action="store_true", help="parse and map, but do not write to the database")
+    parser.add_argument("--check-config", action="store_true", help="check restricted DB identity/schema without writes or scraping")
     args = parser.parse_args(argv)
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    if args.check_config:
+        return check_configuration()
     return run([s.strip() for s in args.sources.split(",") if s.strip()], dry_run=args.dry_run)
 
 

@@ -120,16 +120,20 @@ unpermitted sites are not bypassed. This is not complete supermarket coverage. L
 remain available for compatibility. Google Places matching remains available as a separate official-API task;
 TinyFish-only mode does not silently run unrelated web scrapers or overwrite verified place IDs.
 
-New TinyFish-only mode requires an explicit `TINYFISH_API_KEY` in its own job environment and refuses database
-Vault fallback. The owner confirmed adding GitHub TINYFISH_API_KEY on 4 November, after the initial metadata inspection.
-The secret-management integration still returns 403; credential validity has not yet been established by a successful
-run. GOOGLE_MAPS_API_KEY remains unverified/previously absent. The schedule stays explicitly in legacy mode;
-set PRICE_INGESTION_PROVIDER=tinyfish only after provider validation and verification of the restricted DATABASE_URL. Manual dispatch supports a provider override and `dry_run=true` to parse/map public provider results without
-database writes (provider usage still applies). Required TinyFish-only provider errors or degraded/empty mapping
-fail the job; optional legacy supplements remain warnings. A dry run does not establish the DB identity.
-No silent runtime fallback occurs. The older narrow
-`scraper_secret` capability still exists for legacy jobs; removing it and rotating duplicated provider keys
-requires a coordinated cutover. Do not claim database compromise cannot reach that legacy provider key.
+Every ingestion mode now reads `TINYFISH_API_KEY` only from the job environment. The owner added the Actions
+secret; main dry run 41851137099 authenticated and started four requests, but TinyFish then rejected all four
+under its usage policy. No provider-policy bypass was attempted. The schedule remains in legacy mode pending
+provider resolution; GOOGLE_MAPS_API_KEY remains absent/unverified. Manual dispatch supports a provider override
+and `dry_run=true` for provider parsing without DB writes; provider usage applies. `check_config=true` instead
+runs a read-only restricted-DB identity/schema check with no provider requests or writes. Required TinyFish errors
+or degraded/empty mapping fail the job; optional legacy supplements remain warnings.
+
+Migration `20261104152337_isolate_scraper_provider_credentials.sql` was applied live after provider authentication.
+It revokes the scraper role's legacy provider-secret RPC capability, preserving the Vault value and unrelated
+owner/server consumers. Hosted checks confirm provider-secret EXECUTE false, Vault schema access false, profile
+read false and price INSERT true. Source removes both the RPC and direct-Vault fallbacks in every mode. This
+reduces the database-role-to-provider connection; it does not establish that a database owner or API runtime
+compromise is harmless. Inspect the actual Actions DB identity with the read-only configuration dispatch.
 
 Both new migrations were applied and their hosted grants/arithmetic verified on 4 November. A fresh
 BOARD_BRIDGE_SECRET was configured in the production web/API projects, never in Android, NEXT_PUBLIC
