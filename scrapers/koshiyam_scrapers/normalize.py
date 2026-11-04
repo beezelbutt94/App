@@ -65,6 +65,15 @@ def parse_pack_size(name: str, unit_hint: str | None = None) -> PackSize | None:
         # A variable-weight item priced per kg ("~10КГ КАРТОФИ", "около 2 кг"): the shopper takes what the week's
         # menu needs and pays the per-kg price for it, so it is bought by weight.
         return PackSize(1.0, "l" if approx.group(1).lower() in ("л", "l") else "kg", loose=True)
+    # The retailer's price-unit hint takes precedence over weight in the title:
+    # "10КГ КАРТОФИ" can describe a bulk batch, while a shelf tile marked "кг"
+    # explicitly prices one kilogram. Never reinterpret a "бр." tile this way.
+    if unit_hint:
+        hint = unit_hint.strip().lower().rstrip(".")
+        if hint in ("кг", "kg"):
+            return PackSize(1.0, "kg", loose=True)
+        if hint in ("л", "l", "литър", "литра"):
+            return PackSize(1.0, "l", loose=True)
     for pattern, unit, mult in _SIZE_PATTERNS:
         m = pattern.search(text)
         if not m:
