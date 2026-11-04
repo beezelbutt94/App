@@ -47,6 +47,17 @@ describe("offer selection", () => {
     expect(chooseOffer(1.2, [small], true)?.packs).toBe(2);
   });
 
+  it("prefers a realistic pack over a 10 kg sack at the same total cost", () => {
+    const sack = offer({ ingredientId: "potatoes", name: "10КГ КАРТОФИ",
+      packSize: 10, price: 2, qualityScore: 95 });
+    const small = offer({ ingredientId: "potatoes", name: "1КГ КАРТОФИ",
+      packSize: 1, price: 2, qualityScore: 60 });
+    expect(chooseOffer(0.8, [sack, small], true)).toMatchObject({ offer: small, packs: 1 });
+    expect(chooseOffer(0.8, [small, sack], true)).toMatchObject({ offer: small, packs: 1 });
+    // If the 10 kg sack is genuinely cheaper, do not silently reclassify or suppress it.
+    expect(chooseOffer(8, [sack, small], true)).toMatchObject({ offer: sack, packs: 1 });
+  });
+
   it("uses promotions and avoids low-quality products when an alternative exists", () => {
     const promo = offer({ ingredientId: "white_cheese", packSize: 0.4, price: 4, promoPrice: 2.9 });
     const cheapFake = offer({ ingredientId: "white_cheese", packSize: 0.4, price: 1.5, lowQuality: true });

@@ -48,6 +48,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/stores/match",
+      "destination": "/api/health?operation=store_match"
+    },
+    {
       "source": "/api/version",
       "destination": "/api/health?version=1"
     }

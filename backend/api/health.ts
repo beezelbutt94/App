@@ -6,14 +6,23 @@ import { LIBRARY } from "../src/library/recipes.js";
 import { db, must } from "../src/supabase.js";
 import { adminDashboard, adminAction } from "../src/adminApi.js";
 import { currentVersionPolicy } from "../src/version.js";
+import { matchStore } from "../src/storeMatch.js";
+
+// The original URL may survive a Vercel rewrite; the fixed operation also covers
+// runtimes exposing the rewritten destination URL. Both use the same user auth.
+function isStoreMatch(request: Request): boolean {
+  const url = new URL(request.url);
+  return url.pathname === "/api/stores/match" || url.searchParams.get("operation") === "store_match";
+}
 
 export async function GET(request: Request): Promise<Response> {
+  if (isStoreMatch(request)) return json({ error: { code: "method_not_allowed" } }, 405, { allow: "POST" });
   // Authenticated admin requests reuse this function to keep the deployment within
   // Vercel Hobby\'s 12-function limit. Public health responses are unchanged.
   const params = new URL(request.url).searchParams;
   if (params.get("admin") === "dashboard") return adminDashboard(request);
   // GET /api/version is rewritten here (vercel.json) for the same function limit; installed apps keep that path.
-  if (params.has("version")) return json(await currentVersionPolicy(), 200, { "cache-control": "public, max-age=300" });
+  if (params.has("version") || new URL(request.url).pathname === "/api/version") return json(await currentVersionPolicy(), 200, { "cache-control": "public, max-age=300" });
   const rows = must(await db().from("chains").select("code").order("code"), "load chains") as { code: string }[];
   const chains = rows.map((r) => r.code);
   const [fresh, gateway] = await Promise.all([
@@ -29,5 +38,7 @@ export async function GET(request: Request): Promise<Response> {
   });
 }
 
-/** Dashboard actions share the same deployed function; all actions verify the admin JWT. */
-export const POST = adminAction;
+/** Shared entrypoint preserves user authentication for store matching and admin auth for dashboard actions. */
+export function POST(request: Request): Promise<Response> {
+  return isStoreMatch(request) ? matchStore(request) : adminAction(request);
+}

@@ -81,7 +81,7 @@ describe("ingredients without a price in the chosen stores", () => {
 
   it("tells the user which items are estimated", () => {
     expect(priceNotes({ prefs: prefs({ locale: "bg" }), offers: { byIngredient: new Map(), staleChains: [] } }, ["Чушки", "Домати"]))
-      .toEqual(["2 продукта нямат цена в избраните магазини (Чушки, Домати). Те са в списъка с ориентировъчна цена по средните цени в страната."]);
+      .toEqual(["Продукти с ориентировъчни цени (2): Чушки, Домати. Цените са приблизителни оценки по базови или референтни стойности, не са потвърдени оферти от магазина."]);
   });
 });
 
