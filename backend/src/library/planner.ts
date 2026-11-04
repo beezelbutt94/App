@@ -14,7 +14,7 @@ import { mealTypesFor } from "../ai/agents.js";
 import { addDays, buildGroceryList, chooseOffer, offersForShoppingDate, toBaseQuantity, type GroceryResult, type UnitPrice } from "../domain/grocery.js";
 import { adultCalorieTarget, dietPortions, householdPortions } from "../domain/household.js";
 import { atHome } from "../domain/pantry.js";
-import { ADULT_PRODUCE_GOAL_G, adultCarbCeiling, adultFatCeiling, nutritionFeedback, nutritionShortfallNote, planningAdvice, recipeProfile } from "../domain/planningQuality.js";
+import { ADULT_PRODUCE_GOAL_G, adultCarbCeiling, adultFatCeiling, eggQuantityProblems, maxEggsForDays, nutritionFeedback, nutritionShortfallNote, planningAdvice, recipeEggsPerPortion, recipeProfile } from "../domain/planningQuality.js";
 import { addOnExclusionReason, effectiveAllergies, exclusionReason, findAllergenWords, validatePlanSafety } from "../domain/safety.js";
 import { cartQuantityProblems, scrapsProblems } from "../board/guards.js";
 import { applySwap, freshRecipeId, reasonProblems, reconcileGrocery, type ExistingLine, type Reconciled, type SwapReason } from "../domain/swap.js";
@@ -239,6 +239,8 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   const pools = new Map<MealType, Candidate[]>(types.map((t) => [t, candidates(inp, t)]));
   const byId = new Map<string, Candidate>();
   for (const pool of pools.values()) for (const c of pool) byId.set(`${c.recipe.mealType}:${c.lib.id}`, c);
+  const eggsPerRecipe = new Map([...byId].map(([id, candidate]) => [id, recipeEggsPerPortion(candidate.recipe, portions)]));
+  const hardEggCap = maxEggsForDays(prefs.days);
 
   const slots: Slot[] = [];
   for (let day = 0; day < prefs.days; day++) types.forEach((mealType, index) => slots.push({ day, index, mealType }));
@@ -280,6 +282,11 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   /** Hard rules, then a relaxed fallback so a small pool never leaves a slot empty. */
   const allowedIn = (c: Candidate, s: Slot, d: PlanDay[], strict: boolean): boolean => {
     if (!c.fitsDay(s.day)) return false;
+    // The soft variety penalty was insufficient: production carts reached 114 eggs.
+    // This cap also applies to relaxed/budget fallback attempts and mixed-diet add-ons.
+    const eggsElsewhere = d.reduce((sum, day) => sum + day.meals.reduce((subtotal, meal, index) =>
+      subtotal + (day.day === s.day && index === s.index ? 0 : (eggsPerRecipe.get(meal.recipeId) ?? 0)), 0), 0);
+    if (eggsElsewhere + (eggsPerRecipe.get(`${c.recipe.mealType}:${c.lib.id}`) ?? 0) > hardEggCap + 0.01) return false;
     if (othersOn(d, s.day, s.index).some((r) => r.split(":")[1] === c.lib.id)) return false; // never twice in a day
     if (!strict) return true;
     // Not on two days running either, whichever meal it was (a dinner repeated as the next day's lunch counts).
@@ -557,6 +564,8 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   }
   const safety = validatePlanSafety(plan, ingredients, inp.allowedIds, prefs);
   if (safety.length) return { ok: false, reason: "unsafe", problems: safety.map((v) => `${v.recipeId}: ${v.detail}`) };
+  const eggProblems = eggQuantityProblems(plan, portions);
+  if (eggProblems.length) return { ok: false, reason: "unsafe", problems: eggProblems, retryable: true };
   const grocery = buildGroceryList(plan, ingredients, offersByIngredient, portions, startDate, prefs.avoidLowQuality, home);
   const problems = [
     ...grocery.missing.map((id) => `${id} cannot be bought in the chosen stores`),
