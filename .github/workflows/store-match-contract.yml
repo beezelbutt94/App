@@ -32,3 +32,13 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx vitest run test/store-match.test.ts
+
+      - name: Production unauthenticated POST must return 401
+        env:
+          API_URL: https://api.koshiyam.app/api/stores/match
+        run: |
+          status=$(curl --silent --show-error --location --retry 3 --max-time 20 -o /tmp/store-match-response.json -w '%{http_code}' \
+            -X POST -H 'content-type: application/json' \
+            --data '{"latitude":42.6977,"longitude":23.3219}' "$API_URL")
+          echo "Unauthenticated POST status: $status"
+          test "$status" = "401"
