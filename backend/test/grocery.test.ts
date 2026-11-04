@@ -143,6 +143,30 @@ describe("quality upgrades when the budget allows", () => {
     expect(up.upgrades).toBe(1);
   });
 
+  it("never upgrades loose produce into multiple 10 kg display sacks", () => {
+    const producePlan: PlanDraft = {
+      recipes: [{ id: "p", name: "Картофи", mealType: "dinner", prepMinutes: 25,
+        kcalPerPortion: 250, difficulty: "novice", cuisine: "bulgarian", steps: [],
+        ingredients: [{ ingredientId: "potatoes", quantityPerPortion: 400, unit: "g" }] }],
+      days: [{ day: 0, meals: [{ mealType: "dinner", recipeId: "p" }] }],
+      notes: [],
+    };
+    const cheap = offer({ ingredientId: "potatoes", name: "КАРТОФИ", packSize: 1,
+      price: 0.8, soldByWeight: true, qualityScore: 50 });
+    const premium = offer({ ingredientId: "potatoes", name: "~10КГ КАРТОФИ 50/70",
+      packSize: 10, price: 12, soldByWeight: true, qualityScore: 90 });
+    const options = new Map([["potatoes", [cheap, premium]]]);
+    const base = buildGroceryList(producePlan, ingredients(), options, 1, "2026-11-04", true);
+    const upgraded = upgradeQuality(base, options, 100);
+    expect(upgraded.lines[0]?.offer.name).toBe(premium.name);
+    expect(upgraded.lines[0]?.packs).toBe(1);
+    expect(upgraded.lines[0]?.offer.packSize).toBe(0.4);
+    expect(upgraded.lines[0]?.cost).toBe(0.48);
+    expect(upgraded.lines[0]?.leftover).toBeCloseTo(0);
+    expect(weighedColumns(upgraded.lines[0]!.offer, premium.name).display_name)
+      .toBe("КАРТОФИ 50/70 · 400 г");
+  });
+
   it("keeps the cheap product when the budget is tight, and never picks low-quality", () => {
     const base = buildGroceryList(plan, ingredients(), offers, 2, "2026-11-02", true);
     expect(upgradeQuality(base, offers, 4).lines[0]?.offer).toBe(economy);
