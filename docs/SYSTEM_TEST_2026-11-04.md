@@ -50,3 +50,11 @@ The standalone interactive report and raw logs are in `/workspace/koshiyam-syste
 Complete secure GitHub sudo sign-in and save main protection. Resolve Actions billing and inspect/fix CircleCI job logs with authenticated access. Provision a dedicated TinyFish Actions key and verify scoped database identity before switching the ingestion schedule. Fix hosted Auth Site URL/redirect handling, enable the intended Google client and verify real mailbox confirmation. Exercise the signed admin bridge/queue after deployment; leave CMO scheduling off until accepted. Coordinate secret rotation/restriction. Final exact-source Android CI, original-key signed APK and physical install/upgrade/notifications, billing sandbox/lifecycle, and individual clinical/kitchen validation remain outside the established evidence. No live charge, refund or user deletion was performed.
 
 The public APK is still signed 1.3.9/code 13, SHA-256 `f6ec0359a56802d9e09db8d72a763ba417e976480f67f0121ac9247b540177e0`. Existing update checks are not proof that a new signed binary has been built or published.
+
+## Subsequent key/configuration follow-up
+
+The owner has since confirmed adding the TinyFish GitHub secret. A manual dry run was blocked before startup
+by GitHub account billing; the key remains unverified. The branch also integrated main PR #85 and now passes
+290 backend tests. Six new ingestion-status regressions pass (current Python run: 117 pass / 5 DB-only skips).
+The tables above remain the source-pinned baseline report. See [the follow-up](TINYFISH_VALIDATION_2026-11-04.md)
+for the exact run, source and failure evidence.

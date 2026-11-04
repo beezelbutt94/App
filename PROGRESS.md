@@ -57,15 +57,17 @@ Active branch: `enhance/nutrition-budget-system-tests`. Source is not a producti
   Legacy direct-source commands remain for compatibility; retailer coverage is limited, not universal.
   Provider errors/empty mapped results now fail required TinyFish-only runs; optional legacy deals remain warnings.
   Six follow-up regressions pass (two exposed the original false-success bug). Final non-DB suite: 117 pass / 5 DB skips.
+  Manual no-write run 41820473533 was dispatched but GitHub blocked it before startup for account billing/spending.
+  Credentials remain unverified; see `docs/TINYFISH_VALIDATION_2026-11-04.md`.
 - [x] CMO approval queue and CEO metrics/tripwire implemented behind verified admin grants, active-session
   checks, a signed server bridge and replay protection. No mobile grants or automatic publication.
   Current domain is `admin.koshiyam.app`; keep legacy aliases compatible during migration.
 - [~] Audit connected platform configuration and reduce shared secrets/privileges. User authorized
   concern fixes and settings updates. Preserve unrelated projects, accounts and existing billing.
-- [~] Integrated main through `ff8a66a` (PR #82), retaining security, store matching, weighed prices,
+- [~] Integrated main through `8c48712` (PR #85), retaining security, store matching, weighed prices,
   recipe variety, catalog control and operations gates. Fresh isolated PostgreSQL/PostGIS: 37 migrations
-  and household/Shield/board SQL passed. Backend 266, web 37 and final full DB-backed scraper 116 tests pass
-  (zero DB skips). Ruff, backend/web compilation, production web build and both npm audits pass.
+  and household/Shield/board SQL passed. Integrated backend 290 and web 37 tests pass. The earlier full DB-backed
+  scraper run passed 116 tests with zero skips; the six new provider-status cases pass in the current 117-pass/5-DB-skip run. Ruff, backend/web compilation, production web build and both npm audits pass.
   Fresh evidence and coverage limits: `docs/SYSTEM_TEST_2026-11-04.md`. PR #86 is open; final CI/device acceptance remains incomplete.
 - [!] GitHub branch protection API refused writes (403). Authenticated TinyFish browser reached
   GitHub sudo re-authentication; rule was not saved. Owner authorized secure sign-in; saving the profile and protection remains pending.
