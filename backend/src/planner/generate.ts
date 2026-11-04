@@ -247,10 +247,11 @@ export function priceNotes(inputs: Pick<PlanInputs, "prefs" | "offers">, estimat
       ? `Няма цени за: ${missing.join(", ")}. Списъкът за пазаруване е само от другите избрани магазини.`
       : `No prices for: ${missing.join(", ")}. The shopping list uses only your other chosen stores.`);
   }
-  if (estimatedOnList.length) {
+  const estimatedNames = [...new Set(estimatedOnList)];
+  if (estimatedNames.length) {
     notes.push(bg
-      ? `${estimatedOnList.length} продукта нямат цена в избраните магазини (${estimatedOnList.join(", ")}). Те са в списъка с ориентировъчна цена по средните цени в страната.`
-      : `${estimatedOnList.length} items have no price in your stores (${estimatedOnList.join(", ")}). They are on the list at an approximate price from national averages.`);
+      ? `Продукти с ориентировъчни цени (${estimatedNames.length}): ${estimatedNames.join(", ")}. Цените са приблизителни оценки по базови или референтни стойности, не са потвърдени оферти от магазина.`
+      : `Items with estimated prices (${estimatedNames.length}): ${estimatedNames.join(", ")}. Prices are approximate baseline or reference estimates, not confirmed store offers.`);
   }
   return notes;
 }
@@ -284,6 +285,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
     const key = l.offer.storeId ?? l.offer.chain;
     perStore.set(key, (perStore.get(key) ?? 0) + l.cost);
   }
+  const estimatedLines = grocery.lines.filter((l) => l.offer.source === "baseline");
   const costBreakdown = {
     budget_eur: prefs.budgetEur,
     total_eur: grocery.total,
@@ -293,10 +295,14 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
     household_portions: portions,
     per_store: [...perStore].map(([id, total]) => ({ store_id: id, name: storeName.get(id) ?? id, total_eur: Math.round(total * 100) / 100 })),
     estimated_price_chains: inputs.offers.staleChains,
+    has_estimated_prices: estimatedLines.length > 0,
+    estimated_price_line_count: estimatedLines.length,
     // Why some prices are estimates: right after a public holiday shops publish nothing, which is expected.
     estimate_reason: !inputs.offers.staleChains.length ? null : recentPublicHoliday(inputs.startDate) ? "holiday" : "stale_data",
     lines: grocery.lines.map((l) => ({
       ingredient_id: l.ingredientId,
+      price_source: l.offer.source,
+      product_id: l.offer.productId,
       name: name(l.ingredientId),
       product: l.offer.name,
       packs: l.packs,
@@ -357,8 +363,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
         total_cost_eur: grocery.total,
         regular_cost_eur: grocery.regularTotal,
         savings_eur: grocery.savings,
-        plan: { recipes, days, notes: [...plan.notes, ...priceNotes(inputs, grocery.lines
-          .filter((l) => inputs.offers.estimatedIngredients?.includes(l.ingredientId)).map((l) => name(l.ingredientId))),
+        plan: { recipes, days, notes: [...plan.notes, ...priceNotes(inputs, estimatedLines.map((l) => name(l.ingredientId))),
         ...allergyNotes(prefs)], guidance: result.guidance, source: result.source ?? "ai" },
         cost_breakdown: costBreakdown,
         price_data_stale: inputs.offers.staleChains.length > 0,

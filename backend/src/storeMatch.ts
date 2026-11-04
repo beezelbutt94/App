@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { handle, json, readJson, HttpError } from "../../src/http.js";
-import { db, requireUser } from "../../src/supabase.js";
+import { handle, json, readJson, HttpError } from "./http.js";
+import { db, requireUser } from "./supabase.js";
 
 const schema = z.object({ latitude: z.number().finite().min(-90).max(90), longitude: z.number().finite().min(-180).max(180) }).strict();
 
-export const POST = handle(async (request: Request): Promise<Response> => {
+export const matchStore = handle(async (request: Request): Promise<Response> => {
   await requireUser(request);
   const { latitude, longitude } = await readJson(request, schema);
   const { data, error } = await db().rpc("match_nearest_store", { p_lat: latitude, p_lng: longitude });
