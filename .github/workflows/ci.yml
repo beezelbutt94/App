@@ -242,9 +242,11 @@ jobs:
           import json
           from pathlib import Path
           metadata = json.loads(Path('web/public/download/koshiyam.json').read_text())
-          print('Replace the public download with the verified signed release built from `' + metadata['sourceCommit'] + '`.')
+          print('DRAFT RELEASE CANDIDATE (NOT APPROVED OR PUBLISHED): signed APK built from `' + metadata['sourceCommit'] + '`.')
           print('\nSignature, package, increasing versionCode, supported SDKs, and static metadata passed verification.')
           print('\n```json\n' + json.dumps(metadata, indent=2) + '\n```')
-          print('\nReview CI and the Vercel preview. After merge, verify production download hashes using docs/APK_PUBLICATION.md. This PR does not enable auto-merge.')
+          print('\nDo not mark this PR ready or merge while `apk-download` is red. This is the expected release-acceptance gate, not a build failure.')
+          print('\nRun real install/upgrade and Google authentication tests; document all 13 gates with accountable testers, dated evidence and owner approval in `docs/release/acceptance.json` in this PR.')
+          print('\nFollow `docs/APK_PUBLICATION.md` for acceptance requirements; after approval, rerun CI and verify website download hashes after merge. Never disable the acceptance gate.')
           PY
-          gh pr create --base main --head "$branch" --title "Publish signed KoShiYam APK for ${GITHUB_SHA:0:7}" --body-file "$RUNNER_TEMP/apk-pr.md"
+          gh pr create --draft --base main --head "$branch" --title "Release candidate: signed KoShiYam APK for ${GITHUB_SHA:0:7}" --body-file "$RUNNER_TEMP/apk-pr.md"
