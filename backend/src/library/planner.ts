@@ -14,8 +14,9 @@ import { mealTypesFor } from "../ai/agents.js";
 import { addDays, buildGroceryList, chooseOffer, offersForShoppingDate, toBaseQuantity, type GroceryResult, type UnitPrice } from "../domain/grocery.js";
 import { adultCalorieTarget, dietPortions, householdPortions } from "../domain/household.js";
 import { atHome } from "../domain/pantry.js";
-import { ADULT_PRODUCE_GOAL_G, adultFatCeiling, nutritionFeedback, nutritionShortfallNote, planningAdvice, recipeProfile } from "../domain/planningQuality.js";
+import { ADULT_PRODUCE_GOAL_G, adultCarbCeiling, adultFatCeiling, nutritionFeedback, nutritionShortfallNote, planningAdvice, recipeProfile } from "../domain/planningQuality.js";
 import { addOnExclusionReason, effectiveAllergies, exclusionReason, findAllergenWords, validatePlanSafety } from "../domain/safety.js";
+import { cartQuantityProblems, scrapsProblems } from "../board/guards.js";
 import { applySwap, freshRecipeId, reasonProblems, reconcileGrocery, type ExistingLine, type Reconciled, type SwapReason } from "../domain/swap.js";
 import type { AddOn, Diet, Ingredient, MealType, Offer, PlanDraft, PlanDay, Preferences, Recipe } from "../domain/types.js";
 import { LIBRARY, OPTIONAL, SUBSTITUTES, type LibraryRecipe, type Protein } from "./recipes.js";
@@ -401,13 +402,13 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
     let eggs = 0;
     const groups = new Map<string, number>(), dishes = new Map<string, number>(), staples = new Map<string, number>();
     for (const d of days) {
-      let veg = 0, kcal = 0, protein = 0, fat = 0, produce = 0;
+      let veg = 0, kcal = 0, protein = 0, fat = 0, carbs = 0, produce = 0;
       let knownMacros = true;
       for (const m of d.meals) {
         const p = profile.get(m.recipeId)!;
         veg += p.veg; kcal += p.kcal; protein += p.protein; eggs += p.eggs;
         produce += p.nutrition.produceG;
-        if (p.nutrition.macros) fat += p.nutrition.macros.fat_g;
+        if (p.nutrition.macros) { fat += p.nutrition.macros.fat_g; carbs += p.nutrition.macros.carbs_g; }
         else knownMacros = false;
         dishes.set(p.dish, (dishes.get(p.dish) ?? 0) + 1);
         if (isMain(m.mealType)) {
@@ -422,6 +423,11 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
       if (proteinTarget) penalty += 5 * (Math.max(0, proteinTarget - protein) / 20) ** 2;
       // General adult planning goals. Restricted diets keep their intent; children are not assessed against these.
       if (kcal > 0 && knownMacros) {
+        const carbLimit = adultCarbCeiling(prefs);
+        if (carbLimit !== null && carbs > carbLimit + 0.01) {
+          // A strict diet constraint must dominate soft egg/variety/produce goals, then minimize the excess.
+          penalty += 1000 + 20 * ((carbs - carbLimit) / 10) ** 2;
+        }
         penalty += 4 * (Math.max(0, MIN_PROTEIN_SHARE - (protein * 4) / kcal) / 0.03) ** 2;
         if (adultFatCeiling(prefs) !== null) {
           penalty += 4 * (Math.max(0, (fat * 9) / kcal - MAX_FAT_SHARE) / 0.04) ** 2;
@@ -561,8 +567,8 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
     return { ok: false, reason: "over_budget", totalEur: grocery.total,
       problems: [`The library menu found costs ${grocery.total.toFixed(2)} EUR, over the ${prefs.budgetEur.toFixed(2)} EUR budget`] };
   }
-  const energyProblems = nutritionFeedback(plan, prefs, ingredients, true);
-  if (energyProblems.length) return { ok: false, reason: "unsafe", problems: energyProblems, retryable: true };
+  const hardNutritionProblems = nutritionFeedback(plan, prefs, ingredients, true);
+  if (hardNutritionProblems.length) return { ok: false, reason: "unsafe", problems: hardNutritionProblems, retryable: true };
   if (nutritionFeedback(plan, prefs, ingredients).length) plan.notes.push(nutritionShortfallNote(prefs));
   plan.notes.push(...planningAdvice(prefs, grocery.lines.some((line) => line.priceSource === "baseline")));
   return { ok: true, plan, grocery };
@@ -599,6 +605,9 @@ export function librarySwap(inp: LibrarySwapInputs): LibrarySwap {
   const rejectedProtein = LIBRARY.find((l) => l.name[prefs.locale].toLowerCase() === rejected.name.trim().toLowerCase())?.protein;
   const perSlot = prefs.budgetEur / Math.max(1, plan.days.reduce((n, d) => n + d.meals.length, 0));
   const problems: string[] = [];
+  const cartIds = new Set([...inp.existing.map((l) => l.ingredientId), ...home]);
+  const available = new Map<string, number>();
+  for (const l of inp.existing) available.set(`${l.trip}:${l.ingredientId}`, (available.get(`${l.trip}:${l.ingredientId}`) ?? 0) + l.packs * l.packSize);
   let best: { score: number; recipe: Recipe; next: PlanDraft; reconciled: Reconciled } | null = null;
   for (const c of candidates(inp, slot.mealType)) {
     const name = c.recipe.name.trim().toLowerCase();
@@ -611,11 +620,14 @@ export function librarySwap(inp: LibrarySwapInputs): LibrarySwap {
       prefs.avoidLowQuality, home);
     const used = new Set([...recipe.ingredients, ...(recipe.addOns ?? []).flatMap((a) => a.ingredients)].map((x) => x.ingredientId));
     const failed = [
+      ...scrapsProblems(recipe, cartIds),
+      ...cartQuantityProblems(next, ingredients, prefs, available, home, inp.portions),
       ...safety.map((v) => `${recipe.name}: ${v.detail}`),
       ...reconciled.missing.map((x) => `${recipe.name}: ${x} cannot be bought in the chosen stores`),
       ...reconciled.late.filter((l) => used.has(l.ingredientId)).map((l) => `${recipe.name}: ${l.ingredientId} would spoil first`),
       ...(reconciled.total > prefs.budgetEur ? [`${recipe.name}: over budget (${reconciled.total.toFixed(2)} EUR)`] : []),
       ...reasonProblems(inp.reason, rejected, recipe, inp.oldTotal, reconciled.total),
+      ...(reconciled.extraCost > 0.005 ? [`${recipe.name}: scraps mode cannot buy extra packs`] : []),
     ];
     if (failed.length) {
       problems.push(...failed);

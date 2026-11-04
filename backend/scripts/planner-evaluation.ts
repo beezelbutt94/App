@@ -3,7 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { planFromLibrary } from "../src/library/planner.js";
 import { checkFeasibility, finalList } from "../src/planner/generate.js";
-import { assembleOffers, type StoreInfo, type OfferRow, type BaselineRow } from "../src/planner/data.js";
+import { assembleOffers, withEstimates, type StoreInfo, type OfferRow, type BaselineRow } from "../src/planner/data.js";
+import { shortLifeIngredients } from "../src/board/guards.js";
 import { validatePlanSafety } from "../src/domain/safety.js";
 import { toBaseQuantity } from "../src/domain/grocery.js";
 import { catalog, catalogOffers } from "../test/catalog.js";
@@ -46,10 +47,12 @@ function ingredientsFromSnapshot(s: RetailSnapshot): Map<string, Ingredient> {
 const results = [];
 for (const [label, overrides] of cases) {
   const p = prefs({ ...overrides, ...(snapshot ? { storeIds: snapshot.stores.map((s) => s.id) } : {}) });
-  const ingredients = snapshot ? ingredientsFromSnapshot(snapshot) : catalog();
-  const offers = snapshot ? assembleOffers(snapshot.stores, snapshot.offers,
+  const ingredients = shortLifeIngredients(snapshot ? ingredientsFromSnapshot(snapshot) : catalog());
+  const rawOffers = snapshot ? assembleOffers(snapshot.stores, snapshot.offers,
     snapshot.fresh ? [] : ["metro"], snapshot.baseline) : { byIngredient: catalogOffers(), staleChains: [] };
-  const input = { prefs: p, startDate: snapshot?.date ?? "2026-11-02", stores: snapshot?.stores ?? [], ingredients, offers };
+  const stores = snapshot?.stores ?? [{id: "store-1", chain: "lidl", name: "Fixture", city: null}];
+  const offers = withEstimates(rawOffers, ingredients, stores);
+  const input = { prefs: p, startDate: snapshot?.date ?? "2026-11-02", stores, ingredients, offers };
   const started = performance.now();
   try {
     const feasibility = checkFeasibility(input);
@@ -99,6 +102,7 @@ for (const [label, overrides] of cases) {
     };
     if (Object.values(hardChecks).some((passed) => !passed)) process.exitCode = 1;
     results.push({ label, status: "generated", budget: p.budgetEur, actualBasketEur: grocery.total,
+      estimatedLines: grocery.lines.filter((l) => l.priceSource === "baseline").length,
       remainingEur: Math.round((p.budgetEur - grocery.total) * 100) / 100, days: daily.length,
       mealCount: daily.reduce((n, d) => n + d.meals.length, 0), uniqueDishes: dishes.size, adjacentRepeats,
       eggsPerAdultWeek: Math.round(eggs * 7 / p.days * 10) / 10, safetyViolations, hardChecks,

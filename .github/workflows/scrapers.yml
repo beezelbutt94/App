@@ -44,6 +44,9 @@ jobs:
       # Optional: TinyFish web agent key. Reads the weekly deals of Lidl, T Market and CBA on Mondays and Thursdays,
       # and stands in for the Kaufland scraper when it fails (scrapers/koshiyam_scrapers/sources/deals.py).
       TINYFISH_API_KEY: ${{ secrets.TINYFISH_API_KEY }}
+      # Explicit migration switch: current schedule keeps its existing sources until the owner provisions
+      # a dedicated TinyFish key and verifies the restricted DATABASE_URL. Never silently fall back on error.
+      PRICE_INGESTION_PROVIDER: ${{ vars.PRICE_INGESTION_PROVIDER || 'legacy' }}
     steps:
       - name: Check configuration
         working-directory: .  # runs before checkout, when scrapers/ does not exist yet
@@ -60,4 +63,10 @@ jobs:
           cache: pip
           cache-dependency-path: scrapers/pyproject.toml
       - run: pip install -e .
-      - run: python -m koshiyam_scrapers.run --sources kzp,kaufland,billa
+      - name: Run the explicitly selected ingestion provider
+        run: |
+          case "$PRICE_INGESTION_PROVIDER" in
+            tinyfish) python -m koshiyam_scrapers.run --sources tinyfish ;;
+            legacy) python -m koshiyam_scrapers.run --sources kzp,kaufland,billa ;;
+            *) echo '::error::PRICE_INGESTION_PROVIDER must be tinyfish or legacy'; exit 2 ;;
+          esac

@@ -4,6 +4,7 @@ import { catalog, catalogOffers } from "./catalog.js";
 import { prefs } from "./fixtures.js";
 
 const ai = vi.hoisted(() => ({ review: vi.fn(), draft: vi.fn() }));
+vi.mock("../src/board/experts.js", () => ({expertAdvice: vi.fn(async () => [])}));
 vi.mock("../src/ai/agents.js", async (original) => ({
   ...await original<typeof import("../src/ai/agents.js")>(), reviewNutrition: ai.review, draftMenu: ai.draft,
 }));

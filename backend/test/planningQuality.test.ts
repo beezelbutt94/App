@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adultFatCeiling, nutritionFeedback, planningAdvice, recipeProfile, recalculatePlanCalories } from "../src/domain/planningQuality.js";
+import { adultCarbCeiling, adultFatCeiling, nutritionFeedback, planningAdvice, recipeProfile, recalculatePlanCalories } from "../src/domain/planningQuality.js";
 import { finalList } from "../src/planner/generate.js";
 import type { PlanDraft } from "../src/domain/types.js";
 import { catalog } from "./catalog.js";
@@ -14,6 +14,20 @@ const ricePlan: PlanDraft = {
 };
 
 describe("deterministic nutrition checks", () => {
+  it("rejects a strict carbohydrate excess with a quantified total-carb cap", () => {
+    expect(adultCarbCeiling(prefs({diet: "keto"}))).toBe(50);
+    expect(adultCarbCeiling(prefs({diet: "low_carb"}))).toBe(130);
+    const large = {...ricePlan, recipes: [{...ricePlan.recipes[0]!, ingredients: [
+      {ingredientId: "rice", quantityPerPortion: 100, unit: "g" as const}]}]};
+    expect(nutritionFeedback(large, prefs({diet: "keto"}), catalog(), true).join(" ")).toContain("50 g planning cap");
+    expect(nutritionFeedback(large, prefs({diet: "low_carb"}), catalog(), true).join(" ")).toContain("130 g planning cap");
+  });
+  it("does not certify strict carbs when required composition data is unknown", () => {
+    const ingredients = catalog();
+    ingredients.set("rice", {...ingredients.get("rice")!, carbsPerUnit: null});
+    expect(nutritionFeedback(ricePlan, prefs({diet: "keto"}), ingredients, true).join(" "))
+      .toContain("strict carbohydrate limit cannot be verified");
+  });
   it("replaces a made-up calorie label with ingredient-derived energy", () => {
     const plan = recalculatePlanCalories(ricePlan, catalog());
     expect(plan.recipes[0]!.kcalPerPortion).toBe(36); // 10 g dry rice × 360 kcal / 100 g

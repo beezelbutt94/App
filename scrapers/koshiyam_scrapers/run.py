@@ -87,12 +87,22 @@ PLACES_COLUMNS = {
 
 
 def run(sources: list[str], dry_run: bool = False) -> int:
+    if "tinyfish" in sources and not tinyfish.api_key():
+        log.error("TinyFish-only ingestion requires TINYFISH_API_KEY before any database work")
+        return 2
     dsn = os.getenv("DATABASE_URL")
     if not dry_run and not dsn:
         log.error("DATABASE_URL is not set")
         return 2
     db = None if dry_run else Database(dsn, host=os.getenv("DATABASE_HOST_OVERRIDE", "").strip() or None)
     if db:
+        if "tinyfish" in sources:
+            try:
+                db.assert_ingestion_scope()
+            except PermissionError as exc:
+                log.error("%s", exc)
+                db.close()
+                return 2
         missing = db.missing_columns(REQUIRED_COLUMNS)
         if missing:
             log.error("the database is missing %s; apply the migrations in supabase/migrations first", ", ".join(missing))
@@ -159,7 +169,10 @@ def run(sources: list[str], dry_run: bool = False) -> int:
         failures += ingest_deals(db, sources, not_ok, matcher, client)
 
     if db:
-        locate_stores(db)
+        # TinyFish-only mode does not silently fall back to other scraping platforms. Existing verified
+        # store/place IDs remain intact; optional official Google Places maintenance is a separate job.
+        if "tinyfish" not in sources:
+            locate_stores(db)
         quarantined = db.quarantine_glitch_prices()
         if quarantined:
             log.warning("quarantined %d glitch prices (>80%% below their 30-day average)", quarantined)
@@ -178,13 +191,20 @@ def ingest_deals(db: Database | None, sources: list[str], not_ok: set[str], matc
     deals page that yields nothing is only a warning (recorded in scraper_runs), so the job's status reflects whether
     prices are current, not whether an optional extra source worked."""
     # The GitHub secret wins; otherwise the key the operator stored in Supabase Vault (koshiyam_tinyfish_api_key).
-    key = tinyfish.api_key() or (db.vault_secret(tinyfish.VAULT_NAME) if db else None)
+    # In the new boundary the scraper receives its own provider secret; a DB credential must not also
+    # grant a way to retrieve the TinyFish credential. Legacy manual modes retain compatibility only.
+    key = tinyfish.api_key() or (db.vault_secret(tinyfish.VAULT_NAME) if db and "tinyfish" not in sources else None)
     if not key:
+        if "tinyfish" in sources:
+            log.error("TinyFish-only ingestion requires its own TINYFISH_API_KEY; database Vault fallback is disabled")
+            return 1
         if "deals" in sources or not_ok:
             log.warning("TinyFish deals skipped: no TINYFISH_API_KEY and no %s in Supabase Vault", tinyfish.VAULT_NAME)
         return 0
     days = {int(d) for d in os.getenv("TINYFISH_DEALS_DAYS", "0,3").split(",") if d.strip().isdigit()}
     chains = set(not_ok) & set(deals.SITES)
+    if "tinyfish" in sources:
+        chains |= set(deals.SITES)
     if "deals" in sources or datetime.now(UTC).weekday() in days:
         chains |= set(deals.WEEKLY_CHAINS)
     if not chains:
@@ -327,7 +347,7 @@ def locate_stores(db: Database) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sources", default=os.getenv("SCRAPER_SOURCES", "kzp,kaufland,billa"))
+    parser.add_argument("--sources", default=os.getenv("SCRAPER_SOURCES", "tinyfish"))
     parser.add_argument("--dry-run", action="store_true", help="parse and map, but do not write to the database")
     args = parser.parse_args(argv)
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")

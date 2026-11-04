@@ -47,6 +47,11 @@ export function adultFatCeiling(prefs: Pick<Preferences, "diet">): number | null
   return prefs.diet === "keto" || prefs.diet === "low_carb" ? null : 0.35;
 }
 
+/** Conservative TOTAL-carbohydrate planning caps. Not net carbs, GI measurement or medical treatment. */
+export function adultCarbCeiling(prefs: Pick<Preferences, "diet">): number | null {
+  return prefs.diet === "keto" ? 50 : prefs.diet === "low_carb" ? 130 : null;
+}
+
 function adultDiets(prefs: Preferences): Diet[] {
   const other = (prefs.dietGroups ?? []).filter((g) => g.diet !== prefs.diet);
   const diets = other.filter((g) => g.adults > 0).map((g) => g.diet);
@@ -55,7 +60,7 @@ function adultDiets(prefs: Preferences): Diet[] {
 }
 
 /** Broad rejection thresholds catch grossly unbalanced AI output; library optimisation has tighter soft goals. */
-export function nutritionFeedback(plan: PlanDraft, prefs: Preferences, ingredients: Map<string, Ingredient>, energyOnly = false): string[] {
+export function nutritionFeedback(plan: PlanDraft, prefs: Preferences, ingredients: Map<string, Ingredient>, hardOnly = false): string[] {
   // One/two selected meals are not evidence about someone's entire daily diet.
   if (prefs.mealsPerDay < 3) return [];
   const feedback: string[] = [];
@@ -71,10 +76,16 @@ export function nutritionFeedback(plan: PlanDraft, prefs: Preferences, ingredien
     const kcal = profiles.reduce((n, p) => n + (p.kcal ?? 0), 0);
     const protein = profiles.reduce((n, p) => n + (p.macros?.protein_g ?? 0), 0);
     const fat = profiles.reduce((n, p) => n + (p.macros?.fat_g ?? 0), 0);
+    const carbs = profiles.reduce((n, p) => n + (p.macros?.carbs_g ?? 0), 0);
+    const carbLimit = adultCarbCeiling({diet});
     const target = adultCalorieTarget(prefs);
     if (knownEnergy && (kcal < target * 0.75 || kcal > target * 1.25))
       feedback.push(`Day ${day.day + 1} (${diet} adult portion) has ${Math.round(kcal)} ingredient-derived kcal; aim near ${target}, not smaller portions to fake a cheaper complete day.`);
-    if (energyOnly) continue;
+    if (carbLimit !== null && (!knownMacros || carbs > carbLimit + 0.01))
+      feedback.push(knownMacros
+        ? `Day ${day.day + 1} (${diet} adult portion) has ${Math.round(carbs)} g total carbohydrate, above the ${carbLimit} g planning cap. Swap to permitted lower-carbohydrate foods; never waive allergies or energy coverage.`
+        : `Day ${day.day + 1} (${diet}) has unknown nutrient data; the strict carbohydrate limit cannot be verified.`);
+    if (hardOnly) continue;
     if (knownEnergy && knownMacros && kcal > 0 && protein * 4 / kcal < 0.1)
       feedback.push(`Day ${day.day + 1} (${diet}) has too little protein relative to energy. Add permitted legumes, fish, lean meat, eggs or dairy.`);
     if (knownEnergy && knownMacros && kcal > 0 && adultFatCeiling({ diet }) !== null && fat * 9 / kcal > 0.45)

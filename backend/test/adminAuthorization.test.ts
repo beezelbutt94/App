@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireUser, getUserById, grant, from, eq } = vi.hoisted(() => ({
-  requireUser: vi.fn(), getUserById: vi.fn(), grant: vi.fn(), from: vi.fn(), eq: vi.fn(),
+const { requireUser, getUserById, grant, from, eq, rpc } = vi.hoisted(() => ({
+  requireUser: vi.fn(), getUserById: vi.fn(), grant: vi.fn(), from: vi.fn(), eq: vi.fn(), rpc: vi.fn(),
 }));
 vi.mock("../src/supabase.js", () => ({
   requireUser,
-  db: () => ({ auth: { admin: { getUserById } }, from }),
+  db: () => ({ auth: { admin: { getUserById } }, from, rpc }),
   must: (result: { data: unknown; error: unknown }) => { if (result.error) throw new Error("database unavailable"); return result.data; },
 }));
 import { requireDashboardAdmin } from "../src/adminAuth.js";
@@ -14,7 +14,8 @@ const request = () => new Request("https://api.example.com/api/health?admin=dash
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("DASHBOARD_ADMIN_EMAILS", "bigar1234@gmail.com");
-  requireUser.mockResolvedValue({ id: "verified-id", email: "stale@example.com" });
+  requireUser.mockResolvedValue({ id: "verified-id", email: "stale@example.com", sessionId: "verified-session" });
+  rpc.mockResolvedValue({data: true, error: null});
   getUserById.mockResolvedValue({ data: { user: { id: "verified-id", email: "bigar1234@gmail.com", email_confirmed_at: "2026-11-02" } }, error: null });
   grant.mockResolvedValue({ data: { user_id: "verified-id" }, error: null });
   eq.mockReturnValue({ maybeSingle: grant });
@@ -23,6 +24,12 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("backend dashboard authorization boundary", () => {
+  it("rejects a revoked session even while its previously issued JWT is valid", async () => {
+    rpc.mockResolvedValue({data: false, error: null});
+    await expect(requireDashboardAdmin(request())).rejects.toMatchObject({status: 403});
+    expect(from).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("board_dashboard_session_live", {p_user_id: "verified-id", p_session_id: "verified-session"});
+  });
   it("uses the verified user ID and current confirmed account rather than a stale email claim", async () => {
     await expect(requireDashboardAdmin(request())).resolves.toBeUndefined();
     expect(getUserById).toHaveBeenCalledWith("verified-id");

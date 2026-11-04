@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import * as Sentry from "@sentry/node";
 import { db } from "./supabase.js";
+import { redactContext, redactSecrets } from "./security/redact.js";
 
 let sentryReady = false;
 function sentry(): typeof Sentry | null {
@@ -38,7 +39,10 @@ export async function reportError(
   err: unknown,
   context: { route?: string; userId?: string | null; level?: "warning" | "error" | "fatal"; extra?: Record<string, unknown> } = {},
 ): Promise<void> {
-  const e = toError(err);
+  const original = toError(err);
+  const e = new Error(redactSecrets(original.message));
+  e.name = original.name;
+  e.stack = original.stack ? redactSecrets(original.stack) : undefined;
   console.error(context.route ?? "error", e);
   try {
     await db().from("app_errors").insert({
@@ -47,11 +51,12 @@ export async function reportError(
       route: context.route ?? null,
       message: e.message.slice(0, 2000),
       fingerprint: fingerprint(e, context.route),
-      context: { stack: e.stack?.split("\n").slice(0, 12).join("\n"), ...context.extra },
+      context: { stack: e.stack?.split("\n").slice(0, 12).join("\n"),
+        ...(context.extra ? redactContext(context.extra) as Record<string, unknown> : {}) },
       user_id: context.userId ?? null,
     });
   } catch (logErr) {
-    console.error("could not record error", logErr);
+    console.error("could not record error", redactSecrets(toError(logErr).message));
   }
   const s = sentry();
   if (s) {
@@ -78,7 +83,7 @@ export function costUsd(model: string, input: number, output: number, cacheRead 
 }
 
 export interface UsageContext {
-  agent: "structurer" | "nutrition" | "chef";
+  agent: "structurer" | "nutrition" | "chef" | "dietologist" | "financist" | "logistics" | "cmo" | "ceo";
   userId?: string | null;
   menuId?: string | null;
 }

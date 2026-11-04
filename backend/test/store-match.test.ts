@@ -8,15 +8,17 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../src/supabase.js", () => ({
   requireUser: mocks.requireUser,
   db: () => ({ rpc: mocks.rpc }),
+  must: (result: {data: unknown; error: unknown}) => { if (result.error) throw new Error("database error"); return result.data; },
 }));
 
 vi.mock("../src/observability.js", () => ({ reportError: vi.fn() }));
 
-import { POST } from "../api/stores/match.js";
+// The public URL is rewritten to this dispatcher to preserve the twelve-function deployment limit.
+import { POST } from "../api/health.js";
 import { HttpError } from "../src/http.js";
 
 function request(body: unknown): Request {
-  return new Request("https://api.koshiyam.app/api/stores/match", {
+  return new Request("https://api.koshiyam.app/api/health?operation=store-match", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),

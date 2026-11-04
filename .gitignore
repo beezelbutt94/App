@@ -16,6 +16,7 @@ google-services.json
 # Node
 node_modules/
 backend/.vercel/
+supabase/.temp/
 
 # Python
 __pycache__/

@@ -19,6 +19,12 @@ export async function requireDashboardAdmin(request: Request): Promise<void> {
   if (!allowedDashboardEmail(data.user.email, allowed)) {
     throw new HttpError(403, "admin_required", "Dashboard access is restricted");
   }
+  // A deleted/revoked session must not remain a dashboard session until its JWT finally expires.
+  if (!signedIn.sessionId || must(await db().rpc("board_dashboard_session_live", {
+    p_user_id: signedIn.id, p_session_id: signedIn.sessionId,
+  }), "dashboard session check") !== true) {
+    throw new HttpError(403, "admin_required", "Administrator session is no longer active");
+  }
   const grant = must(await db().from("app_admins").select("user_id").eq("user_id", signedIn.id).maybeSingle(),
     "dashboard admin authorization");
   if (!grant) throw new HttpError(403, "admin_required", "Dashboard access is restricted");

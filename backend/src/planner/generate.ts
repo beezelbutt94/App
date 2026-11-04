@@ -16,6 +16,8 @@ import { env } from "../env.js";
 import { planFromLibrary } from "../library/planner.js";
 import { db, must } from "../supabase.js";
 import { loadIngredients, loadOffers, loadStores, loadSwapLessons, withEstimates, type StoreInfo } from "./data.js";
+import type { FinanceAudit } from "../board/controller.js";
+import { expertAdvice } from "../board/experts.js";
 
 export const MAX_ATTEMPTS = 3;
 
@@ -97,6 +99,7 @@ function structureFeedback(plan: PlanDraft, prefs: Preferences): string[] {
 }
 
 export interface PlanResult {
+  financeAudit?: FinanceAudit;
   plan: PlanDraft;
   grocery: GroceryResult;
   attempts: number;
@@ -136,7 +139,16 @@ export async function generatePlan(
     }
   }
 
+  const logistics = await expertAdvice("logistics", {locale: prefs.locale, days: prefs.days,
+    selected_store_count: inputs.stores.length, shopping_interval_days: 7,
+    confirmed_pantry_ingredient_ids: prefs.pantry ?? [], pantry_quantities: "unknown",
+    short_life_window_hours: 48}, owner);
   const review = await reviewNutrition(prefs, codeAllowed, allergenNames, owner);
+  const economics = await expertAdvice("financist", {locale: prefs.locale, budget_eur: prefs.budgetEur,
+    minimum_estimate_eur: feasibility.estimatedMinimumEur, reserve_fraction: 0.1,
+    basket_status: "pending Chef quantities; final SQL audit is mandatory",
+    currency: "EUR", reference_bgn_rate: 1.95583}, owner);
+  review.guidance.push(...logistics, ...economics);
   const aiExcluded = new Set(review.exclude.map((e) => e.ingredientId));
   const allowed = codeAllowed.filter((i) => !aiExcluded.has(i.id));
   const allowedIds = new Set(allowed.map((i) => i.id));
@@ -298,6 +310,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
     perStore.set(key, (perStore.get(key) ?? 0) + l.cost);
   }
   const costBreakdown = {
+    numeric_audit: result.financeAudit ?? null,
     budget_eur: prefs.budgetEur,
     total_eur: grocery.total,
     regular_total_eur: grocery.regularTotal,

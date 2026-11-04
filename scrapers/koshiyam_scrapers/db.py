@@ -65,6 +65,15 @@ class Database:
     def close(self) -> None:
         self.conn.close()
 
+    def assert_ingestion_scope(self) -> None:
+        """New ingestion may not run with an owner/bypass-RLS credential from a misconfigured secret."""
+        with self.conn.cursor() as cur:
+            cur.execute("select current_user, rolsuper, rolbypassrls from pg_roles where rolname = current_user")
+            role = cur.fetchone()
+        self.conn.rollback()
+        if role != ("koshiyam_scraper", False, False):
+            raise PermissionError("TinyFish ingestion requires the restricted koshiyam_scraper database role")
+
     # --- runs -----------------------------------------------------------------------------
     def start_run(self, source: str, chain: str | None) -> int:
         with self.conn.cursor() as cur:

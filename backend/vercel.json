@@ -4,7 +4,14 @@
     "fra1"
   ],
   "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/api/stores/match", "destination": "/api/health?operation=store-match" }
+  ],
   "crons": [
+    {
+      "path": "/api/cron/normalize?job=board",
+      "schedule": "30 4 * * *"
+    },
     {
       "path": "/api/cron/normalize",
       "schedule": "15 3 * * *"

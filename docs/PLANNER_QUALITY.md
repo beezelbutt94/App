@@ -43,6 +43,9 @@ nutrition stays unknown; the app does not turn missing values into zero-fat or z
   to assess infant feeding or medical needs.
 - Prefer roughly 90–110% of adult-reference energy, at least 400 g adult-reference fruit/vegetables,
   and the existing vegetable/main-protein variety goals when the selected foods and budget allow.
+- Strict keto/low-carb full-day adult plans must stay within conservative total-carbohydrate caps
+  of 50/130 g respectively, or report failure. Unknown composition cannot verify those caps. These are
+  not measured GI, net-carbohydrate targets or a diabetes-treatment prescription.
 - Standard adult-reference fat target: 20–35% of energy; protein soft floor: 12%. Keto/low-carb selections
   do not get the standard fat ceiling. Therapeutic diet efficacy, ketosis and net-carbohydrate targets
   are not verified; fibre data is unavailable. High-protein targets apply to adult preferences only.
@@ -54,7 +57,7 @@ nutrition stays unknown; the app does not turn missing values into zero-fat or z
 - A complete adult day with known ingredient-derived energy outside 75–125% of the adult target is
   rejected and tried again within the bounded attempt list. Tighter balance/produce goals remain soft;
   limited selections return explicit shortfall notes. Novel AI drafts get up to three attempts to fix
-  all gross energy, protein, fat and produce failures, then fail instead of silently accepting them.
+  all gross energy, protein, fat and produce failures, then fail instead of silently accepting them. Strict carbohydrate caps are also hard constraints.
 - A bounded final cost pass reuses packs across different dishes while preserving attained nutrition
   and variety. Per-attempt basket caching is bounded and is never shared across users.
 
