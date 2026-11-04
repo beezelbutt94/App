@@ -29,7 +29,7 @@ export async function boardRequest(body?: Record<string, unknown>): Promise<Boar
   const hash = (s: string) => createHash("sha256").update(s).digest("hex");
   const canonical = [method, path, stamp, nonce, hash(authorization), hash(raw)].join("\n");
   const response = await fetch(`${base.origin}${path}`, { method, cache: "no-store", redirect: "error",
-    signal: AbortSignal.timeout(body?.action === "draft_trend" ? 120_000 : 15_000),
+    signal: AbortSignal.timeout(body?.action === "draft_trend" || body?.action === "analyse_operations" ? 120_000 : 15_000),
     headers: { authorization, "content-type": "application/json", "x-board-time": stamp, "x-board-nonce": nonce,
       "x-board-signature": createHmac("sha256", key).update(canonical).digest("hex") },
     ...(body ? {body: raw} : {}) });
