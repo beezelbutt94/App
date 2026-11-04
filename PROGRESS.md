@@ -20,6 +20,19 @@ Every new app version also goes on the website: bump `versionCode`/`versionName`
 `network_security_config.xml` is less than a year away, move it a year ahead (the daily "Certificate pins"
 workflow checks the live chain and fails 60 days before it expires).
 
+## 4 November 2026 — live signup and menu persistence regression
+
+- [x] Fresh controlled-account registration delivered its email, blocked login before confirmation, and
+  allowed login afterwards. Normal-user checks rejected other-profile access, editable is_admin metadata,
+  quota modification and an impossible EUR 1 budget. No paid entitlement was created.
+- [~] Confirmation still redirects to localhost. Secure Supabase dashboard sign-in was opened at the
+  owner's request; save/confirm that session before changing hosted Auth settings.
+- [~] The EUR 300 family-menu request returned 202 then failed: mixed packed/weighed grocery inserts omitted
+  sold_by_weight on packed rows, producing forbidden SQL NULLs. The shared serializer now supplies explicit
+  booleans for generation and swaps. Two regressions failed before the fix; all 294 backend tests and
+  TypeScript checks pass afterwards. Production retry awaits review and deployment of the fix.
+  Evidence: docs/LIVE_MENU_PERSISTENCE_2026-11-04.md.
+
 ## 4 November 2026 — continuation after the expert-board merge
 
 - [x] PR #86 was merged by the owner at `3e435404fcb82d7d0ec6337087bf051d133a9586`.

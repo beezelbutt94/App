@@ -33,7 +33,7 @@ describe("weighed goods", () => {
   it("names the weight to buy and drops the sack size", () => {
     const o = offer({ ingredientId: "potatoes", name: "~10КГ КАРТОФИ 50/70", packSize: 6.6, price: 6.47, soldByWeight: true });
     expect(weighedColumns(o, o.name)).toEqual({ display_name: "КАРТОФИ 50/70 · 6,6 кг", sold_by_weight: true });
-    expect(weighedColumns(offer({ ingredientId: "rice", name: "1КГ ОРИЗ", packSize: 1, price: 1.37 }), "1КГ ОРИЗ")).toEqual({ display_name: "1КГ ОРИЗ" });
+    expect(weighedColumns(offer({ ingredientId: "rice", name: "1КГ ОРИЗ", packSize: 1, price: 1.37 }), "1КГ ОРИЗ")).toEqual({ display_name: "1КГ ОРИЗ", sold_by_weight: false });
     expect(formatWeight(0.45)).toBe("450 г");
   });
 });
