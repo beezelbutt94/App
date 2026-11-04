@@ -248,13 +248,16 @@ export function upgradeQuality(
       const currentQ = line.offer.qualityScore ?? 50;
       for (const o of offersByIngredient.get(line.ingredientId) ?? []) {
         if (!validOffer(o) || o.lowQuality || (o.qualityScore ?? 50) <= currentQ) continue;
-        const packs = Math.max(1, Math.ceil(line.quantityNeeded / o.packSize - EPS));
-        const cost = packs * effectivePrice(o);
+        // A quality upgrade must buy the needed weighed quantity, not whole 10 kg
+        // display sacks. Reuse the exact same rounding as the initial offer selection.
+        const offer = weighOut(o, line.quantityNeeded);
+        const packs = offer.soldByWeight ? 1 : Math.max(1, Math.ceil(line.quantityNeeded / offer.packSize - EPS));
+        const cost = packs * effectivePrice(offer);
         const extra = cost - line.cost;
         if (total + extra > limit + 1e-9) continue;
         const gain = (o.qualityScore ?? 50) - currentQ;
         const ratio = extra <= 0.005 ? Number.POSITIVE_INFINITY : gain / extra;
-        if (!best || ratio > best.ratio) best = { index, offer: o, packs, cost, ratio };
+        if (!best || ratio > best.ratio) best = { index, offer, packs, cost, ratio };
       }
     });
     if (!best) break;
