@@ -32,6 +32,24 @@ begin
     raise exception 'nearest_stores accepted invalid coordinates';
   end if;
   if public.haversine_km(90, 0, -90, 0) is null then raise exception 'antipodal distance failed'; end if;
+  -- Blast radius of the price job's role: ingestion tables only, nothing about people or money.
+  foreach t in array array['profiles', 'preferences', 'menus', 'grocery_items', 'subscriptions', 'stripe_events',
+                           'support_tickets', 'consents', 'app_admins', 'household_members', 'trial_claims'] loop
+    if has_table_privilege('koshiyam_scraper', format('public.%I', t), 'SELECT,INSERT,UPDATE,DELETE') then
+      raise exception 'the price job role can access public.%', t;
+    end if;
+  end loop;
+  if not has_table_privilege('koshiyam_scraper', 'public.prices', 'INSERT')
+     or has_table_privilege('koshiyam_scraper', 'public.stores', 'DELETE')
+     or has_function_privilege('koshiyam_scraper', 'public.billing_secret(text)', 'EXECUTE')
+     or (select rolbypassrls or rolsuper from pg_roles where rolname = 'koshiyam_scraper') then
+    raise exception 'the price job role has the wrong privileges';
+  end if;
+  begin
+    perform public.scraper_secret('stripe_secret_key');
+    raise exception 'scraper_secret returned a secret outside its allowlist';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 select 'shield: ok';
 rollback;

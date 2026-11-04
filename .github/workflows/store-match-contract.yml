@@ -1,0 +1,44 @@
+name: Store match API contract
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/api/stores/match.ts'
+      - 'backend/test/store-match.test.ts'
+      - 'backend/src/http.ts'
+      - 'backend/package*.json'
+      - '.github/workflows/store-match-contract.yml'
+  pull_request:
+    paths:
+      - 'backend/api/stores/match.ts'
+      - 'backend/test/store-match.test.ts'
+      - 'backend/src/http.ts'
+      - 'backend/package*.json'
+      - '.github/workflows/store-match-contract.yml'
+  workflow_dispatch:
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npx vitest run test/store-match.test.ts
+
+      - name: Production unauthenticated POST must return 401
+        env:
+          API_URL: https://api.koshiyam.app/api/stores/match
+        run: |
+          status=$(curl --silent --show-error --location --retry 3 --max-time 20 -o /tmp/store-match-response.json -w '%{http_code}' \
+            -X POST -H 'content-type: application/json' \
+            --data '{"latitude":42.6977,"longitude":23.3219}' "$API_URL")
+          echo "Unauthenticated POST status: $status"
+          test "$status" = "401"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowScraperRetry, assess, renderReport, REQUIRED, type Check, type Role, type Status, type WorkflowRun } from "../scripts/ops/swarm-core.ts";
+import { allowScraperRetry, assess, renderReport, evaluateSourceCi, REQUIRED, type Check, type Role, type Status, type WorkflowRun } from "../scripts/ops/swarm-core.ts";
 
 const known = (role: Role, id: string, status: Status = "pass", launchBlocker = false): Check => ({
   role, id, status, launchBlocker, owner: "agent",
@@ -69,5 +69,26 @@ describe("guarded scraper workflow retries", () => {
     expect(allowScraperRetry(["lidl"], [run("completed", "failure", 15, now)], now)).toBe(false);
     expect(allowScraperRetry(["lidl"], [run("completed", "failure", 5, now), run("completed", "success", 30, now)], now)).toBe(false);
     expect(allowScraperRetry(["lidl"], [], now)).toBe(false);
+  });
+});
+
+describe("source CI release gate", () => {
+  const main = "a".repeat(40);
+  const all = ["secrets", "ops-integrity", "backend", "web", "android", "scrapers", "database", "apk-download", "release-quality"]
+    .map((name) => ({ name, conclusion: "success" }));
+  it("passes only with all nine jobs on exact main SHA", () => {
+    expect(evaluateSourceCi(main, { head_sha: main, status: "completed" }, all).status).toBe("pass");
+  });
+  it("rejects old source even when all jobs pass", () => {
+    expect(evaluateSourceCi(main, { head_sha: "b".repeat(40), status: "completed" }, all).status).toBe("fail");
+  });
+  it("rejects skipped and absent checks", () => {
+    expect(evaluateSourceCi(main, { head_sha: main, status: "completed" }, all.slice(1)).status).toBe("fail");
+    expect(evaluateSourceCi(main, { head_sha: main, status: "completed" },
+      all.map((job) => job.name === "ops-integrity" ? { ...job, conclusion: "skipped" } : job)).status).toBe("fail");
+  });
+  it("does not certify in-progress or unverified main", () => {
+    expect(evaluateSourceCi(main, { head_sha: main, status: "in_progress" }, all).status).toBe("unknown");
+    expect(evaluateSourceCi("", { head_sha: main, status: "completed" }, all).status).toBe("unknown");
   });
 });
