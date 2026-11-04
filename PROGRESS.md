@@ -39,10 +39,12 @@ workflow checks the live chain and fails 60 days before it expires).
   Hosted checks: provider-secret EXECUTE false, Vault usage false, profile SELECT false, price INSERT true.
   New source removes RPC/direct-Vault fallback in all modes and adds a read-only configuration dispatch.
   Current local scraper suite: 133 pass / 5 DB-only skips; Ruff and workflow syntax/routing checks pass.
-  Actual GitHub DATABASE_URL identity is not yet inferred; configuration-only run is the next check.
+  Read-only Actions run 41857992002 now confirms the actual GitHub DATABASE_URL uses the restricted
+  koshiyam_scraper identity and required schema; it made no writes or provider calls.
 - [x] A live T Market robots.txt 403 exposed a crawler bug: denied/unavailable permission lookups were treated
   as permission. Corrected on this branch; 10 targeted tests pass (seven reproduced the defect before the fix),
-  full local scraper suite 127 pass / 5 DB-only skips; Ruff passes. Integration CI pending for this patch.
+  full local scraper suite 133 pass / 5 DB-only skips; Ruff passes. PR #92 migrated-DB integration passes
+  all 138 scraper tests and the strengthened Shield assertions. Final native/merge checks are still running.
 - [x] Fresh live HTTP smoke: 20/20 ordinary routes pass. Google provider now enabled; a completed Google login
   has not yet been accepted. Registration error redirects still reach localhost. Secure Supabase sign-in was
   opened at the owner's request; wait for the owner to save/confirm the project session before editing Auth.
