@@ -20,6 +20,20 @@ Every new app version also goes on the website: bump `versionCode`/`versionName`
 `network_security_config.xml` is less than a year away, move it a year ahead (the daily "Certificate pins"
 workflow checks the live chain and fails 60 days before it expires).
 
+## 4 November 2026 — authenticated API follow-up
+
+- [~] Extending the dashboard's existing session-revocation check to all authenticated backend app routes.
+  Signature verification alone previously accepted signed-out sessions until JWT expiry. The service-only
+  lookup binds verified user and session IDs; revoked/missing sessions return 401, lookup outages return
+  generic 503, and forged JWTs never reach the database. No schema/grant changes or signing-key rotation.
+- [~] Online product search queried preferences.store_ids, which does not exist in the hosted schema.
+  It now reads preferred_store_ids and limits the provider query to the selected supported retailers.
+  Seven focused assertions reproduced both defects before the fixes; all 300 backend tests and
+  TypeScript checks now pass. CI/deployment remain pending.
+- [!] PR #92 and #93 remain ready but unmerged; exact-head approval is still pending. The secure Supabase
+  profile still has no saved sign-in. Direct Data API revocation behavior and physical APK acceptance
+  remain separate limitations; do not report the complete system as passed.
+
 ## 3 November 2026 — verified release gates and financial isolation
 
 - [x] PR #40 merged into main (commit `dd4a2a104efada938bbef8bc9066a290f05ad574`).
