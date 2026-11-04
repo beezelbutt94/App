@@ -55,8 +55,93 @@ jobs:
           path: android/app/build/outputs/apk/debug
           destination: debug-apk
 
+  # Release *candidate* only. Does not push to GitHub or replace the public website APK.
+  # Protect context koshiyam-android-release in CircleCI settings, not in Git.
+  signed-apk-candidate:
+    docker:
+      - image: cimg/android:2026.08.1
+    resource_class: large
+    steps:
+      - checkout
+      - run:
+          name: Verify main, release credentials, build, and validate signed APK
+          no_output_timeout: 25m
+          command: |
+            set -euo pipefail
+            test "$CIRCLE_BRANCH" = "main" || { echo "Release candidates require main"; exit 1; }
+            remote_sha="$(git ls-remote origin refs/heads/main | cut -f1)"
+            test -n "$remote_sha" && test "$remote_sha" = "$CIRCLE_SHA1" || {
+              echo "Main moved or remote verification failed; release candidate rejected"; exit 1;
+            }
+            for name in KOSHIYAM_KEYSTORE_BASE64 KOSHIYAM_KEYSTORE_PASSWORD KOSHIYAM_KEY_ALIAS KOSHIYAM_KEY_PASSWORD GOOGLE_WEB_CLIENT_ID; do
+              if ! printenv "$name" | grep -q .; then
+                echo "Missing protected CircleCI context variable: $name"; exit 1
+              fi
+            done
+            [[ "$GOOGLE_WEB_CLIENT_ID" =~ ^[A-Za-z0-9-]+\.apps\.googleusercontent\.com$ ]] || {
+              echo "Invalid public Google OAuth web client ID"; exit 1;
+            }
+            export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+            for command in apksigner aapt2; do
+              test -x "$ANDROID_BUILD_TOOLS/$command" || {
+                echo "Android SDK Build Tools 35.0.0 missing: $command"; exit 1;
+              }
+            done
+            keystore="$(mktemp "$HOME/koshiyam-release-XXXXXXXX.jks")"
+            trap 'rm -f "$keystore"' EXIT
+            umask 077
+            printf '%s' "$KOSHIYAM_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+            unset KOSHIYAM_KEYSTORE_BASE64
+            export KOSHIYAM_KEYSTORE="$keystore"
+            export KOSHIYAM_VERSION_CODE="$(python3 - <<'PY'
+            import json
+            import os
+            from pathlib import Path
+            baseline = json.loads(Path('web/public/download/koshiyam.json').read_text())
+            print(max(int(baseline['versionCode']) + 1, 100000 + int(os.environ['CIRCLE_BUILD_NUM'])))
+            PY
+            )"
+            short_sha="$(git rev-parse --short=7 HEAD)"
+            export KOSHIYAM_VERSION_SUFFIX="+circleci.$CIRCLE_BUILD_NUM.$short_sha"
+            python3 -m unittest discover -s .github/scripts -p 'test_apk_publication.py' -v
+            python3 -m unittest discover -s .github/scripts -p 'test_release_acceptance.py' -v
+            python3 .github/scripts/apk-publication.py check
+            (cd android && bash ./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease --no-daemon --no-build-cache)
+            test -f android/app/build/outputs/apk/release/app-release.apk
+            python3 .github/scripts/apk-publication.py prepare \
+              --candidate android/app/build/outputs/apk/release/app-release.apk \
+              --source "$CIRCLE_SHA1" --run-url "$CIRCLE_BUILD_URL"
+            remote_sha="$(git ls-remote origin refs/heads/main | cut -f1)"
+            test "$remote_sha" = "$CIRCLE_SHA1" || { echo "Main advanced during build; discarding candidate"; exit 1; }
+            mkdir -p release-candidate
+            cp web/public/download/koshiyam.apk release-candidate/koshiyam.apk
+            cp web/public/download/koshiyam.json release-candidate/koshiyam.json
+            cp web/lib/download.ts release-candidate/download.ts
+            (cd release-candidate && sha256sum koshiyam.apk koshiyam.json download.ts > SHA256SUMS)
+            echo "Signed candidate prepared. No website changes made."
+      - store_artifacts:
+          path: release-candidate
+          destination: signed-apk-candidate
+
 workflows:
   verify:
     jobs:
       - backend-contract
       - android-compile
+      # This job is deliberately approval-gated and main-only. Never give
+      # PR code access to the signing context.
+      - approve-signed-candidate:
+          type: approval
+          requires:
+            - backend-contract
+            - android-compile
+          filters:
+            branches:
+              only: main
+      - signed-apk-candidate:
+          context: koshiyam-android-release
+          requires:
+            - approve-signed-candidate
+          filters:
+            branches:
+              only: main
