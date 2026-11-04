@@ -34,6 +34,9 @@ describe("weighed goods", () => {
     const o = offer({ ingredientId: "potatoes", name: "~10КГ КАРТОФИ 50/70", packSize: 6.6, price: 6.47, soldByWeight: true });
     expect(weighedColumns(o, o.name)).toEqual({ display_name: "КАРТОФИ 50/70 · 6,6 кг", sold_by_weight: true });
     expect(weighedColumns(offer({ ingredientId: "rice", name: "1КГ ОРИЗ", packSize: 1, price: 1.37 }), "1КГ ОРИЗ")).toEqual({ display_name: "1КГ ОРИЗ" });
+    const bare = offer({ ingredientId: "potatoes", name: "10КГ КАРТОФИ 50/70", packSize: 0.4, price: 0.5, soldByWeight: true });
+    expect(weighedColumns(bare, bare.name).display_name).toBe("КАРТОФИ 50/70 · 400 г");
+    expect(weighedColumns(offer({ ingredientId: "rice", name: "10КГ ОРИЗ", packSize: 10, price: 12 }), "10КГ ОРИЗ").display_name).toBe("10КГ ОРИЗ");
     expect(formatWeight(0.45)).toBe("450 г");
   });
 });
