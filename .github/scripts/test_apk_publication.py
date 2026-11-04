@@ -61,8 +61,10 @@ class PublicationSafety(unittest.TestCase):
             root = Path(directory)
             candidate_file = root / "candidate.apk"
             candidate_file.write_bytes(b"verified candidate placeholder")
+            for pub_path in publication.PUBLICATION_PATHS:
+                (root / pub_path).parent.mkdir(parents=True, exist_ok=True)
             replacement = self.metadata()
-            replacement["versionCode"] = 14
+            replacement.update(versionCode=14, versionName="1.3.9+circleci.578.test", sizeBytes=30, sha256="b" * 64)
             with patch.object(publication, "check_static", return_value=self.metadata()), \
                  patch.object(publication, "inspect_apk", return_value=replacement):
                 publication.prepare(candidate_file, "a" * 40,
