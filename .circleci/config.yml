@@ -99,7 +99,7 @@ jobs:
   database-quality:
     docker:
       - image: cimg/python:3.12
-      - image: postgres:17
+      - image: postgis/postgis:17-3.5
         environment:
           POSTGRES_PASSWORD: postgres
           POSTGRES_USER: postgres
@@ -123,6 +123,8 @@ jobs:
           name: Apply all migrations and assert ingredient seed
           command: |
             set -euo pipefail
+            # The PostGIS image preinstalls its extensions in public; Supabase keeps them in schema extensions.
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "drop extension if exists postgis_tiger_geocoder, postgis_topology, fuzzystrmatch, postgis cascade"
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/tests/auth_stub.sql
             for f in supabase/migrations/*.sql; do
               psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f "$f"
@@ -132,8 +134,8 @@ jobs:
           name: Validate household access and least privilege
           command: |
             set -euo pipefail
-            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/household_sharing.sql | grep -q 'household sharing: ok'
-            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/shield.sql | grep -q 'shield: ok'
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/household_sharing.sql | grep 'household sharing: ok' >/dev/null
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/shield.sql | grep 'shield: ok' >/dev/null
       - run:
           name: Test scraper DB writes against migrated schema
           command: |

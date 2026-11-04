@@ -109,6 +109,10 @@ object Timers {
 object Updates {
     /** True when this build is older than the oldest version the backend still supports. */
     fun required(versionCode: Int, minVersionCode: Int): Boolean = versionCode < minVersionCode
+
+    /** True when a newer build is published; offered once per version, never blocking. */
+    fun available(versionCode: Int, latestVersionCode: Int, dismissedVersionCode: Int): Boolean =
+        latestVersionCode > versionCode && latestVersionCode > dismissedVersionCode
 }
 
 /** Pure helpers behind the Dashboard tab. */

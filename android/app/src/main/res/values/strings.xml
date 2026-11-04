@@ -304,6 +304,9 @@
     <string name="update_required_title">Update required</string>
     <string name="update_required_body">This version of КоШиЯм no longer works with our servers. Install version %1$s to keep planning your meals; your menus and lists stay in your account.</string>
     <string name="update_now">Update now</string>
+    <string name="update_available_title">New version available</string>
+    <string name="update_available_body">Version %1$s of КоШиЯм is ready. Download it and open the file to install; your menus and lists stay in your account.</string>
+    <string name="update_later">Later</string>
     <string name="start_timer">%1$d min</string>
     <string name="no_timer_app">No timer app found on this phone.</string>
     <string name="privacy">Privacy</string>
