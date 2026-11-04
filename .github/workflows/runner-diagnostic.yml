@@ -1,0 +1,31 @@
+name: Actions runner diagnostic
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - fix/ci-runner-diagnostics-20261104
+
+permissions:
+  contents: read
+
+jobs:
+  runner-smoke:
+    name: Runner allocation and checkout
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Print runner context
+        run: |
+          echo "Runner OS: $RUNNER_OS"
+          echo "Event: $GITHUB_EVENT_NAME"
+          echo "Ref: $GITHUB_REF"
+          echo "SHA: $GITHUB_SHA"
+          uname -a
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Verify checkout
+        run: |
+          git rev-parse --verify HEAD
+          test -f .github/workflows/ci.yml
+          echo "Runner and checkout OK"
