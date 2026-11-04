@@ -143,7 +143,7 @@ export const weighedColumns = (o: Offer, displayName: string, locale: "bg" | "en
   // A baseline line is an estimate (stale chain data, or no price in the chosen stores): say so on the line.
   const approx = o.source === "baseline" ? (locale === "bg" ? " (ориентировъчна цена)" : " (approximate price)") : "";
   if (!o.soldByWeight) return { display_name: `${displayName}${approx}` };
-  const name = displayName.replace(/(?:около|ок\.|~|прибл\.?)\s*\d+(?:[.,]\d+)?\s*(?:кг|kg|л|l)\.?/giu, " ")
+  const name = displayName.replace(/^\s*\d+(?:[.,]\d+)?\s*(?:кг|kg|л|l)\.?\s+/iu, " ").replace(/(?:около|ок\.|~|прибл\.?)\s*\d+(?:[.,]\d+)?\s*(?:кг|kg|л|l)\.?/giu, " ")
     .replace(/\s{2,}/g, " ").trim();
   return { display_name: `${name} · ${formatWeight(o.packSize)}${approx}`, sold_by_weight: true };
 };
