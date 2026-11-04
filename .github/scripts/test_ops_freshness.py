@@ -11,12 +11,22 @@ NOW = datetime(2026, 11, 4, 0, 0, tzinfo=timezone.utc)
 
 
 def run(chain, hours, status="ok"):
-    return {"chain_code": chain, "status": status, "started_at": (NOW - timedelta(hours=hours)).isoformat()}
+    return {"chain_code": chain, "status": status, "finished_at": (NOW - timedelta(hours=hours)).isoformat()}
 
 
 class FreshnessTests(unittest.TestCase):
     def test_fresh_success(self):
         self.assertTrue(module.evaluate([run("lidl", 1)], NOW, chains=("lidl",))["ok"])
+
+    def test_started_but_unfinished_does_not_count(self):
+        row = {"chain_code": "lidl", "status": "ok",
+               "started_at": NOW.isoformat(), "finished_at": None}
+        self.assertFalse(module.evaluate([row], NOW, chains=("lidl",))["ok"])
+
+    def test_old_completion_is_stale_even_if_recently_started(self):
+        row = run("lidl", 50)
+        row["started_at"] = NOW.isoformat()
+        self.assertFalse(module.evaluate([row], NOW, chains=("lidl",))["ok"])
 
     def test_missing_chain_fails_closed(self):
         self.assertEqual(module.evaluate([], NOW, chains=("lidl",))["stale_chains"], ["lidl"])
@@ -33,7 +43,7 @@ class FreshnessTests(unittest.TestCase):
 
     def test_naive_timestamp_is_rejected(self):
         self.assertFalse(module.evaluate([{"chain_code": "lidl", "status": "ok",
-                                            "started_at": "2026-11-04T00:00:00"}],
+                                            "finished_at": "2026-11-04T00:00:00"}],
                                          NOW, chains=("lidl",))["ok"])
 
 
