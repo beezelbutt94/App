@@ -174,6 +174,10 @@ def test_nightly_run_prefers_google_then_falls_back(db, monkeypatch):
     monkeypatch.setattr(run.geo, "Geocoder", FakeGeocoder)
     monkeypatch.setenv("GOOGLE_MAPS_API_KEY", "k")
     monkeypatch.setenv("OSM_STORES", "0")
+    # This test covers Google -> address fallback. Independent town/brochure jobs have their own
+    # tests and close read transactions; running them here would roll back this test's fixture.
+    monkeypatch.setattr(run, "place_town_centres", lambda *_: None)
+    monkeypatch.setattr(run, "place_from_broshura", lambda *_: None)
     monkeypatch.setattr(db, "stores_missing_location",
                         lambda limit, focus_ekatte: [(a, "ZZ", "ул. А 1", "Варна", "zz_test", 2),
                                                      (b, "ZZ", "ул. Б 2", "Варна", "zz_test", 2)])

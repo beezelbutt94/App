@@ -8,6 +8,8 @@ import { json } from "../../src/http.js";
 import { loadIngredients } from "../../src/planner/data.js";
 import { db, must } from "../../src/supabase.js";
 import { reportError } from "../../src/observability.js";
+import { createMarketingDraft } from "../../src/board/admin.js";
+import { createHash, timingSafeEqual } from "node:crypto";
 
 export const config = { maxDuration: 300 };
 
@@ -16,10 +18,17 @@ const MAX_BATCHES = 3;
 const MIN_CONFIDENCE = 0.7;
 
 export async function GET(request: Request): Promise<Response> {
-  if (request.headers.get("authorization") !== `Bearer ${env().CRON_SECRET}`) {
+  const hash = (s: string) => createHash("sha256").update(s).digest();
+  if (!timingSafeEqual(hash(request.headers.get("authorization") ?? ""), hash(`Bearer ${env().CRON_SECRET}`))) {
     return json({ error: "unauthorized" }, 401);
   }
   try {
+    if (new URL(request.url).searchParams.get("job") === "board") {
+      if (process.env.BOARD_CMO_SCHEDULED !== "1") return json({status: "disabled"});
+      await createMarketingDraft();
+      // Operational status only; CMO content stays in the protected admin queue.
+      return json({status: "queued_for_admin_review"});
+    }
     return json(await normalizeBatches());
   } catch (err) {
     await reportError(err, { route: "cron/normalize" });

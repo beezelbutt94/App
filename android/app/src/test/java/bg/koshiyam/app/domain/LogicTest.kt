@@ -163,6 +163,9 @@ class LogicTest {
         assertTrue(Updates.required(versionCode = 2, minVersionCode = 3))
         assertFalse(Updates.required(versionCode = 3, minVersionCode = 3))
         assertFalse(Updates.required(versionCode = 4, minVersionCode = 1))
+        assertTrue(Updates.available(versionCode = 14, latestVersionCode = 100214, dismissedVersionCode = 0))
+        assertFalse(Updates.available(versionCode = 14, latestVersionCode = 100214, dismissedVersionCode = 100214))
+        assertFalse(Updates.available(versionCode = 100214, latestVersionCode = 100214, dismissedVersionCode = 0))
     }
 
     @Test

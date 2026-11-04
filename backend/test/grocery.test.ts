@@ -47,6 +47,17 @@ describe("offer selection", () => {
     expect(chooseOffer(1.2, [small], true)?.packs).toBe(2);
   });
 
+  it("prefers a realistic pack over a 10 kg sack at the same total cost", () => {
+    const sack = offer({ ingredientId: "potatoes", name: "10КГ КАРТОФИ",
+      packSize: 10, price: 2, qualityScore: 95 });
+    const small = offer({ ingredientId: "potatoes", name: "1КГ КАРТОФИ",
+      packSize: 1, price: 2, qualityScore: 60 });
+    expect(chooseOffer(0.8, [sack, small], true)).toMatchObject({ offer: small, packs: 1 });
+    expect(chooseOffer(0.8, [small, sack], true)).toMatchObject({ offer: small, packs: 1 });
+    // If the 10 kg sack is genuinely cheaper, do not silently reclassify or suppress it.
+    expect(chooseOffer(8, [sack, small], true)).toMatchObject({ offer: sack, packs: 1 });
+  });
+
   it("uses promotions and avoids low-quality products when an alternative exists", () => {
     const promo = offer({ ingredientId: "white_cheese", packSize: 0.4, price: 4, promoPrice: 2.9 });
     const cheapFake = offer({ ingredientId: "white_cheese", packSize: 0.4, price: 1.5, lowQuality: true });
@@ -141,6 +152,30 @@ describe("quality upgrades when the budget allows", () => {
     expect(up.lines[0]?.offer).toBe(bds);
     expect(up.total).toBe(4.5);
     expect(up.upgrades).toBe(1);
+  });
+
+  it("never upgrades loose produce into multiple 10 kg display sacks", () => {
+    const producePlan: PlanDraft = {
+      recipes: [{ id: "p", name: "Картофи", mealType: "dinner", prepMinutes: 25,
+        kcalPerPortion: 250, difficulty: "novice", cuisine: "bulgarian", steps: [],
+        ingredients: [{ ingredientId: "potatoes", quantityPerPortion: 400, unit: "g" }] }],
+      days: [{ day: 0, meals: [{ mealType: "dinner", recipeId: "p" }] }],
+      notes: [],
+    };
+    const cheap = offer({ ingredientId: "potatoes", name: "КАРТОФИ", packSize: 1,
+      price: 0.8, soldByWeight: true, qualityScore: 50 });
+    const premium = offer({ ingredientId: "potatoes", name: "~10КГ КАРТОФИ 50/70",
+      packSize: 10, price: 12, soldByWeight: true, qualityScore: 90 });
+    const options = new Map([["potatoes", [cheap, premium]]]);
+    const base = buildGroceryList(producePlan, ingredients(), options, 1, "2026-11-04", true);
+    const upgraded = upgradeQuality(base, options, 100);
+    expect(upgraded.lines[0]?.offer.name).toBe(premium.name);
+    expect(upgraded.lines[0]?.packs).toBe(1);
+    expect(upgraded.lines[0]?.offer.packSize).toBe(0.4);
+    expect(upgraded.lines[0]?.cost).toBe(0.48);
+    expect(upgraded.lines[0]?.leftover).toBeCloseTo(0);
+    expect(weighedColumns(upgraded.lines[0]!.offer, premium.name).display_name)
+      .toBe("КАРТОФИ 50/70 · 400 г");
   });
 
   it("keeps the cheap product when the budget is tight, and never picks low-quality", () => {

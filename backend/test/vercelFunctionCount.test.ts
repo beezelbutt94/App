@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -19,5 +19,10 @@ describe("Vercel Hobby deployment limits", () => {
     expect(routes.length, routes.join("\n")).toBeLessThanOrEqual(12);
     expect(routes.some((r) => r.endsWith("/plan/generate.ts"))).toBe(true);
     expect(routes.some((r) => r.endsWith("/health.ts"))).toBe(true);
+    expect(routes.some((r) => r.endsWith("/stores/match.ts"))).toBe(false);
+    const config = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+    expect(config.rewrites).toContainEqual({
+      source: "/api/stores/match", destination: "/api/health?operation=store_match",
+    });
   });
 });

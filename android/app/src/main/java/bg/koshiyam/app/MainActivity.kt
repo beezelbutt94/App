@@ -101,8 +101,31 @@ private fun Root(pendingBilling: String?, onBillingHandled: () -> Unit) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) } // "prefs" | "stores" opened from Settings
     val locale = currentLocale()
     var update by remember { mutableStateOf<VersionPolicyDto?>(null) }
+    var optionalUpdate by remember { mutableStateOf<VersionPolicyDto?>(null) }
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val updatePrefs = remember { appContext.getSharedPreferences("updates", android.content.Context.MODE_PRIVATE) }
     LaunchedEffect(Unit) {
-        update = container.versionPolicy()?.takeIf { Updates.required(BuildConfig.VERSION_CODE, it.minVersionCode) }
+        val policy = container.versionPolicy() ?: return@LaunchedEffect
+        if (Updates.required(BuildConfig.VERSION_CODE, policy.minVersionCode)) update = policy
+        else if (Updates.available(BuildConfig.VERSION_CODE, policy.latestVersionCode, updatePrefs.getInt("dismissed", 0))) {
+            optionalUpdate = policy
+        }
+    }
+    optionalUpdate?.let { policy ->
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val dismiss = { updatePrefs.edit().putInt("dismissed", policy.latestVersionCode).apply(); optionalUpdate = null }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = dismiss,
+            title = { Text(stringResource(R.string.update_available_title)) },
+            text = { Text(stringResource(R.string.update_available_body, policy.latestVersionName)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    optionalUpdate = null
+                    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(policy.downloadUrl))) }
+                }) { Text(stringResource(R.string.update_now)) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = dismiss) { Text(stringResource(R.string.update_later)) } },
+        )
     }
 
     LaunchedEffect(session) {

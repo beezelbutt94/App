@@ -210,8 +210,8 @@ fun AuthScreen(locale: String) {
             if (state.busy) CircularProgressIndicator(Modifier.height(20.dp)) else Text(stringResource(if (signUp) R.string.sign_up else R.string.sign_in))
         }
 
-        // Only offered in builds that have a Google OAuth client; otherwise it could only fail.
-        if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()) {
+        // Always expose Google sign-in; report missing OAuth configuration instead of hiding it.
+        run {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HorizontalDivider(Modifier.weight(1f))
                 Text(stringResource(R.string.or), Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall)

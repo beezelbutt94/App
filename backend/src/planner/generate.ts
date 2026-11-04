@@ -5,8 +5,9 @@ import { assessBudget, type Feasibility } from "../domain/feasibility.js";
 import {
   addDays, bestUnitPrices, buildGroceryList, consolidateStores, frontLoadPerishables, upgradeQuality, type GroceryResult,
 } from "../domain/grocery.js";
-import { householdKcalPerDay, householdPortions } from "../domain/household.js";
+import { adultCalorieTarget, householdPortions } from "../domain/household.js";
 import { macrosPerPortion } from "../domain/nutrition.js";
+import { hasCompleteNutrition, nutritionFeedback, planningAdvice, recalculatePlanCalories } from "../domain/planningQuality.js";
 import { atHome, withPantry } from "../domain/pantry.js";
 import { dietsAllowing, effectiveAllergies, validatePlanSafety } from "../domain/safety.js";
 import { recentPublicHoliday } from "../domain/season.js";
@@ -14,7 +15,9 @@ import { loyaltyColumn, weighedColumns, type Ingredient, type PlanDraft, type Pr
 import { env } from "../env.js";
 import { planFromLibrary } from "../library/planner.js";
 import { db, must } from "../supabase.js";
-import { loadIngredients, loadOffers, loadStores, loadSwapLessons, type StoreInfo } from "./data.js";
+import { loadIngredients, loadOffers, loadStores, loadSwapLessons, withEstimates, type StoreInfo } from "./data.js";
+import type { FinanceAudit } from "../board/controller.js";
+import { expertAdvice } from "../board/experts.js";
 
 export const MAX_ATTEMPTS = 3;
 
@@ -45,7 +48,7 @@ export async function loadInputs(prefs: Preferences, startDate: string, userId?:
     loadOffers(stores, startDate),
     userId ? loadSwapLessons(userId) : Promise.resolve([]),
   ]);
-  return { prefs, startDate, stores, ingredients, offers, swapLessons };
+  return { prefs, startDate, stores, ingredients, offers: withEstimates(offers, ingredients, stores), swapLessons };
 }
 
 /** The ingredients this household may use at all, decided by code (not by the AI). */
@@ -81,17 +84,22 @@ export function checkFeasibility(inputs: PlanInputs): { feasibility: Feasibility
 /** Structural checks the schema cannot express: day count and meal slots. */
 function structureFeedback(plan: PlanDraft, prefs: Preferences): string[] {
   const feedback: string[] = [];
+  if (new Set(plan.recipes.map((r) => r.id)).size !== plan.recipes.length) feedback.push("Recipe ids must be unique.");
   const expected = mealTypesFor(prefs.mealsPerDay);
   const days = new Set(plan.days.map((d) => d.day));
   for (let d = 0; d < prefs.days; d++) if (!days.has(d)) feedback.push(`Day ${d} is missing.`);
   if (plan.days.length !== prefs.days) feedback.push(`Return exactly ${prefs.days} days, not ${plan.days.length}.`);
   for (const day of plan.days) {
+    if (!Number.isInteger(day.day) || day.day < 0 || day.day >= prefs.days) feedback.push(`Invalid day index ${day.day}.`);
     if (day.meals.length !== expected.length) feedback.push(`Day ${day.day} must have ${expected.length} meals (${expected.join(", ")}).`);
+    else if (day.meals.some((m, index) => m.mealType !== expected[index]))
+      feedback.push(`Day ${day.day} must use the ordered meal types ${expected.join(", ")}.`);
   }
   return feedback;
 }
 
 export interface PlanResult {
+  financeAudit?: FinanceAudit;
   plan: PlanDraft;
   grocery: GroceryResult;
   attempts: number;
@@ -131,20 +139,38 @@ export async function generatePlan(
     }
   }
 
+  const logistics = await expertAdvice("logistics", {locale: prefs.locale, days: prefs.days,
+    selected_store_count: inputs.stores.length, shopping_interval_days: 7,
+    confirmed_pantry_ingredient_ids: prefs.pantry ?? [], pantry_quantities: "unknown",
+    short_life_window_hours: 48}, owner);
   const review = await reviewNutrition(prefs, codeAllowed, allergenNames, owner);
+  const economics = await expertAdvice("financist", {locale: prefs.locale, budget_eur: prefs.budgetEur,
+    minimum_estimate_eur: feasibility.estimatedMinimumEur, reserve_fraction: 0.1,
+    basket_status: "pending Chef quantities; final SQL audit is mandatory",
+    currency: "EUR", reference_bgn_rate: 1.95583}, owner);
+  review.guidance.push(...logistics, ...economics);
   const aiExcluded = new Set(review.exclude.map((e) => e.ingredientId));
   const allowed = codeAllowed.filter((i) => !aiExcluded.has(i.id));
   const allowedIds = new Set(allowed.map((i) => i.id));
   const portions = householdPortions(prefs);
-  const dailyKcal = review.dailyKcalPerAdult > 0 ? review.dailyKcalPerAdult : householdKcalPerDay(prefs) / portions;
+  const dailyKcal = adultCalorieTarget(prefs);
 
   let feedback: string[] = [];
   let lastProblem: PlanningError | null = null;
+  const finish = (plan: PlanDraft, attempts: number): PlanResult => {
+    const grocery = finalList(plan, inputs);
+    plan.notes.push(...planningAdvice(prefs, grocery.lines.some((line) => line.priceSource === "baseline")));
+    if (!hasCompleteNutrition(plan, inputs.ingredients)) plan.notes.push(prefs.locale === "bg"
+      ? "Липсват хранителни данни за част от съставките; калориите и макросите не са напълно потвърдени."
+      : "Some ingredient nutrition data is missing; calories and macros are not fully verified.");
+    return { plan, grocery, attempts, guidance: review.guidance, feasibility, source: "ai" };
+  };
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let draft: PlanDraft;
     try {
       draft = await draftMenu({ prefs, portions, ingredients: allowed, prices, guidance: review.guidance,
-        dailyKcalPerAdult: Math.round(dailyKcal), feedback, startDate: inputs.startDate, history: inputs.swapLessons, owner });
+        dailyKcalPerAdult: Math.round(dailyKcal), feedback, startDate: inputs.startDate, history: inputs.swapLessons, owner,
+        offersByIngredient: inputs.offers.byIngredient });
     } catch (err) {
       if (err instanceof AiError) {
         lastProblem = new PlanningError("ai_failed", `Menu generation failed: ${err.message}`);
@@ -167,10 +193,10 @@ export async function generatePlan(
       continue;
     }
 
-    const plan = frontLoadPerishables(draft, inputs.ingredients);
+    const plan = frontLoadPerishables(recalculatePlanCalories(draft, inputs.ingredients), inputs.ingredients);
     const grocery = buildGroceryList(plan, inputs.ingredients, inputs.offers.byIngredient, portions, inputs.startDate,
       prefs.avoidLowQuality, atHome(prefs, inputs.ingredients));
-    const problems: string[] = [];
+    const problems: string[] = nutritionFeedback(plan, prefs, inputs.ingredients);
     if (grocery.missing.length) problems.push(`These ingredients cannot be bought in the chosen stores: ${grocery.missing.join(", ")}.`);
     for (const l of grocery.late) {
       problems.push(`${l.ingredientId} is used on day ${l.day} but spoils by ${l.cookBy}; use it earlier in the week or drop it.`);
@@ -181,9 +207,7 @@ export async function generatePlan(
       problems.push(`The menu costs ${grocery.total.toFixed(2)} EUR, ${(grocery.total - prefs.budgetEur).toFixed(2)} EUR over the ` +
         `${prefs.budgetEur.toFixed(2)} EUR budget. Biggest costs: ${top}. Use cheaper staples and smaller portions of these.`);
     }
-    if (!problems.length) {
-      return { plan, grocery: finalList(plan, inputs), attempts: attempt, guidance: review.guidance, feasibility, source: "ai" };
-    }
+    if (!problems.length) return finish(plan, attempt);
     lastProblem = new PlanningError(grocery.total > prefs.budgetEur ? "over_budget" : "ai_failed",
       "Generated menu did not fit the budget or freshness rules", { problems, total_eur: grocery.total });
     feedback = problems;
@@ -199,7 +223,8 @@ export function finalList(plan: PlanDraft, inputs: Pick<PlanInputs, "prefs" | "s
   const { prefs } = inputs;
   const { grocery, offers } = consolidateStores(plan, inputs.ingredients, inputs.offers.byIngredient, householdPortions(prefs),
     inputs.startDate, prefs.avoidLowQuality, atHome(prefs, inputs.ingredients), prefs.budgetEur);
-  return prefs.avoidLowQuality ? upgradeQuality(grocery, offers, prefs.budgetEur) : grocery;
+  // Optional product upgrades must not spend the household's entire price-change reserve.
+  return prefs.avoidLowQuality ? upgradeQuality(grocery, offers, prefs.budgetEur, 0.1) : grocery;
 }
 
 /** A recipe in the shape stored in menus.plan (also used by the swap engine). */
@@ -238,12 +263,22 @@ export function storedRecipe(r: Recipe, name: (ingredientId: string) => string, 
 }
 
 /** What the menu tells the user about its prices: chosen stores that have none, so nothing is bought there. */
-export function priceNotes(inputs: Pick<PlanInputs, "prefs" | "offers">): string[] {
+export function priceNotes(inputs: Pick<PlanInputs, "prefs" | "offers">, estimatedOnList: string[] = []): string[] {
+  const bg = inputs.prefs.locale === "bg";
+  const notes: string[] = [];
   const missing = inputs.offers.storesWithoutPrices ?? [];
-  if (!missing.length) return [];
-  return [inputs.prefs.locale === "bg"
-    ? `Няма цени за: ${missing.join(", ")}. Списъкът за пазаруване е само от другите избрани магазини.`
-    : `No prices for: ${missing.join(", ")}. The shopping list uses only your other chosen stores.`];
+  if (missing.length) {
+    notes.push(bg
+      ? `Няма цени за: ${missing.join(", ")}. Списъкът за пазаруване е само от другите избрани магазини.`
+      : `No prices for: ${missing.join(", ")}. The shopping list uses only your other chosen stores.`);
+  }
+  const estimatedNames = [...new Set(estimatedOnList)];
+  if (estimatedNames.length) {
+    notes.push(bg
+      ? `Продукти с ориентировъчни цени (${estimatedNames.length}): ${estimatedNames.join(", ")}. Цените са приблизителни оценки по базови или референтни стойности, не са потвърдени оферти от магазина.`
+      : `Items with estimated prices (${estimatedNames.length}): ${estimatedNames.join(", ")}. Prices are approximate baseline or reference estimates, not confirmed store offers.`);
+  }
+  return notes;
 }
 
 /**
@@ -275,7 +310,9 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
     const key = l.offer.storeId ?? l.offer.chain;
     perStore.set(key, (perStore.get(key) ?? 0) + l.cost);
   }
+  const estimatedLines = grocery.lines.filter((l) => l.offer.source === "baseline");
   const costBreakdown = {
+    numeric_audit: result.financeAudit ?? null,
     budget_eur: prefs.budgetEur,
     total_eur: grocery.total,
     regular_total_eur: grocery.regularTotal,
@@ -284,10 +321,14 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
     household_portions: portions,
     per_store: [...perStore].map(([id, total]) => ({ store_id: id, name: storeName.get(id) ?? id, total_eur: Math.round(total * 100) / 100 })),
     estimated_price_chains: inputs.offers.staleChains,
+    has_estimated_prices: estimatedLines.length > 0,
+    estimated_price_line_count: estimatedLines.length,
     // Why some prices are estimates: right after a public holiday shops publish nothing, which is expected.
     estimate_reason: !inputs.offers.staleChains.length ? null : recentPublicHoliday(inputs.startDate) ? "holiday" : "stale_data",
     lines: grocery.lines.map((l) => ({
       ingredient_id: l.ingredientId,
+      price_source: l.offer.source,
+      product_id: l.offer.productId,
       name: name(l.ingredientId),
       product: l.offer.name,
       packs: l.packs,
@@ -320,7 +361,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
         ingredient_id: l.ingredientId,
         product_id: l.offer.productId,
         store_id: l.offer.storeId,
-        ...weighedColumns(l.offer, l.offer.source === "baseline" ? name(l.ingredientId) : l.offer.name),
+        ...weighedColumns(l.offer, l.offer.source === "baseline" ? name(l.ingredientId) : l.offer.name, prefs.locale),
         trip: l.trip,
         shop_on: l.shopOn,
         packs: l.packs,
@@ -348,7 +389,8 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
         total_cost_eur: grocery.total,
         regular_cost_eur: grocery.regularTotal,
         savings_eur: grocery.savings,
-        plan: { recipes, days, notes: [...plan.notes, ...priceNotes(inputs), ...allergyNotes(prefs)], guidance: result.guidance, source: result.source ?? "ai" },
+        plan: { recipes, days, notes: [...plan.notes, ...priceNotes(inputs, estimatedLines.map((l) => name(l.ingredientId))),
+        ...allergyNotes(prefs)], guidance: result.guidance, source: result.source ?? "ai" },
         cost_breakdown: costBreakdown,
         price_data_stale: inputs.offers.staleChains.length > 0,
         safety_check_passed: true,

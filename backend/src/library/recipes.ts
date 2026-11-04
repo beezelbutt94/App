@@ -10,7 +10,9 @@
  * When the chosen stores do not sell an ingredient, the planner may swap in a close substitute (SUBSTITUTES) or, for
  * seasonings and aromatics (OPTIONAL), leave it to the household's kitchen; see planner.ts.
  */
+import { BULGARIAN_RECIPES } from "./bulgarianRecipes.js";
 import { EXTRA_RECIPES } from "./extraRecipes.js";
+import { LOW_CARB_RECIPES } from "./lowCarbRecipes.js";
 import type { Cuisine, Difficulty, MealType, RecipeUnit } from "../domain/types.js";
 
 /** The main protein, so a day does not serve the same one twice and a week rotates through them. */
@@ -32,6 +34,8 @@ const MAIN: MealType[] = ["lunch", "dinner"];
 
 export const LIBRARY: LibraryRecipe[] = [
   ...EXTRA_RECIPES,
+  ...BULGARIAN_RECIPES,
+  ...LOW_CARB_RECIPES,
   // ------------------------------------------------------------------------------------------- breakfast
   {
     id: "lib-oats-apple-honey", meals: ["breakfast"], prepMinutes: 10, difficulty: "novice", cuisine: "international", protein: "dairy",
@@ -152,15 +156,6 @@ export const LIBRARY: LibraryRecipe[] = [
   },
 
   {
-    id: "lib-oats-apple", meals: ["breakfast"], prepMinutes: 10, difficulty: "novice", cuisine: "international", protein: "veg",
-    name: { bg: "Овесена каша с печена ябълка", en: "Oat porridge with stewed apple" },
-    ingredients: [["oats", 60, "g"], ["apples", 150, "g"], ["sugar", 5, "g"]],
-    steps: {
-      bg: ["Нарежете ябълката на кубчета и я задушете със захарта и малко вода 5 минути.", "Сварете овесените ядки в 250 мл вода 5 минути.", "Сервирайте кашата с ябълката отгоре."],
-      en: ["Dice the apple and stew it with the sugar and a splash of water for 5 minutes.", "Simmer the oats in 250 ml water for 5 minutes.", "Serve the porridge topped with the apple."],
-    },
-  },
-  {
     id: "lib-potatoes-peppers-pan", meals: ["breakfast"], prepMinutes: 25, difficulty: "novice", cuisine: "bulgarian", protein: "veg",
     name: { bg: "Картофи на тиган с чушки и лук", en: "Pan-fried potatoes with peppers and onion" },
     ingredients: [["potatoes", 200, "g"], ["peppers", 80, "g"], ["onions", 40, "g"], ["sunflower_oil", 15, "ml"], ["paprika", 1, "g"], ["salt", 2, "g"]],
@@ -186,15 +181,6 @@ export const LIBRARY: LibraryRecipe[] = [
     steps: {
       bg: ["Разтопете маслото в тиган на слаб огън.", "Разбийте яйцата с натрошеното сирене и ги изсипете в тигана.", "Бъркайте 3-4 минути, докато яйцата се стегнат."],
       en: ["Melt the butter in a pan on low heat.", "Beat the eggs with the white cheese, broken up, and pour them in.", "Stir for 3-4 minutes until the eggs set."],
-    },
-  },
-  {
-    id: "lib-eggs-potatoes-pan", meals: ["breakfast"], prepMinutes: 25, difficulty: "novice", cuisine: "bulgarian", protein: "eggs",
-    name: { bg: "Пържени картофи с яйца", en: "Pan-fried potatoes with eggs" },
-    ingredients: [["potatoes", 200, "g"], ["eggs", 2, "pc"], ["sunflower_oil", 15, "ml"], ["salt", 2, "g"]],
-    steps: {
-      bg: ["Нарежете картофите на малки кубчета и ги запържете в олиото 15 минути.", "Направете място в тигана и счупете яйцата.", "Гответе още 3 минути и посолете."],
-      en: ["Dice the potatoes small and fry them in the oil for 15 minutes.", "Make room in the pan and crack in the eggs.", "Cook 3 minutes more and season with salt."],
     },
   },
 
@@ -549,24 +535,6 @@ export const LIBRARY: LibraryRecipe[] = [
     },
   },
   {
-    id: "lib-peas-eggs", meals: MAIN, prepMinutes: 25, difficulty: "novice", cuisine: "bulgarian", protein: "eggs",
-    name: { bg: "Грах с яйца", en: "Peas with eggs" },
-    ingredients: [["frozen_peas", 250, "g"], ["eggs", 2, "pc"], ["onions", 40, "g"], ["butter", 15, "g"], ["salt", 3, "g"]],
-    steps: {
-      bg: ["Задушете нарязания лук в маслото 5 минути.", "Добавете граха и малко вода и гответе 10 минути под капак.", "Счупете яйцата отгоре, посолете и гответе още 5 минути."],
-      en: ["Soften the chopped onion in the butter for 5 minutes.", "Add the peas and a splash of water and cook covered for 10 minutes.", "Crack the eggs on top, season and cook 5 minutes more."],
-    },
-  },
-  {
-    id: "lib-chicken-rice-pan", meals: MAIN, prepMinutes: 30, difficulty: "novice", cuisine: "international", protein: "chicken",
-    name: { bg: "Пилешко филе с ориз", en: "Chicken breast with rice" },
-    ingredients: [["chicken_breast", 150, "g"], ["rice", 70, "g"], ["sunflower_oil", 10, "ml"], ["black_pepper", 1, "g"], ["salt", 3, "g"]],
-    steps: {
-      bg: ["Сварете ориза в двойно количество подсолена вода 15 минути.", "Нарежете пилешкото на ивици, посолете и поръсете с черен пипер.", "Запържете месото в олиото 8 минути и сервирайте с ориза."],
-      en: ["Simmer the rice in twice its volume of salted water for 15 minutes.", "Cut the chicken into strips and season with salt and black pepper.", "Fry the chicken in the oil for 8 minutes and serve with the rice."],
-    },
-  },
-  {
     id: "lib-bean-stew", meals: MAIN, prepMinutes: 90, difficulty: "novice", cuisine: "bulgarian", protein: "legumes",
     name: { bg: "Боб яхния", en: "Bean stew" },
     ingredients: [["dry_beans", 90, "g"], ["canned_tomatoes", 100, "g"], ["onions", 50, "g"], ["sunflower_oil", 15, "ml"], ["paprika", 2, "g"], ["salt", 3, "g"]],
@@ -650,24 +618,6 @@ export const LIBRARY: LibraryRecipe[] = [
     },
   },
   {
-    id: "lib-rice-peas-carrots", meals: MAIN, prepMinutes: 30, difficulty: "novice", cuisine: "international", protein: "veg",
-    name: { bg: "Ориз с грах и моркови", en: "Rice with peas and carrots" },
-    ingredients: [["rice", 80, "g"], ["frozen_peas", 100, "g"], ["carrots", 50, "g"], ["onions", 30, "g"], ["sunflower_oil", 15, "ml"], ["salt", 3, "g"]],
-    steps: {
-      bg: ["Задушете лука и моркова в олиото.", "Добавете ориза и двойно количество вода.", "След 10 минути добавете граха и гответе още 8 минути."],
-      en: ["Soften the onion and carrot in the oil.", "Add the rice and twice its volume of water.", "After 10 minutes add the peas and cook 8 minutes more."],
-    },
-  },
-  {
-    id: "lib-potato-omelette", meals: MAIN, prepMinutes: 25, difficulty: "novice", cuisine: "international", protein: "eggs",
-    name: { bg: "Омлет с картофи и сирене", en: "Potato omelette with white cheese" },
-    ingredients: [["eggs", 2, "pc"], ["potatoes", 150, "g"], ["onions", 30, "g"], ["white_cheese", 30, "g"], ["sunflower_oil", 15, "ml"]],
-    steps: {
-      bg: ["Изпържете картофите на тънки резени с лука в олиото до меко.", "Разбийте яйцата със сиренето и залейте картофите.", "Гответе под капак на слаб огън 6 минути."],
-      en: ["Fry the thinly sliced potatoes with the onion in the oil until tender.", "Beat the eggs with the white cheese and pour over the potatoes.", "Cook covered on low heat for 6 minutes."],
-    },
-  },
-  {
     id: "lib-shopska-salad", meals: MAIN, prepMinutes: 15, difficulty: "novice", cuisine: "bulgarian", protein: "dairy",
     name: { bg: "Шопска салата с яйце", en: "Shopska salad with egg" },
     ingredients: [["tomatoes", 150, "g"], ["cucumbers", 100, "g"], ["peppers", 60, "g"], ["onions", 30, "g"], ["white_cheese", 60, "g"], ["eggs", 1, "pc"], ["sunflower_oil", 10, "ml"], ["salt", 2, "g"]],
@@ -686,10 +636,7 @@ export const LIBRARY: LibraryRecipe[] = [
     },
   },
   { id: "lib-oats-apple-walnuts", meals: ["breakfast", "snack"], prepMinutes: 10, difficulty: "novice", cuisine: "international", protein: "veg", name: { bg: "Овесени ядки с ябълка и орехи", en: "Oats with apple and walnuts" }, ingredients: [["oats", 65, "g"], ["apples", 120, "g"], ["walnuts", 20, "g"]], steps: { bg: ["Сварете овесените ядки във вода. Добавете нарязания плод и орехи."], en: ["Cook oats in water. Add chopped fruit and walnuts."] } },
-  { id: "lib-oats-banana-walnuts", meals: ["breakfast", "snack"], prepMinutes: 10, difficulty: "novice", cuisine: "international", protein: "veg", name: { bg: "Овесени ядки с банан и орехи", en: "Oats with banana and walnuts" }, ingredients: [["oats", 65, "g"], ["bananas", 110, "g"], ["walnuts", 20, "g"]], steps: { bg: ["Сварете овесените ядки във вода. Добавете нарязания плод и орехи."], en: ["Cook oats in water. Add chopped fruit and walnuts."] } },
-  { id: "lib-oats-banana-honey", meals: ["breakfast", "snack"], prepMinutes: 10, difficulty: "novice", cuisine: "international", protein: "veg", name: { bg: "Овесени ядки с банан и мед", en: "Oats with banana and honey" }, ingredients: [["oats", 65, "g"], ["bananas", 110, "g"], ["honey", 20, "g"]], steps: { bg: ["Сварете овесените ядки във вода. Добавете нарязания плод и мед."], en: ["Cook oats in water. Add chopped fruit and honey."] } },
   { id: "lib-oats-orange-walnuts", meals: ["breakfast", "snack"], prepMinutes: 10, difficulty: "novice", cuisine: "international", protein: "veg", name: { bg: "Овесени ядки с портокал и орехи", en: "Oats with orange and walnuts" }, ingredients: [["oats", 65, "g"], ["oranges", 130, "g"], ["walnuts", 20, "g"]], steps: { bg: ["Сварете овесените ядки във вода. Добавете нарязания плод и орехи."], en: ["Cook oats in water. Add chopped fruit and walnuts."] } },
-  { id: "lib-oats-orange-honey", meals: ["breakfast", "snack"], prepMinutes: 10, difficulty: "novice", cuisine: "international", protein: "veg", name: { bg: "Овесени ядки с портокал и мед", en: "Oats with orange and honey" }, ingredients: [["oats", 65, "g"], ["oranges", 130, "g"], ["honey", 20, "g"]], steps: { bg: ["Сварете овесените ядки във вода. Добавете нарязания плод и мед."], en: ["Cook oats in water. Add chopped fruit and honey."] } },
 ];
 
 /** Ingredients a recipe can do without when no chosen store sells them: the household is told to use its own. */

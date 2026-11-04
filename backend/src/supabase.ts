@@ -34,6 +34,7 @@ export function signupAuth() {
 export interface AuthUser {
   id: string;
   email: string | null;
+  sessionId?: string;
 }
 
 /**
@@ -52,7 +53,8 @@ export async function requireUser(request: Request): Promise<AuthUser> {
     issuer: fromSupabaseUrl(SUPABASE_URL),
   });
   if (error || !data?.userClaims) throw new HttpError(401, "unauthenticated", "Session expired, sign in again");
-  return { id: data.userClaims.id, email: data.userClaims.email ?? null };
+  return { id: data.userClaims.id, email: data.userClaims.email ?? null,
+    ...(typeof data.jwtClaims?.session_id === "string" ? {sessionId: data.jwtClaims.session_id} : {}) };
 }
 
 /** Throw on a Supabase error, returning the data otherwise. */

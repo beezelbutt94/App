@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { assembleOffers } from "../src/planner/data.js";
+import { assembleOffers, nationalMedians, REFERENCE_PRICES, staleChainsOf, withEstimates } from "../src/planner/data.js";
+import { weighedColumns } from "../src/domain/types.js";
 import { allergyNotes, priceNotes } from "../src/planner/generate.js";
-import { prefs } from "./fixtures.js";
+import { ingredients, offer, prefs } from "./fixtures.js";
 
 const stores = [
   { id: "k1", chain: "kaufland", name: "Kaufland Варна", city: "Варна" },
@@ -44,5 +45,49 @@ describe("allergy notes", () => {
     expect(allergyNotes(prefs({ allergies: ["peanuts", "milk"] }))[0]).toContain("може да съдържа следи");
     expect(allergyNotes(prefs({ diet: "gluten_free", locale: "en" }))[0]).toContain("may contain traces");
     expect(allergyNotes(prefs())).toEqual([]);
+  });
+});
+
+describe("ingredients without a price in the chosen stores", () => {
+  const ing = ingredients();
+  const stores = [{ id: "s-metro", chain: "metro", name: "METRO София", city: "София" }];
+  const base = new Map([["rice", [offer({ ingredientId: "rice", packSize: 1, price: 1.37, chain: "metro", storeId: "s-metro" })]]]);
+
+  it("puts them on the list at the national median, bought by weight, from a store that has prices", () => {
+    const national = nationalMedians([
+      { ingredient_id: "potatoes", chain_code: "lidl", avg_price_per_unit: 0.9 },
+      { ingredient_id: "potatoes", chain_code: "billa", avg_price_per_unit: 1.3 },
+      { ingredient_id: "potatoes", chain_code: "kaufland", avg_price_per_unit: 1.1 },
+    ]);
+    expect(national.get("potatoes")).toBeCloseTo(1.1);
+    const set = withEstimates({ byIngredient: base, staleChains: [], nationalPrices: national }, ing, stores);
+    const [potatoes] = set.byIngredient.get("potatoes")!;
+    expect(potatoes).toMatchObject({ source: "baseline", price: 1.1, packSize: 1, soldByWeight: true, storeId: "s-metro" });
+    expect(set.byIngredient.get("rice")![0]!.source).toBe("kzp_open_data"); // real prices are never replaced
+    expect(set.estimatedIngredients).toContain("potatoes");
+  });
+
+  it("falls back to a reference price only when no chain has one", () => {
+    const set = withEstimates({ byIngredient: base, staleChains: [], nationalPrices: new Map() }, ing, stores);
+    expect(set.byIngredient.get("chicken_breast")).toBeUndefined(); // no national price, no reference: still missing
+    expect(REFERENCE_PRICES.black_pepper).toBeGreaterThan(0);
+  });
+
+  it("labels the line as an approximate price", () => {
+    const o = offer({ ingredientId: "potatoes", packSize: 0.65, price: 0.72, source: "baseline", soldByWeight: true });
+    expect(weighedColumns(o, "Картофи", "bg").display_name).toBe("Картофи · 650 г (ориентировъчна цена)");
+    expect(weighedColumns({ ...o, soldByWeight: false }, "Potatoes", "en").display_name).toBe("Potatoes (approximate price)");
+  });
+
+  it("tells the user which items are estimated", () => {
+    expect(priceNotes({ prefs: prefs({ locale: "bg" }), offers: { byIngredient: new Map(), staleChains: [] } }, ["Чушки", "Домати"]))
+      .toEqual(["Продукти с ориентировъчни цени (2): Чушки, Домати. Цените са приблизителни оценки по базови или референтни стойности, не са потвърдени оферти от магазина."]);
+  });
+});
+
+describe("stale chains", () => {
+  it("counts a chain as stale when none of its prices is valid today, even right after a scrape", () => {
+    // One failed night: METRO scraped 30 h ago (within 48 h) but its one-day KZP prices have expired.
+    expect(staleChainsOf(["kaufland", "metro", "lidl"], [true, true, false], [row("rice", 1.2)])).toEqual(["metro", "lidl"]);
   });
 });

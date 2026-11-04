@@ -4,6 +4,7 @@
  * rejected and regenerated; it is never shown to the user.
  */
 import { householdDiets, youngestChildAge } from "./household.js";
+import { STRICT_CARB_IDS } from "../board/guards.js";
 import type { Diet, Ingredient, PlanDraft, Preferences } from "./types.js";
 
 /** Words that betray an allergen in free text (recipe names and steps), Bulgarian and English. */
@@ -33,9 +34,9 @@ export const ALLERGEN_KEYWORDS: Record<string, string[]> = {
 
 const KETO_EXCLUDED = new Set(["sugar", "bread_white", "bread_wholegrain", "pasta", "rice", "flour", "potatoes",
   "bulgur", "oats", "honey", "bananas", "dry_beans", "lentils", "chickpeas", "fresh_yeast", "dry_yeast"]);
-const LOW_CARB_EXCLUDED = new Set(["sugar", "bread_white", "pasta", "honey"]);
+const LOW_CARB_EXCLUDED = STRICT_CARB_IDS;
 
-export type ViolationKind = "unknown_ingredient" | "allergen" | "diet" | "allergen_text" | "excluded" | "unit";
+export type ViolationKind = "unknown_ingredient" | "allergen" | "diet" | "allergen_text" | "excluded" | "unit" | "quantity";
 
 export interface Violation {
   kind: ViolationKind;
@@ -137,6 +138,11 @@ export function validatePlanSafety(
   const recipeIds = new Set(plan.recipes.map((r) => r.id));
 
   for (const recipe of plan.recipes) {
+    for (const item of [...recipe.ingredients, ...(recipe.addOns ?? []).flatMap((a) => a.ingredients)]) {
+      if (!Number.isFinite(item.quantityPerPortion) || item.quantityPerPortion <= 0 ||
+        item.quantityPerPortion > (item.unit === "pc" ? 24 : 5000))
+        violations.push({kind: "quantity", recipeId: recipe.id, detail: `${item.ingredientId} has an invalid per-portion quantity`});
+    }
     for (const item of recipe.ingredients) {
       const ing = ingredients.get(item.ingredientId);
       if (!ing || !allowedIds.has(item.ingredientId)) {

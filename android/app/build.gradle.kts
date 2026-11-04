@@ -25,8 +25,8 @@ android {
     applicationId = "bg.koshiyam.app"
     minSdk = 26
     targetSdk = 35
-    versionCode = System.getenv("KOSHIYAM_VERSION_CODE")?.toInt() ?: 13
-    versionName = "1.3.9"
+    versionCode = System.getenv("KOSHIYAM_VERSION_CODE")?.toInt() ?: 14
+    versionName = "1.4.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     buildConfigField("String", "SUPABASE_URL", "\"${config("SUPABASE_URL", "https://vrmcostsvticqtyqycky.supabase.co")}\"")
@@ -38,7 +38,7 @@ android {
     // Landing page and legal documents.
     buildConfigField("String", "WEBSITE_URL", "\"${config("WEBSITE_URL", "https://koshiyam.app")}\"")
     // OAuth 2.0 *Web* client ID from Google Cloud (the same one configured in Supabase -> Auth -> Google).
-    buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${config("GOOGLE_WEB_CLIENT_ID", "")}\"")
+    buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${config("GOOGLE_WEB_CLIENT_ID", "703947018016-eengjvbck2hd2t2jdn6oravuku19mk3g.apps.googleusercontent.com")}\"")
     // Crash reporting is off unless a Sentry DSN is configured.
     buildConfigField("String", "SENTRY_DSN", "\"${config("SENTRY_DSN", "")}\"")
   }

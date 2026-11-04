@@ -113,6 +113,28 @@ function validOffer(o: Offer): boolean {
     (o.promoPrice === null || (Number.isFinite(o.promoPrice) && o.promoPrice > 0 && o.promoPrice <= o.price));
 }
 
+/** A dated quote cannot finance a shopping trip after its advertised validity ends. */
+export function offerValidOnDate(o: Offer, date: string): boolean {
+  return o.validTo == null || (/^\d{4}-\d{2}-\d{2}$/.test(o.validTo) && o.validTo >= date);
+}
+
+/**
+ * Prefer valid quotes. If none cover a future trip, project the last regular price for at most 30 days,
+ * explicitly as a baseline estimate. Never carry an expired discount/card price into that projection.
+ * Availability and future shelf prices still need checking; this is a forecast, not a retailer promise.
+ */
+export function offersForShoppingDate(offers: Offer[], date: string): Offer[] {
+  const usable = offers.filter(validOffer);
+  const current = usable.filter((o) => offerValidOnDate(o, date));
+  if (current.length) return current;
+  const on = Date.parse(`${date}T00:00:00Z`);
+  return usable.filter((o) => {
+    if (!o.validTo || !/^\d{4}-\d{2}-\d{2}$/.test(o.validTo)) return false;
+    const age = (on - Date.parse(`${o.validTo}T00:00:00Z`)) / 86400000;
+    return age > 0 && age <= 30;
+  }).map((o) => ({ ...o, promoPrice: null, loyaltyPrice: null, validTo: null, source: "baseline" }));
+}
+
 
 /**
  * Cheapest way to cover `quantity` from the available packs: the number of packs is rounded up,
@@ -159,7 +181,8 @@ export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: 
       !best ||
       cost < best.cost - 0.005 ||
       (Math.abs(cost - best.cost) <= 0.005 &&
-        ((offer.qualityScore ?? 50) > (best.offer.qualityScore ?? 50) || waste < best.waste));
+        (waste < best.waste - EPS || (Math.abs(waste - best.waste) <= EPS &&
+          (offer.qualityScore ?? 50) > (best.offer.qualityScore ?? 50))));
     if (better) best = { offer, packs, cost, waste };
   }
   return best ? { offer: best.offer, packs: best.packs } : null;
@@ -191,13 +214,13 @@ export function buildGroceryList(
   for (const need of computeNeeds(plan, ingredients, portions)) {
     if (atHome.has(need.ingredientId)) continue; // already in the pantry
     const ing = ingredients.get(need.ingredientId)!;
-    const choice = chooseOffer(need.quantity, offersByIngredient.get(need.ingredientId) ?? [], avoidLowQuality);
+    const tripStart = need.trip * TRIP_LENGTH_DAYS;
+    const shopOn = addDays(startDate, tripStart);
+    const choice = chooseOffer(need.quantity, offersForShoppingDate(offersByIngredient.get(need.ingredientId) ?? [], shopOn), avoidLowQuality);
     if (!choice) {
       missing.push(need.ingredientId);
       continue;
     }
-    const tripStart = need.trip * TRIP_LENGTH_DAYS;
-    const shopOn = addDays(startDate, tripStart);
     const cookByOffset = ing.perishability === "stable" ? null : tripStart + ing.shelfLifeDays - 1;
     if (cookByOffset !== null && need.lastDay > cookByOffset) {
       late.push({ ingredientId: ing.id, day: need.lastDay, cookBy: addDays(startDate, cookByOffset) });
@@ -247,14 +270,16 @@ export function upgradeQuality(
     lines.forEach((line, index) => {
       const currentQ = line.offer.qualityScore ?? 50;
       for (const o of offersByIngredient.get(line.ingredientId) ?? []) {
-        if (!validOffer(o) || o.lowQuality || (o.qualityScore ?? 50) <= currentQ) continue;
-        const packs = Math.max(1, Math.ceil(line.quantityNeeded / o.packSize - EPS));
-        const cost = packs * effectivePrice(o);
+        if (!validOffer(o) || !offerValidOnDate(o, line.shopOn) || o.lowQuality || (o.qualityScore ?? 50) <= currentQ) continue;
+        // Preserve weighed quantities and date validity when upgrading quality.
+        const offer = weighOut(o, line.quantityNeeded);
+        const packs = offer.soldByWeight ? 1 : Math.max(1, Math.ceil(line.quantityNeeded / offer.packSize - EPS));
+        const cost = packs * effectivePrice(offer);
         const extra = cost - line.cost;
-        if (total + extra > limit + 1e-9) continue;
+        if (extra > EPS && total + extra > limit + 1e-9) continue;
         const gain = (o.qualityScore ?? 50) - currentQ;
         const ratio = extra <= 0.005 ? Number.POSITIVE_INFINITY : gain / extra;
-        if (!best || ratio > best.ratio) best = { index, offer: o, packs, cost, ratio };
+        if (!best || ratio > best.ratio) best = { index, offer, packs, cost, ratio };
       }
     });
     if (!best) break;
