@@ -211,6 +211,14 @@ describe("swaps from the library", () => {
     else expect(result.problems.length).toBeGreaterThan(0);
   });
 
+  it("cannot waive full-day carbohydrate checks during a cart-only swap", () => {
+    // An existing unrestricted week needs regeneration when the household switches to strict low-carb.
+    // A one-meal swap cannot silently approve the remaining high-carbohydrate meals or use a new partial preference.
+    const result = librarySwap({ ...base, prefs: { ...p, diet: "low_carb", mealsPerDay: 1 }, reason: "dislike_taste" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.problems.some((problem) => problem.includes("130 g planning cap"))).toBe(true);
+  });
+
   it("uses what the rest of the week leaves over", () => {
     const rest = { ...plan, days: plan.days.map((d) => (d.day !== day ? d : { ...d, meals: d.meals.filter((_, i) => i !== mealIndex) })) };
     expect(leftovers(rest, existing, CATALOG, 2).size).toBeGreaterThan(0);

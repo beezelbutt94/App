@@ -622,6 +622,7 @@ export function librarySwap(inp: LibrarySwapInputs): LibrarySwap {
     const failed = [
       ...scrapsProblems(recipe, cartIds),
       ...cartQuantityProblems(next, ingredients, prefs, available, home, inp.portions),
+      ...nutritionFeedback(next, { ...prefs, mealsPerDay: Math.max(...next.days.map((d) => d.meals.length)) }, ingredients, true),
       ...safety.map((v) => `${recipe.name}: ${v.detail}`),
       ...reconciled.missing.map((x) => `${recipe.name}: ${x} cannot be bought in the chosen stores`),
       ...reconciled.late.filter((l) => used.has(l.ingredientId)).map((l) => `${recipe.name}: ${l.ingredientId} would spoil first`),

@@ -15,7 +15,7 @@ import {
 import { loyaltyColumn, weighedColumns, type Recipe } from "../domain/types.js";
 import { env } from "../env.js";
 import { cartQuantityProblems, scrapsProblems, shortLifeIngredients } from "../board/guards.js";
-import { recalculatePlanCalories } from "../domain/planningQuality.js";
+import { nutritionFeedback, recalculatePlanCalories } from "../domain/planningQuality.js";
 import { librarySwap } from "../library/planner.js";
 import { HttpError } from "../http.js";
 import { db, must } from "../supabase.js";
@@ -76,6 +76,8 @@ export async function swapMeal(req: SwapRequest) {
   const slot = dayPlan?.meals[req.mealIndex];
   const rejected = slot && plan.recipes.find((r) => r.id === slot.recipeId);
   if (!dayPlan || !slot || !rejected) throw new HttpError(400, "no_such_meal", "That meal does not exist in this menu");
+  // A later preference change cannot turn an existing full-day plan into a partial-plan validation bypass.
+  prefs.mealsPerDay = Math.max(...plan.days.map((d) => d.meals.length));
 
   const stores = await loadStores(menu.store_ids);
   const [rawIngredients, liveOffers, rows] = await Promise.all([
@@ -146,6 +148,7 @@ export async function swapMeal(req: SwapRequest) {
     const problems = [
       ...scrapsProblems(recipe, cartIds),
       ...cartQuantityProblems(next, ingredients, prefs, available, home, portions),
+      ...nutritionFeedback(next, prefs, ingredients, true),
       ...safety.map((v) => `${v.detail}. Do not use it.`),
       ...reconciled.missing.map((id) => `${id} cannot be bought in the chosen stores.`),
       ...reconciled.late.filter((l) => used.has(l.ingredientId))
