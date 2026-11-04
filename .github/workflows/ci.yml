@@ -97,7 +97,8 @@ jobs:
         run: |
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/shield.sql | grep -q "shield: ok"
       - name: Expert board isolation, arithmetic, replay, spending cap and price tripwire
-        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/expert_board.sql | grep -q "expert board: ok"
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/expert_board.sql | grep -q "expert board: ok"
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with: { python-version: "3.12" }
       - name: Scraper writes against the migrated schema
