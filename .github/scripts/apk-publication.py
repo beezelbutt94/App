@@ -77,7 +77,7 @@ def check_static(root=ROOT):
 
 def prepare(candidate, source, run_url, root=ROOT):
     require(re.fullmatch(r"[0-9a-f]{40}", source) is not None, "Expected exact source commit")
-    require(re.fullmatch(r"https://github.com/beezelbutt94/App/actions/runs/\d+", run_url) is not None, "Expected source Actions run URL")
+    require(re.fullmatch(r"https://(?:github\.com/beezelbutt94/App/actions/runs/\d+|circleci\.com/gh/beezelbutt94/App/\d+)", run_url) is not None, "Expected verified GitHub Actions or CircleCI run URL")
     current = check_static(root)
     replacement = inspect_apk(candidate)
     compatible(replacement, current)

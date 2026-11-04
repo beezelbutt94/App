@@ -42,6 +42,39 @@ Missing credentials or any verification failure stops before publication. PR run
 the signing credentials. The legacy metadata records the commit that introduced the old APK;
 that historical binary was not rebuilt or given new provenance by this change.
 
+## Protected CircleCI candidate fallback (GitHub Actions runner outage)
+
+The GitHub Actions publication job is still the normal release mechanism. If its runner
+never starts, CircleCI can **prepare a candidate** without changing production:
+
+1. In CircleCI, create a restricted context named `koshiyam-android-release` (this
+   is **not** the GitHub Actions environment with a similar name). Limit its use to
+   trusted maintainers and the main branch. Configure these context variables using
+   the CircleCI UI, never via commits or PR comments:
+   `KOSHIYAM_KEYSTORE_BASE64`, `KOSHIYAM_KEYSTORE_PASSWORD`,
+   `KOSHIYAM_KEY_ALIAS`, `KOSHIYAM_KEY_PASSWORD`, `GOOGLE_WEB_CLIENT_ID`.
+   Reuse the original installed-app signing key. Its expected certificate is above.
+2. First make the `backend-contract` and `android-compile` jobs pass on `main`.
+   A failed backend contract **must** block candidate preparation.
+3. A maintainer explicitly approves `approve-signed-candidate` in CircleCI.
+   The signing job only runs for `main` and verifies that the source commit still
+   matches the live tip of `main`. It builds and tests a signed, minified release,
+   verifies the installed-app signing certificate, compatible SDKs and increasing
+   version code, then prepares an atomic set of files.
+4. Download the resulting CircleCI artifact `signed-apk-candidate`: its
+   `koshiyam.apk`, `koshiyam.json`, `download.ts`, and `SHA256SUMS` must
+   remain together. It does **not** deploy to Vercel, commit to GitHub, or change
+   the public download. A signed candidate is **not** acceptance to launch.
+5. **Do not publish the candidate** until the repository's mandatory CI and
+   release-acceptance checks are functioning and passed, the provenance/approval
+   is attached to the exact APK hash, and the three generated files are reviewed
+   in a normal PR. Restore GitHub Actions and the normal publication workflow
+   instead of weakening any branch protection or skipping security checks.
+
+CircleCI contexts are separate from GitHub Actions secrets. Never upload a keystore
+to artifacts, logs, email, ChatGPT, or the public repository. The candidate job
+deletes the temporary keystore after processing.
+
 ## Verify delivery after merge
 
 Set `ANDROID_BUILD_TOOLS` to installed Android SDK Build Tools 35.0.0, with Java 17 on PATH:
