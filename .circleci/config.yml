@@ -204,6 +204,8 @@ jobs:
             test -n "$remote_sha" && test "$remote_sha" = "$CIRCLE_SHA1" || {
               echo "Main moved or remote verification failed; release candidate rejected"; exit 1;
             }
+            # Public OAuth web client ID (not a secret); a context variable overrides it.
+            export GOOGLE_WEB_CLIENT_ID="${GOOGLE_WEB_CLIENT_ID:-703947018016-eengjvbck2hd2t2jdn6oravuku19mk3g.apps.googleusercontent.com}"
             for name in KOSHIYAM_KEYSTORE_BASE64 KOSHIYAM_KEYSTORE_PASSWORD KOSHIYAM_KEY_ALIAS KOSHIYAM_KEY_PASSWORD GOOGLE_WEB_CLIENT_ID; do
               if [ -z "$(printenv "$name" || true)" ]; then
                 echo "Missing protected CircleCI context variable: $name"; exit 1

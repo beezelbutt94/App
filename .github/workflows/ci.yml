@@ -197,7 +197,7 @@ jobs:
           KOSHIYAM_KEYSTORE_PASSWORD: ${{ secrets.KOSHIYAM_KEYSTORE_PASSWORD }}
           KOSHIYAM_KEY_ALIAS: ${{ secrets.KOSHIYAM_KEY_ALIAS }}
           KOSHIYAM_KEY_PASSWORD: ${{ secrets.KOSHIYAM_KEY_PASSWORD }}
-          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID || '703947018016-eengjvbck2hd2t2jdn6oravuku19mk3g.apps.googleusercontent.com' }}
         run: |
           set -euo pipefail
           for name in KEYSTORE_BASE64 KOSHIYAM_KEYSTORE_PASSWORD KOSHIYAM_KEY_ALIAS KOSHIYAM_KEY_PASSWORD GOOGLE_WEB_CLIENT_ID; do
