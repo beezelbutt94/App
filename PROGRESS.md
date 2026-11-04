@@ -20,6 +20,23 @@ Every new app version also goes on the website: bump `versionCode`/`versionName`
 `network_security_config.xml` is less than a year away, move it a year ahead (the daily "Certificate pins"
 workflow checks the live chain and fails 60 days before it expires).
 
+## 4 November 2026 — integrated security and production-menu fixes
+
+- [x] Combined the exact refreshed heads of PR #92, #93 and #96 on verify/combined-app-fixes-20261104.
+  Preserved all progress sections when resolving documentation conflicts. All 302 combined backend tests,
+  TypeScript checks and the 380-file secret scan pass. Subsequent main merge changes only CI; application,
+  database and scraper Git tree hashes remain identical to the tested combination.
+- [x] Independently verified Vercel production web/API source e217928 after another worker merged #89.
+  Current environment metadata confirms server credentials are sensitive and production-only; no decrypted
+  values were requested. Live landing, API health/version and APK manifest routes return 200.
+- [~] Frozen METRO assessment: the reported EUR 300 family profile produces seven days, 21 meals,
+  15 dishes and EUR 105.09 of groceries. Remaining quality findings: low-carb egg dominance and oversized
+  sugar packaging; vegan/keto/milk-allergy library gaps require unverified AI fallback. A separate worker
+  is adding egg limits; those changes are not in this integration.
+- [!] Integration CI, exact-head merge confirmation and production retry remain pending. Hosted Auth URLs
+  need the saved Supabase dashboard sign-in. Public APK remains code 13; device and billing acceptance
+  remain open. See docs/INTEGRATED_FIXES_2026-11-04.md for the current verification boundary.
+
 ## 4 November 2026 — authenticated API follow-up
 
 - [~] Extending the dashboard's existing session-revocation check to all authenticated backend app routes.
