@@ -59,12 +59,13 @@ Active branch: `enhance/nutrition-budget-system-tests`. Source is not a producti
   Current domain is `admin.koshiyam.app`; keep legacy aliases compatible during migration.
 - [~] Audit connected platform configuration and reduce shared secrets/privileges. User authorized
   concern fixes and settings updates. Preserve unrelated projects, accounts and existing billing.
-- [~] Integrated main through `546210c` (PR #80), retaining security, store matching, weighed prices,
+- [~] Integrated main through `ff8a66a` (PR #82), retaining security, store matching, weighed prices,
   recipe variety, catalog control and operations gates. Fresh isolated PostgreSQL/PostGIS: 37 migrations
-  and household/Shield/board SQL passed. Backend 261 and web 37 tests pass; 112 full DB-backed scraper tests plus new scope checks pass.
-  Final strict-carb regression rerun and CI/device acceptance are still in progress.
+  and household/Shield/board SQL passed. Backend 266, web 37 and final full DB-backed scraper 116 tests pass
+  (zero DB skips). Ruff, backend/web compilation, production web build and both npm audits pass.
+  Fresh evidence and coverage limits: `docs/SYSTEM_TEST_2026-11-04.md`. PR #86 is open; final CI/device acceptance remains incomplete.
 - [!] GitHub branch protection API refused writes (403). Authenticated TinyFish browser reached
-  GitHub sudo re-authentication; rule was not saved. Secure sign-in question is pending.
+  GitHub sudo re-authentication; rule was not saved. Owner authorized secure sign-in; saving the profile and protection remains pending.
 - [x] Vercel TinyFish/Anthropic/cron secrets restricted to production for future deployments.
   Existing immutable preview deployments retain old secret snapshots; coordinated rotation remains open.
 - [!] Google Cloud inspection found only `vertical-airway-478800-k9`, without an identifiable
@@ -72,6 +73,8 @@ Active branch: `enhance/nutrition-budget-system-tests`. Source is not a producti
 - [x] Both new board/store-match migrations applied live; numeric audit, mobile/scraper denial and
   API store-match privilege verified. Production-only board bridge configured in web/API. Source deployment
   and authenticated board/CMO acceptance remain pending; scheduled CMO is disabled until smoke validation.
+- [!] GitHub Actions cannot start because of an account billing/spending-limit error. CircleCI reports failed
+  jobs; owner-authorized secure CircleCI sign-in is open, saving the separate profile remains pending. No passing duplicate status is treated as proof the failed jobs passed.
 - [!] Hosted Auth still redirects invalid links to localhost; Google provider disabled. Signed APK,
   physical-device acceptance and live billing are not verified. No forensic breach clearance claimed.
 
