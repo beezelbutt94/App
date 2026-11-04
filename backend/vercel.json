@@ -45,5 +45,11 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/version",
+      "destination": "/api/health?version=1"
+    }
   ]
 }
