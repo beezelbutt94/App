@@ -43,7 +43,9 @@ Deno.serve(async (req) => {
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  const raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  let raw: string;
+  try { raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  catch { return respond(400, { error: "invalid_utf8" }); }
   let data: Record<string, unknown>;
   try { const parsed: unknown = JSON.parse(raw); if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return respond(422, { error: "invalid_run" }); data = parsed as Record<string, unknown>; } catch { return respond(400, { error: "invalid_json" }); }
   const runId = data.run_id;
