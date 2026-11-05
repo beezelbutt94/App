@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
 import { sessionClient } from "@/lib/supabase";
-import { changeHouseholdStock } from "./actions";
+import { changeHouseholdStock, saveMenuPersonalization } from "./actions";
+import { MENU_STYLE_OPTIONS, PORTION_OPTIONS } from "@/lib/menuOptions";
 
 export const dynamic = "force-dynamic";
 export const metadata = {title:"Домакинство, наличности и магазини | КоШиЯм"};
@@ -34,7 +35,7 @@ export default async function PreferencesPage({searchParams}:P) {
   const {data:{user},error:authError}=await db.auth.getUser();
   if (authError || !user) redirect("/app/login");
   const {data:prefs,error:prefsError}=await db.from("preferences")
-    .select("diet,budget_eur,timeframe_days,household_adults,household_children,allergies,pantry,preferred_store_ids")
+    .select("*")
     .eq("user_id",user.id).maybeSingle();
   const pantry:Array<string>=Array.isArray(prefs?.pantry)?prefs.pantry:[];
   const chosen:Array<string>=Array.isArray(prefs?.preferred_store_ids)?prefs.preferred_store_ids:[];
@@ -63,6 +64,22 @@ export default async function PreferencesPage({searchParams}:P) {
         <p>Домакинство: {prefs.household_adults} възрастни и {prefs.household_children} деца</p>
         <p>Алергени: {(prefs.allergies??[]).join(", ")||"Няма въведени"}</p>
         <p className="note">Промяната на диета, бюджет и алергии засега се прави в Android; няма да ги променяме без пълна валидация.</p>
+      </section>
+      <section className="block" aria-labelledby="personal-menu-title">
+        <h2 id="personal-menu-title">Как да бъде приготвено моето меню?</h2>
+        <p className="note">Това са предпочитания, а не задължителни ограничения. Алергиите, безопасността, наличните магазини и бюджетът винаги имат предимство.</p>
+        <form action={saveMenuPersonalization} className="form">
+          <label htmlFor="menu-style">Стил на седмичните ястия</label>
+          <select id="menu-style" name="menu_style" defaultValue={MENU_STYLE_OPTIONS.some(o=>o.value===prefs.menu_style)?prefs.menu_style:"balanced"} required>
+            {MENU_STYLE_OPTIONS.map(o=><option key={o.value} value={o.value}>{o.label} — {o.description}</option>)}
+          </select>
+          <label htmlFor="portion-choice">Колко да приготвяме?</label>
+          <select id="portion-choice" name="portion_choice" defaultValue={prefs.portion_choice==="generous"?"generous":"regular"} required>
+            {PORTION_OPTIONS.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          <button type="submit">Запази настройките за следващото меню</button>
+        </form>
+        <p className="note">„На скара“ означава предпочитание при избора, ако има подходящи безопасни рецепти. По-големите порции могат да изискват по-висок бюджет; настройките не променят вече създадени менюта.</p>
       </section>
       <section className="block"><h2>Налични продукти вкъщи</h2>
         {stable.error&&<p role="alert">Каталогът със съставки не е достъпен.</p>}
