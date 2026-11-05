@@ -73,6 +73,7 @@ describe("counted produce and diet add-ons", () => {
       { ingredientId: "potatoes", quantityPerPortion: 540, unit: "g" },
       { ingredientId: "eggs", quantityPerPortion: 2, unit: "pc" },
     ]);
+    expect(normalized.notes.join(" ")).toContain("potatoes ≈ 180 g/piece");
     expect(validatePlanSafety(normalized, ingredients(), new Set(ingredients().keys()), prefs())).toEqual([]);
   });
 
