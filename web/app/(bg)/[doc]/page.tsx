@@ -14,9 +14,10 @@ export async function generateMetadata({ params }: { params: Promise<{ doc: stri
 export default async function LegalPage({ params }: { params: Promise<{ doc: string }> }) {
   const { doc } = await params;
   if (!isLegalSlug(doc)) notFound();
-  const { html } = await renderLegal("bg", doc);
+  const { html, unresolvedFields } = await renderLegal("bg", doc);
   return (
     <SiteShell lang="bg" alternate={`/en/${doc}`}>
+      {unresolvedFields.length > 0 && <p className="alert" role="status">Този документ все още съдържа непотвърдени фирмени и контактни данни и не е финализиран. Окончателните условия ще бъдат публикувани след проверка на регистрацията на Peshets LTD.</p>}
       <article className="legal" dangerouslySetInnerHTML={{ __html: html }} />
     </SiteShell>
   );
