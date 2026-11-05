@@ -55,14 +55,8 @@ insert into public.recipe_version_approvals
 values ('00000000-0000-4000-8000-000000001102',
  '00000000-0000-4000-8000-000000001110',true,true,true,true,'{"fixture":"catalog-v1"}'::jsonb);
 
-update public.recipe_versions
-set published_at = now()
-where id = '00000000-0000-4000-8000-000000001102';
-
-insert into public.recipe_catalog_changes(epoch, recipe_id, recipe_version_id, action)
-values (1, '00000000-0000-4000-8000-000000001101',
-        '00000000-0000-4000-8000-000000001102', 'upsert');
-update public.recipe_catalog_control set epoch = 1, updated_at = now() where singleton = true;
+-- The reviewed publisher writes its event and version transition in one transaction.
+select public.recipe_publish_reviewed_version('00000000-0000-4000-8000-000000001102');
 
 do $$
 declare blocked boolean;
