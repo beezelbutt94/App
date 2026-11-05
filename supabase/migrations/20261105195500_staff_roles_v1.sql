@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS public.staff_access_audit (
   target_id uuid NOT NULL REFERENCES public.profiles(id),
   event_type text NOT NULL CHECK (event_type IN ('grant','change','revoke','restore')),
   previous_role text,
-  current_role text,
+  new_role text,
   current_permissions text[] NOT NULL DEFAULT ARRAY[]::text[],
   occurred_at timestamptz NOT NULL DEFAULT now()
 );
@@ -143,7 +143,7 @@ BEGIN
     role=excluded.role, permissions=excluded.permissions, active=excluded.active,
     revoked_at=excluded.revoked_at, updated_at=now(), granted_by=v_actor
   RETURNING staff_marker INTO v_marker;
-  INSERT INTO public.staff_access_audit(actor_id,actor_marker,target_id,event_type,previous_role,current_role,current_permissions)
+  INSERT INTO public.staff_access_audit(actor_id,actor_marker,target_id,event_type,previous_role,new_role,current_permissions)
   VALUES(v_actor,v_actor_marker,p_target,
     CASE WHEN v_old_role IS NULL THEN 'grant' WHEN p_active THEN 'change' ELSE 'revoke' END,
     v_old_role,p_role,p_permissions);
