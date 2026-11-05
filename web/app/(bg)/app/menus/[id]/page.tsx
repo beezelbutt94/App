@@ -2,6 +2,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
 import PrintMenuButton from "@/components/PrintMenuButton";
+import GroceryReviewList from "@/components/GroceryReviewList";
+import WeekAtGlance from "@/components/WeekAtGlance";
+import { todayInSofia } from "@/lib/todayOverview";
 import { dateForDay, projectWeek } from "@/lib/mealPlanView";
 import { sessionClient } from "@/lib/supabase";
 
@@ -13,6 +16,16 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-
 const eur = (v: unknown) => Number.isFinite(Number(v))
   ? new Intl.NumberFormat("bg-BG", { style: "currency", currency: "EUR" }).format(Number(v)) : "—";
 const mealName: Record<string, string> = { breakfast: "Закуска", lunch: "Обяд", dinner: "Вечеря", snack: "Междинно хранене" };
+const dietName: Record<string, string> = {
+  omnivore: "смесено хранене",
+  vegetarian: "вегетарианско хранене",
+  vegan: "веган хранене",
+  pescatarian: "пескетарианско хранене",
+  keto: "кето режим",
+  low_carb: "нисковъглехидратно хранене",
+  gluten_free: "безглутеново хранене",
+  halal: "халал хранене",
+};
 
 export default async function MenuDetails({ params }: Props) {
   const { id } = await params;
@@ -45,32 +58,38 @@ export default async function MenuDetails({ params }: Props) {
         <a href={`/app/menus/${id}/export`} className="btn secondary">Изтегли покупки като CSV</a>
         <PrintMenuButton />
       </nav>
-      <section className="block">
-        <h2>Всички хранения</h2>
+      <section className="block" id="week-details">
+        {days.length > 0 && <WeekAtGlance days={days} startDate={menu.start_date} today={todayInSofia()} />}
+        <h2>Рецепти и стъпки за готвене</h2>
         {days.length === 0 ? <p>Няма готови детайли за преглед. Провери отново след генерирането.</p>
           : <div className="grid3">
-            {days.map(day => <section className="card" key={day.day}>
+            {days.map(day => <section className="card" id={`day-${day.day}`} key={day.day}>
               <h3>Ден {day.day + 1} · {dateForDay(menu.start_date, day.day)}</h3>
               {day.meals.map((meal, i) => <div key={i}>
                 <h4>{mealName[meal.kind] ?? meal.kind}: {meal.title}</h4>
                 {meal.minutes !== null && <p className="note">Приготвяне: {meal.minutes} мин.</p>}
+                {meal.ingredients && <div>
+                  <p><strong>Необходими продукти за домакинството</strong></p>
+                  {meal.ingredients.length > 0
+                    ? <ul>{meal.ingredients.map((ingredient, j) =>
+                        <li key={j}>{ingredient.name} — {ingredient.amount}</li>)}</ul>
+                    : <p className="note">Няма записани количества за тази рецепта.</p>}
+                </div>}
+                {meal.addOns?.map((addon, j) => <div key={j}>
+                  <p><strong>Допълнение за {dietName[addon.diet] ?? addon.diet}</strong>{addon.note ? ` — ${addon.note}` : ""}</p>
+                  <ul>{addon.ingredients.map((ingredient, k) =>
+                    <li key={k}>{ingredient.name} — {ingredient.amount}</li>)}</ul>
+                </div>)}
                 {meal.steps.length > 0 && <ol>{meal.steps.map((s, j) => <li key={j}>{s}</li>)}</ol>}
               </div>)}
             </section>)}
           </div>}
       </section>
+      <p className="note">Когато стара рецепта съдържа картофи или други поддържани плодове и зеленчуци на брой, екранът показва приблизително тегло със знака ≈. Яйцата остават на брой. Това е само помощ за готвене: не променя запазените количества, цените или списъка за покупки.</p>
       <section className="block">
         <h2>Списък за пазаруване</h2>
-        {(items ?? []).length === 0 ? <p>Няма записани покупки.</p> : <div className="table-wrap">
-          <table className="data">
-            <caption>Покупки за меню от {menu.start_date}</caption>
-            <thead><tr><th scope="col">Продукт</th><th scope="col">Количество</th><th scope="col">Опаковки</th><th scope="col">Цена</th><th scope="col">Купено</th></tr></thead>
-            <tbody>{(items ?? []).map(item => <tr key={item.id}>
-              <td>{item.display_name}</td><td>{item.quantity_needed} {item.unit}</td>
-              <td>{item.packs}</td><td>{eur(item.cost_eur)}</td><td>{item.checked ? "Да" : "Не"}</td>
-            </tr>)}</tbody>
-          </table>
-        </div>}
+        {(items ?? []).length === 0 ? <p>Няма записани покупки.</p>
+          : <GroceryReviewList items={items ?? []} title={`Покупки за меню от ${menu.start_date}`} />}
         {(items ?? []).length > 500 && <p role="alert">Списъкът е по-дълъг от 500 позиции. Експортът отказва непълни данни.</p>}
         <p className="note">Ориентировъчните цени не са гарантирани. Провери разфасовките и количествата преди покупка.</p>
       </section>

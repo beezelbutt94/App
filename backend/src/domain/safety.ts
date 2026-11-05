@@ -3,7 +3,7 @@
  * deterministic and runs on the FINAL plan, after the AI agents. A plan with any violation is
  * rejected and regenerated; it is never shown to the user.
  */
-import { householdDiets, youngestChildAge } from "./household.js";
+import { dietPortions, householdDiets, youngestChildAge } from "./household.js";
 import { STRICT_CARB_IDS } from "../board/guards.js";
 import type { Diet, Ingredient, PlanDraft, Preferences } from "./types.js";
 
@@ -120,6 +120,7 @@ export function findAllergenWords(text: string, allergies: string[]): { allergen
   return hits;
 }
 
+/** No density or piece-weight conversion exists in grocery math. Accept only the exact input unit. */
 const UNIT_FOR_BASE = { kg: "g", l: "ml", pc: "pc" } as const;
 
 /**
@@ -156,17 +157,23 @@ export function validatePlanSafety(
           recipeId: recipe.id, detail: `${ing.id} (${reason})` });
       }
       const expectedUnit = UNIT_FOR_BASE[ing.baseUnit];
-      const compatible = item.unit === expectedUnit || (ing.baseUnit !== "pc" && item.unit !== "pc");
+      const compatible = item.unit === expectedUnit;
       if (!compatible) {
         violations.push({ kind: "unit", recipeId: recipe.id,
           detail: `${ing.id} must be measured in ${expectedUnit}, got ${item.unit}` });
       }
     }
+    const portionsByDiet = new Map(dietPortions(prefs).map(({ diet, portions }) => [diet, portions]));
     const diets = new Set(householdDiets(prefs));
     for (const addOn of recipe.addOns ?? []) {
       if (!diets.has(addOn.diet)) {
         violations.push({ kind: "diet", recipeId: recipe.id, detail: `add-on for "${addOn.diet}", but nobody here eats that diet` });
         continue;
+      }
+      const groupPortions = portionsByDiet.get(addOn.diet) ?? 0;
+      if (!Number.isFinite(addOn.portions) || addOn.portions <= 0 || addOn.portions > groupPortions + 0.0001) {
+        violations.push({ kind: "quantity", recipeId: recipe.id,
+          detail: `add-on for ${addOn.diet} requests ${addOn.portions} portions; group maximum is ${groupPortions}` });
       }
       for (const item of addOn.ingredients) {
         const ing = ingredients.get(item.ingredientId);
@@ -174,6 +181,14 @@ export function validatePlanSafety(
           violations.push({ kind: "unknown_ingredient", recipeId: recipe.id,
             detail: `add-on "${item.ingredientId}" is not in the allowed ingredient list` });
           continue;
+        }
+        // Add-ons must obey the same ingredient units as the shared dish. Otherwise "2 potatoes"
+        // (pc) could be billed as 2 kg by the grocery calculator.
+        const expectedUnit = UNIT_FOR_BASE[ing.baseUnit];
+        const compatible = item.unit === expectedUnit;
+        if (!compatible) {
+          violations.push({ kind: "unit", recipeId: recipe.id,
+            detail: `add-on ${ing.id} must be measured in ${expectedUnit}, got ${item.unit}` });
         }
         const reason = addOnExclusionReason(ing, strictPrefs, addOn.diet);
         if (reason) {

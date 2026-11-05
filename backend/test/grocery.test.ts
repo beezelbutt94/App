@@ -13,6 +13,34 @@ describe("household scaling", () => {
   });
 });
 
+describe("indivisible grocery units", () => {
+  it("rounds eggs up to a whole count while preserving exact weighed vegetables", () => {
+    const recipe: PlanDraft = {
+      recipes: [{ id: "egg-potato", name: "Яйца с картофи", mealType: "dinner", prepMinutes: 20,
+        kcalPerPortion: 400, difficulty: "novice", cuisine: "bulgarian", steps: ["Сготви"],
+        ingredients: [
+          { ingredientId: "eggs", quantityPerPortion: 1, unit: "pc" },
+          { ingredientId: "potatoes", quantityPerPortion: 250, unit: "g" },
+        ] }],
+      days: [{ day: 0, meals: [{ mealType: "dinner", recipeId: "egg-potato" }] }],
+      notes: [],
+    };
+    const options = new Map([
+      ["eggs", [offer({ ingredientId: "eggs", packSize: 6, price: 2.5 })]],
+      ["potatoes", [offer({ ingredientId: "potatoes", packSize: 1, price: 1.3 })]],
+    ]);
+    const result = buildGroceryList(recipe, ingredients(), options, 2.6, "2026-11-05", true);
+    expect(result.missing).toEqual([]);
+    const eggs = result.lines.find(line => line.ingredientId === "eggs")!;
+    const potatoes = result.lines.find(line => line.ingredientId === "potatoes")!;
+    expect(eggs.quantityNeeded).toBe(3); // 1 egg × 2.6 adult portions => buy at least 3 whole eggs
+    expect(eggs.packs).toBe(1); // one 6-egg carton
+    expect(eggs.leftover).toBe(3);
+    expect(potatoes.quantityNeeded).toBeCloseTo(0.65); // 250 g × 2.6 portions
+    expect(Number.isInteger(potatoes.quantityNeeded)).toBe(false);
+  });
+});
+
 describe("weighed goods", () => {
   it("buys the needed weight of a per-kg item instead of whole sacks", () => {
     const potatoes = offer({ ingredientId: "potatoes", name: "~10КГ КАРТОФИ 50/70", packSize: 1, price: 0.98, soldByWeight: true });

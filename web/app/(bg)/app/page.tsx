@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
+import GroceryReviewList from "@/components/GroceryReviewList";
+import TodayOverview from "@/components/TodayOverview";
+import AppOverviewNav from "@/components/AppOverviewNav";
+import { todayInSofia, chooseRelevantMenu } from "@/lib/todayOverview";
 import { sessionClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Моите менюта" };
+export const metadata = { title: "Моят ден · КоШиЯм" };
 
 type Menu = {
   id: string;
@@ -26,6 +30,7 @@ type GroceryItem = {
   unit: string;
   packs: number;
   cost_eur: number;
+  price_source: string;
   checked: boolean;
 };
 
@@ -48,10 +53,15 @@ export default async function MyMenus() {
     .select("id,status,start_date,days,budget_eur,total_cost_eur,savings_eur,price_data_stale,safety_check_passed,created_at")
     .order("created_at", { ascending: false }).limit(12);
   const list = (menus ?? []) as Menu[];
-  const latestReady = list.find((menu) => menu.status === "ready");
+  const today = todayInSofia();
+  const latestReady = chooseRelevantMenu(list, today);
+  // Read only one full plan through the existing signed-in RLS session.
+  const planRecord = latestReady
+    ? await client.from("menus").select("plan").eq("id", latestReady.id).maybeSingle()
+    : null;
   const grocery = latestReady
     ? await client.from("grocery_items")
-        .select("id,menu_id,display_name,quantity_needed,unit,packs,cost_eur,checked")
+        .select("id,menu_id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source")
         .eq("menu_id", latestReady.id).order("display_name").limit(100)
     : null;
   const groceries = (grocery?.data ?? []) as GroceryItem[];
@@ -60,15 +70,29 @@ export default async function MyMenus() {
     <div className="wrap" style={{ paddingTop: 32, paddingBottom: 64 }}>
       <div className="bar" style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
         <div>
-          <h1>Моите менюта</h1>
+          <h1>Моят ден</h1>
           <p className="note">Влязъл акаунт: {user.email ?? "КоШиЯм потребител"}</p>
           <p><Link href="/app/preferences">Домакинство, наличности и магазини</Link></p>
         </div>
         <form action="/app/sign-out" method="post"><button className="btn secondary" type="submit">Изход</button></form>
       </div>
       <p>Тук виждаш своите и споделените с теб менюта и покупки от същата база като Android. Ново меню се създава през приложението, докато уеб редакторът се разработва.</p>
-      <section className="block">
-        <h2>Последни менюта</h2>
+      <AppOverviewNav hasToday={Boolean(latestReady && planRecord?.data && !planRecord.error)} hasShopping={Boolean(latestReady)} />
+      {latestReady && (planRecord?.error || !planRecord?.data
+        ? <p className="alert" role="status">Не успяхме да заредим подробностите за дневното меню. Записаните менюта остават достъпни по-долу.</p>
+        : <TodayOverview menuId={latestReady.id} startDate={latestReady.start_date}
+            plan={planRecord.data.plan} today={today} budgetEur={latestReady.budget_eur}
+            totalCostEur={latestReady.total_cost_eur} priceDataStale={latestReady.price_data_stale}
+            safetyCheckPassed={latestReady.safety_check_passed} />)}
+      {latestReady && <section className="block" id="shopping-list">
+        <h2>Списък за покупки · {latestReady.start_date}</h2>
+        {grocery?.error ? <p className="alert" role="alert">Неуспешно зареждане на покупките.</p>
+          : groceries.length === 0 ? <p className="note">Няма записани продукти за това меню.</p>
+          : <GroceryReviewList items={groceries} title={`Покупки за меню от ${latestReady.start_date}`} />}
+        <p className="note">Количествата са показани както са записани. Проверявай реалните нужди, единиците, цените и алергените преди покупка. Показани са до 100 позиции.</p>
+      </section>}
+      <section className="block" id="menu-history">
+        <h2>История на менюта</h2>
         {menusError ? <p className="alert" role="alert">Менютата не могат да се заредят. Опитай отново по-късно.</p>
           : list.length === 0 ? <div className="card">Все още нямаш меню. <Link href="/#download">Изтегли Android приложението</Link>, за да създадеш първото.</div>
           : <div className="grid3">
@@ -84,24 +108,6 @@ export default async function MyMenus() {
             </article>)}
           </div>}
       </section>
-      {latestReady && <section className="block">
-        <h2>Списък за покупки · {latestReady.start_date}</h2>
-        {grocery?.error ? <p className="alert" role="alert">Неуспешно зареждане на покупките.</p>
-          : groceries.length === 0 ? <p className="note">Няма записани продукти за това меню.</p>
-          : <div className="table-wrap">
-            <table className="data">
-              <thead><tr><th>Продукт</th><th>Необходимо количество</th><th>Опаковки</th><th>Разход</th><th>Статус</th></tr></thead>
-              <tbody>{groceries.map((item) => <tr key={item.id}>
-                <td>{item.display_name}</td>
-                <td>{quantity(item.quantity_needed)} {item.unit}</td>
-                <td>{item.packs}</td>
-                <td>{euro(item.cost_eur)}</td>
-                <td>{item.checked ? "Купено" : "За купуване"}</td>
-              </tr>)}</tbody>
-            </table>
-          </div>}
-        <p className="note">Количествата са показани както са записани. Проверявай реалните нужди, единиците, цените и алергените преди покупка. Показани са до 100 позиции.</p>
-      </section>}
     </div>
   </SiteShell>;
 }
