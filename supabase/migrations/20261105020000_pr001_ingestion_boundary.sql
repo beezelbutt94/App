@@ -174,10 +174,10 @@ begin
     select id into mapped from public.products where chain_code=p_chain_code and external_code=code;
     ref_amount:=null;
     if mapped is not null then
-      select coalesce(promo_price_eur,price_eur) into ref_amount
-      from public.prices where product_id=mapped and not quarantined
-        and observed_at>=now()-interval '30 days' and price_eur>0
-      order by observed_at desc,id desc limit 1;
+      select coalesce(p.promo_price_eur,p.price_eur) into ref_amount
+      from public.prices p where p.product_id=mapped and not p.quarantined
+        and p.observed_at>=now()-interval '30 days' and p.price_eur>0
+      order by p.observed_at desc,p.id desc limit 1;
     end if;
     effective_amount:=coalesce(promo,amount);
     issue:=case
