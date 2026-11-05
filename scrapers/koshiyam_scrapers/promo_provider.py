@@ -105,10 +105,10 @@ class AnthropicPromoParser:
         block = next((x.get("text") for x in content
                       if isinstance(x, dict) and x.get("type") == "text"), None)
         if not isinstance(block, str):
-            raise ValueError("structured model returned no JSON text")
+            raise TypeError("structured model returned no JSON text")
         decoded = json.loads(block)
         if not isinstance(decoded, dict) or not isinstance(decoded.get("items"), list):
-            raise ValueError("structured model returned wrong shape")
+            raise TypeError("structured model returned wrong shape")
         if self._record_usage:
             usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
             self._record_usage(self.model, int(usage.get("input_tokens") or 0),
