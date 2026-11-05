@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
 import GroceryReviewList from "@/components/GroceryReviewList";
 import TodayOverview from "@/components/TodayOverview";
-import { todayInSofia } from "@/lib/todayOverview";
+import { todayInSofia, chooseRelevantMenu } from "@/lib/todayOverview";
 import { sessionClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -51,7 +51,8 @@ export default async function MyMenus() {
     .select("id,status,start_date,days,budget_eur,total_cost_eur,savings_eur,price_data_stale,safety_check_passed,created_at")
     .order("created_at", { ascending: false }).limit(12);
   const list = (menus ?? []) as Menu[];
-  const latestReady = list.find((menu) => menu.status === "ready");
+  const today = todayInSofia();
+  const latestReady = chooseRelevantMenu(list, today);
   // Read only one full plan through the existing signed-in RLS session.
   const planRecord = latestReady
     ? await client.from("menus").select("plan").eq("id", latestReady.id).maybeSingle()
@@ -77,7 +78,7 @@ export default async function MyMenus() {
       {latestReady && (planRecord?.error || !planRecord?.data
         ? <p className="alert" role="status">Не успяхме да заредим подробностите за дневното меню. Записаните менюта остават достъпни по-долу.</p>
         : <TodayOverview menuId={latestReady.id} startDate={latestReady.start_date}
-            plan={planRecord.data.plan} today={todayInSofia()} budgetEur={latestReady.budget_eur}
+            plan={planRecord.data.plan} today={today} budgetEur={latestReady.budget_eur}
             totalCostEur={latestReady.total_cost_eur} priceDataStale={latestReady.price_data_stale}
             safetyCheckPassed={latestReady.safety_check_passed} />)}
       <section className="block">
