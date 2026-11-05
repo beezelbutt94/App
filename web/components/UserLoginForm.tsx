@@ -13,6 +13,8 @@ function SignInForm() {
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState<LoginIssue | null>(null);
   const [resetSent, setResetSent] = useState(false);
+  const [registering, setRegistering] = useState(false);
+  const [registrationSent, setRegistrationSent] = useState(false);
   const supabase = () => createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   async function googleSignIn() {
@@ -44,9 +46,19 @@ function SignInForm() {
     setIssue(null);
     setBusy(true);
     try {
-      const { error } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
-      if (error) setIssue(classifyAuthFailure(error.message));
-      else window.location.assign("/app");
+      if (registering) {
+        const { data, error } = await supabase().auth.signUp({
+          email: email.trim(), password,
+          options: { emailRedirectTo: `${window.location.origin}/app/auth/callback` },
+        });
+        if (error) setIssue(classifyAuthFailure(error.message));
+        else if (data.session) window.location.assign("/app");
+        else setRegistrationSent(true);
+      } else {
+        const { error } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
+        if (error) setIssue(classifyAuthFailure(error.message));
+        else window.location.assign("/app");
+      }
     } catch {
       setIssue("login_failed");
     } finally {
@@ -80,26 +92,32 @@ function SignInForm() {
   const callbackIssue = queryLoginIssue(params.get("error"));
   return (
     <div className="wrap" style={{ maxWidth: 530, paddingTop: 48, paddingBottom: 64 }}>
-      <h1>Вход в КоШиЯм</h1>
+      <h1>{registering ? "Създай профил в КоШиЯм" : "Вход в КоШиЯм"}</h1>
       <p>Използвай същия акаунт като в Android приложението. Менютата и списъците за пазаруване са свързани с твоя профил.</p>
       {(issue || callbackIssue) && <p className="alert" role="alert">{authIssueMessage(issue ?? callbackIssue!)}</p>}
+      {registrationSent && <p role="status">Провери имейла си за потвърждение на регистрацията. Ако вече имаш профил, използвай вход.</p>}
       {resetSent && <p role="status">Ако този имейл е регистриран, ще получиш линк за смяна на паролата. Провери и папката за нежелана поща.</p>}
       <div className="card form">
         <button type="button" disabled={busy} onClick={googleSignIn}>
           {busy ? "Свързване…" : "Продължи с Google"}
         </button>
-        <p className="note">Или влез с вече съществуващ имейл акаунт.</p>
+        <p className="note">{registering ? "Или създай профил с имейл и парола." : "Или влез с вече съществуващ имейл акаунт."}</p>
         <form className="form" onSubmit={passwordSignIn}>
           <label htmlFor="web-email">Имейл</label>
           <input id="web-email" type="email" autoComplete="email" required value={email}
             onChange={(event) => setEmail(event.target.value)} />
           <label htmlFor="web-password">Парола</label>
-          <input id="web-password" type="password" autoComplete="current-password" required value={password}
+          <input id="web-password" type="password" autoComplete={registering ? "new-password" : "current-password"} required value={password}
             onChange={(event) => setPassword(event.target.value)} />
-          <button type="submit" disabled={busy}>{busy ? "Влизане…" : "Вход с имейл"}</button>
-          <button type="button" className="btn secondary" onClick={requestPasswordReset} disabled={busy || !email.trim()}>
+          <button type="submit" disabled={busy}>{busy ? "Моля, изчакай…" : registering ? "Създай профил" : "Вход с имейл"}</button>
+          {!registering && <button type="button" className="btn secondary" onClick={requestPasswordReset} disabled={busy || !email.trim()}>
             Забравена парола? Изпрати линк за възстановяване
-          </button>
+          </button>}
+          <button type="button" className="btn secondary" disabled={busy} onClick={() => {
+            setRegistering(value => !value);
+            setIssue(null);
+            setRegistrationSent(false);
+          }}>{registering ? "Вече имаш профил? Влез" : "Нямаш профил? Регистрирай се"}</button>
         </form>
       </div>
     </div>
