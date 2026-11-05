@@ -71,6 +71,31 @@ create trigger recipe_approved_nutrition_guard
   before insert or update or delete on public.recipe_nutrition
   for each row execute function public.recipe_guard_approved_parts();
 
+-- Retirements require traceable operator approval and remain hidden from public clients.
+create table public.recipe_catalog_retirements (
+  epoch bigint not null,
+  recipe_id uuid not null,
+  reviewed_by uuid not null references public.profiles(id) on delete restrict,
+  reason text not null check (char_length(trim(reason)) between 8 and 1024),
+  recorded_at timestamptz not null default now(),
+  primary key (epoch, recipe_id),
+  foreign key (epoch,recipe_id) references public.recipe_catalog_changes(epoch,recipe_id) on delete restrict
+);
+alter table public.recipe_catalog_retirements enable row level security;
+revoke all on public.recipe_catalog_retirements from public, anon, authenticated;
+grant select, insert on public.recipe_catalog_retirements to service_role;
+
+-- Catalog epochs and immutable versions must never lose their append-only audit events.
+create function public.recipe_guard_catalog_event() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  raise exception 'catalog change events are append-only';
+end;
+$$;
+create trigger recipe_catalog_changes_append_only
+  before update or delete on public.recipe_catalog_changes
+  for each row execute function public.recipe_guard_catalog_event();
+
 -- A single SQL function runs inside one DB transaction and locks the epoch row.
 -- It never uses SECURITY DEFINER or grants to public API clients.
 create function public.recipe_publish_reviewed_version(p_version_id uuid)
@@ -120,13 +145,16 @@ end;
 $$;
 
 -- Retire only the *active selection*; keep immutable versions available for old cached menu snapshots.
-create function public.recipe_retire(p_recipe_id uuid, p_reason text)
+create function public.recipe_retire(p_recipe_id uuid, p_reviewer_id uuid, p_reason text)
 returns bigint
 language plpgsql security invoker set search_path = '' as $$
 declare v_epoch bigint;
 begin
   if p_reason is null or char_length(trim(p_reason)) < 8 or char_length(p_reason) > 1024 then
     raise exception 'auditable retirement reason is required';
+  end if;
+  if not exists (select 1 from public.app_admins a where a.user_id = p_reviewer_id) then
+    raise exception 'active administrator review is required for retirement';
   end if;
   select epoch into v_epoch from public.recipe_catalog_control where singleton = true for update;
   if not found then raise exception 'catalog epoch control is missing'; end if;
@@ -143,6 +171,8 @@ begin
   v_epoch := v_epoch + 1;
   insert into public.recipe_catalog_changes(epoch,recipe_id,recipe_version_id,action)
     values (v_epoch,p_recipe_id,null,'delete');
+  insert into public.recipe_catalog_retirements(epoch,recipe_id,reviewed_by,reason)
+    values (v_epoch,p_recipe_id,p_reviewer_id,p_reason);
   update public.recipe_catalog_control set epoch = v_epoch, updated_at = now()
     where singleton = true;
   return v_epoch;
@@ -152,6 +182,7 @@ $$;
 revoke execute on function public.recipe_guard_approved_version() from public, anon, authenticated;
 revoke execute on function public.recipe_guard_approved_parts() from public, anon, authenticated;
 revoke execute on function public.recipe_publish_reviewed_version(uuid) from public, anon, authenticated;
-revoke execute on function public.recipe_retire(uuid,text) from public, anon, authenticated;
+revoke execute on function public.recipe_retire(uuid,uuid,text) from public, anon, authenticated;
+revoke execute on function public.recipe_guard_catalog_event() from public, anon, authenticated;
 grant execute on function public.recipe_publish_reviewed_version(uuid) to service_role;
-grant execute on function public.recipe_retire(uuid,text) to service_role;
+grant execute on function public.recipe_retire(uuid,uuid,text) to service_role;
