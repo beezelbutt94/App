@@ -82,6 +82,7 @@ export default async function MyMenus() {
       </section>
       {latestReady && <section className="block">
         <h2>Списък за покупки · {latestReady.start_date}</h2>
+        {menuRiskMessage(latestReady) && <p className="alert" role="alert">{menuRiskMessage(latestReady)}</p>}
         {grocery?.error ? <p className="alert" role="alert">Неуспешно зареждане на покупките.</p>
           : groceries.length === 0 ? <p className="note">Няма записани продукти за това меню.</p>
           : <div className="table-wrap">
