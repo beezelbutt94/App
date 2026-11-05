@@ -53,6 +53,7 @@ export async function runPromoDeltaCron(): Promise<Response> {
       if (probe.outcome === "unknown") unknown++;
       if (probe.outcome === "unchanged") unchanged++;
       const enqueue = shouldEnqueueProbe(probe, source.last_enqueued_at, now);
+      let newlyQueued = false;
       if (enqueue) {
         // A stable validator gets a fresh reconciliation at most once a week;
         // changed validators can enqueue immediately. A unique DB index makes
@@ -78,7 +79,7 @@ export async function runPromoDeltaCron(): Promise<Response> {
         }
         // A unique conflict is idempotent success, NOT a new queue item;
         // never requeue or overwrite an existing in-progress/completed job.
-        if (!alreadyQueued) queued++;
+        if (!alreadyQueued) { queued++; newlyQueued = true; }
       }
       const { error: updateError } = await client.from("promo_delta_sources").update({
         etag: probe.outcome !== "error" ? probe.etag : source.etag,
@@ -86,7 +87,7 @@ export async function runPromoDeltaCron(): Promise<Response> {
         last_checked_at: now.toISOString(),
         last_outcome: probe.outcome,
         last_http_status: probe.httpStatus,
-        ...(enqueue && !alreadyQueued ? { last_enqueued_at: now.toISOString() } : {}),
+        ...(newlyQueued ? { last_enqueued_at: now.toISOString() } : {}),
       }).eq("source_id", source.source_id);
       if (updateError) errors++;
     }
