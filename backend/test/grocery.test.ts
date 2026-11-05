@@ -39,6 +39,18 @@ describe("weighed goods", () => {
 });
 
 describe("offer selection", () => {
+  it("rejects a bulk pack for integer kg needs when the base unit is kg", () => {
+    const sack = offer({ ingredientId: "potatoes", name: "10КГ КАРТОФИ ЧУВАЛ", packSize: 10, price: 11 });
+    expect(chooseOffer(2, [sack], true, "kg")).toBeNull();
+    expect(chooseOffer(8, [sack], true, "kg")?.packs).toBe(1);
+  });
+
+  it("keeps ordinary egg cartons for fractional household piece counts", () => {
+    const carton = offer({ ingredientId: "eggs", name: "ЯЙЦА 10 БР", packSize: 10, price: 3.5 });
+    expect(chooseOffer(2.4, [carton], true, "pc")?.packs).toBe(1);
+    expect(chooseOffer(2.4, [carton], true, "pc")?.offer.packSize).toBe(10);
+  });
+
   it("rejects a 10 kg onion sack for a 2.265 kg need when no practical pack exists", () => {
     const sack = offer({ ingredientId: "onions", name: "10КГ ЛУК ЧУВАЛ", packSize: 10, price: 13.9 });
     expect(chooseOffer(2.265, [sack], true)).toBeNull();
