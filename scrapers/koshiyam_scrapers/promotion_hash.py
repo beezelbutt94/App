@@ -8,10 +8,10 @@ rechecked against source evidence and promotion validity on every observation.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
 import json
 import re
+from dataclasses import dataclass
 
 PARSER_VERSION = "promo-parse-v1"
 MAX_TEXT_BYTES = 32_768
@@ -21,8 +21,8 @@ MAX_BATCH_ITEMS = 50
 def canonical_text(raw: str) -> str:
     """Canonicalize whitespace only: never remove prices, dates, or units."""
     if not isinstance(raw, str):
-        raise ValueError("raw text must be string")
-    clean = re.sub(r"\\s+", " ", raw).strip()
+        raise TypeError("raw text must be string")
+    clean = re.sub(r"\s+", " ", raw).strip()
     if not clean or len(clean.encode("utf-8")) > MAX_TEXT_BYTES:
         raise ValueError("invalid or oversized promotion text")
     return clean
