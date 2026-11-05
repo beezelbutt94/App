@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
 import PrintMenuButton from "@/components/PrintMenuButton";
 import GroceryReviewList from "@/components/GroceryReviewList";
+import WeekAtGlance from "@/components/WeekAtGlance";
+import { todayInSofia } from "@/lib/todayOverview";
 import { dateForDay, projectWeek } from "@/lib/mealPlanView";
 import { sessionClient } from "@/lib/supabase";
 
@@ -46,11 +48,12 @@ export default async function MenuDetails({ params }: Props) {
         <a href={`/app/menus/${id}/export`} className="btn secondary">Изтегли покупки като CSV</a>
         <PrintMenuButton />
       </nav>
-      <section className="block">
-        <h2>Всички хранения</h2>
+      <section className="block" id="week-details">
+        {days.length > 0 && <WeekAtGlance days={days} startDate={menu.start_date} today={todayInSofia()} />}
+        <h2>Рецепти и стъпки за готвене</h2>
         {days.length === 0 ? <p>Няма готови детайли за преглед. Провери отново след генерирането.</p>
           : <div className="grid3">
-            {days.map(day => <section className="card" key={day.day}>
+            {days.map(day => <section className="card" id={`day-${day.day}`} key={day.day}>
               <h3>Ден {day.day + 1} · {dateForDay(menu.start_date, day.day)}</h3>
               {day.meals.map((meal, i) => <div key={i}>
                 <h4>{mealName[meal.kind] ?? meal.kind}: {meal.title}</h4>
