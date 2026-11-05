@@ -28,6 +28,14 @@
 - English `/en/app/login` is implemented with translated signup/reset/status/error text, and Bulgarian navigation is unchanged.
 - No payment, production deploy, RLS, APK or server Auth configuration is modified.
 
+
+## Additional live evidence and security review
+- Olostep crawled **14 public pages** on 2026-11-05: BG/EN landing, login, unauthenticated app, all linked privacy/terms/refund/EULA/disclaimer pages.
+- Landing source previously showed a negative amount under `Saved with offers` / `Спестено от промоции`, and stated selected-branch prices were exact. These are potentially misleading because the sample is illustrative and store prices can change. This PR shows positive illustrative savings, adds explicit non-live-price disclaimers and corrects the English login hero CTA.
+- Supabase Security Advisor reported **1 warning for disabled leaked-password protection**, **9 warnings for authenticated-executable SECURITY DEFINER RPCs**, and **15 INFO notices for RLS enabled without a policy**. All nine inspected RPC definitions reference `auth.uid()`, so the warnings do **not** establish an authorization bypass. Audit function-specific checks with least-privilege test accounts before altering access.
+- Supabase Performance Advisor reported **20 foreign keys without covering indexes**, **8 repeated permissive policy cases** and **10 unused-index notices**. Benchmark workload first; do not indiscriminately add or delete indexes.
+- Security and performance follow-ups are recorded in Todoist. No production database policy, function or configuration changed during this audit.
+
 ## Release acceptance
 1. `cd web && npm run typecheck && npm test && npm run build` passes for this PR.
 2. Public `/app/login` and `/en/app/login` return 200; registration action is visible at 360px and desktop widths.
