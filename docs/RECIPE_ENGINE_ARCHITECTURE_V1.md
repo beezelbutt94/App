@@ -31,10 +31,11 @@ The full schema is implemented in supabase/migrations/20261105090000_recipe_cata
 | recipe_nutrition | recipe_version_id, kcal/protein/carbs/fat nullable, verified, complete, calculation_version | Never treat missing macros as zero or AI-provided verification |
 | ingredient_measure_conversions | (ingredient_id,from_unit), base_quantity, base_unit, source_reference, verified | Spoon conversions are ingredient-specific and dimensional |
 | product_ingredient_match_candidates | product_id, ingredient_id, method, score, evidence, proposed pack, status/reviewer | Privileged review; never auto-writes products.ingredient_id |
+| product_label_evidence | product_id, label_text, contains/may_contain arrays, SHA-256, reviewer and timestamp | Only independently reviewed label evidence is client-readable; unverified means unknown, not allergen-free |
 | recipe_catalog_control | single row epoch | Publisher holds FOR UPDATE lock across transaction |
 | recipe_catalog_changes | (epoch,recipe_id), version_id or deletion tombstone | Durable Room delta stream; stable cursor |
 
-All new public tables enable RLS and explicit grants. Authenticated users read only published recipe records and verified conversions; no client writes. The match queue is service-only. Published version and component modification triggers prevent in-place alteration. The publisher must atomically validate child rows, set published_at, append change rows and advance the locked epoch. No service-role credentials may reach mobile/web. Explicit GRANT is required by Supabase's 2026 Data API change. New recipes are not populated in this first PR.
+All new public tables enable RLS and explicit grants. Authenticated users read only published recipe records and verified conversions; no client writes. The match queue is service-only. Published version and component modification triggers prevent in-place alteration. Publication is rejected unless at least one ingredient, one instruction and complete verified nutrition are present and all units have verified dimensional conversions. Verified retailer/manufacturer allergen label evidence is immutable and versioned by hash. The publisher must atomically validate child rows, set published_at, append change rows and advance the locked epoch. No service-role credentials may reach mobile/web. Explicit GRANT is required by Supabase's 2026 Data API change. New recipes are not populated in this first PR.
 
 ## 2. Product → ingredient mapping
 
