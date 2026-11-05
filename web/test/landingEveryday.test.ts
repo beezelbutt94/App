@@ -7,7 +7,7 @@ import { SiteShell } from "../components/SiteShell";
 const landing = (lang: "bg" | "en") =>
   renderToStaticMarkup(createElement(Landing, { lang }));
 const shell = (lang: "bg" | "en") =>
-  renderToStaticMarkup(createElement(SiteShell, { lang }, createElement("p", null, "Content")));
+  renderToStaticMarkup(createElement(SiteShell, { lang, children: createElement("p", null, "Content") }));
 
 describe("Everyday-first landing presentation", () => {
   it("shows real destinations and an explicitly illustrative plan in Bulgarian", () => {
