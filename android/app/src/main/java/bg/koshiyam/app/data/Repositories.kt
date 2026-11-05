@@ -380,6 +380,8 @@ class MenuRepository(
     suspend fun clearLocal() {
         db.menus().clear()
         db.grocery().clear()
+        // Promotion selections belong to the signed-out account. Never show them to the next user.
+        db.promotions().clear()
     }
 
     private fun GroceryItemDto.toEntity(storeName: String?) = GroceryItemEntity(
