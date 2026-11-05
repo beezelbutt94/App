@@ -39,6 +39,22 @@ describe("weighed goods", () => {
 });
 
 describe("offer selection", () => {
+  it("rejects a 10 kg onion sack for a 2.265 kg need when no practical pack exists", () => {
+    const sack = offer({ ingredientId: "onions", name: "10КГ ЛУК ЧУВАЛ", packSize: 10, price: 13.9 });
+    expect(chooseOffer(2.265, [sack], true)).toBeNull();
+    const loose = offer({ ingredientId: "onions", name: "ЛУК НА КИЛО", packSize: 1, price: 1.5, soldByWeight: true });
+    expect(chooseOffer(2.265, [sack, loose], true)?.offer.packSize).toBe(2.3);
+    expect(chooseOffer(8, [sack], true)?.packs).toBe(1);
+  });
+
+  it("does not choose a wholesale sugar carton for a tiny recipe quantity", () => {
+    const carton = offer({ ingredientId: "sugar", name: "10Х1КГ ЗАХАР", packSize: 10, price: 7.72 });
+    expect(chooseOffer(0.0915, [carton], false)).toBeNull();
+    const retail = offer({ ingredientId: "sugar", name: "1КГ ЗАХАР", packSize: 1, price: 1.4 });
+    // Even a normal retail pack can exceed 3x a very small recipe need.
+    // Surface missing instead of pretending the checkout amount is verified.
+    expect(chooseOffer(0.0915, [retail], false)).toBeNull();
+  });
   it("rounds up to whole packs and prefers the cheaper total, not the cheaper per-kg sack", () => {
     const small = offer({ ingredientId: "rice", packSize: 1, price: 2.5 });
     const sack = offer({ ingredientId: "rice", packSize: 10, price: 15 });
