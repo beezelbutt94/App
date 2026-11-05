@@ -14,7 +14,7 @@ create table public.recipe_version_approvals (
   constraint all_recipe_checks_passed check (
     nutrition_checked and allergen_text_checked and quantity_checked and bilingual_steps_checked
   ),
-  constraint reviewer_evidence_present check (jsonb_object_length(evidence) > 0)
+  constraint reviewer_evidence_present check (evidence <> '{}'::jsonb)
 );
 alter table public.recipe_version_approvals enable row level security;
 revoke all on public.recipe_version_approvals from public, anon, authenticated;
