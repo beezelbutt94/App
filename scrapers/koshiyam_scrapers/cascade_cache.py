@@ -170,14 +170,19 @@ def process_cards(
                 raise TypeError("cheap model must return a list")
             # Schema must echo the exact cache key to prevent row-order contamination.
             lookup_rows: dict[str, dict] = {}
+            repeated: set[str] = set()
             for response in responses:
                 if not isinstance(response, dict) or not DIGEST_RE.fullmatch(str(response.get("digest", ""))):
                     continue
                 digest = response["digest"]
-                if digest in lookup_rows:  # duplicate responses cannot be trusted
-                    lookup_rows[digest] = {}
-                else:
+                if digest in lookup_rows:
+                    repeated.add(digest)
+                elif digest not in repeated:
                     lookup_rows[digest] = response
+            # Even three or more conflicting copies of a digest must not
+            # restore a seemingly valid response after a duplicate was found.
+            for digest in repeated:
+                lookup_rows[digest] = {}
             for digest, item in batch:
                 try:
                     if digest not in lookup_rows:
