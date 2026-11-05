@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin";
 import { sessionClient } from "@/lib/supabase";
-import { moderateCommunity } from "./actions";
+import { hideReportedContent, moderateCommunity } from "./actions";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Community Moderation | KoShiYam" };
 
@@ -40,6 +40,7 @@ export default async function CommunityModeration({searchParams}: {
     {bad && <p role="alert">Някои данни не са достъпни — провери RLS миграцията и правата.</p>}
     {notice==="saved" && <p role="status">Действието е записано.</p>}
     {notice==="error" && <p role="alert">Неуспешно записване. Провери правата и повтори.</p>}
+    {notice==="partial" && <p role="alert">Съдържанието е скрито, но сигналът не беше затворен. Провери опашката.</p>}
     <section className="block"><h2>Очакващи публикации ({posts.data?.length??0})</h2>
       <ul>{(posts.data??[]).map(p=><ModerationRow key={p.id} id={p.id}
         table="forum_posts" content={p.title+"\n"+p.body} statuses={["published","hidden"]}/>)}</ul>
@@ -51,6 +52,15 @@ export default async function CommunityModeration({searchParams}: {
     <section className="block"><h2>Сигнали към модератор ({reports.data?.length??0})</h2>
       <ul>{(reports.data??[]).map(p=><ModerationRow key={p.id} id={p.id}
         table="forum_reports" content={p.reason} statuses={["reviewed","dismissed"]}/>)}</ul>
+      <h3>Скрий съдържание, за което има сигнал</h3>
+      <ul>{(reports.data??[]).filter(r=>r.post_id||r.reply_id).map(r=><li key={r.id} className="card">
+        <p>{r.reason}</p>
+        <p>Цел: {r.reply_id?"Отговор":"Тема"} · {r.reply_id??r.post_id}</p>
+        <form action={hideReportedContent}>
+          <input type="hidden" name="report_id" value={r.id}/>
+          <button type="submit">Скрий съдържанието и отбележи сигнала като разгледан</button>
+        </form>
+      </li>)}</ul>
     </section>
   </main>;
 }
