@@ -13,6 +13,8 @@ describe("public footer discoverability", () => {
       }));
       expect(html).toContain('id="legal-links"');
       expect(html).toContain(lang === "bg" ? "Правна информация" : "Legal information");
+      expect(html).toContain("208456762");
+      expect(html).toContain("ПЕШЕЦ ЕООД");
       for (const slug of Object.keys(LEGAL_DOCS)) {
         const expected = lang === "bg" ? `/${slug}` : `/en/${slug}`;
         expect(html).toContain(`href="${expected}"`);
