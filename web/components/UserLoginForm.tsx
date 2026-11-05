@@ -12,6 +12,7 @@ function SignInForm() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState<LoginIssue | null>(null);
+  const [resetSent, setResetSent] = useState(false);
   const supabase = () => createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   async function googleSignIn() {
@@ -45,12 +46,36 @@ function SignInForm() {
     }
   }
 
+  async function requestPasswordReset() {
+    if (!email.trim() || !email.includes("@")) {
+      setIssue("login_failed");
+      return;
+    }
+    setBusy(true);
+    setIssue(null);
+    setResetSent(false);
+    try {
+      const callback = new URL("/app/auth/callback", window.location.origin);
+      callback.searchParams.set("next", "/app/password-reset");
+      const { error } = await supabase().auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: callback.toString(),
+      });
+      if (error) setIssue(classifyAuthFailure(error.message));
+      else setResetSent(true);
+    } catch {
+      setIssue("login_failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const callbackIssue = queryLoginIssue(params.get("error"));
   return (
     <div className="wrap" style={{ maxWidth: 530, paddingTop: 48, paddingBottom: 64 }}>
       <h1>Вход в КоШиЯм</h1>
       <p>Използвай същия акаунт като в Android приложението. Менютата и списъците за пазаруване са свързани с твоя профил.</p>
       {(issue || callbackIssue) && <p className="alert" role="alert">{authIssueMessage(issue ?? callbackIssue!)}</p>}
+      {resetSent && <p role="status">Ако този имейл е регистриран, ще получиш линк за смяна на паролата. Провери и папката за нежелана поща.</p>}
       <div className="card form">
         <button type="button" disabled={busy} onClick={googleSignIn}>
           {busy ? "Свързване…" : "Продължи с Google"}
@@ -64,6 +89,9 @@ function SignInForm() {
           <input id="web-password" type="password" autoComplete="current-password" required value={password}
             onChange={(event) => setPassword(event.target.value)} />
           <button type="submit" disabled={busy}>{busy ? "Влизане…" : "Вход с имейл"}</button>
+          <button type="button" className="btn secondary" onClick={requestPasswordReset} disabled={busy || !email.trim()}>
+            Забравена парола? Изпрати линк за възстановяване
+          </button>
         </form>
       </div>
     </div>
