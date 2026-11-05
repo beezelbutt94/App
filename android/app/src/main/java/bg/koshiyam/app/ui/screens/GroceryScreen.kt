@@ -100,8 +100,18 @@ class GroceryViewModel(
     private val auth: AuthRepository,
     database: AppDatabase,
 ) : ViewModel() {
-    val promotions = database.promotions()
-        .active(LocalDate.now(java.time.ZoneId.of("Europe/Sofia")).toString())
+    // Re-evaluate valid dates after Bulgarian midnight even when the view stays open.
+    // Room does not delete the saved shopping list when a flyer becomes expired.
+    val promotions = kotlinx.coroutines.flow.flow {
+        val zone = java.time.ZoneId.of("Europe/Sofia")
+        while (true) {
+            val now = java.time.ZonedDateTime.now(zone)
+            emit(now.toLocalDate().toString())
+            val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay(zone)
+            val remainingMs = java.time.Duration.between(now, nextMidnight).toMillis()
+            kotlinx.coroutines.delay(remainingMs.coerceAtLeast(1_000L) + 1_000L)
+        }
+    }.flatMapLatest { date: String -> database.promotions().active(date) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val items = menus.latestMenu
