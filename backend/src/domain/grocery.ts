@@ -175,6 +175,10 @@ export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: 
   for (const listed of pool) {
     const offer = weighOut(listed, quantity);
     const packs = offer.soldByWeight ? 1 : Math.max(1, Math.ceil(quantity / offer.packSize - EPS));
+    // A cheap wholesale sack is not a practical grocery recommendation for a
+    // small household need. Keep the ingredient missing if no suitable pack exists.
+    // This is a shopping suitability rule, not a nutrition or safety limit.
+    if (!offer.soldByWeight && packs * offer.packSize > quantity * 3 + EPS) continue;
     const cost = packs * effectivePrice(offer);
     const waste = packs * offer.packSize - quantity;
     const better =
