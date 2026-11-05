@@ -70,6 +70,18 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
     </div> : <div className="card grocery-empty">
       Няма продукти, които отговарят на филтрите. <button type="button" onClick={clear}>Покажи всички</button>
     </div>}
+    {/* Printing must include every item, even when the on-screen list is filtered. */}
+    <div className="grocery-print-only">
+      <table className="data">
+        <caption>{title} — пълен списък ({items.length} продукта)</caption>
+        <thead><tr><th>Продукт</th><th>Количество</th><th>Опаковки</th><th>Цена</th><th>Купено</th></tr></thead>
+        <tbody>{items.map(item => <tr key={item.id}>
+          <td>{item.display_name}</td><td>{decimal(item.quantity_needed)} {item.unit}</td>
+          <td>{decimal(item.packs)}</td><td>{eur(item.cost_eur)}</td>
+          <td>{item.checked ? "Да" : "Не"}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
     <p className="note">Това е преглед на записаните данни, а не потвърждение на правилни количества, цени или алергени. Филтрите не променят Android списъка.</p>
   </div>;
 }
