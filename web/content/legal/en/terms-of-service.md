@@ -6,7 +6,7 @@
 
 ## 1. Acceptance of terms
 
-The КоШиЯм mobile application and related services (the "App" or "Service") are operated via **koshiyam.app** by **Peshets LTD**, UIC/EIK **[NUMBER]**, registered office **[ADDRESS]**, Bulgaria, e-mail **[SUPPORT E-MAIL]**, phone **[PHONE]** ("we", "us"). VAT number: **[VAT NUMBER, if registered]**.
+The КоШиЯм mobile application and related services (the "App" or "Service") are operated via **koshiyam.app** by **ПЕШЕЦ ЕООД (PESHETS LTD)**, UIC/EIK **208456762**, registered office **9000 Varna, Vladislav Varnenchik district, Vladislav Varnenchik residential area, block 11, entrance 12, floor 9, apartment 36, Bulgaria**, Bulgaria, e-mail **[SUPPORT E-MAIL]**, phone **[PHONE]** ("we", "us").
 
 By downloading or using the App you agree to these terms and to the [End-User Licence Agreement](/en/eula). If you do not agree, do not use the App.
 
@@ -45,7 +45,7 @@ You may register with an e-mail address and password or with your Google account
 - Every new account can generate **one free plan of up to 3 days**.
 - Unlimited plans require an auto-renewing **КоШиЯм Premium** subscription:
 
-| Plan | Price (VAT included) | Billing |
+| Plan | Price | Billing |
 |---|---|---|
 | Weekly | €8 | every 7 days |
 | Monthly | €20 | every month |
@@ -84,4 +84,4 @@ We may update the Service. We may change these terms for valid reasons (legal ch
 
 Contact us first at **[SUPPORT E-MAIL]**; we reply within 14 days. You may also turn to the Commission for Consumer Protection or the conciliation committees under the Consumer Protection Act. These terms are governed by Bulgarian law; the mandatory consumer protections of your EU country of residence still apply. Disputes go to the competent Bulgarian court, without prejudice to your right as a consumer to sue in your home courts.
 
-**Peshets LTD**, **[ADDRESS]**, **[SUPPORT E-MAIL]** · koshiyam.app
+**ПЕШЕЦ ЕООД (PESHETS LTD)**, **9000 Varna, Vladislav Varnenchik district, Vladislav Varnenchik residential area, block 11, entrance 12, floor 9, apartment 36, Bulgaria**, **[SUPPORT E-MAIL]** · koshiyam.app
