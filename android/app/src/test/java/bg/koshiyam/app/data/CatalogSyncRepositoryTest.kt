@@ -96,7 +96,7 @@ class CatalogSyncRepositoryTest {
                 if (event.action == "delete") {
                     next.remove(event.recipeId)
                 } else {
-                    val v = requireNotNull(cached[event.versionId])
+                    val v = requireNotNull(cached[requireNotNull(event.versionId)])
                     require(v.recipeId == event.recipeId)
                     next[event.recipeId] = v.versionId
                 }
