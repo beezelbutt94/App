@@ -91,6 +91,40 @@ export function assess(checks: Check[], commit: string, generatedAt = new Date()
   };
 }
 
+/**
+ * Public, non-authenticated web smoke gates. They only inspect response metadata and
+ * anonymous UI markers: never log cookies, response bodies or customer records.
+ *
+ * A 200 HTML shell is NOT a pass if it says the database content is unavailable.
+ */
+export type PublicWebSurface = "user_login" | "user_session_gate" | "community" | "media";
+export function evaluatePublicWebSurface(
+  surface: PublicWebSurface, status: number, body: string, location: string | null,
+): { status: "pass" | "fail"; detail: string } {
+  let ok = false;
+  if (surface === "user_login") {
+    ok = status === 200 && body.includes("Вход в КоШиЯм") &&
+      body.includes("Продължи с Google") && body.includes('id="web-email"');
+  } else if (surface === "user_session_gate") {
+    // A signed-out visitor must never see a private menu or a generic 200 page.
+    try {
+      const url = new URL(location ?? "", "https://koshiyam.app");
+      ok = status >= 300 && status < 400 && url.origin === "https://koshiyam.app" &&
+        url.pathname === "/app/login";
+    } catch {
+      ok = false;
+    }
+  } else if (surface === "community") {
+    ok = status === 200 && body.includes("Форум на КоШиЯм") &&
+      !body.includes("Форумът временно не е достъпен");
+  } else if (surface === "media") {
+    ok = status === 200 && body.includes("Видеа и брошури") &&
+      !body.includes("Съдържанието временно не може да се зареди");
+  }
+  return { status: ok ? "pass" : "fail",
+    detail: surface + " anonymous HTTP " + status + (ok ? " matched contract" : " missing/incorrect UI or access gate") };
+}
+
 export const REQUIRED_SOURCE_CI_JOBS = [
   "secrets", "ops-integrity", "backend", "web", "android", "scrapers",
   "database", "apk-download", "release-quality",
