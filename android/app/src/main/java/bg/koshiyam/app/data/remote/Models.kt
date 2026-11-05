@@ -150,6 +150,26 @@ data class CostLine(
 )
 
 @Serializable
+data class WasteAuditLineDto(
+    @SerialName("ingredientId") val ingredientId: String,
+    val trip: Int,
+    val required: Double,
+    val purchased: Double,
+    val leftover: Double,
+    val leftoverShare: Double,
+    val recipeCount: Int,
+)
+
+@Serializable
+data class WasteAuditDto(
+    val lines: List<WasteAuditLineDto> = emptyList(),
+    val sharedIngredientCount: Int = 0,
+    val leftoverIngredientCount: Int = 0,
+    val averageLeftoverShare: Double = 0.0,
+    val missingIngredients: List<String> = emptyList(),
+)
+
+@Serializable
 data class CostBreakdown(
     @SerialName("budget_eur") val budgetEur: Double,
     @SerialName("total_eur") val totalEur: Double,
@@ -162,6 +182,7 @@ data class CostBreakdown(
     /** "holiday" when shops published no prices over a public holiday, "stale_data" otherwise. */
     @SerialName("estimate_reason") val estimateReason: String? = null,
     val lines: List<CostLine> = emptyList(),
+    @SerialName("waste_audit") val wasteAudit: WasteAuditDto? = null,
 )
 
 @Serializable
