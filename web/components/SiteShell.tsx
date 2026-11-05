@@ -21,6 +21,7 @@ export function SiteShell({ lang, children, alternate }: { lang: Lang; children:
             <a href={`${t.home}#how`}>{t.how}</a>
             <a href={`${t.home}#pricing`}>{t.pricing}</a>
             <a href={`${t.home}#faq`}>{lang === "en" ? "Help" : "Помощ"}</a>
+            {lang === "bg" && <Link href="/blog">Новини</Link>}
             <Link className="platform-nav" href="/app">{t.account}</Link>
             <Link className="login-nav" href="/app/login">{t.login}</Link>
             <a className="android-nav" href={`${t.home}#download`}>{t.android}</a>
