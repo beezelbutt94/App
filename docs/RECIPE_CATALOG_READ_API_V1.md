@@ -19,14 +19,18 @@ GET /api/catalog/manifest
   -> {schema_version:1,epoch,updated_at,has_published_changes}
   -> W/ETag based on the current public catalog epoch (not a content hash)
 
-GET /api/catalog/changes?limit=50&cursor=<opaque>
+GET /api/catalog/changes?since_epoch=<last_committed_epoch>&limit=50
+GET /api/catalog/changes?cursor=<opaque>&limit=50
   -> {
        schema_version:1, snapshot_epoch,
        items:[{epoch,recipe_id,recipe_version_id,action:"upsert"|"delete"}],
        next_cursor:null|string, requires_version_fetch:true
      }
-  -> max 100 changes per request; cursor pins the initial epoch and advances
-     by the composite (epoch,recipe_id) key to avoid skipping same-epoch rows
+  -> first page starts strictly after since_epoch (default 0 for fresh install).
+     Later pages use only the server-provided cursor; combining cursor and
+     since_epoch is a 400. Values beyond server's epoch return 409.
+     Up to 100 events per request; cursor pins the initial snapshot epoch and
+     advances by composite (epoch,recipe_id), including tombstones.
 
 GET /api/catalog/version?version_id=<uuid>
   -> {
@@ -45,7 +49,7 @@ All handlers return `cache-control:no-store` and structured errors. Invalid curs
 
 ## Android Room v5 sync integration (not part of this PR)
 
-1. Read manifest, note epoch. Use the current committed client `epoch` to initialize a new delta request. The client may use `cursor` only as opaque wire data, never derive it from local time.
+1. Read manifest, note epoch. Start with `GET /api/catalog/changes?since_epoch=<committedEpoch>` (use 0 on new installs). Send only the server's `cursor` on subsequent pages. If local catalogue data was deleted or is inconsistent, reset to `since_epoch=0` and rebuild. Never derive the cursor from local time.
 2. Fetch every page, preserving the server's `snapshot_epoch` and `next_cursor`. Store pages in a staging transaction; never advance local committed cursor between pages.
 3. For each `upsert`, fetch the matching immutable version, verify the `x-koshiyam-content-sha256` header against the raw UTF-8 response bytes, and store ingredient/step/nutrition rows with their declared base units. For `delete`, remove the recipe from future selection while keeping any previously saved household menu snapshots.
 4. After `next_cursor=null`, verify that all referenced versions are staged and database referential checks pass; then atomically promote new catalog rows, record the pinned epoch and remove staging data.
