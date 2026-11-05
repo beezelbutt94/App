@@ -55,6 +55,19 @@ describe("public web app OAuth callback", () => {
     expect(res.headers.get("location")).toContain("/app/login?error=");
     expect(exchange).not.toHaveBeenCalled();
   });
+  it("rejects an expired PKCE exchange without leaking the session", async () => {
+    exchange.mockImplementationOnce(async () => ({ error: { message: "otp_expired" } }));
+    const res = await GET(new NextRequest("https://koshiyam.app/app/auth/callback?code=expired&next=%2Fapp%2Fpassword-reset"));
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toContain("/app/login?error=expired_link");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+  it("rejects a session whose user cannot be authenticated", async () => {
+    getUser.mockResolvedValueOnce({ data: { user: null }, error: { message: "unauthorized" } });
+    const res = await GET(new NextRequest("https://koshiyam.app/app/auth/callback?code=one-time"));
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toContain("/app/login?error=login_failed");
+  });
   it("rejects missing codes", async () => {
     const res = await GET(new NextRequest("https://koshiyam.app/app/auth/callback"));
     expect(res.headers.get("location")).toContain("expired_link");
