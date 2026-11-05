@@ -52,6 +52,8 @@ grant select,insert on public.tinyfish_ingestion_raw_captures to service_role;
 grant select,insert,update on public.tinyfish_ingestion_candidates to service_role;
 grant select,insert on public.tinyfish_ingestion_audit to service_role;
 grant select,insert on public.tinyfish_ingestion_batches to service_role;
+-- Local CI auth stub and production RPC both need read-only catalog reference grants.
+grant select on public.products,public.prices,public.chains to service_role;
 grant usage,select on sequence public.tinyfish_ingestion_candidates_id_seq to service_role;
 grant usage,select on sequence public.tinyfish_ingestion_audit_id_seq to service_role;
 
