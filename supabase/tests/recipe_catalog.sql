@@ -31,7 +31,7 @@ insert into public.ingredient_measure_conversions
 values ('tomatoes', 'tbsp', 0.015, 'kg', 'ci verified fixture', true);
 
 -- Draft version without ingredients, steps and nutrition must never publish.
-do $
+do $$
 declare blocked boolean := false;
 begin
   begin
@@ -40,7 +40,7 @@ begin
   exception when raise_exception then blocked := true; end;
   if not blocked then raise exception 'incomplete recipe version was published'; end if;
 end;
-$;
+$$;
 
 update public.recipe_versions
 set published_at = now()
