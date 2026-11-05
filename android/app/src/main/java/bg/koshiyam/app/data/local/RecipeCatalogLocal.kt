@@ -222,6 +222,12 @@ interface RecipeCatalogDao {
     @Query("DELETE FROM recipe_catalog_active WHERE recipeId = :recipeId")
     suspend fun removeActiveRecipe(recipeId: String)
 
+    @Query("DELETE FROM recipe_catalog_active")
+    suspend fun clearActiveCatalog()
+
+    @Query("DELETE FROM recipe_catalog_versions")
+    suspend fun clearCachedRecipeVersions()
+
     @Query("SELECT * FROM recipe_catalog_events WHERE snapshotEpoch = :snapshotEpoch ORDER BY epoch DESC, recipeId DESC LIMIT 1")
     suspend fun lastStagedEvent(snapshotEpoch: Long): RecipeCatalogEventEntity?
 
@@ -248,6 +254,20 @@ interface RecipeCatalogDao {
      * incomplete staging without modifying active recipes or the committed epoch.
      * To RESUME after a crash, read syncState() and use pendingNextCursor instead.
      */
+    /**
+     * Explicit recovery for a corrupt/missing local catalog. This clears ONLY
+     * recipe tables and resets the sync epoch so the transport can start from
+     * since_epoch=0. It never modifies saved menus, offline grocery ticks,
+     * promo cache or household preferences.
+     */
+    @Transaction
+    suspend fun resetCatalogForRebuild() {
+        discardStaging()
+        clearActiveCatalog()
+        clearCachedRecipeVersions()
+        saveSyncState(RecipeCatalogSyncEntity())
+    }
+
     @Transaction
     suspend fun beginSnapshot(snapshotEpoch: Long) {
         val state = requireNotNull(syncState()) { "Recipe catalog sync row is missing" }
