@@ -17,7 +17,7 @@ export function SiteShell({ lang, children, alternate }: { lang: Lang; children:
       <header className="site">
         <div className="wrap">
           <Link className="logo" href={t.home}>КоШиЯм</Link>
-          <nav className="site" aria-label="main">
+          <nav className="site desktop-site-nav" aria-label="main">
             <a href={`${t.home}#how`}>{t.how}</a>
             <a href={`${t.home}#pricing`}>{t.pricing}</a>
             <a href={`${t.home}#faq`}>{lang === "en" ? "Help" : "Помощ"}</a>
@@ -26,6 +26,18 @@ export function SiteShell({ lang, children, alternate }: { lang: Lang; children:
             <a className="android-nav" href={`${t.home}#download`}>{t.android}</a>
             <Link className="lang" href={alternate ?? t.otherHref} hrefLang={lang === "bg" ? "en" : "bg"}>{t.other}</Link>
           </nav>
+          <details className="site-mobile-nav">
+            <summary>{lang === "bg" ? "Меню" : "Menu"}</summary>
+            <nav aria-label={lang === "bg" ? "Мобилна навигация" : "Mobile navigation"}>
+              <a href={`${t.home}#how`}>{t.how}</a>
+              <a href={`${t.home}#pricing`}>{t.pricing}</a>
+              <a href={`${t.home}#faq`}>{lang === "bg" ? "Помощ" : "Help"}</a>
+              <Link href="/app">{t.account}</Link>
+              <Link href="/app/login">{t.login}</Link>
+              <a href={`${t.home}#download`}>{t.android}</a>
+              <Link href={alternate ?? t.otherHref} hrefLang={lang === "bg" ? "en" : "bg"}>{t.other}</Link>
+            </nav>
+          </details>
         </div>
       </header>
       <main id="main-content">{children}</main>
