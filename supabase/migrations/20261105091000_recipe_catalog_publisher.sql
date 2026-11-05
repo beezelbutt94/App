@@ -29,6 +29,16 @@ begin
   ) then
     raise exception 'approved recipe versions cannot be deleted';
   end if;
+  if tg_op = 'UPDATE' and old.published_at is null and new.published_at is not null
+     and not exists (
+       select 1 from public.recipe_version_approvals a
+       join public.app_admins adm on adm.user_id = a.reviewed_by
+       where a.recipe_version_id = old.id and a.nutrition_checked and a.allergen_text_checked
+         and a.quantity_checked and a.bilingual_steps_checked
+     )
+  then
+    raise exception 'administrator recipe approval required for direct publication';
+  end if;
   if tg_op = 'UPDATE'
     and exists (select 1 from public.recipe_version_approvals a where a.recipe_version_id = old.id)
     and (to_jsonb(new) - 'published_at') is distinct from (to_jsonb(old) - 'published_at')
