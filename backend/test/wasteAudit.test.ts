@@ -24,7 +24,7 @@ describe("read-only zero-waste audit", () => {
     const offers = new Map([["rice", [offer({ ingredientId: "rice", packSize: 1, price: 2 })]]]);
     const grocery = buildGroceryList(plan, catalog, offers, 2, "2026-11-05", false);
     const before = JSON.stringify(grocery);
-    const audit = auditGroceryWaste(plan, catalog, grocery, 2);
+    const audit = auditGroceryWaste(plan, grocery);
     expect(audit.sharedIngredientCount).toBe(1);
     expect(audit.lines[0]).toMatchObject({
       ingredientId: "rice", required: 0.5, purchased: 1, leftover: 0.5, recipeCount: 2,
@@ -35,7 +35,7 @@ describe("read-only zero-waste audit", () => {
 
   it("returns zero metrics for an empty basket and preserves missing ingredient warnings", () => {
     const grocery = { lines: [], missing: ["rice"], late: [], total: 0, regularTotal: 0, savings: 0 };
-    const audit = auditGroceryWaste(plan, ingredients(), grocery, 2);
+    const audit = auditGroceryWaste(plan, grocery);
     expect(audit.averageLeftoverShare).toBe(0);
     expect(audit.sharedIngredientCount).toBe(0);
     expect(audit.missingIngredients).toEqual(["rice"]);
