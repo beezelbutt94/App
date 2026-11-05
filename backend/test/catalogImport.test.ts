@@ -27,7 +27,7 @@ describe("legacy recipe library -> catalog draft staging", () => {
 
   it("blocks unknown ingredient IDs and incompatible measurement units", () => {
     const source = LIBRARY[0]!;
-    const bad = {
+    const bad: typeof source = {
       ...source,
       id: "bad-ingredient",
       ingredients: [[source.ingredients[0]![0], 10, "ml" as const], ["not_in_catalog", 1, "g" as const]],
