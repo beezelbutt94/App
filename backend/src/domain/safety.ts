@@ -175,6 +175,14 @@ export function validatePlanSafety(
             detail: `add-on "${item.ingredientId}" is not in the allowed ingredient list` });
           continue;
         }
+        // Add-ons must obey the same ingredient units as the shared dish. Otherwise "2 potatoes"
+        // (pc) could be billed as 2 kg by the grocery calculator.
+        const expectedUnit = UNIT_FOR_BASE[ing.baseUnit];
+        const compatible = item.unit === expectedUnit || (ing.baseUnit !== "pc" && item.unit !== "pc");
+        if (!compatible) {
+          violations.push({ kind: "unit", recipeId: recipe.id,
+            detail: `add-on ${ing.id} must be measured in ${expectedUnit}, got ${item.unit}` });
+        }
         const reason = addOnExclusionReason(ing, strictPrefs, addOn.diet);
         if (reason) {
           violations.push({ kind: reason.startsWith("allergen") ? "allergen" : reason.startsWith("diet") ? "diet" : "excluded",
