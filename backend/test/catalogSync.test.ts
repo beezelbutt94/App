@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  NIL_RECIPE_ID, MAX_PAGE_SIZE, catalogPage, catalogPageSize,
+  NIL_RECIPE_ID, MAX_PAGE_SIZE, catalogPage, catalogPageSize, catalogSinceEpoch,
   decodeCatalogCursor, encodeCatalogCursor, safeCatalogEpoch,
   type CatalogChange,
 } from "../src/domain/catalogSync.js";
@@ -44,6 +44,21 @@ describe("offline catalog snapshot cursors", () => {
     for (const value of [NaN, Infinity, -2, "999999999999999999999", "abc", null]) {
       expect(() => safeCatalogEpoch(value)).toThrow();
     }
+  });
+  it("supports incremental sync from the last fully committed epoch", () => {
+    expect(catalogSinceEpoch(null)).toBe(0);
+    expect(catalogSinceEpoch("0")).toBe(0);
+    expect(catalogSinceEpoch("42")).toBe(42);
+    expect(catalogSinceEpoch("9007199254740991")).toBe(Number.MAX_SAFE_INTEGER);
+    for (const invalid of ["", "00", "042", "-1", "2.5", "1e5",
+      "abc", " 42 ", "9007199254740992"]) {
+      expect(() => catalogSinceEpoch(invalid), invalid).toThrow();
+    }
+    const full = [make(1, a), make(2, b), make(3, c, "delete")];
+    const since2 = full.filter(x => x.epoch > catalogSinceEpoch("2"));
+    const page = catalogPage(since2, 50, 3);
+    expect(page.items).toEqual([make(3, c, "delete")]);
+    expect(page.next_cursor).toBeNull();
   });
   it("paginates an immutable snapshot and includes tombstones without losing an event", () => {
     const rows = [make(1,a), make(2,b), make(3,c,"delete")];
