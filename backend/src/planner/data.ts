@@ -214,14 +214,15 @@ export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<O
     ? stores[0]!.city!.trim() : null;
   let regionalPrices = new Map<string, number>();
   if (city) {
+    const today = new Date().toISOString().slice(0, 10);
     const cutoff = new Date(Date.now() - 14 * 86400_000).toISOString().slice(0, 10);
     const { data: regionRows, error: regionalError } = await db().from("regional_reference_prices")
       .select("ingredient_id,city_name,price_eur_per_unit,source_unit,observed_on,sample_count,verified")
       .eq("city_name", city).eq("verified", true).gte("observed_on", cutoff)
-      .lte("observed_on", onDate).order("observed_on", { ascending: false }).limit(1000);
+      .lte("observed_on", today).order("observed_on", { ascending: false }).limit(1000);
     if (regionalError) throw new Error("regional reference lookup failed: " + regionalError.code);
     regionalPrices = regionalReferencePrices(
-      (regionRows ?? []) as RegionalReferenceRow[], city, await loadIngredients(), onDate,
+      (regionRows ?? []) as RegionalReferenceRow[], city, await loadIngredients(), today,
     );
   }
   return { ...set, regionalPrices, regionalPriceCity: city ?? undefined, nationalPrices: nationalMedians(baseline) };
