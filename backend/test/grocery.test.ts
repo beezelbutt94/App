@@ -90,6 +90,29 @@ describe("expiration routing", () => {
     expect(reordered.days.map((d) => d.day)).toEqual([0, 1, 2]);
   });
 
+  it("prioritizes highly perishable diet-group add-ons before stable meals", () => {
+    const plan: PlanDraft = {
+      recipes: [
+        { id: "stable", name: "Rice", mealType: "dinner", prepMinutes: 20,
+          kcalPerPortion: 350, difficulty: "novice", cuisine: "bulgarian",
+          steps: [], ingredients: [{ ingredientId: "rice", quantityPerPortion: 100, unit: "g" }] },
+        { id: "mixed", name: "Rice with optional chicken", mealType: "dinner", prepMinutes: 30,
+          kcalPerPortion: 450, difficulty: "novice", cuisine: "bulgarian",
+          steps: [], ingredients: [{ ingredientId: "rice", quantityPerPortion: 100, unit: "g" }],
+          addOns: [{ diet: "omnivore", portions: 1, ingredients: [
+            { ingredientId: "chicken_breast", quantityPerPortion: 200, unit: "g" },
+          ] }] },
+      ],
+      days: [
+        { day: 0, meals: [{ mealType: "dinner", recipeId: "stable" }] },
+        { day: 1, meals: [{ mealType: "dinner", recipeId: "mixed" }] },
+      ],
+      notes: [],
+    };
+    const ordered = frontLoadPerishables(plan, ingredients());
+    expect(ordered.days[0]?.meals[0]?.recipeId).toBe("mixed");
+  });
+
   it("buys stable food once and perishables per weekly trip", () => {
     expect(tripFor(ING.rice!, 10, 14)).toBe(0);
     expect(tripFor(ING.chicken_breast!, 10, 14)).toBe(1);
