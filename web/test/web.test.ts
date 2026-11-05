@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+afterEach(() => vi.unstubAllEnvs());
 import { adminGate, isProtectedAdminPath } from "../lib/adminAccess";
 import { formatBytes, groupErrors, ticketCounts } from "../lib/dashboard";
 import { isLegalSlug, LEGAL_DOCS, renderLegal } from "../lib/legal";
@@ -7,16 +8,23 @@ import { estimateSavings, formatEur, PLAN_PER_WEEK } from "../lib/savings";
 
 describe("routeFor", () => {
   it("serves the public APK and its provenance without an admin session on every host", () => {
-    for (const host of ["admin.koshiyam.app", "koshiyam-web.vercel.app", "koshiyam.app", "www.koshiyam.app", "admin.viraltrending.online", "viraltrending.online"]) {
+    for (const host of ["koshiyam-web.vercel.app", "koshiyam.app", "www.koshiyam.app", "admin.viraltrending.online", "viraltrending.online"]) {
       expect(routeFor(host, "/download/koshiyam.apk")).toEqual({ kind: "next" });
       expect(routeFor(host, "/download/koshiyam.json")).toEqual({ kind: "next" });
     }
-    expect(routeFor("admin.koshiyam.app", "/download/private")).toEqual({ kind: "rewrite", path: "/admin/download/private" });
+    for (const path of ["/download/koshiyam.apk", "/download/koshiyam.json", "/download/private", "/app/login"]) {
+      expect(routeFor("admin.koshiyam.app", path)).toEqual({ kind: "not_found" });
+    }
   });
   it("serves the admin app at the root of the admin host", () => {
     expect(routeFor("admin.koshiyam.app", "/")).toEqual({ kind: "rewrite", path: "/admin" });
     expect(routeFor("admin.koshiyam.app", "/login")).toEqual({ kind: "rewrite", path: "/admin/login" });
     expect(routeFor("admin.koshiyam.app", "/admin/auth/callback")).toEqual({ kind: "next" });
+  });
+  it("rejects forged admin hostnames and production previews", () => {
+    expect(routeFor("admin.attacker.example", "/admin")).toEqual({ kind: "not_found" });
+    expect(routeFor("koshiyam-web.vercel.app", "/admin")).toEqual({ kind: "not_found" });
+    expect(routeFor("admin.koshiyam.app", "/login")).toEqual({ kind: "rewrite", path: "/admin/login" });
   });
   it("hides /admin on the public site but not in local development", () => {
     expect(routeFor("koshiyam.app", "/admin")).toEqual({ kind: "not_found" });
@@ -101,6 +109,13 @@ describe("estimateSavings", () => {
 });
 
 describe("adminGate", () => {
+  it("uses database staff grants rather than an email allowlist after rollout", () => {
+    vi.stubEnv("STAFF_RBAC_ENABLED", "1");
+    expect(adminGate("/admin", { email: "approved-moderator@example.test", email_confirmed_at: "2026-11-05" })).toBeNull();
+    expect(adminGate("/admin", { email: "not-verified@example.test", email_confirmed_at: null })).toBe("/admin/login?denied=1");
+    // This is only the proxy prefilter: server components and backend must enforce the role, marker and MFA.
+  });
+
   const admin = { email: "bigar1234@gmail.com", email_confirmed_at: "2026-10-27T19:43:09Z" };
   it("keeps the sign-in flow reachable", () => {
     expect(isProtectedAdminPath("/admin/login")).toBe(false);
