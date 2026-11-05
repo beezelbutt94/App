@@ -99,6 +99,21 @@ describe("mixed-diet households", () => {
     expect(validatePlanSafety(correct, catalog, allowed, household)).toEqual([]);
   });
 
+  it("rejects excessive or invalid diet-group portions before scaling groceries", () => {
+    const allowed = new Set(Object.keys(ING));
+    const withPortions = (portions: number): PlanDraft => ({
+      ...plan,
+      recipes: [{ ...plan.recipes[0]!, addOns: [{
+        ...plan.recipes[0]!.addOns![0]!, portions,
+      }] }],
+    });
+    expect(validatePlanSafety(withPortions(3), ingredients(), allowed, household)).toEqual([]);
+    for (const invalid of [0, -1, 30, 100, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const errors = validatePlanSafety(withPortions(invalid), ingredients(), allowed, household);
+      expect(errors.some(v => v.kind === "quantity" && v.detail.includes("group maximum is 3"))).toBe(true);
+    }
+  });
+
   it("keeps eggs counted as individual pieces in a valid omnivore add-on", () => {
     const valid: PlanDraft = {
       ...plan,
