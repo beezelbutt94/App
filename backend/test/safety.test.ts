@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exclusionReason, findAllergenWords, validatePlanSafety } from "../src/domain/safety.js";
+import { exclusionReason, findAllergenWords, normalizeProduceCounts, validatePlanSafety } from "../src/domain/safety.js";
 import type { PlanDraft } from "../src/domain/types.js";
 import { ING, ingredients, prefs } from "./fixtures.js";
 
@@ -57,5 +57,40 @@ describe("diet and child-safety exclusions", () => {
   it("excludes honey for babies and respects dislikes", () => {
     expect(exclusionReason(ING.honey!, prefs({ children: 1, childrenAges: [0] }))).toBe("child_safety:honey_under_1");
     expect(exclusionReason(ING.potatoes!, prefs({ excludedIngredients: ["картоф"] }))).toBe("excluded_by_user");
+  });
+});
+
+
+describe("counted produce and diet add-ons", () => {
+  it("converts medium potatoes to approximate grams but preserves eggs as pieces", () => {
+    const draft = plan(["potatoes", "eggs"]);
+    draft.recipes[0]!.ingredients = [
+      { ingredientId: "potatoes", quantityPerPortion: 3, unit: "pc" },
+      { ingredientId: "eggs", quantityPerPortion: 2, unit: "pc" },
+    ];
+    const normalized = normalizeProduceCounts(draft);
+    expect(normalized.recipes[0]?.ingredients).toEqual([
+      { ingredientId: "potatoes", quantityPerPortion: 540, unit: "g" },
+      { ingredientId: "eggs", quantityPerPortion: 2, unit: "pc" },
+    ]);
+    expect(validatePlanSafety(normalized, ingredients(), new Set(ingredients().keys()), prefs())).toEqual([]);
+  });
+
+  it("rejects an invalid unit in a diet-specific side dish", () => {
+    const draft = plan(["rice"]);
+    draft.recipes[0]!.addOns = [{
+      diet: "omnivore", portions: 1, note: "Side",
+      ingredients: [{ ingredientId: "eggs", quantityPerPortion: 100, unit: "g" }],
+    }];
+    const issues = validatePlanSafety(draft, ingredients(), new Set(ingredients().keys()), prefs());
+    expect(issues.some((issue) => issue.kind === "unit" && issue.detail.includes("eggs"))).toBe(true);
+  });
+
+  it("rejects unknown count-based vegetables instead of inventing a conversion", () => {
+    const draft = plan(["cabbage"]);
+    draft.recipes[0]!.ingredients = [{ ingredientId: "cabbage", quantityPerPortion: 1, unit: "pc" }];
+    const normalized = normalizeProduceCounts(draft);
+    const issues = validatePlanSafety(normalized, ingredients(), new Set(ingredients().keys()), prefs());
+    expect(issues.some((issue) => issue.kind === "unit")).toBe(true);
   });
 });
