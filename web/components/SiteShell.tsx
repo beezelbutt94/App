@@ -5,8 +5,8 @@ import { LEGAL_DOCS, type Lang, type LegalSlug } from "@/lib/legal";
 export const legalHref = (lang: Lang, slug: LegalSlug) => (lang === "en" ? `/en/${slug}` : `/${slug}`);
 
 const T = {
-  bg: { how: "Как работи", pricing: "Цени", account: "Моите менюта", other: "English", otherHref: "/en", home: "/" },
-  en: { how: "How it works", pricing: "Pricing", account: "My menus", other: "Български", otherHref: "/", home: "/en" },
+  bg: { how: "Как работи", pricing: "Цени", account: "Уеб приложение", login: "Вход", android: "Android", other: "English", otherHref: "/en", home: "/" },
+  en: { how: "How it works", pricing: "Pricing", account: "Web app", login: "Log in", android: "Android", other: "Български", otherHref: "/", home: "/en" },
 };
 
 export function SiteShell({ lang, children, alternate }: { lang: Lang; children: ReactNode; alternate?: string }) {
@@ -22,6 +22,8 @@ export function SiteShell({ lang, children, alternate }: { lang: Lang; children:
             <a href={`${t.home}#pricing`}>{t.pricing}</a>
             <a href={`${t.home}#faq`}>{lang === "en" ? "Help" : "Помощ"}</a>
             <Link href="/app">{t.account}</Link>
+            <Link href="/app/login">{t.login}</Link>
+            <a href={`${t.home}#download`}>{t.android}</a>
             <Link className="lang" href={alternate ?? t.otherHref} hrefLang={lang === "bg" ? "en" : "bg"}>{t.other}</Link>
           </nav>
         </div>
