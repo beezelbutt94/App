@@ -20,6 +20,11 @@ alter table public.recipe_version_approvals enable row level security;
 revoke all on public.recipe_version_approvals from public, anon, authenticated;
 grant select, insert on public.recipe_version_approvals to service_role;
 
+-- A publish event must be written in the SAME SQL transaction as the transition
+-- from draft to published. A service-role direct UPDATE without a fresh event fails.
+alter table public.recipe_catalog_changes
+  add column publication_xid bigint not null default txid_current();
+
 -- A review freezes the complete draft, so the reviewed version cannot change underneath approval.
 create function public.recipe_guard_approved_version() returns trigger
 language plpgsql set search_path = '' as $$
@@ -28,6 +33,16 @@ begin
     select 1 from public.recipe_version_approvals a where a.recipe_version_id = old.id
   ) then
     raise exception 'approved recipe versions cannot be deleted';
+  end if;
+  if tg_op = 'UPDATE' and old.published_at is null and new.published_at is not null
+     and not exists (
+       select 1 from public.recipe_catalog_changes c
+       where c.recipe_id = old.recipe_id
+         and c.recipe_version_id = old.id
+         and c.action = 'upsert'
+         and c.publication_xid = txid_current()
+     ) then
+    raise exception 'publish requires an upsert event in this transaction';
   end if;
   if tg_op = 'UPDATE' and old.published_at is null and new.published_at is not null
      and not exists (
@@ -144,10 +159,12 @@ begin
     raise exception 'published recipe version must increase monotonically';
   end if;
 
-  update public.recipe_versions set published_at = now() where id = p_version_id;
+  -- Reserve the event before publication: the AFTER COMMIT delta is atomic with
+  -- the version transition, and a standalone direct UPDATE cannot bypass the feed.
   v_epoch := v_epoch + 1;
   insert into public.recipe_catalog_changes(epoch, recipe_id, recipe_version_id, action)
   values (v_epoch, v_recipe, p_version_id, 'upsert');
+  update public.recipe_versions set published_at = now() where id = p_version_id;
   update public.recipe_catalog_control
   set epoch = v_epoch, updated_at = now() where singleton = true;
   return v_epoch;
