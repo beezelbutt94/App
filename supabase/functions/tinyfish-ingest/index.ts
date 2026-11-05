@@ -1,5 +1,4 @@
-// Server-to-server intake of COMPLETED TinyFish run results.
-// Staging only until integration tests and DB reconciliation are complete.
+// PR-001: immutable original run evidence, deterministic candidate quarantine.\n// Never write directly to public.products/prices or mark an allergen safe.
 // Secret: TINYFISH_INGEST_SECRET (separate from TinyFish API key).
 import { createClient } from "npm:@supabase/supabase-js@2.49.10";
 
@@ -51,12 +50,16 @@ Deno.serve(async (req) => {
   const runId = data.run_id;
   const chain = data.chain_code;
   const items = data.items;
+  const sourceUrl = data.source_url;
+  if (sourceUrl !== undefined && sourceUrl !== null &&
+      (typeof sourceUrl !== "string" || sourceUrl.length > 2048 ||
+       !/^https:\/\/[^\s@/]+(?:\/[^\s]*)?$/.test(sourceUrl)))
+    return respond(422, { error: "invalid_source" });
   if (typeof runId !== "string" || !/^[a-zA-Z0-9_-]{8,128}$/.test(runId) ||
       typeof chain !== "string" || !/^[a-z0-9_-]{2,40}$/.test(chain) ||
       data.status !== "COMPLETED" || !Array.isArray(items) || items.length > 1000)
     return respond(422, { error: "invalid_run" });
   // Reject the entire batch if any price is nonsensical; never trust model-extracted prices.
-  const validated = [];
   const seen = new Set<string>();
   for (const item of items) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return respond(422, { error: "invalid_item" });
@@ -64,23 +67,44 @@ Deno.serve(async (req) => {
     if (typeof i.external_code !== "string" || !i.external_code.trim() || i.external_code.length > 128 ||
         typeof i.name !== "string" || !i.name.trim() || i.name.length > 300 ||
         typeof i.price_eur !== "number" || !Number.isFinite(i.price_eur) ||
-        i.price_eur <= 0 || i.price_eur > 10000 ||
+        i.price_eur < 0.05 || i.price_eur > 500 ||
         !Number.isSafeInteger(Math.round(i.price_eur * 100)) ||
         Math.abs(i.price_eur * 100 - Math.round(i.price_eur * 100)) > 1e-7)
       return respond(422, { error: "invalid_item" });
+    if (i.promo_price_eur !== undefined && i.promo_price_eur !== null) {
+      if (typeof i.promo_price_eur !== "number" || !Number.isFinite(i.promo_price_eur) ||
+          i.promo_price_eur < 0.05 || i.promo_price_eur > i.price_eur ||
+          Math.abs(i.promo_price_eur * 100 - Math.round(i.promo_price_eur * 100)) > 1e-7)
+        return respond(422, { error: "invalid_promotion_price" });
+    }
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+    for (const field of ["valid_from", "valid_to"] as const) {
+      const value = i[field];
+      if (value !== undefined && value !== null && (typeof value !== "string" || !datePattern.test(value)))
+        return respond(422, { error: "invalid_promotion_date" });
+    }
     if (seen.has(i.external_code)) return respond(422, { error: "duplicate_external_code" });
     seen.add(i.external_code);
-    validated.push({ external_code: i.external_code, name: i.name.trim(), price_eur: i.price_eur });
   }
-  // Quarantine by design: do not insert directly into trusted prices.
+  // SHA-256 covers the exact UTF-8 bytes received, including provider evidence.
+  // The SQL RPC recomputes the hash and atomically writes the immutable raw capture,
+  // candidate rows, and audit record. A replay with identical bytes is safe.
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  const hash = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
   const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) return respond(503, { error: "database_not_configured" });
   const db = createClient(url, key, { auth: { persistSession: false } });
-  const { error } = await db.from("tinyfish_ingestion_batches").insert({
-    run_id: runId, chain_code: chain, status: validated.length ? "pending_review" : "empty",
-    item_count: validated.length, payload: validated,
+  const { data: result, error } = await db.rpc("stage_tinyfish_run", {
+    p_run_id: runId,
+    p_chain_code: chain,
+    p_source_url: typeof sourceUrl === "string" ? sourceUrl : null,
+    p_original_body: raw,
+    p_payload_sha256: hash,
   });
-  if (error?.code === "23505") return respond(409, { error: "run_already_received", run_id: runId });
+  if (error?.code === "23505") return respond(409, { error: "run_id_conflict", run_id: runId });
+  if (error && ["22023", "22P02", "22007"].includes(error.code ?? ""))
+    return respond(422, { error: "invalid_run" });
   if (error) return respond(503, { error: "ingestion_unavailable" });
-  return respond(202, { run_id: runId, accepted: validated.length, state: validated.length ? "pending_review" : "empty" });
+  if (!result || typeof result !== "object") return respond(503, { error: "invalid_ingestion_result" });
+  return respond(result.state === "duplicate" ? 200 : 202, result);
 });

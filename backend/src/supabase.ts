@@ -40,7 +40,8 @@ export interface AuthUser {
 /**
  * Resolve the Supabase user from the `Authorization: Bearer <access token>` header. The token is verified
  * locally (@supabase/server) against the project's signing keys from its JWKS URL, and must be issued by
- * this project for a signed-in user; no call to the auth server per request.
+ * this project for a signed-in user. The service-only session lookup then checks revocation, so a
+ * signed-out/deleted session cannot keep using privileged API endpoints until its JWT expires.
  */
 export async function requireUser(request: Request): Promise<AuthUser> {
   if (!/^Bearer \S+/.test(request.headers.get("authorization") ?? "")) {
@@ -53,8 +54,22 @@ export async function requireUser(request: Request): Promise<AuthUser> {
     issuer: fromSupabaseUrl(SUPABASE_URL),
   });
   if (error || !data?.userClaims) throw new HttpError(401, "unauthenticated", "Session expired, sign in again");
-  return { id: data.userClaims.id, email: data.userClaims.email ?? null,
-    ...(typeof data.jwtClaims?.session_id === "string" ? {sessionId: data.jwtClaims.session_id} : {}) };
+  const sessionId = data.jwtClaims?.session_id;
+  if (typeof sessionId !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sessionId)) {
+    throw new HttpError(401, "unauthenticated", "Session expired, sign in again");
+  }
+  let live: boolean;
+  try {
+    // This existing RPC binds the session to this verified user; it returns no session data and
+    // cannot be invoked by public/mobile clients. Do not cache positive results across requests.
+    const result = await db().rpc("board_dashboard_session_live", { p_user_id: data.userClaims.id, p_session_id: sessionId });
+    if (result.error) throw result.error;
+    live = result.data === true;
+  } catch {
+    throw new HttpError(503, "auth_unavailable", "Session validation is temporarily unavailable");
+  }
+  if (!live) throw new HttpError(401, "unauthenticated", "Session expired, sign in again");
+  return { id: data.userClaims.id, email: data.userClaims.email ?? null, sessionId };
 }
 
 /** Throw on a Supabase error, returning the data otherwise. */
