@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
+import PrintMenuButton from "@/components/PrintMenuButton";
 import { dateForDay, projectWeek } from "@/lib/mealPlanView";
 import { sessionClient } from "@/lib/supabase";
 
@@ -34,7 +35,7 @@ export default async function MenuDetails({ params }: Props) {
   if (groceryError) throw new Error("Unable to load grocery list");
 
   return <SiteShell lang="bg">
-    <main className="wrap printable-menu" style={{ paddingTop: 32, paddingBottom: 64 }}>
+    <div className="wrap printable-menu" style={{ paddingTop: 32, paddingBottom: 64 }}>
       <div className="no-print"><Link href="/app">← Всички менюта</Link></div>
       <h1>Меню от {menu.start_date}</h1>
       <p>Период: {menu.days} дни · Бюджет: {eur(menu.budget_eur)} · Сметната количка: {eur(menu.total_cost_eur)}</p>
@@ -42,7 +43,7 @@ export default async function MenuDetails({ params }: Props) {
         <p className="alert" role="status">Провери актуалните цени и всички алергени. Менюто няма потвърдена безопасност или съдържа остарели цени.</p>}
       <nav className="no-print" aria-label="Експорт на меню">
         <a href={`/app/menus/${id}/export`} className="btn secondary">Изтегли покупки като CSV</a>
-        <p className="note">За печат използвай Ctrl+P (или опцията „Печат“ в браузъра).</p>
+        <PrintMenuButton />
       </nav>
       <section className="block">
         <h2>Всички хранения</h2>
@@ -73,6 +74,6 @@ export default async function MenuDetails({ params }: Props) {
         {(items ?? []).length > 500 && <p role="alert">Списъкът е по-дълъг от 500 позиции. Експортът отказва непълни данни.</p>}
         <p className="note">Ориентировъчните цени не са гарантирани. Провери разфасовките и количествата преди покупка.</p>
       </section>
-    </main>
+    </div>
   </SiteShell>;
 }
