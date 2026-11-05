@@ -19,8 +19,8 @@ export function parseRecipeDraft(form: FormData): {
 } | null {
   const title = form.get("title");
   const url = form.get("source_url");
-  const ingredients = form.get("ingredients_text");
-  const instructions = form.get("instructions_text");
+  const ingredients = form.get("ingredients_text") ?? "";
+  const instructions = form.get("instructions_text") ?? "";
   if (typeof title !== "string" || title.trim().length < 2 || title.trim().length > 240 ||
       typeof url !== "string" || typeof ingredients !== "string" || typeof instructions !== "string" ||
       ingredients.length > 12000 || instructions.length > 12000) return null;
