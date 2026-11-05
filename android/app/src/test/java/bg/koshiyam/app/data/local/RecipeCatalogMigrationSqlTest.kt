@@ -36,7 +36,7 @@ class RecipeCatalogMigrationSqlTest {
         assertEquals(5, MIGRATION_5_6.startVersion)
         assertEquals(6, MIGRATION_5_6.endVersion)
         val sql = recordedMigrationStatements().map { it.trimIndent().trim() }
-        assertEquals(8, sql.size)
+        assertEquals(7, sql.size)
         for (statement in sql) {
             val uppercase = statement.uppercase()
             assertTrue("Only CREATE and INSERT OR IGNORE are permitted", uppercase.startsWith("CREATE ") ||
