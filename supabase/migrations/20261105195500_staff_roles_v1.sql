@@ -85,6 +85,9 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     WHERE s.user_id=(SELECT auth.uid())
       AND s.active AND s.revoked_at IS NULL
       AND s.staff_marker ~ '^KYM-(OWN|STAFF)-[0-9A-F]{16}$'
+      AND p_capability=ANY(ARRAY['dashboard.read','users.read','catalog.review','recipes.review',
+       'community.moderate','tickets.manage','prices.read','scrapers.read','scrapers.manage',
+       'billing.read','billing.grant','staff.manage','platform.shutdown','platform.restore']::text[])
       AND (SELECT auth.jwt()->>'aal')='aal2'),
     false
   );
@@ -130,7 +133,7 @@ BEGIN
     RAISE EXCEPTION 'invalid staff permissions' USING ERRCODE='22023';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM auth.users u
-    WHERE u.id=p_target AND u.email_confirmed_at IS NOT NULL AND u.banned_until IS NULL) THEN
+    WHERE u.id=p_target AND u.email_confirmed_at IS NOT NULL AND (u.banned_until IS NULL OR u.banned_until < now())) THEN
     RAISE EXCEPTION 'target has no approved confirmed account' USING ERRCODE='22023';
   END IF;
   SELECT s.role INTO v_old_role FROM public.staff_access s WHERE s.user_id=p_target;
@@ -150,3 +153,51 @@ $$;
 REVOKE ALL ON FUNCTION public.owner_manage_staff(uuid,text,text[],boolean)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.owner_manage_staff(uuid,text,text[],boolean) TO authenticated;
+
+
+-- Owner-only directory; no user can enumerate other employees or their markers through public RLS.
+CREATE OR REPLACE FUNCTION public.owner_list_staff()
+RETURNS TABLE(user_id uuid, email text, staff_marker text, role text, permissions text[], active boolean, granted_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF (SELECT auth.uid()) IS NULL OR COALESCE((SELECT auth.jwt()->>'aal'),'') <> 'aal2'
+    OR NOT EXISTS (SELECT 1 FROM public.staff_access s
+      WHERE s.user_id=(SELECT auth.uid()) AND s.role='owner' AND s.active
+        AND s.revoked_at IS NULL AND s.staff_marker ~ '^KYM-OWN-[0-9A-F]{16}$') THEN
+    RAISE EXCEPTION 'owner authorization required' USING ERRCODE='42501';
+  END IF;
+  RETURN QUERY SELECT s.user_id, u.email::text, s.staff_marker, s.role,
+    s.permissions, s.active, s.granted_at
+    FROM public.staff_access s JOIN auth.users u ON u.id=s.user_id
+    ORDER BY s.granted_at DESC;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.owner_list_staff() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.owner_list_staff() TO authenticated;
+
+-- Lookup is exact-match, only available after owner MFA; never search arbitrary e-mails publicly.
+CREATE OR REPLACE FUNCTION public.owner_manage_staff_email(
+  p_email text, p_role text, p_permissions text[], p_active boolean
+) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_target uuid;
+BEGIN
+  IF (SELECT public.staff_can('staff.manage')) IS NOT TRUE THEN
+    RAISE EXCEPTION 'owner authorization required' USING ERRCODE='42501';
+  END IF;
+  IF p_email IS NULL OR char_length(p_email) > 254 OR char_length(p_email) < 5 THEN
+    RAISE EXCEPTION 'invalid account' USING ERRCODE='22023';
+  END IF;
+  SELECT u.id INTO v_target FROM auth.users u
+    WHERE lower(u.email)=lower(trim(p_email)) AND u.email_confirmed_at IS NOT NULL
+      AND (u.banned_until IS NULL OR u.banned_until < now())
+    LIMIT 1;
+  IF v_target IS NULL THEN
+    RAISE EXCEPTION 'confirmed account not found' USING ERRCODE='22023';
+  END IF;
+  RETURN public.owner_manage_staff(v_target,p_role,p_permissions,p_active);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.owner_manage_staff_email(text,text,text[],boolean)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.owner_manage_staff_email(text,text,text[],boolean) TO authenticated;
