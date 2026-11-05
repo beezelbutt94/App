@@ -13,9 +13,9 @@ import json
 import re
 from dataclasses import dataclass
 
-PARSER_VERSION = "promo-parse-v1"
+PARSER_VERSION = "promo-parse-v2"
 MAX_TEXT_BYTES = 32_768
-MAX_BATCH_ITEMS = 50
+MAX_BATCH_ITEMS = 20
 
 
 def canonical_text(raw: str) -> str:
