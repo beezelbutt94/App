@@ -1,13 +1,9 @@
-from datetime import date
-from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
 
 from koshiyam_scrapers import run
-from koshiyam_scrapers.http import PoliteClient
 from koshiyam_scrapers.matcher import IngredientMatcher
-from koshiyam_scrapers.models import RawOffer
 
 
 def test_tinyfish_only_fails_before_db_access_without_its_own_key(monkeypatch):
