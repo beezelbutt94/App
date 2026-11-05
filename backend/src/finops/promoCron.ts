@@ -63,22 +63,22 @@ export async function runPromoDeltaCron(): Promise<Response> {
         ])).digest("hex");
         const reason = probe.outcome === "changed" ? "changed" :
           probe.outcome === "initial" ? "initial" : "weekly_reconciliation";
-        const { error: enqueueError } = await client.from("promo_capture_jobs").upsert(
-          {
-            source_id: source.source_id,
-            observation_key: observationKey,
-            reason,
-            source_etag: probe.etag,
-            source_last_modified: probe.lastModified,
-            status: "queued",
-          },
-          { onConflict: "source_id,observation_key", ignoreDuplicates: true },
-        );
-        if (enqueueError) {
+        const { error: enqueueError } = await client.from("promo_capture_jobs").insert({
+          source_id: source.source_id,
+          observation_key: observationKey,
+          reason,
+          source_etag: probe.etag,
+          source_last_modified: probe.lastModified,
+          status: "queued",
+        });
+        const alreadyQueued = enqueueError?.code === "23505";
+        if (enqueueError && !alreadyQueued) {
           errors++;
           continue; // Don't advance validator state after failed durable enqueue.
         }
-        queued++;
+        // A unique conflict is idempotent success, NOT a new queue item;
+        // never requeue or overwrite an existing in-progress/completed job.
+        if (!alreadyQueued) queued++;
       }
       const { error: updateError } = await client.from("promo_delta_sources").update({
         etag: probe.outcome !== "error" ? probe.etag : source.etag,
@@ -86,7 +86,7 @@ export async function runPromoDeltaCron(): Promise<Response> {
         last_checked_at: now.toISOString(),
         last_outcome: probe.outcome,
         last_http_status: probe.httpStatus,
-        ...(enqueue ? { last_enqueued_at: now.toISOString() } : {}),
+        ...(enqueue && !alreadyQueued ? { last_enqueued_at: now.toISOString() } : {}),
       }).eq("source_id", source.source_id);
       if (updateError) errors++;
     }
