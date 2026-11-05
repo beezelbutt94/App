@@ -94,6 +94,11 @@ function SignInForm() {
     <div className="wrap" style={{ maxWidth: 530, paddingTop: 48, paddingBottom: 64 }}>
       <h1>{registering ? "Създай профил в КоШиЯм" : "Вход в КоШиЯм"}</h1>
       <p>Използвай същия акаунт като в Android приложението. Менютата и списъците за пазаруване са свързани с твоя профил.</p>
+      {!registering && <p><button type="button" className="btn secondary" disabled={busy} onClick={() => {
+        setRegistering(true);
+        setIssue(null);
+        setRegistrationSent(false);
+      }}>Нямаш профил? Регистрирай се с имейл</button></p>}
       {(issue || callbackIssue) && <p className="alert" role="alert">{authIssueMessage(issue ?? callbackIssue!)}</p>}
       {registrationSent && <p role="status">Провери имейла си за потвърждение на регистрацията. Ако вече имаш профил, използвай вход.</p>}
       {resetSent && <p role="status">Ако този имейл е регистриран, ще получиш линк за смяна на паролата. Провери и папката за нежелана поща.</p>}
