@@ -20,7 +20,9 @@ export async function GET(request: NextRequest) {
   const code = query.get("code");
   if (!code) return loginFailure(request, "expired_link");
 
-  const response = NextResponse.redirect(new URL("/app", request.nextUrl.origin), { status: 303 });
+  // Only allow the dedicated recovery page. Never redirect to a user-supplied URL.
+  const destination = query.get("next") === "/app/password-reset" ? "/app/password-reset" : "/app";
+  const response = NextResponse.redirect(new URL(destination, request.nextUrl.origin), { status: 303 });
   response.headers.set("cache-control", "no-store");
   const client = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     cookies: {
