@@ -77,6 +77,30 @@ begin
     raise exception 'Missing evidence was not quarantined';
   end if;
 
+  payload:=jsonb_build_object('run_id','pr001-fixture-run-wrongsite-01','chain_code','lidl',
+      'status','COMPLETED','items',jsonb_build_array(
+        jsonb_build_object('external_code','pr001-fixture-product','name','PR001 test rice',
+        'price_eur',9.00,'valid_from',current_date::text,'valid_to',(current_date+6)::text)))::text;
+  result:=public.stage_tinyfish_run('pr001-fixture-run-wrongsite-01','lidl',
+      'https://unrelated.example/',payload,encode(sha256(convert_to(payload,'UTF8')),'hex'));
+  if (result->>'quarantined')::int<>1 or not exists(
+    select 1 from public.tinyfish_ingestion_candidates where run_id='pr001-fixture-run-wrongsite-01'
+    and quarantine_reason='source_domain_mismatch') then
+    raise exception 'Mismatched source host escaped quarantine';
+  end if;
+
+  payload:=jsonb_build_object('run_id','pr001-fixture-run-badwindow-01','chain_code','lidl',
+      'status','COMPLETED','items',jsonb_build_array(
+        jsonb_build_object('external_code','pr001-fixture-product','name','PR001 test rice',
+        'price_eur',9.00,'valid_from',(current_date+6)::text,'valid_to',current_date::text)))::text;
+  result:=public.stage_tinyfish_run('pr001-fixture-run-badwindow-01','lidl',
+      'https://www.lidl.bg/',payload,encode(sha256(convert_to(payload,'UTF8')),'hex'));
+  if (result->>'quarantined')::int<>1 or not exists(
+    select 1 from public.tinyfish_ingestion_candidates where run_id='pr001-fixture-run-badwindow-01'
+    and quarantine_reason='invalid_promotion_window') then
+    raise exception 'Inverted promotion validity was not quarantined';
+  end if;
+
   payload:=jsonb_build_object('run_id','pr001-fixture-run-badprice-01','chain_code','lidl',
       'status','COMPLETED','items',jsonb_build_array(
         jsonb_build_object('external_code','pr001-fixture-product','name','PR001 test rice',
