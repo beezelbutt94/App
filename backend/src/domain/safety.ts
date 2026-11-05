@@ -120,6 +120,7 @@ export function findAllergenWords(text: string, allergies: string[]): { allergen
   return hits;
 }
 
+/** No density or piece-weight conversion exists in grocery math. Accept only the exact input unit. */
 const UNIT_FOR_BASE = { kg: "g", l: "ml", pc: "pc" } as const;
 
 /**
@@ -156,7 +157,7 @@ export function validatePlanSafety(
           recipeId: recipe.id, detail: `${ing.id} (${reason})` });
       }
       const expectedUnit = UNIT_FOR_BASE[ing.baseUnit];
-      const compatible = item.unit === expectedUnit || (ing.baseUnit !== "pc" && item.unit !== "pc");
+      const compatible = item.unit === expectedUnit;
       if (!compatible) {
         violations.push({ kind: "unit", recipeId: recipe.id,
           detail: `${ing.id} must be measured in ${expectedUnit}, got ${item.unit}` });
@@ -178,7 +179,7 @@ export function validatePlanSafety(
         // Add-ons must obey the same ingredient units as the shared dish. Otherwise "2 potatoes"
         // (pc) could be billed as 2 kg by the grocery calculator.
         const expectedUnit = UNIT_FOR_BASE[ing.baseUnit];
-        const compatible = item.unit === expectedUnit || (ing.baseUnit !== "pc" && item.unit !== "pc");
+        const compatible = item.unit === expectedUnit;
         if (!compatible) {
           violations.push({ kind: "unit", recipeId: recipe.id,
             detail: `add-on ${ing.id} must be measured in ${expectedUnit}, got ${item.unit}` });
