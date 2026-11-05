@@ -11,6 +11,9 @@ insert into public.profiles (id, email) values
 on conflict (id) do nothing;
 insert into public.menus (id, user_id, start_date, days, budget_eur, household_portions, status)
 values ('00000000-0000-0000-0000-00000000aaaa', '00000000-0000-0000-0000-0000000000a1', current_date, 7, 80, 2, 'ready');
+-- The invited member already has a separate personal menu. Joining must not hide it.
+insert into public.menus (id, user_id, start_date, days, budget_eur, household_portions, status)
+values ('00000000-0000-0000-0000-00000000aaab', '00000000-0000-0000-0000-0000000000b2', current_date, 3, 30, 1, 'ready');
 insert into public.grocery_items (id, menu_id, user_id, ingredient_id, display_name, shop_on, packs, quantity_needed, unit,
   unit_price_eur, cost_eur, regular_cost_eur, risk, category, price_source)
 select '00000000-0000-0000-0000-00000000bbbb', '00000000-0000-0000-0000-00000000aaaa',
@@ -47,7 +50,11 @@ do $$ begin
   if public.join_household(' ' || lower((select code from t_code)) || ' ') <> '00000000-0000-0000-0000-0000000000a1' then
     raise exception 'wrong owner';
   end if;
-  if (select count(*) from public.menus) <> 1 then raise exception 'member cannot see the menu'; end if;
+  if (select count(*) from public.menus) <> 2 then raise exception 'member cannot see own AND shared menus'; end if;
+  if (select count(*) from public.menus where user_id='00000000-0000-0000-0000-0000000000a1')<>1 then
+    raise exception 'shared menu missing'; end if;
+  if (select count(*) from public.menus where user_id='00000000-0000-0000-0000-0000000000b2')<>1 then
+    raise exception 'personal menu hidden by household membership'; end if;
   update public.grocery_items set checked = true where id = '00000000-0000-0000-0000-00000000bbbb';
   if not found then raise exception 'member cannot tick'; end if;
   if (select count(*) from public.my_household()) <> 2 then raise exception 'household should list 2 people'; end if;
@@ -66,7 +73,10 @@ end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b2', true);
 do $$ begin
   if public.leave_household() <> 1 then raise exception 'leave removed nothing'; end if;
-  if (select count(*) from public.menus) <> 0 then raise exception 'former member still sees the menu'; end if;
+  if (select count(*) from public.menus) <> 1 then
+    raise exception 'former member must retain own menu but not shared owner menu'; end if;
+  if exists(select 1 from public.menus where user_id='00000000-0000-0000-0000-0000000000a1') then
+    raise exception 'former member still sees owner menu'; end if;
 end $$;
 
 reset role;
