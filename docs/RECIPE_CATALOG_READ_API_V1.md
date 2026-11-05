@@ -29,11 +29,12 @@ GET /api/catalog/version?version_id=<uuid>
        schema_version:1, recipe:{...published immutable version...},
        ingredients:[...ordered items...],steps:[...ordered instructions...],
        nutrition:{...verified complete values...},
-       product_allergen_verification:"not_included",
-       sha256:<hash of returned payload before appending sha256>
+       product_allergen_verification:"not_included"
      }
   -> 404 if no published version; 503 on an incomplete publication
-  -> strong ETag matches sha256 and can verify Room downloaded content
+  -> Strong ETag and x-koshiyam-content-sha256 headers contain SHA-256 of
+     the EXACT raw UTF-8 response body; verify those bytes before JSON parsing.
+     Do not deserialize/re-serialize content to recompute the hash.
 ```
 
 All handlers return `cache-control:no-store` and structured errors. Invalid cursors/limits and unexpected query parameters return HTTP 400; a cursor pinned beyond the current server epoch returns 409; a broken referenced published version returns 503 without exposing an unpublished draft.
@@ -42,15 +43,17 @@ All handlers return `cache-control:no-store` and structured errors. Invalid curs
 
 1. Read manifest, note epoch. Use the current committed client `epoch` to initialize a new delta request. The client may use `cursor` only as opaque wire data, never derive it from local time.
 2. Fetch every page, preserving the server's `snapshot_epoch` and `next_cursor`. Store pages in a staging transaction; never advance local committed cursor between pages.
-3. For each `upsert`, fetch the matching immutable version, verify its `sha256` against the canonical JSON payload received, and store ingredient/step/nutrition rows with their declared base units. For `delete`, remove the recipe from future selection while keeping any previously saved household menu snapshots.
+3. For each `upsert`, fetch the matching immutable version, verify the `x-koshiyam-content-sha256` header against the raw UTF-8 response bytes, and store ingredient/step/nutrition rows with their declared base units. For `delete`, remove the recipe from future selection while keeping any previously saved household menu snapshots.
 4. After `next_cursor=null`, verify that all referenced versions are staged and database referential checks pass; then atomically promote new catalog rows, record the pinned epoch and remove staging data.
 5. Reconcile with fresh shop prices, allergy declarations and pantry inventory only when online. Offline cached plans are marked `price_stale`/`allergen_check_pending` when manufacturer evidence is unavailable. Keep pending grocery checks and promotions independently of the catalog cache.
 6. On error or app termination, resume the pinned snapshot or discard staging. Never use destructive migration for queued user edits.
 
-**Current limitation:** This v1 preview provides per-version SHA-256 and a snapshot-pinned ordered event feed, but no signed global catalog checksum and no implemented Android/Room consumer. A catalog-wide checksum and replay/idempotency tests remain required before enabling this feature for all users.
+**Current limitation:** This v1 preview provides a per-version raw-body SHA-256 header and a snapshot-pinned ordered event feed, but no signed global catalog checksum and no implemented Android/Room consumer. A catalog-wide checksum and replay/idempotency tests remain required before enabling this feature for all users.
 
 ## Verification
 
 `backend/test/catalogSync.test.ts` covers strict cursor validation, page bounds, initial empty catalog, multiple pages, same-snapshot consistency and durable tombstones. Backend CI provides TypeScript checking. Integration checks using a migrated throwaway Postgres verify publication and RLS separately; an authenticated API E2E against the feature-enabled server remains a distinct release blocker.
+
+Cross-origin Web consumers will need a separately reviewed and restricted CORS allowlist that exposes the digest header; no wildcard authenticated CORS policy is enabled here.
 
 **Do not expose the endpoints as working for customers until real bearer-auth and offline client integration are tested.**
