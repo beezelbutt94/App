@@ -11,6 +11,15 @@ describe("Weekly planner projection", () => {
     expect(days[0]?.meals[0]).toMatchObject({ kind: "lunch", title: "Зеленчукова супа", minutes: 25 });
     expect(dateForDay("2026-12-31", 1)).toBe("2027-01-01");
   });
+  it("reads production-persisted snake_case menu recipe fields", () => {
+    const days = projectWeek({
+      recipes: [{ id: "r2", name: "Печени зеленчуци", prep_minutes: 18, steps: ["Измийте", "Изпечете"] }],
+      days: [{ day: 0, meals: [{ meal_type: "dinner", recipe_id: "r2" }] }],
+    });
+    expect(days[0]?.meals[0]).toEqual({
+      kind: "dinner", title: "Печени зеленчуци", minutes: 18, steps: ["Измийте", "Изпечете"],
+    });
+  });
   it("does not render unrecognized or missing recipe data as unsafe HTML", () => {
     expect(projectWeek(null)).toEqual([]);
     expect(projectWeek({ days: [{}], recipes: [] })).toEqual([]);
