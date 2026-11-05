@@ -29,7 +29,7 @@ export function safeCatalogEpoch(raw: unknown): number {
 /** Incremental sync starts strictly AFTER the client's fully committed epoch. */
 export function catalogSinceEpoch(raw: string | null): number {
   if (raw === null) return 0; // fresh install / full rebuild
-  if (!/^(?:0|[1-9]\\d*)$/.test(raw)) throw new Error("invalid_since_epoch");
+  if (!/^(?:0|[1-9]\d*)$/.test(raw)) throw new Error("invalid_since_epoch");
   return safeCatalogEpoch(raw);
 }
 
