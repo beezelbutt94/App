@@ -3,8 +3,8 @@
  * changes purchase quantities, price sources, allergy decisions or meal plans.
  * Quantities are in each ingredient's canonical base unit (kg, l or pieces).
  */
-import { computeNeeds, type GroceryResult } from "./grocery.js";
-import type { Ingredient, PlanDraft } from "./types.js";
+import type { GroceryResult } from "./grocery.js";
+import type { PlanDraft } from "./types.js";
 
 export interface WasteAuditLine {
   ingredientId: string;
@@ -27,22 +27,23 @@ export interface WasteAudit {
 
 export function auditGroceryWaste(
   plan: PlanDraft,
-  ingredients: Map<string, Ingredient>,
   grocery: GroceryResult,
-  portions: number,
 ): WasteAudit {
   const usedBy = new Map<string, Set<string>>();
-  for (const recipe of plan.recipes) {
+  const recipes = new Map(plan.recipes.map(recipe => [recipe.id, recipe]));
+  const usedRecipeIds = new Set(plan.days.flatMap(day => day.meals.map(meal => meal.recipeId)));
+  for (const recipeId of usedRecipeIds) {
+    const recipe = recipes.get(recipeId);
+    if (!recipe) continue;
     for (const item of [...recipe.ingredients, ...(recipe.addOns ?? []).flatMap(a => a.ingredients)]) {
       if (!usedBy.has(item.ingredientId)) usedBy.set(item.ingredientId, new Set());
       usedBy.get(item.ingredientId)!.add(recipe.id);
     }
   }
 
-  const needs = new Map(computeNeeds(plan, ingredients, portions)
-    .map(n => [`${n.ingredientId}:${n.trip}`, n]));
   const lines: WasteAuditLine[] = grocery.lines.map(line => {
-    const required = needs.get(`${line.ingredientId}:${line.trip}`)?.quantity ?? line.quantityNeeded;
+    // The final basket already accounts for household portions, pantry, and trip routing.
+    const required = line.quantityNeeded;
     const purchased = line.packs * line.offer.packSize;
     const leftover = Math.max(0, purchased - required);
     return {
