@@ -13,9 +13,8 @@ export async function proxy(request: NextRequest) {
   if (decision.kind === "rewrite") url.pathname = decision.path;
   let response = decision.kind === "rewrite" ? NextResponse.rewrite(url) : NextResponse.next({ request });
 
-  // Admin requests: refresh the Supabase session cookie, and turn away anyone who is not an administrator before
-  // the page renders (every page and server action also checks again with requireAdmin()).
-  if (url.pathname.startsWith("/admin")) {
+  // Refresh sessions for the admin and user web app; protect admin routes separately.
+  if (url.pathname.startsWith("/admin") || url.pathname === "/app" || url.pathname.startsWith("/app/")) {
     const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       cookies: {
         getAll: () => request.cookies.getAll(),
@@ -27,7 +26,7 @@ export async function proxy(request: NextRequest) {
       },
     });
     const { data } = await supabase.auth.getUser();
-    const target = adminGate(url.pathname, data.user);
+    const target = url.pathname.startsWith("/admin") ? adminGate(url.pathname, data.user) : null;
     if (target) {
       const redirect = NextResponse.redirect(new URL(target, request.nextUrl.origin));
       for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
