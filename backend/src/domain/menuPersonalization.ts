@@ -23,6 +23,6 @@ export function menuStylePenalty(
     if (recipe.difficulty === "novice" && recipe.prepMinutes <= 25) return -0.2;
     if (recipe.difficulty === "master_chef" || recipe.difficulty === "test_of_skill" || recipe.prepMinutes > 50) return 0.35;
   }
-  if (style === "grill" && /(?:\\bgrill(?:ed|ing)?\\b|скара|грил)/iu.test([recipe.name, ...recipe.steps].join(" "))) return -0.4;
+  if (style === "grill" && /(?:\bgrill(?:ed|ing)?\b|скара|грил)/iu.test([recipe.name, ...recipe.steps].join(" "))) return -0.4;
   return 0;
 }
