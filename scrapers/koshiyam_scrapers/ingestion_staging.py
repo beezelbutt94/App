@@ -74,7 +74,8 @@ def envelope(chain: str, url: str, run: RunResult) -> Intake:
             dropped += 1
             continue
         normalized_key = " ".join((name + " " + pack_text).lower().split())
-        code = "deal-" + hashlib.sha256((chain + "|" + normalized_key).encode()).hexdigest()[:20]
+        # Match the existing deal-product codes so price history and tripwires align.
+        code = "deal-" + hashlib.sha1((chain + "|" + normalized_key).encode()).hexdigest()[:16]
         if code in seen:
             dropped += 1
             continue
