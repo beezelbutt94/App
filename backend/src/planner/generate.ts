@@ -9,7 +9,7 @@ import { adultCalorieTarget, householdPortions } from "../domain/household.js";
 import { macrosPerPortion } from "../domain/nutrition.js";
 import { eggQuantityProblems, hasCompleteNutrition, nutritionFeedback, planningAdvice, recalculatePlanCalories } from "../domain/planningQuality.js";
 import { atHome, withPantry } from "../domain/pantry.js";
-import { dietsAllowing, effectiveAllergies, validatePlanSafety } from "../domain/safety.js";
+import { dietsAllowing, effectiveAllergies, normalizeProduceCounts, validatePlanSafety } from "../domain/safety.js";
 import { recentPublicHoliday } from "../domain/season.js";
 import { loyaltyColumn, weighedColumns, type Ingredient, type PlanDraft, type Preferences, type Recipe } from "../domain/types.js";
 import { env } from "../env.js";
@@ -128,9 +128,10 @@ export async function generatePlan(
       offersByIngredient: inputs.offers.byIngredient, prices, allowedIds: new Set(codeAllowed.map((i) => i.id)) },
       owner.menuId ?? randomUUID());
     if (library.ok) {
-      const problems = structureFeedback(library.plan, prefs);
+      const normalizedLibrary = normalizeProduceCounts(library.plan);
+      const problems = structureFeedback(normalizedLibrary, prefs);
       if (problems.length) throw new PlanningError("ai_failed", "Generated menu has an incomplete timeframe", { problems });
-      return { plan: library.plan, grocery: finalList(library.plan, inputs), attempts: 1, guidance: [], feasibility, source: "library" };
+      return { plan: normalizedLibrary, grocery: finalList(normalizedLibrary, inputs), attempts: 1, guidance: [], feasibility, source: "library" };
     }
     if (mode === "library") {
       const code = library.reason === "over_budget" ? "over_budget" : library.reason === "unsafe" ? "unsafe" : "no_prices";
@@ -180,6 +181,7 @@ export async function generatePlan(
       throw err;
     }
 
+    draft = normalizeProduceCounts(draft);
     const safety = validatePlanSafety(draft, inputs.ingredients, allowedIds, prefs);
     const structure = structureFeedback(draft, prefs);
     if (safety.length || structure.length) {
