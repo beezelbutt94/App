@@ -123,7 +123,7 @@ end $$;
 reset role;
 -- Elevated migration-owner UPDATE reaches the immutable trigger; the service-role test above
 -- intentionally has no UPDATE grant and must not be used to infer trigger behavior.
-do $
+do $$
 begin
   begin
     update public.tinyfish_ingestion_raw_captures set original_body='tampered'
@@ -131,8 +131,8 @@ begin
     raise exception 'Immutable raw capture was updated';
   exception when object_not_in_prerequisite_state then null;
   end;
-end $;
-do $
+end $$;
+do $$
 begin
   if has_table_privilege('anon','public.tinyfish_ingestion_raw_captures','select') or
      has_table_privilege('authenticated','public.tinyfish_ingestion_candidates','select') or
