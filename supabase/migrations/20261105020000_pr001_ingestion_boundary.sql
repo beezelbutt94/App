@@ -128,8 +128,8 @@ begin
   end if;
 
   -- Only a source host matching the known retailer may enter human review.
-  select regexp_replace(split_part(split_part(website,'://',2),'/',1),'^www[.]','')
-    into expected_host from public.chains where code=p_chain_code;
+  select regexp_replace(split_part(split_part(c.website,'://',2),'/',1),'^www[.]','')
+    into expected_host from public.chains c where c.code=p_chain_code;
   provided_host:=case when p_source_url is not null
     then regexp_replace(split_part(split_part(p_source_url,'://',2),'/',1),'^www[.]','')
     else null end;
