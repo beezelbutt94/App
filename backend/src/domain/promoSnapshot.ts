@@ -6,6 +6,7 @@ export interface PromotionRow {
   valid_from: string;
   valid_to: string | null;
   observed_at: string;
+  source: "scraper" | "kzp_open_data" | "baseline";
   price_eur: number | string;
   promo_price_eur: number | string | null;
   products: { raw_name?: string } | { raw_name?: string }[] | null;
@@ -34,6 +35,7 @@ export function safePromoSnapshot(rows: PromotionRow[], today: string, allowedSt
       !/^\d{4}-\d{2}-\d{2}$/.test(row.valid_from) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(row.valid_to ?? "") ||
       row.valid_from > today || row.valid_to! < today ||
+      row.source === "baseline" ||
       !title || title.length > 220 || !Number.isFinite(regular) || !Number.isFinite(promo) ||
       regular <= 0 || promo <= 0 || promo >= regular ||
       !/^[1-9]\d{0,15}$/.test(id) || !Number.isFinite(Date.parse(row.observed_at)) ||
