@@ -41,7 +41,7 @@ def _money(value: object) -> Decimal | None:
         return None
     if amount != amount.quantize(Decimal("0.01")):
         return None
-    return amount
+    return amount.quantize(Decimal("0.01"))
 
 
 def _date(value: object) -> str | None:
