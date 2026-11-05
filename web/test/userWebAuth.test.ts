@@ -29,6 +29,23 @@ describe("public web app OAuth callback", () => {
     expect(res.cookies.get("sb-test-auth-token")?.value).toBe("mock-session");
     expect(res.headers.get("cache-control")).toBe("no-store");
   });
+  it("permits the dedicated password reset page after verified PKCE exchange", async () => {
+    const res = await GET(new NextRequest(
+      "https://koshiyam.app/app/auth/callback?code=one-time&next=%2Fapp%2Fpassword-reset",
+    ));
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("https://koshiyam.app/app/password-reset");
+    expect(exchange).toHaveBeenCalledWith("one-time");
+    expect(res.cookies.get("sb-test-auth-token")?.value).toBe("mock-session");
+  });
+  it("rejects external and relative URL redirects on recovery callback", async () => {
+    for (const next of ["https://evil.example", "//evil.example", "/admin", "/app/password-reset/../../admin"]) {
+      const request = new URL("https://koshiyam.app/app/auth/callback?code=one-time");
+      request.searchParams.set("next", next);
+      const res = await GET(new NextRequest(request));
+      expect(res.headers.get("location")).toBe("https://koshiyam.app/app");
+    }
+  });
   it("does not permit an injected next URL to redirect outside the website", async () => {
     const res = await GET(new NextRequest("https://koshiyam.app/app/auth/callback?code=one-time&next=https://bad.test"));
     expect(res.headers.get("location")).toBe("https://koshiyam.app/app");
