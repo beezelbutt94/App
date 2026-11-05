@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
+import GroceryReviewList from "@/components/GroceryReviewList";
 import { sessionClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -88,18 +89,7 @@ export default async function MyMenus() {
         <h2>Списък за покупки · {latestReady.start_date}</h2>
         {grocery?.error ? <p className="alert" role="alert">Неуспешно зареждане на покупките.</p>
           : groceries.length === 0 ? <p className="note">Няма записани продукти за това меню.</p>
-          : <div className="table-wrap">
-            <table className="data">
-              <thead><tr><th>Продукт</th><th>Необходимо количество</th><th>Опаковки</th><th>Разход</th><th>Статус</th></tr></thead>
-              <tbody>{groceries.map((item) => <tr key={item.id}>
-                <td>{item.display_name}</td>
-                <td>{quantity(item.quantity_needed)} {item.unit}</td>
-                <td>{item.packs}</td>
-                <td>{euro(item.cost_eur)}</td>
-                <td>{item.checked ? "Купено" : "За купуване"}</td>
-              </tr>)}</tbody>
-            </table>
-          </div>}
+          : <GroceryReviewList items={groceries} title={`Покупки за меню от ${latestReady.start_date}`} />}
         <p className="note">Количествата са показани както са записани. Проверявай реалните нужди, единиците, цените и алергените преди покупка. Показани са до 100 позиции.</p>
       </section>}
     </div>
