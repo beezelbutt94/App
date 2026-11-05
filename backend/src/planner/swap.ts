@@ -220,8 +220,10 @@ async function saveSwap(
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
   const perStore = new Map<string, number>();
   for (const r of rows) perStore.set(r.store_id ?? "?", (perStore.get(r.store_id ?? "?") ?? 0) + Number(r.cost_eur));
+  // A swap changes the plan and cart; discard the previous generation-only audit until recomputed.
+  const { waste_audit: _outdatedWasteAudit, ...previousBreakdown } = menu.cost_breakdown ?? {};
   const costBreakdown = {
-    ...(menu.cost_breakdown ?? {}),
+    ...previousBreakdown,
     budget_eur: Number(menu.budget_eur),
     total_eur: total,
     regular_total_eur: regularTotal,
