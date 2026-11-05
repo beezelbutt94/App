@@ -58,6 +58,8 @@ data class RecipeCatalogSyncEntity(
     @PrimaryKey val id: Int = 1,
     val committedEpoch: Long = 0,
     val pendingSnapshotEpoch: Long? = null,
+    /** Cursor returned by the most recently committed page; null for the first page. */
+    val pendingNextCursor: String? = null,
     val allPagesReceived: Boolean = false,
 )
 
@@ -111,6 +113,21 @@ interface RecipeCatalogDao {
     @Query("SELECT committedEpoch FROM recipe_catalog_sync WHERE id = 1")
     suspend fun committedEpoch(): Long?
 
+    @Query("SELECT * FROM recipe_catalog_sync WHERE id = 1")
+    suspend fun syncState(): RecipeCatalogSyncEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveSyncState(state: RecipeCatalogSyncEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun replaceActiveVersion(item: RecipeCatalogActiveEntity)
+
+    @Query("DELETE FROM recipe_catalog_active WHERE recipeId = :recipeId")
+    suspend fun removeActiveRecipe(recipeId: String)
+
+    @Query("SELECT * FROM recipe_catalog_events WHERE snapshotEpoch = :snapshotEpoch ORDER BY epoch DESC, recipeId DESC LIMIT 1")
+    suspend fun lastStagedEvent(snapshotEpoch: Long): RecipeCatalogEventEntity?
+
     @Query("SELECT * FROM recipe_catalog_active ORDER BY recipeId")
     suspend fun activeRecipes(): List<RecipeCatalogActiveEntity>
 
@@ -128,6 +145,87 @@ interface RecipeCatalogDao {
 
     @Query("DELETE FROM recipe_catalog_events")
     suspend fun discardStaging()
+
+    /**
+     * Begin a new complete snapshot. This intentionally discards any previous
+     * incomplete staging without modifying active recipes or the committed epoch.
+     * To RESUME after a crash, read syncState() and use pendingNextCursor instead.
+     */
+    @Transaction
+    suspend fun beginSnapshot(snapshotEpoch: Long) {
+        val state = requireNotNull(syncState()) { "Recipe catalog sync row is missing" }
+        require(snapshotEpoch >= state.committedEpoch && snapshotEpoch >= 0) {
+            "Cannot stage an older recipe catalog snapshot"
+        }
+        discardStaging()
+        saveSyncState(state.copy(
+            pendingSnapshotEpoch = snapshotEpoch,
+            pendingNextCursor = null,
+            allPagesReceived = false,
+        ))
+    }
+
+    /** One atomic page: records and server-returned cursor advance together. */
+    @Transaction
+    suspend fun stagePage(
+        snapshotEpoch: Long,
+        requestCursor: String?,
+        nextCursor: String?,
+        events: List<RecipeCatalogEventEntity>,
+    ) {
+        val state = requireNotNull(syncState()) { "Recipe catalog sync row is missing" }
+        require(state.pendingSnapshotEpoch == snapshotEpoch && !state.allPagesReceived) {
+            "Catalog page does not belong to an open snapshot"
+        }
+        require(state.pendingNextCursor == requestCursor) {
+            "Out-of-order catalog page cursor"
+        }
+        val previous = lastStagedEvent(snapshotEpoch)
+        validateCatalogPage(events, state.committedEpoch, snapshotEpoch, previous, nextCursor, requestCursor)
+        events.forEach { stageEvent(it) }
+        saveSyncState(state.copy(
+            pendingNextCursor = nextCursor,
+            allPagesReceived = nextCursor == null,
+        ))
+    }
+
+    /**
+     * All active pointers, deletion tombstones and the committed sync epoch are
+     * promoted in ONE Room transaction. Missing/incorrect version bodies abort
+     * the entire operation without changing the previous visible catalog.
+     */
+    @Transaction
+    suspend fun promoteSnapshot(snapshotEpoch: Long) {
+        val state = requireNotNull(syncState()) { "Recipe catalog sync row is missing" }
+        require(state.pendingSnapshotEpoch == snapshotEpoch &&
+                state.allPagesReceived && state.pendingNextCursor == null) {
+            "Recipe catalog download has not completed"
+        }
+        val events = stagedEvents(snapshotEpoch)
+        validateCompleteSnapshot(events, state.committedEpoch, snapshotEpoch)
+        for (event in events) {
+            when (event.action) {
+                "upsert" -> {
+                    val version = requireNotNull(cachedVersion(event.versionId!!)) {
+                        "A published catalog version has not been downloaded"
+                    }
+                    require(version.recipeId == event.recipeId) {
+                        "Catalog change does not match the cached recipe identity"
+                    }
+                    replaceActiveVersion(RecipeCatalogActiveEntity(event.recipeId, version.versionId))
+                }
+                "delete" -> removeActiveRecipe(event.recipeId)
+                else -> error("Invalid catalog event action")
+            }
+        }
+        saveSyncState(state.copy(
+            committedEpoch = snapshotEpoch,
+            pendingSnapshotEpoch = null,
+            pendingNextCursor = null,
+            allPagesReceived = false,
+        ))
+        discardStaging()
+    }
 
     /**
      * A repeated immutable version must have exactly the same digest and recipe identity.
@@ -182,13 +280,14 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
                 id INTEGER NOT NULL PRIMARY KEY,
                 committedEpoch INTEGER NOT NULL,
                 pendingSnapshotEpoch INTEGER,
+                pendingNextCursor TEXT,
                 allPagesReceived INTEGER NOT NULL
             )
         """.trimIndent())
         db.execSQL("""
             INSERT OR IGNORE INTO recipe_catalog_sync
-              (id, committedEpoch, pendingSnapshotEpoch, allPagesReceived)
-            VALUES (1, 0, NULL, 0)
+              (id, committedEpoch, pendingSnapshotEpoch, pendingNextCursor, allPagesReceived)
+            VALUES (1, 0, NULL, NULL, 0)
         """.trimIndent())
     }
 }
