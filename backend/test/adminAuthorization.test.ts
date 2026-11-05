@@ -23,6 +23,28 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
+describe("staff RBAC rollout gate", () => {
+  it("rejects a role without the required AAL2 MFA even if the email is an old admin", async () => {
+    vi.stubEnv("STAFF_RBAC_ENABLED", "1");
+    requireUser.mockResolvedValueOnce({ id: "verified-id", email: "owner@example.test", sessionId: "verified-session", aal: "aal1" });
+    await expect(requireDashboardAdmin(request())).rejects.toMatchObject({ status: 403 });
+  });
+  it("denies missing markers and permissions in the new staff table", async () => {
+    vi.stubEnv("STAFF_RBAC_ENABLED", "1");
+    requireUser.mockResolvedValue({ id: "verified-id", email: "moderator@example.test", sessionId: "verified-session", aal: "aal2" });
+    grant.mockResolvedValueOnce({ data: { role: "moderator", staff_marker: null, active: true, permissions: ["billing.read"] }, error: null });
+    await expect(requireDashboardAdmin(request())).rejects.toMatchObject({ status: 403 });
+    grant.mockResolvedValueOnce({ data: { role: "moderator", staff_marker: "KYM-STAFF-0123456789ABCDEF", active: true, permissions: ["dashboard.read"] }, error: null });
+    await expect(requireDashboardAdmin(request(), "billing.read")).rejects.toMatchObject({ status: 403 });
+  });
+  it("accepts only an explicitly scoped and MFA-verified staff member", async () => {
+    vi.stubEnv("STAFF_RBAC_ENABLED", "1");
+    requireUser.mockResolvedValue({ id: "verified-id", email: "moderator@example.test", sessionId: "verified-session", aal: "aal2" });
+    grant.mockResolvedValue({ data: { role: "moderator", staff_marker: "KYM-STAFF-0123456789ABCDEF", active: true, permissions: ["community.moderate"] }, error: null });
+    await expect(requireDashboardAdmin(request(), "community.moderate")).resolves.toBeUndefined();
+    await expect(requireDashboardAdmin(request(), "billing.grant")).rejects.toMatchObject({ status: 403 });
+  });
+});
 describe("backend dashboard authorization boundary", () => {
   it("rejects a revoked session even while its previously issued JWT is valid", async () => {
     rpc.mockResolvedValue({data: false, error: null});
