@@ -166,6 +166,14 @@ fun categoryLabel(code: String) = stringResource(
     },
 )
 
+/** Stable store-agnostic shopping sections. Per-store walk order overrides require verified store_aisle_order data. */
+internal val GROCERY_AISLE_ORDER = listOf(
+    "produce", "bakery", "meat", "fish", "dairy", "eggs", "frozen",
+    "grains", "legumes", "plant_protein", "pantry", "other",
+)
+internal fun aisleRank(category: String): Int =
+    GROCERY_AISLE_ORDER.indexOf(category).let { if (it < 0) Int.MAX_VALUE else it }
+
 private val shortDate: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
 
 @Composable
@@ -174,7 +182,7 @@ fun GroceryScreen() {
     val items by vm.items.collectAsStateWithLifecycle()
     val today = remember { LocalDate.now() }
     val bought = items.count { it.checked }
-    var byAisle by rememberSaveable { mutableStateOf(false) }
+    var byAisle by rememberSaveable { mutableStateOf(true) }
     var pantryChecked by rememberSaveable(items.firstOrNull()?.menuId) { mutableStateOf(false) }
     val staples = Pantry.candidates(items)
     val online by vm.online.collectAsStateWithLifecycle()
@@ -207,11 +215,11 @@ fun GroceryScreen() {
         }
         if (byAisle) {
             // One card per aisle across every trip, for a single big shop.
-            items.groupBy { it.category }.toSortedMap().forEach { (category, catItems) ->
+            items.groupBy { it.category }.toList().sortedWith(compareBy({ aisleRank(it.first) }, { it.first })).forEach { (category, catItems) ->
                 item {
                     SectionCard {
                         Text(categoryLabel(category), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                        catItems.sortedBy { it.trip }.forEach { GroceryRow(it, today, showStore = true, onCheckOnline = { vm.checkOnline(it) }) { vm.toggle(it) } }
+                        catItems.sortedWith(compareBy({ it.storeName ?: "" }, { it.trip }, { it.displayName })).forEach { GroceryRow(it, today, showStore = true, onCheckOnline = { vm.checkOnline(it) }) { vm.toggle(it) } }
                     }
                 }
             }
@@ -231,7 +239,7 @@ fun GroceryScreen() {
                 item {
                     SectionCard {
                         if (store.isNotEmpty()) Text(store, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                        storeItems.groupBy { it.category }.forEach { (category, catItems) ->
+                        storeItems.groupBy { it.category }.toList().sortedWith(compareBy({ aisleRank(it.first) }, { it.first })).forEach { (category, catItems) ->
                             Text(categoryLabel(category), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
                             catItems.forEach { GroceryRow(it, today, onCheckOnline = { vm.checkOnline(it) }) { vm.toggle(it) } }
                         }
