@@ -60,6 +60,45 @@ describe("mixed-diet households", () => {
     }
   });
 
+  it("rejects millilitres for a weighed ingredient in the shared recipe and add-ons", () => {
+    const allowed = new Set(Object.keys(ING));
+    const badBase: PlanDraft = { ...plan, recipes: [{
+      ...plan.recipes[0]!,
+      ingredients: [{ ingredientId: "potatoes", quantityPerPortion: 250, unit: "ml" }],
+    }] };
+    const badAddOn: PlanDraft = { ...plan, recipes: [{
+      ...plan.recipes[0]!,
+      addOns: [{ ...plan.recipes[0]!.addOns![0]!,
+        ingredients: [{ ingredientId: "chicken_breast", quantityPerPortion: 150, unit: "ml" }] }],
+    }] };
+    expect(validatePlanSafety(badBase, ingredients(), allowed, household)
+      .some(v => v.kind === "unit" && v.detail.includes("must be measured in g"))).toBe(true);
+    expect(validatePlanSafety(badAddOn, ingredients(), allowed, household)
+      .some(v => v.kind === "unit" && v.detail.includes("must be measured in g"))).toBe(true);
+  });
+
+  it("rejects grams for a liquid ingredient rather than assuming a density", () => {
+    const liquid = { ...ING.rice!, id: "sunflower_oil", nameEn: "Sunflower oil",
+      nameBg: "Олио", baseUnit: "l" as const, category: "oil" };
+    const catalog = ingredients();
+    catalog.set(liquid.id, liquid);
+    const allowed = new Set(catalog.keys());
+    const wrongBase: PlanDraft = { ...plan, recipes: [{
+      ...plan.recipes[0]!, ingredients: [{ ingredientId: liquid.id, quantityPerPortion: 50, unit: "g" }],
+    }] };
+    const wrongAddOn: PlanDraft = { ...plan, recipes: [{
+      ...plan.recipes[0]!, addOns: [{ ...plan.recipes[0]!.addOns![0]!,
+        ingredients: [{ ingredientId: liquid.id, quantityPerPortion: 50, unit: "g" }] }],
+    }] };
+    expect(validatePlanSafety(wrongBase, catalog, allowed, household).some(v => v.kind === "unit")).toBe(true);
+    expect(validatePlanSafety(wrongAddOn, catalog, allowed, household).some(v => v.kind === "unit")).toBe(true);
+    const correct: PlanDraft = { ...plan, recipes: [{
+      ...plan.recipes[0]!, addOns: [{ ...plan.recipes[0]!.addOns![0]!,
+        ingredients: [{ ingredientId: liquid.id, quantityPerPortion: 50, unit: "ml" }] }],
+    }] };
+    expect(validatePlanSafety(correct, catalog, allowed, household)).toEqual([]);
+  });
+
   it("keeps eggs counted as individual pieces in a valid omnivore add-on", () => {
     const valid: PlanDraft = {
       ...plan,
