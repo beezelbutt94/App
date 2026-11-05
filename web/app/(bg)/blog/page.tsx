@@ -36,7 +36,7 @@ export default async function BlogPage() {
     </section>
     <section className="block" id="maintenance" aria-labelledby="maintenance-title">
       <h2 id="maintenance-title">Планирана поддръжка</h2>
-      {maintenance.length===0 ? <p className="note">Няма публикувени съобщения за поддръжка. Това не е гаранция за непрекъсната работа.</p> :
+      {maintenance.length===0 ? <p className="note">Няма публикувани съобщения за поддръжка. Това не е гаранция за непрекъсната работа.</p> :
         <ol>{maintenance.map(row=><li key={row.id} className="card">
           <h3>{row.title}</h3><p>Обявено: <time dateTime={row.published_at}>{d(row.published_at)}</time></p>
           {row.maintenance_starts_at && row.maintenance_ends_at && <p>
