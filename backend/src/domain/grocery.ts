@@ -93,6 +93,8 @@ export function computeNeeds(plan: PlanDraft, ingredients: Map<string, Ingredien
 
 export interface GroceryLine {
   ingredientId: string;
+  /** Ingredient unit for distinguishing bulk kg/l sacks from piece-count cartons. */
+  baseUnit?: BaseUnit;
   trip: number;
   shopOn: string;
   offer: Offer;
@@ -233,6 +235,7 @@ export function buildGroceryList(
     const unitPrice = effectivePrice(choice.offer);
     lines.push({
       ingredientId: ing.id,
+      baseUnit: ing.baseUnit,
       trip: need.trip,
       shopOn,
       offer: choice.offer,
@@ -276,9 +279,10 @@ export function upgradeQuality(
       const currentQ = line.offer.qualityScore ?? 50;
       for (const o of offersByIngredient.get(line.ingredientId) ?? []) {
         if (!validOffer(o) || !offerValidOnDate(o, line.shopOn) || o.lowQuality || (o.qualityScore ?? 50) <= currentQ) continue;
-        // Preserve weighed quantities and date validity when upgrading quality.
-        const offer = weighOut(o, line.quantityNeeded);
-        const packs = offer.soldByWeight ? 1 : Math.max(1, Math.ceil(line.quantityNeeded / offer.packSize - EPS));
+        // Apply the same packaging rules as the initial basket to prevent oversized upgrades.
+        const candidate = chooseOffer(line.quantityNeeded, [o], false, line.baseUnit);
+        if (!candidate) continue;
+        const { offer, packs } = candidate;
         const cost = packs * effectivePrice(offer);
         const extra = cost - line.cost;
         if (extra > EPS && total + extra > limit + 1e-9) continue;
