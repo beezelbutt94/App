@@ -100,6 +100,10 @@ jobs:
         run: |
           set -euo pipefail
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/expert_board.sql | grep -F "expert board: ok" >/dev/null
+      - name: Moderated forum and editorial media RLS contracts
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/community_media.sql | grep -F "community media: ok" >/dev/null
       - name: PR-001 immutable ingestion and quarantine verification
         run: |
           set -euo pipefail
