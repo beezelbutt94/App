@@ -45,7 +45,7 @@ function Kpi({ label, value, sub }: { label: string; value: string; sub?: string
 }
 
 export default async function Dashboard() {
-  const { email } = await requireAdmin();
+  const { email, role, marker } = await requireAdmin();
   const { metrics: m, scrapers, costs, errors, failedEvents, infra, storeRequests, tickets, glitches } = await loadDashboard();
   const changedShare = infra.scraper_24h.rows_written + infra.scraper_24h.rows_unchanged > 0
     ? Math.round((100 * infra.scraper_24h.rows_written) / (infra.scraper_24h.rows_written + infra.scraper_24h.rows_unchanged))
@@ -56,11 +56,12 @@ export default async function Dashboard() {
     <div className="wrap admin">
       <div className="bar">
         <h1>КоШиЯм admin</h1>
+        {role === "owner" && <a className="btn secondary" href="/admin/team">Екип и разрешения</a>}
         <a className="btn secondary" href="/admin/catalog">Product catalog & integration planner</a>
         <a href="/admin/board">Expert board</a>
         <a href="/admin/community">Forum moderation</a>
         <a href="/admin/media">Videos & brochures</a>
-        <form action="/admin/sign-out" method="post"><span className="note">{email} · </span><button className="link" type="submit">Sign out</button></form>
+        <form action="/admin/sign-out" method="post"><span className="note">{email}{marker ? ` · ${marker}` : ""} · </span><button className="link" type="submit">Sign out</button></form>
       </div>
 
       <div className="kpis">
