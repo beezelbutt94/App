@@ -35,6 +35,8 @@ export interface AuthUser {
   id: string;
   email: string | null;
   sessionId?: string;
+  /** Supabase-issued JWT assurance claim; never read from user metadata. */
+  aal?: string | null;
 }
 
 /**
@@ -69,7 +71,8 @@ export async function requireUser(request: Request): Promise<AuthUser> {
     throw new HttpError(503, "auth_unavailable", "Session validation is temporarily unavailable");
   }
   if (!live) throw new HttpError(401, "unauthenticated", "Session expired, sign in again");
-  return { id: data.userClaims.id, email: data.userClaims.email ?? null, sessionId };
+  const aal = typeof data.jwtClaims?.aal === "string" ? data.jwtClaims.aal : null;
+  return { id: data.userClaims.id, email: data.userClaims.email ?? null, sessionId, aal };
 }
 
 /** Throw on a Supabase error, returning the data otherwise. */
