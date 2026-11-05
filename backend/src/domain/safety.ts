@@ -3,7 +3,7 @@
  * deterministic and runs on the FINAL plan, after the AI agents. A plan with any violation is
  * rejected and regenerated; it is never shown to the user.
  */
-import { householdDiets, youngestChildAge } from "./household.js";
+import { dietPortions, householdDiets, youngestChildAge } from "./household.js";
 import { STRICT_CARB_IDS } from "../board/guards.js";
 import type { Diet, Ingredient, PlanDraft, Preferences } from "./types.js";
 
@@ -163,11 +163,17 @@ export function validatePlanSafety(
           detail: `${ing.id} must be measured in ${expectedUnit}, got ${item.unit}` });
       }
     }
+    const portionsByDiet = new Map(dietPortions(prefs).map(({ diet, portions }) => [diet, portions]));
     const diets = new Set(householdDiets(prefs));
     for (const addOn of recipe.addOns ?? []) {
       if (!diets.has(addOn.diet)) {
         violations.push({ kind: "diet", recipeId: recipe.id, detail: `add-on for "${addOn.diet}", but nobody here eats that diet` });
         continue;
+      }
+      const groupPortions = portionsByDiet.get(addOn.diet) ?? 0;
+      if (!Number.isFinite(addOn.portions) || addOn.portions <= 0 || addOn.portions > groupPortions + 0.0001) {
+        violations.push({ kind: "quantity", recipeId: recipe.id,
+          detail: `add-on for ${addOn.diet} requests ${addOn.portions} portions; group maximum is ${groupPortions}` });
       }
       for (const item of addOn.ingredients) {
         const ing = ingredients.get(item.ingredientId);
