@@ -115,6 +115,23 @@ def test_rejects_ambiguous_or_impossible_model_outputs(changes):
         validate_shape(parsed(digest(card(1)), **changes))
 
 
+def test_premium_call_budget_stops_after_25_and_quarantines_every_other_failed_card():
+    calls = []
+    reviews = []
+    cards = [card(i) for i in range(30)]
+    result = process_cards(
+        cards, lookup=lambda _: {}, save=lambda _: None,
+        cheap=lambda _: [],  # Nothing was valid.
+        premium=lambda batch: calls.append(batch[0][0]) or [parsed(batch[0][0])],
+        review=lambda key, item, reason: reviews.append((key, reason)),
+    )
+    assert len(calls) == 25
+    assert result.premium_attempts == 25
+    assert result.parsed_new == 25
+    assert result.manual_review == 5
+    assert all(reason == "premium_attempt_budget_exhausted" for _, reason in reviews)
+
+
 def test_input_bound_and_digest_stability():
     with pytest.raises(ValueError, match="too many"):
         process_cards([card(i) for i in range(501)], lookup=lambda _: {}, save=lambda _: None,
