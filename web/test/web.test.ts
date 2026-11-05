@@ -23,6 +23,12 @@ describe("routeFor", () => {
     expect(routeFor("www.koshiyam.app", "/admin/login")).toEqual({ kind: "not_found" });
     expect(routeFor("localhost:3000", "/admin")).toEqual({ kind: "next" });
   });
+  it("exposes user web app only on public host and keeps admin host isolated", () => {
+    for (const path of ["/app", "/app/login", "/app/auth/callback", "/app/preferences", "/app/menus/00000000-0000-0000-0000-000000000001"]) {
+      expect(routeFor("koshiyam.app", path)).toEqual({ kind: "next" });
+      expect(routeFor("admin.koshiyam.app", path)).toEqual({ kind: "rewrite", path: "/admin" + path });
+    }
+  });
   it("passes public pages through", () => {
     expect(routeFor("koshiyam.app", "/terms")).toEqual({ kind: "next" });
     expect(routeFor("koshiyam.app", "/en/privacy")).toEqual({ kind: "next" });
