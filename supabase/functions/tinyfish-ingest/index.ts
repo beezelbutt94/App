@@ -1,12 +1,13 @@
-// Server-to-server intake of COMPLETED TinyFish run results.
-// Staging only until integration tests and DB reconciliation are complete.
-// Secret: TINYFISH_INGEST_SECRET (separate from TinyFish API key).
+// PR-001: receive completed retailer runs, atomically stage raw evidence and quarantine anomalies.
+// This endpoint NEVER writes to trusted products/prices or publishes allergens.
 import { createClient } from "npm:@supabase/supabase-js@2.49.10";
 
-const cors = { "content-type": "application/json", "cache-control": "no-store" };
-const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: cors });
+const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), {
+  status, headers: { "content-type": "application/json", "cache-control": "no-store" },
+});
 const maxBytes = 256_000;
 const enc = new TextEncoder();
+
 async function equalsSecret(a: string, b: string): Promise<boolean> {
   const digest = async (s: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s)));
   const x = await digest(a), y = await digest(b);
@@ -14,6 +15,30 @@ async function equalsSecret(a: string, b: string): Promise<boolean> {
   for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
   return diff === 0 && a.length === b.length;
 }
+function euroCents(raw: unknown): number | null {
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return null;
+  const cents = Math.round(raw * 100);
+  if (!Number.isSafeInteger(cents) || cents < 5 || cents > 50_000 ||
+      Math.abs(cents - raw * 100) > 1e-7) return null;
+  return cents;
+}
+function validDate(raw: unknown): string | null | undefined {
+  if (raw === null || raw === undefined || raw === "") return null;
+  if (typeof raw !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return undefined;
+  const date = new Date(raw + "T12:00:00Z");
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== raw) return undefined;
+  return raw;
+}
+const origins: Record<string, string> = {
+  kaufland: "https://www.kaufland.bg",
+  lidl: "https://www.lidl.bg",
+  billa: "https://www.billa.bg",
+  metro: "https://www.metro.bg",
+};
+const text = (value: unknown, limit: number): string | null =>
+  typeof value === "string" && value.trim().length > 0 && value.trim().length <= limit
+    ? value.trim() : null;
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return respond(405, { error: "method_not_allowed" });
   const expected = Deno.env.get("TINYFISH_INGEST_SECRET");
@@ -21,7 +46,6 @@ Deno.serve(async (req) => {
   const supplied = req.headers.get("x-ingest-secret") ?? "";
   if (!await equalsSecret(supplied, expected)) return respond(401, { error: "unauthorized" });
   if (Number(req.headers.get("content-length") || 0) > maxBytes) return respond(413, { error: "payload_too_large" });
-  // Stream with a hard cap: req.text() would allocate the entire attacker-supplied body.
   if (!req.body) return respond(400, { error: "empty_body" });
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -37,50 +61,69 @@ Deno.serve(async (req) => {
       }
       chunks.push(value);
     }
-  } catch {
-    return respond(400, { error: "invalid_body" });
-  }
+  } catch { return respond(400, { error: "invalid_body" }); }
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  let raw: string;
-  try { raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
-  catch { return respond(400, { error: "invalid_utf8" }); }
   let data: Record<string, unknown>;
-  try { const parsed: unknown = JSON.parse(raw); if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return respond(422, { error: "invalid_run" }); data = parsed as Record<string, unknown>; } catch { return respond(400, { error: "invalid_json" }); }
-  const runId = data.run_id;
-  const chain = data.chain_code;
+  try {
+    const raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+      return respond(422, { error: "invalid_run" });
+    data = parsed as Record<string, unknown>;
+  } catch { return respond(400, { error: "invalid_json_or_utf8" }); }
+
+  const runId = text(data.run_id, 128);
+  const chain = text(data.chain_code, 40);
+  const sourceUrl = text(data.source_url, 2048);
   const items = data.items;
-  if (typeof runId !== "string" || !/^[a-zA-Z0-9_-]{8,128}$/.test(runId) ||
-      typeof chain !== "string" || !/^[a-z0-9_-]{2,40}$/.test(chain) ||
-      data.status !== "COMPLETED" || !Array.isArray(items) || items.length > 1000)
+  if (!runId || !/^[a-zA-Z0-9_-]{8,128}$/.test(runId) || !chain ||
+      !Object.hasOwn(origins, chain) || data.status !== "COMPLETED" ||
+      !sourceUrl || !Array.isArray(items) || items.length > 1000)
     return respond(422, { error: "invalid_run" });
-  // Reject the entire batch if any price is nonsensical; never trust model-extracted prices.
-  const validated = [];
+  let url: URL;
+  try { url = new URL(sourceUrl); } catch { return respond(422, { error: "invalid_source" }); }
+  if (url.protocol !== "https:" || url.origin !== origins[chain] || url.username ||
+      url.password || url.port || url.hash)
+    return respond(422, { error: "invalid_source" });
+
+  const validated: Record<string, unknown>[] = [];
   const seen = new Set<string>();
-  for (const item of items) {
-    if (!item || typeof item !== "object" || Array.isArray(item)) return respond(422, { error: "invalid_item" });
-    const i = item as Record<string, unknown>;
-    if (typeof i.external_code !== "string" || !i.external_code.trim() || i.external_code.length > 128 ||
-        typeof i.name !== "string" || !i.name.trim() || i.name.length > 300 ||
-        typeof i.price_eur !== "number" || !Number.isFinite(i.price_eur) ||
-        i.price_eur <= 0 || i.price_eur > 10000 ||
-        !Number.isSafeInteger(Math.round(i.price_eur * 100)) ||
-        Math.abs(i.price_eur * 100 - Math.round(i.price_eur * 100)) > 1e-7)
+  for (const rawItem of items) {
+    if (!rawItem || typeof rawItem !== "object" || Array.isArray(rawItem))
       return respond(422, { error: "invalid_item" });
-    if (seen.has(i.external_code)) return respond(422, { error: "duplicate_external_code" });
-    seen.add(i.external_code);
-    validated.push({ external_code: i.external_code, name: i.name.trim(), price_eur: i.price_eur });
+    const item = rawItem as Record<string, unknown>;
+    const code = text(item.external_code, 128);
+    const name = text(item.name, 300);
+    const price = euroCents(item.price_eur);
+    const from = validDate(item.valid_from);
+    const to = validDate(item.valid_to);
+    if (!code || !name || price === null || from === undefined || to === undefined)
+      return respond(422, { error: "invalid_item" });
+    if (seen.has(code)) return respond(422, { error: "duplicate_external_code" });
+    seen.add(code);
+    // Preserve the original observation; evidence remains unverified until reviewed.
+    validated.push({ external_code: code, name, price_cents: price,
+      valid_from: from, valid_to: to, raw_item: item });
   }
-  // Quarantine by design: do not insert directly into trusted prices.
-  const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !key) return respond(503, { error: "database_not_configured" });
-  const db = createClient(url, key, { auth: { persistSession: false } });
-  const { error } = await db.from("tinyfish_ingestion_batches").insert({
-    run_id: runId, chain_code: chain, status: validated.length ? "pending_review" : "empty",
-    item_count: validated.length, payload: validated,
+  const apiUrl = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!apiUrl || !serviceKey) return respond(503, { error: "database_not_configured" });
+  const db = createClient(apiUrl, serviceKey, { auth: { persistSession: false } });
+  const { data: result, error } = await db.rpc("pr001_stage_tinyfish_run", {
+    p_run_id: runId, p_chain_code: chain, p_source_url: sourceUrl, p_items: validated,
   });
-  if (error?.code === "23505") return respond(409, { error: "run_already_received", run_id: runId });
-  if (error) return respond(503, { error: "ingestion_unavailable" });
-  return respond(202, { run_id: runId, accepted: validated.length, state: validated.length ? "pending_review" : "empty" });
+  if (error) {
+    if (error.code === "23505") return respond(409, { error: "run_id_conflict" });
+    if (error.code === "22023" || error.code === "22007" || error.code === "22008")
+      return respond(422, { error: "invalid_run_or_item" });
+    return respond(503, { error: "ingestion_unavailable" });
+  }
+  const payload = result as { accepted?: number; quarantined?: number; state?: string; duplicate?: boolean } | null;
+  if (!payload) return respond(503, { error: "ingestion_unavailable" });
+  return respond(payload.duplicate ? 200 : 202,
+    { run_id: runId, accepted: payload.accepted ?? validated.length,
+      quarantined: payload.quarantined ?? 0, duplicate: payload.duplicate === true,
+      state: payload.state ?? "pending_review" });
 });
