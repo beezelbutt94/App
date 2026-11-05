@@ -120,3 +120,21 @@ def test_successful_agent_does_not_call_direct_price_ingestion(monkeypatch):
         assert db.finish_run.call_args.args[1:4] == ("degraded", 0,
                          "Evidence staged for human review; trusted prices unchanged")
         agent.assert_called_once()
+
+
+def test_staging_only_run_never_changes_price_history_or_baselines(monkeypatch):
+    monkeypatch.setenv("TINYFISH_API_KEY", "fixture-provider-key")
+    monkeypatch.setenv("TINYFISH_INGEST_URL",
+                       "https://test-project.supabase.co/functions/v1/tinyfish-ingest")
+    monkeypatch.setenv("TINYFISH_INGEST_SECRET", "s" * 40)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://unused")
+    with patch.object(run, "Database") as database, \
+         patch.object(run, "ingest_deals", return_value=0):
+        db = database.return_value
+        db.missing_columns.return_value = []
+        assert run.run(["tinyfish"]) == 0
+        db.quarantine_glitch_prices.assert_not_called()
+        db.refresh_baselines_and_prune.assert_not_called()
+        db.upsert_products.assert_not_called()
+        db.insert_prices.assert_not_called()
+        db.close.assert_called_once()
