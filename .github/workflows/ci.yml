@@ -48,6 +48,11 @@ jobs:
       - run: npm ci
       - run: npm audit --audit-level=moderate
       - run: npm run typecheck
+      - name: Verify recipe importer dry-run without credentials
+        run: |
+          set -euo pipefail
+          npx tsx scripts/stage-recipe-catalog.ts > /tmp/koshiyam-recipe-dryrun.json
+          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("/tmp/koshiyam-recipe-dryrun.json","utf8")); if(p.mode !== "seed-based-dry-run" || p.published !== 0 || p.rejected.length || p.validRecipes !== p.totalRecipes) process.exit(1); console.log("recipe catalog dry-run: ok ("+p.validRecipes+" drafts)");'
       - run: npm test
 
   web:
