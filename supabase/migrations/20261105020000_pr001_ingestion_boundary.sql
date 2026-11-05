@@ -88,6 +88,8 @@ declare
   ref_amount numeric;
   effective_amount numeric;
   issue text;
+  expected_host text;
+  provided_host text;
   total int:=0;
   quarantined int:=0;
   status text;
@@ -124,6 +126,13 @@ begin
   if exists(select 1 from public.tinyfish_ingestion_batches where run_id=p_run_id) then
     raise exception 'Run id belongs to a legacy ingestion batch' using errcode='23505';
   end if;
+
+  -- Only a source host matching the known retailer may enter human review.
+  select regexp_replace(split_part(split_part(website,'://',2),'/',1),'^www[.]','')
+    into expected_host from public.chains where code=p_chain_code;
+  provided_host:=case when p_source_url is not null
+    then regexp_replace(split_part(split_part(p_source_url,'://',2),'/',1),'^www[.]','')
+    else null end;
 
   select case when jsonb_array_length(data->'items')=0 then 'empty' else 'pending_review' end into status;
   insert into public.tinyfish_ingestion_batches(run_id,chain_code,status,item_count,payload)
@@ -182,6 +191,7 @@ begin
     effective_amount:=coalesce(promo,amount);
     issue:=case
       when p_source_url is null then 'missing_source_evidence'
+      when expected_host is null or provided_host<>expected_host then 'source_domain_mismatch'
       when start_on is null or end_on is null then 'missing_promotion_window'
       when end_on<start_on or end_on<current_date or end_on-start_on>31 then 'invalid_promotion_window'
       when mapped is null then 'unmatched_product'
