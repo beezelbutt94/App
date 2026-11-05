@@ -27,6 +27,10 @@ type GroceryItem = {
   packs: number;
   cost_eur: number;
   checked: boolean;
+  category: string;
+  price_source: string;
+  pack_size: number | null;
+  shop_on: string;
 };
 
 const euro = (amount: number | null) =>
@@ -51,10 +55,18 @@ export default async function MyMenus() {
   const latestReady = list.find((menu) => menu.status === "ready");
   const grocery = latestReady
     ? await client.from("grocery_items")
-        .select("id,menu_id,display_name,quantity_needed,unit,packs,cost_eur,checked")
+        .select("id,menu_id,display_name,quantity_needed,unit,packs,cost_eur,checked,category,price_source,pack_size,shop_on")
         .eq("menu_id", latestReady.id).order("display_name").limit(100)
     : null;
   const groceries = (grocery?.data ?? []) as GroceryItem[];
+  const grouped = groceries.reduce<Record<string, GroceryItem[]>>((acc, item) => {
+    (acc[item.category || "other"] ??= []).push(item);
+    return acc;
+  }, {});
+  const checkedCount = groceries.filter((item) => item.checked).length;
+  const estimate = groceries.filter((item) => item.price_source === "baseline").reduce((sum, item) => sum + item.cost_eur, 0);
+  const sourced = groceries.filter((item) => item.price_source !== "baseline").reduce((sum, item) => sum + item.cost_eur, 0);
+  const categoryNames: Record<string, string> = { produce: "Плодове и зеленчуци", bakery: "Печива", meat: "Месо", fish: "Риба", dairy: "Млечни", eggs: "Яйца", grains: "Зърнени", legumes: "Бобови", frozen: "Замразени", pantry: "Други продукти" };
 
   return <SiteShell lang="bg">
     <div className="wrap" style={{ paddingTop: 32, paddingBottom: 64 }}>
@@ -88,19 +100,25 @@ export default async function MyMenus() {
         <h2>Списък за покупки · {latestReady.start_date}</h2>
         {grocery?.error ? <p className="alert" role="alert">Неуспешно зареждане на покупките.</p>
           : groceries.length === 0 ? <p className="note">Няма записани продукти за това меню.</p>
-          : <div className="table-wrap">
-            <table className="data">
-              <thead><tr><th>Продукт</th><th>Необходимо количество</th><th>Опаковки</th><th>Разход</th><th>Статус</th></tr></thead>
-              <tbody>{groceries.map((item) => <tr key={item.id}>
-                <td>{item.display_name}</td>
-                <td>{quantity(item.quantity_needed)} {item.unit}</td>
-                <td>{item.packs}</td>
-                <td>{euro(item.cost_eur)}</td>
-                <td>{item.checked ? "Купено" : "За купуване"}</td>
-              </tr>)}</tbody>
-            </table>
+          : <div>
+            <p role="status"><strong>{checkedCount} от {groceries.length} закупени</strong></p>
+            <progress value={checkedCount} max={groceries.length} aria-label="Напредък на покупките" style={{ width: "100%" }} />
+            <p className="note">Цени от източници: {euro(sourced)} · Ориентировъчни: {euro(estimate)}. Данните от източници не гарантират днешната цена в магазина.</p>
+            {Object.entries(grouped).sort(([a], [b]) => a.localeCompare(b)).map(([category, group]) => <div className="table-wrap" key={category} style={{ marginTop: 18 }}>
+              <h3>{categoryNames[category] ?? category} · {group.length}</h3>
+              <table className="data">
+                <thead><tr><th>Продукт</th><th>Необходимо</th><th>Разфасовки</th><th>Разход</th><th>Статус</th></tr></thead>
+                <tbody>{group.map((item) => <tr key={item.id}>
+                  <td>{item.display_name}{item.price_source === "baseline" && <span className="note"> · Оценка</span>}<div className="note">{item.shop_on}</div></td>
+                  <td>{quantity(item.quantity_needed)} {item.unit}</td>
+                  <td>{item.packs} оп. {item.pack_size != null && <span className="note">по {quantity(item.pack_size)} {item.unit}</span>}</td>
+                  <td>{euro(item.cost_eur)}</td>
+                  <td>{item.checked ? "Купено" : "За купуване"}</td>
+                </tr>)}</tbody>
+              </table>
+            </div>)}
           </div>}
-        <p className="note">Количествата са показани както са записани. Проверявай реалните нужди, единиците, цените и алергените преди покупка. Показани са до 100 позиции.</p>
+        <p className="note">Проверявай реалните нужди, единиците, цените и алергените преди покупка. Показани са до 100 позиции; отметките се управляват от Android приложението.</p>
       </section>}
     </div>
   </SiteShell>;
