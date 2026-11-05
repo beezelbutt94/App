@@ -3,7 +3,19 @@ import { assembleOffers, loadOffers, nationalMedians, usableBaselines, type Base
 
 const { select, rpc } = vi.hoisted(() => ({ select: vi.fn(), rpc: vi.fn() }));
 vi.mock("../src/supabase.js", () => ({
-  db: () => ({ from: () => ({ select }), rpc }),
+  db: () => ({ from: (table: string) => ({
+    select: (columns: string) => {
+      if (table === "regional_reference_prices") {
+        const query = {
+          eq: () => query, gte: () => query, lte: () => query,
+          order: () => query, limit: async () => ({ data: [], error: null }),
+        };
+        return query;
+      }
+      if (table === "ingredients") return Promise.resolve({ data: [], error: null });
+      return select(columns);
+    },
+  }), rpc }),
   must: (result: { data: unknown; error?: unknown }) => {
     if (result.error) throw result.error;
     return result.data;
