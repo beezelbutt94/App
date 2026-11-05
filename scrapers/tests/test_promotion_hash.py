@@ -32,7 +32,7 @@ def test_scopes_prevent_reuse_across_retailers_languages_and_versions():
     key = text_digest(**a)
     assert key != text_digest(**(a | {"retailer": "lidl"}))
     assert key != text_digest(**(a | {"language": "en"}))
-    assert key != text_digest(**(a | {"parser_version": "promo-parse-v2"}))
+    assert key != text_digest(**(a | {"parser_version": "promo-parse-v3"}))
 
 
 def test_cache_hits_and_duplicate_inputs_do_not_reenter_paid_batch():
