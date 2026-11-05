@@ -67,38 +67,105 @@ const COPY = {
   },
 } as const;
 
+const VISUAL = {
+  bg: {
+    kicker: "Планирай · Пазарувай · Готви",
+    title: "Ко ши ям тази седмица?",
+    lead: "Меню и списък за покупки според хората у дома, бюджета и избраните магазини. По-малко чудене всеки ден.",
+    open: "Виж моите менюта",
+    how: "Как работи",
+    signIn: "Вход в профила",
+    android: "Изтегли за Android",
+    limitation: "В браузъра можеш да разглеждаш записаните менюта и покупки. Ново меню засега се създава в Android приложението.",
+    example: "Примерен екран",
+    demonstration: "ДЕМО",
+    week: "Една седмица, един ясен план",
+    days: [["Понеделник", "Пилешко със зеленчуци"], ["Вторник", "Леща със салата"], ["Сряда", "Печена риба с картофи"]],
+    basket: "Покупки по магазини",
+    basketDetail: "Продукти, разфасовки и обща сметка",
+    exampleNote: "Илюстрация на интерфейса, а не генериран план. Ястията и цените не са проверени за твоя профил.",
+    promises: [
+      ["Меню без ежедневно чудене", "Отваряш деня и виждаш планираните хранения и рецепти."],
+      ["Покупки със смисъл", "Преглеждаш нужните количества, разфасовки и наличностите вкъщи."],
+      ["Ясен бюджет", "Виждаш изчислената кошница и кои цени са ориентировъчни."],
+    ],
+  },
+  en: {
+    kicker: "Plan · Shop · Cook",
+    title: "What are we eating this week?",
+    lead: "A menu and shopping list for your household, budget and selected stores. Spend less time deciding what to cook.",
+    open: "View my menus",
+    how: "How it works",
+    signIn: "Sign in",
+    android: "Get it for Android",
+    limitation: "The browser lets you view saved menus and grocery lists. New menus are currently created in the Android app.",
+    example: "Example screen",
+    demonstration: "DEMO",
+    week: "One week, one clear plan",
+    days: [["Monday", "Chicken and vegetables"], ["Tuesday", "Lentils and salad"], ["Wednesday", "Baked fish and potatoes"]],
+    basket: "Shopping by store",
+    basketDetail: "Products, pack sizes and basket total",
+    exampleNote: "Illustrative interface, not a generated plan. Meals and prices have not been validated for your profile.",
+    promises: [
+      ["Know what to cook", "Open today and see your planned meals and recipes."],
+      ["Buy what you need", "Review quantities, pack sizes and what you already have."],
+      ["See the real constraints", "Check your calculated basket and which prices are estimates."],
+    ],
+  },
+} as const;
+
 export function Landing({ lang }: { lang: Lang }) {
   const c = COPY[lang];
+  const v = VISUAL[lang];
   return (
-    <div className="wrap">
-      <section className="hero">
-        <div>
-          <h1>{c.title}</h1>
-          <p className="lead">{c.lead}</p>
-          <div className="platform-actions">
-            <a className="btn" href="/app">{c.web}</a>{" "}
-            <a className="btn secondary" href="/app/login">{c.login}</a>{" "}
-            <a className="btn secondary" href="#download">{c.cta}</a>
+    <div className="wrap ky-landing">
+      <section className="ky-hero" aria-labelledby="ky-hero-title">
+        <div className="ky-hero-copy">
+          <p className="ky-kicker">{v.kicker}</p>
+          <h1 id="ky-hero-title">{v.title}</h1>
+          <p className="ky-lead">{v.lead}</p>
+          <div className="ky-actions">
+            <a className="btn" href="/app">{v.open}</a>
+            <a className="btn secondary" href="#how">{v.how}</a>
           </div>
-          <p className="note">{c.webNote}</p>
-          <a href="#how">{c.secondary}</a>
-
+          <p className="ky-platform-note">{v.limitation}</p>
+          <div className="ky-quick-links">
+            <a href="/app/login">{v.signIn}</a>
+            <span aria-hidden="true"> · </span>
+            <a href="#download">{v.android}</a>
+          </div>
         </div>
-        <div className="card receipt" aria-label={c.receipt}>
-          <div className="note">{c.receipt}</div>
-          {c.lines.map(([name, price, tag]) => (
-            <div className="row" key={name}>
-              <span>{name} {tag === "promo" && <span className="badge promo">%</span>}</span>
-              <span className="num">{price}</span>
-            </div>
-          ))}
-          <div className="row total"><span>{c.total}</span><span className="num">{c.totalValue}</span></div>
-          <div className="row"><span>{c.saved}</span><span className="num" style={{ color: "var(--brand)" }}>{c.savedValue}</span></div>
-          <div style={{ marginTop: 10 }}><span className="badge cook">{c.cook}</span></div>
+        <div className="ky-demo-panel" aria-label={v.example}>
+          <div className="ky-demo-head">
+            <span>{v.example}</span>
+            <span className="ky-demo-tag">{v.demonstration}</span>
+          </div>
+          <h2>{v.week}</h2>
+          <ol className="ky-meal-preview">
+            {v.days.map(([day, meal]) => (
+              <li key={day}>
+                <span className="ky-meal-day">{day}</span>
+                <strong>{meal}</strong>
+              </li>
+            ))}
+          </ol>
+          <div className="ky-basket-preview">
+            <span className="ky-basket-symbol" aria-hidden="true">✓</span>
+            <div><strong>{v.basket}</strong><p>{v.basketDetail}</p></div>
+          </div>
+          <p className="ky-demo-note">{v.exampleNote}</p>
         </div>
       </section>
 
-      <SavingsCalculator lang={lang} />
+      <section className="ky-benefits" aria-label={lang === "bg" ? "Полезни функции" : "Everyday benefits"}>
+        {v.promises.map(([title, detail], i) => (
+          <article key={title}>
+            <span className="ky-benefit-number">0{i + 1}</span>
+            <h2>{title}</h2>
+            <p>{detail}</p>
+          </article>
+        ))}
+      </section>
 
       <section className="block" id="how">
         <h2>{c.howTitle}</h2>
@@ -115,6 +182,8 @@ export function Landing({ lang }: { lang: Lang }) {
           {c.why.map(([title, text]) => <div className="card" key={title}><h3>{title}</h3><p>{text}</p></div>)}
         </div>
       </section>
+
+      <SavingsCalculator lang={lang} />
 
       <section className="block" id="pricing">
         <h2>{c.pricingTitle}</h2>
