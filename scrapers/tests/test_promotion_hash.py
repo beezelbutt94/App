@@ -2,7 +2,12 @@
 import pytest
 
 from koshiyam_scrapers.promotion_hash import (
-    FlyerItem, MAX_BATCH_ITEMS, bounded_batches, canonical_text, text_digest, unique_new_strings,
+    MAX_BATCH_ITEMS,
+    FlyerItem,
+    bounded_batches,
+    canonical_text,
+    text_digest,
+    unique_new_strings,
 )
 
 URL = "https://www.kaufland.bg/aktualni-predlozheniya/oferti.html"
@@ -23,7 +28,7 @@ def test_whitespace_normalized_without_dropping_price_or_date():
 
 
 def test_scopes_prevent_reuse_across_retailers_languages_and_versions():
-    a = dict(retailer="kaufland", source_url=URL, language="bg", raw="Milka 100g 1.39 €")
+    a = {"retailer": "kaufland", "source_url": URL, "language": "bg", "raw": "Milka 100g 1.39 €"}
     key = text_digest(**a)
     assert key != text_digest(**(a | {"retailer": "lidl"}))
     assert key != text_digest(**(a | {"language": "en"}))
