@@ -63,3 +63,25 @@ Sitelemetry full public website assessment recorded blended **84/100**, 41 findi
 **Todoist**: 15 audit/regression tasks were successfully created under the existing `Work` project; a new project could not be created because the account reached its active-project limit. Tasks cover OAuth, menus, allergens, Android install/update, RBAC, sync, security, SSR, onboarding, consent, price provenance, SEO, mobile UX and Supabase advisors.
 
 **Updated readiness verdict: FAIL for publishing a new top-tier Android release** while the distributed APK lacks visible Google sign-in and critical user/safety tests remain unverified. New web changes in this draft PR are still unmerged/unpublished. Fix pipeline, test artifact, then release conditionally under the risk-based safety policy; do not treat a code-level UI button as evidence that the public artifact contains it.
+
+
+## Remediation update — account recovery, navigation and household search
+
+Additional user-provided TinyFish audit (2026-11-05) noted:
+- The live /app/login does not make signup or account recovery discoverable. The same features existed already in the PR branch but were not yet on the public production deployment.
+- Footer legal links are present in SiteShell source and accessible by route; the crawler's “missing footer” is a visibility/discoverability concern, not evidence of missing legal routes.
+- The preferences page renders a separate add/remove action for each returned ingredient and store. Dozens of secondary buttons correspond to list rows; there is no evidence of a React duplication crash.
+- Published legal markdown still contains company UIC/address/support/privacy email/launch-date placeholders. Android source includes a candidate support address `support@koshiyam.app` but **mailbox ownership and acceptance have not been verified**. Do not replace legal placeholders with assumed values or claim compliance based on text alone.
+
+Changes in this draft PR:
+1. Email recovery is always selectable, focuses the email field when absent/invalid, uses validated normalized addresses, and announces an actionable BG/EN error. Add show/hide password and a registration strength hint. No credential or token is logged.
+2. Adds a visible legal heading and an anchor target to the shared footer. Both marketing heroes link directly to this section.
+3. Replaces up to 50 always-visible pantry add actions with a bounded, searchable list of up to 15, using literal sanitized search text. Already-selected pantry names are resolved independently. The city filter is preserved when browsing pantry items.
+4. Adds Vitest regression tests for recovery email validation, localized labels, legal footer links and pantry search sanitization.
+
+Verification status:
+- CI `ci/circleci: web-quality` succeeded for the tested commit. The GitHub PR is still draft/unmerged.
+- A Vercel preview deployment became READY for the revised branch, but the preview URL is protected by Vercel SSO; public TinyFish fetch was redirected to Vercel Login. **No post-change visual or authenticated end-to-end test has passed on the preview.** Do not disable preview protection to force an automated check.
+- Existing user settings, RLS, menus, prices and Android APK are not modified by these UI updates.
+- Real sign-up confirmation, reset email delivery, Google OAuth and legal identity signoff remain release prerequisites.
+
