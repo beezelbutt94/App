@@ -30,22 +30,22 @@ export default function MenuDetail() {
     })();
     return()=>{active=false};
   },[db,params.id]);
-  return <main className="wrap" style={{paddingTop:32,paddingBottom:64}}>
-    <Link href="/app">← Моите менюта</Link>
-    <h1>Меню и списък за покупки</h1>
+  return <main className="wrap kosh-workspace">
+    <Link className="kosh-text-link" href="/app">← Моите менюта</Link>
+    <div className="kosh-section-head" style={{marginTop:24}}><div><span className="kosh-eyebrow">Седмичен план</span><h1>Меню и списък за покупки</h1></div>{menu&&<button type="button" className="kosh-ghost-btn kosh-print-btn" onClick={()=>window.print()}>Печат / PDF</button>}</div>
     {loading&&<p role="status">Зареждане…</p>}
     {error&&<p role="alert">{error}</p>}
     {!loading&&!error&&!menu&&<p>Менюто не е намерено или нямате достъп.</p>}
     {menu&&<><section className="card">
       <h2>{menu.start_date} · {menu.days} дни</h2>
-      <p>Статус: {menu.status} · Бюджет: {menu.budget_eur} € · Сума: {menu.total_cost_eur??"—"} € · Спестявания: {menu.savings_eur??"—"} €</p>
+      <div className="kosh-detail-metrics"><div><span>Статус</span><strong>{menu.status}</strong></div><div><span>Бюджет</span><strong className="num">{menu.budget_eur} €</strong></div><div><span>Обща сума</span><strong className="num">{menu.total_cost_eur??"—"} €</strong></div><div><span>Спестявания</span><strong className="num">{menu.savings_eur??"—"} €</strong></div></div>
       {menu.price_data_stale&&<p role="alert">Някои цени са остарели. Проверете в магазина.</p>}
       {!menu.safety_check_passed&&<p role="alert">Проверката за безопасност не е потвърдена. Проверявайте съставките и алергените.</p>}
       <h3>План</h3>
-      {menu.status==="ready"&&menu.plan?<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{JSON.stringify(menu.plan,null,2)}</pre>:<p>Планът още не е готов.</p>}
+      {menu.status==="ready"&&menu.plan?<pre className="kosh-plan-json">{JSON.stringify(menu.plan,null,2)}</pre>:<p>Планът още не е готов.</p>}
     </section><section className="card" style={{marginTop:20}}>
       <h2>Списък за покупки</h2>
-      {items.length===0?<p>Няма продукти.</p>:<ul>{items.map(item=><li key={item.id}>{item.display_name} — {item.quantity_needed} {item.unit}, {item.packs} опаковки, {item.cost_eur} € {item.checked?"(отметнато)":""}</li>)}</ul>}
+      {items.length===0?<p>Няма продукти.</p>:<ul className="kosh-grocery-list">{items.map(item=><li key={item.id}><span className="kosh-grocery-name">{item.display_name}{item.checked&&<span className="kosh-checked"> · отметнато</span>}</span><span className="num">{item.quantity_needed} {item.unit} · {item.packs} опаковки</span><strong className="num">{item.cost_eur} €</strong></li>)}</ul>}
       <p className="note">Списъкът е само за преглед. Отмятането и редакцията ще бъдат добавени след проверка на правата за достъп.</p>
     </section></>}
   </main>;
