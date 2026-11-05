@@ -2,6 +2,11 @@
 # vrmcostsvticqtyqycky (eu-central-1); migrations in ./migrations are already applied there.
 project_id = "koshiyam"
 
+# Public Edge URL, but the handler rejects all requests without a separate
+# 32+-character server-to-server secret (never the TinyFish provider key).
+[functions.tinyfish-ingest]
+verify_jwt = false
+
 [api]
 port = 54321
 schemas = ["public"]
