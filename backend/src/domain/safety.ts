@@ -131,20 +131,28 @@ export const PRODUCE_GRAMS_PER_PIECE: Readonly<Record<string, number>> = {
 
 /** Convert count-based produce to estimated grams before nutrition and grocery calculations. */
 export function normalizeProduceCounts(plan: PlanDraft): PlanDraft {
+  const estimated = new Set<string>();
+  const recipes = plan.recipes.map((recipe) => {
+    const convert = (items: typeof recipe.ingredients) => items.map((item) => {
+      const grams = PRODUCE_GRAMS_PER_PIECE[item.ingredientId];
+      if (item.unit !== "pc" || grams === undefined) return item;
+      estimated.add(item.ingredientId);
+      return { ...item, quantityPerPortion: item.quantityPerPortion * grams, unit: "g" as const };
+    });
+    return { ...recipe, ingredients: convert(recipe.ingredients),
+      addOns: recipe.addOns?.map((addOn) => ({ ...addOn, ingredients: convert(addOn.ingredients) })) };
+  });
   return {
     ...plan,
-    recipes: plan.recipes.map((recipe) => {
-      const convert = (items: typeof recipe.ingredients) => items.map((item) => {
-        const grams = PRODUCE_GRAMS_PER_PIECE[item.ingredientId];
-        return item.unit === "pc" && grams !== undefined
-          ? { ...item, quantityPerPortion: item.quantityPerPortion * grams, unit: "g" as const }
-          : item;
-      });
-      return { ...recipe, ingredients: convert(recipe.ingredients),
-        addOns: recipe.addOns?.map((addOn) => ({ ...addOn, ingredients: convert(addOn.ingredients) })) };
-    }),
+    recipes,
+    notes: estimated.size ? [...plan.notes,
+      `Approximate produce weights (medium pieces): ${[...estimated].sort().map((id) =>
+        `${id} ≈ ${PRODUCE_GRAMS_PER_PIECE[id]} g/piece`).join(", ")}. Actual weights vary.`] : plan.notes,
   };
 }
+
+/*
+*/
 
 
 /**
