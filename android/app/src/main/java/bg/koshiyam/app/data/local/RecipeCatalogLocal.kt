@@ -14,6 +14,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
+import java.util.Base64
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -106,6 +107,102 @@ internal fun requireRecipeVersionIdentity(json: String, versionId: String, recip
         complete == "true" && verified == "true" &&
         !ingredients.isNullOrEmpty() && !steps.isNullOrEmpty()
     ) { "Catalog snapshot is incomplete, unverified or has mismatched identity" }
+}
+
+/**
+ * The server uses commit-ordered epochs; publisher increments exactly once for
+ * each upsert or retirement event. Reject missing epochs, duplicate events,
+ * noncanonical UUIDs or a pagination cursor that skips the final page row.
+ */
+private val catalogIdPattern = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+private val catalogCursorPattern = Regex("[A-Za-z0-9_-]{1,256}")
+
+internal fun validateCatalogSequence(
+    events: List<RecipeCatalogEventEntity>,
+    committedEpoch: Long,
+    snapshotEpoch: Long,
+    previous: RecipeCatalogEventEntity? = null,
+) {
+    require(committedEpoch >= 0 && snapshotEpoch >= committedEpoch &&
+            snapshotEpoch < Long.MAX_VALUE) { "Invalid catalog snapshot boundary" }
+    var prior = previous
+    for (event in events) {
+        require(event.snapshotEpoch == snapshotEpoch &&
+                event.epoch > committedEpoch && event.epoch <= snapshotEpoch &&
+                catalogIdPattern.matches(event.recipeId)) { "Invalid catalog event identity" }
+        require(
+            (event.action == "upsert" && event.versionId != null &&
+                catalogIdPattern.matches(event.versionId)) ||
+            (event.action == "delete" && event.versionId == null)
+        ) { "Invalid catalog event action or version" }
+        if (prior == null) {
+            require(event.epoch == committedEpoch + 1) { "Catalog event epoch gap" }
+        } else {
+            require(
+                (event.epoch == prior.epoch && event.recipeId > prior.recipeId) ||
+                (prior.epoch < Long.MAX_VALUE && event.epoch == prior.epoch + 1)
+            ) { "Catalog event sequence is not continuous and strictly ordered" }
+        }
+        prior = event
+    }
+}
+
+/** The opaque server cursor must identify precisely the last staged event. */
+internal fun verifyCatalogNextCursor(
+    raw: String,
+    snapshotEpoch: Long,
+    last: RecipeCatalogEventEntity,
+) {
+    require(catalogCursorPattern.matches(raw)) { "Invalid catalog cursor shape" }
+    val decoded = try {
+        val bytes = Base64.getUrlDecoder().decode(raw)
+        require(Base64.getUrlEncoder().withoutPadding().encodeToString(bytes) == raw)
+        val text = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(bytes)).toString()
+        Json.parseToJsonElement(text) as? JsonObject
+    } catch (_: Exception) {
+        null
+    }
+    val epoch = (decoded?.get("epoch") as? JsonPrimitive)?.content?.toLongOrNull()
+    val snapshot = (decoded?.get("snapshotEpoch") as? JsonPrimitive)?.content?.toLongOrNull()
+    val recipeId = (decoded?.get("recipeId") as? JsonPrimitive)?.content
+    require(epoch == last.epoch && snapshot == snapshotEpoch && recipeId == last.recipeId &&
+            decoded?.size == 3) { "Catalog cursor does not match the final row" }
+}
+
+internal fun validateCatalogPage(
+    events: List<RecipeCatalogEventEntity>,
+    committedEpoch: Long,
+    snapshotEpoch: Long,
+    previous: RecipeCatalogEventEntity?,
+    nextCursor: String?,
+    requestCursor: String?,
+) {
+    require(events.size <= 100) { "Catalog page exceeds server limit" }
+    validateCatalogSequence(events, committedEpoch, snapshotEpoch, previous)
+    if (nextCursor != null) {
+        require(events.isNotEmpty() && nextCursor != requestCursor) {
+            "Catalog next page cursor is missing or repeated"
+        }
+        verifyCatalogNextCursor(nextCursor, snapshotEpoch, events.last())
+    }
+}
+
+/** Only a complete, gap-free event log may change active recipe pointers. */
+internal fun validateCompleteSnapshot(
+    events: List<RecipeCatalogEventEntity>,
+    committedEpoch: Long,
+    snapshotEpoch: Long,
+) {
+    validateCatalogSequence(events, committedEpoch, snapshotEpoch)
+    if (committedEpoch == snapshotEpoch) {
+        require(events.isEmpty()) { "Unexpected changes for committed catalog epoch" }
+    } else {
+        require(events.isNotEmpty() && events.last().epoch == snapshotEpoch) {
+            "Catalog snapshot is missing the last published epoch"
+        }
+    }
 }
 
 @Dao
