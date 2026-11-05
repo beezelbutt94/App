@@ -4,6 +4,7 @@ import { SiteShell } from "@/components/SiteShell";
 import PrintMenuButton from "@/components/PrintMenuButton";
 import { dateForDay, projectWeek } from "@/lib/mealPlanView";
 import { sessionClient } from "@/lib/supabase";
+import { menuRiskMessage } from "@/lib/menuSafetyStatus";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Седмично меню | КоШиЯм" };
@@ -39,8 +40,8 @@ export default async function MenuDetails({ params }: Props) {
       <div className="no-print"><Link href="/app">← Всички менюта</Link></div>
       <h1>Меню от {menu.start_date}</h1>
       <p>Период: {menu.days} дни · Бюджет: {eur(menu.budget_eur)} · Сметната количка: {eur(menu.total_cost_eur)}</p>
-      {(!menu.safety_check_passed || menu.price_data_stale) &&
-        <p className="alert" role="status">Провери актуалните цени и всички алергени. Менюто няма потвърдена безопасност или съдържа остарели цени.</p>}
+      {menu.status === "ready" && menuRiskMessage({ status: "ready", safety_check_passed: menu.safety_check_passed, price_data_stale: menu.price_data_stale }) &&
+        <p className="alert" role="status">{menuRiskMessage({ status: "ready", safety_check_passed: menu.safety_check_passed, price_data_stale: menu.price_data_stale })}</p>}
       <nav className="no-print" aria-label="Експорт на меню">
         <a href={`/app/menus/${id}/export`} className="btn secondary">Изтегли покупки като CSV</a>
         <PrintMenuButton />
