@@ -6,6 +6,7 @@ import {
   addDays, bestUnitPrices, buildGroceryList, consolidateStores, frontLoadPerishables, upgradeQuality, type GroceryResult,
 } from "../domain/grocery.js";
 import { adultCalorieTarget, householdPortions } from "../domain/household.js";
+import { auditGroceryWaste, type WasteAudit } from "../domain/wasteAudit.js";
 import { macrosPerPortion } from "../domain/nutrition.js";
 import { eggQuantityProblems, hasCompleteNutrition, nutritionFeedback, planningAdvice, recalculatePlanCalories } from "../domain/planningQuality.js";
 import { atHome, withPantry } from "../domain/pantry.js";
@@ -102,6 +103,7 @@ export interface PlanResult {
   financeAudit?: FinanceAudit;
   plan: PlanDraft;
   grocery: GroceryResult;
+  wasteAudit: WasteAudit;
   attempts: number;
   guidance: string[];
   feasibility: Feasibility;
@@ -130,7 +132,9 @@ export async function generatePlan(
     if (library.ok) {
       const problems = structureFeedback(library.plan, prefs);
       if (problems.length) throw new PlanningError("ai_failed", "Generated menu has an incomplete timeframe", { problems });
-      return { plan: library.plan, grocery: finalList(library.plan, inputs), attempts: 1, guidance: [], feasibility, source: "library" };
+      const grocery = finalList(library.plan, inputs);
+      return { plan: library.plan, grocery, wasteAudit: auditGroceryWaste(library.plan, grocery),
+        attempts: 1, guidance: [], feasibility, source: "library" };
     }
     if (mode === "library") {
       const code = library.reason === "over_budget" ? "over_budget" : library.reason === "unsafe" ? "unsafe" : "no_prices";
@@ -163,7 +167,8 @@ export async function generatePlan(
     if (!hasCompleteNutrition(plan, inputs.ingredients)) plan.notes.push(prefs.locale === "bg"
       ? "Липсват хранителни данни за част от съставките; калориите и макросите не са напълно потвърдени."
       : "Some ingredient nutrition data is missing; calories and macros are not fully verified.");
-    return { plan, grocery, attempts, guidance: review.guidance, feasibility, source: "ai" };
+    return { plan, grocery, wasteAudit: auditGroceryWaste(plan, grocery),
+      attempts, guidance: review.guidance, feasibility, source: "ai" };
   };
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let draft: PlanDraft;
