@@ -115,6 +115,41 @@ create policy media_library_public on public.media_library
 create policy media_library_admin on public.media_library
  for all to authenticated using ((select public.am_i_admin())) with check ((select public.am_i_admin()));
 
+-- Pending submissions still consume storage. Enforce per-user limits atomically.
+create function public.community_submission_limit() returns trigger
+language plpgsql security definer set search_path='' as $
+declare who uuid; frequency int; cap int;
+begin
+  who := case when TG_TABLE_NAME='forum_reports' then new.reporter_id else new.author_id end;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(TG_TABLE_NAME),pg_catalog.hashtext(who::text));
+  if TG_TABLE_NAME='forum_posts' then
+    select count(*) into frequency from public.forum_posts
+      where author_id=who and created_at>now()-interval '1 hour';
+    cap:=5;
+  elsif TG_TABLE_NAME='forum_replies' then
+    select count(*) into frequency from public.forum_replies
+      where author_id=who and created_at>now()-interval '1 hour';
+    cap:=20;
+  elsif TG_TABLE_NAME='forum_reports' then
+    select count(*) into frequency from public.forum_reports
+      where reporter_id=who and created_at>now()-interval '1 hour';
+    cap:=10;
+  else
+    raise exception 'Unsupported community resource';
+  end if;
+  if frequency>=cap then
+    raise exception 'Community request rate limited' using errcode='P0001', hint='rate_limited';
+  end if;
+  return new;
+end $;
+revoke all on function public.community_submission_limit() from public,anon,authenticated;
+create trigger forum_posts_rate_limit before insert on public.forum_posts
+ for each row execute function public.community_submission_limit();
+create trigger forum_replies_rate_limit before insert on public.forum_replies
+ for each row execute function public.community_submission_limit();
+create trigger forum_reports_rate_limit before insert on public.forum_reports
+ for each row execute function public.community_submission_limit();
+
 comment on table public.forum_posts is 'Moderator-reviewed user forum; new posts are pending, never auto-published';
 comment on table public.forum_reports is 'Private abuse reports; moderators/admins can review';
 comment on table public.media_library is 'Verified-admin media library; public brochures automatically expire';
