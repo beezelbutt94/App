@@ -12,6 +12,25 @@ type Props = { params: Promise<{ id: string }> };
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const eur = (v: unknown) => Number.isFinite(Number(v))
   ? new Intl.NumberFormat("bg-BG", { style: "currency", currency: "EUR" }).format(Number(v)) : "—";
+type WasteLine = { ingredientId: string; trip: number; required: number; purchased: number; leftover: number; leftoverShare: number; recipeCount: number };
+type WasteAuditView = { lines: WasteLine[]; sharedIngredientCount: number; leftoverIngredientCount: number; averageLeftoverShare: number; missingIngredients: string[] };
+function parseWasteAudit(value: unknown): WasteAuditView | null {
+  if (!value || typeof value !== "object") return null;
+  const data = value as Record<string, unknown>;
+  if (!Array.isArray(data.lines) || !Number.isFinite(data.sharedIngredientCount) ||
+      !Number.isFinite(data.averageLeftoverShare)) return null;
+  const lines = data.lines.filter((line): line is WasteLine => {
+    if (!line || typeof line !== "object") return false;
+    const x = line as Record<string, unknown>;
+    return typeof x.ingredientId === "string" && typeof x.trip === "number" &&
+      ["required", "purchased", "leftover", "leftoverShare", "recipeCount"].every(k =>
+        typeof x[k] === "number" && Number.isFinite(x[k]));
+  });
+  return { lines, sharedIngredientCount: Number(data.sharedIngredientCount),
+    leftoverIngredientCount: Number(data.leftoverIngredientCount) || 0,
+    averageLeftoverShare: Number(data.averageLeftoverShare),
+    missingIngredients: Array.isArray(data.missingIngredients) ? data.missingIngredients.filter((x): x is string => typeof x === "string") : [] };
+}
 const mealName: Record<string, string> = { breakfast: "Закуска", lunch: "Обяд", dinner: "Вечеря", snack: "Междинно хранене" };
 
 export default async function MenuDetails({ params }: Props) {
@@ -23,12 +42,14 @@ export default async function MenuDetails({ params }: Props) {
 
   // RLS authorizes the owner AND invited household members. No service-role credentials.
   const { data: menu, error } = await db.from("menus")
-    .select("id,user_id,status,start_date,days,plan,budget_eur,total_cost_eur,price_data_stale,safety_check_passed")
+    .select("id,user_id,status,start_date,days,plan,budget_eur,total_cost_eur,cost_breakdown,price_data_stale,safety_check_passed")
     .eq("id", id).maybeSingle();
   if (error) throw new Error("Unable to load menu");
   if (!menu) notFound();
 
   const days = menu.status === "ready" ? projectWeek(menu.plan) : [];
+  const breakdown = menu.cost_breakdown as Record<string, unknown> | null;
+  const waste = menu.status === "ready" ? parseWasteAudit(breakdown?.waste_audit) : null;
   const { data: items, error: groceryError } = await db.from("grocery_items")
     .select("id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source")
     .eq("menu_id", menu.id).order("display_name").limit(501);
@@ -59,6 +80,12 @@ export default async function MenuDetails({ params }: Props) {
             </section>)}
           </div>}
       </section>
+      {waste && <section className="block" aria-label="Използване на продуктите">
+        <h2>Използване на продуктите</h2>
+        <p>Споделени съставки между рецепти: {waste.sharedIngredientCount} · Позиции с остатък: {waste.leftoverIngredientCount}</p>
+        <p>Среден дял на остатъците по позиции: {(waste.averageLeftoverShare * 100).toFixed(1)}%.</p>
+        <p className="note">Остатъците са прогнозни количества от опаковки, не измерен хранителен отпадък. Не се събират килограми, литри и бройки.</p>
+      </section>}
       <section className="block">
         <h2>Списък за пазаруване</h2>
         {(items ?? []).length === 0 ? <p>Няма записани покупки.</p> : <div className="table-wrap">
