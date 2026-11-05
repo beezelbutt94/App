@@ -352,4 +352,7 @@
     <string name="online_note">Prices from the stores\' websites; the price on the shelf decides. Tap to open.</string>
     <string name="full_week">Full week (7 days)</string>
     <string name="menu_day_count">Menu: %1$d days</string>
+
+    <string name="google_no_credential">Google could not find an eligible account. Check Google Play Services and try again.</string>
+    <string name="google_credential_failed">Could not connect to Google on this device. Check Google sign-in configuration and try again.</string>
 </resources>
