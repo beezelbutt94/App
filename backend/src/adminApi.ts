@@ -49,8 +49,12 @@ const Action = z.discriminatedUnion("action", [
 
 /** Mutations are individually authorized and limited; no arbitrary SQL or table names from clients. */
 export const adminAction = handle(async (request) => {
-  await requireDashboardAdmin(request);
   const body = await readJson(request, Action);
+  // The server determines the required permission from the validated action, never from user input.
+  const capability = body.action === "resolve_ticket" ? "tickets.manage"
+    : body.action === "resolve_store_request" ? "catalog.review"
+    : "scrapers.manage";
+  await requireDashboardAdmin(request, capability);
   const database = db();
   if (body.action === "resolve_errors") {
     must(await database.from("app_errors").update({ resolved_at: new Date().toISOString() })
