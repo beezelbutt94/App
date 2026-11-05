@@ -172,10 +172,13 @@ def run(sources: list[str], dry_run: bool = False) -> int:
         failures += ingest_deals(db, sources, not_ok, matcher, client)
 
     if db:
-        # TinyFish-only mode does not silently fall back to other scraping platforms. Existing verified
-        # store/place IDs remain intact; optional official Google Places maintenance is a separate job.
-        if "tinyfish" not in sources:
-            locate_stores(db)
+        # Staging-only runs must not prune prices, refresh baselines, mutate map points,
+        # or quarantine existing catalog data. They may write a separate scraper_run audit row.
+        if set(sources) == {"tinyfish"}:
+            log.info("TinyFish evidence intake only; all trusted price maintenance skipped")
+            db.close()
+            return 1 if failures else 0
+        locate_stores(db)
         quarantined = db.quarantine_glitch_prices()
         if quarantined:
             log.warning("quarantined %d glitch prices (>80%% below their 30-day average)", quarantined)
