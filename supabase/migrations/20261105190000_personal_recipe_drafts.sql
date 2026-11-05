@@ -18,7 +18,7 @@ create index personal_recipe_drafts_owner_idx on public.personal_recipe_drafts(o
 alter table public.personal_recipe_drafts enable row level security;
 revoke all on public.personal_recipe_drafts from public,anon,authenticated;
 grant select,insert,delete on public.personal_recipe_drafts to authenticated;
-grant update (title,source_url,notes,ingredients_text,instructions_text,status,updated_at) on public.personal_recipe_drafts to authenticated;
+grant update (title,source_url,notes,ingredients_text,instructions_text,updated_at) on public.personal_recipe_drafts to authenticated;
 create policy personal_recipe_drafts_select_own on public.personal_recipe_drafts
   for select to authenticated using (owner_id = (select auth.uid()));
 create policy personal_recipe_drafts_insert_own on public.personal_recipe_drafts
@@ -26,7 +26,7 @@ create policy personal_recipe_drafts_insert_own on public.personal_recipe_drafts
     owner_id = (select auth.uid()) and status='needs_review' and allergy_verification='unverified');
 create policy personal_recipe_drafts_update_own on public.personal_recipe_drafts
   for update to authenticated using (owner_id = (select auth.uid()))
-  with check (owner_id = (select auth.uid()) and allergy_verification='unverified');
+  with check (owner_id = (select auth.uid()) and status='needs_review' and allergy_verification='unverified');
 create policy personal_recipe_drafts_delete_own on public.personal_recipe_drafts
   for delete to authenticated using (owner_id = (select auth.uid()));
 comment on table public.personal_recipe_drafts is

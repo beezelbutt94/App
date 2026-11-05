@@ -51,7 +51,7 @@ export default async function PreferencesPage({searchParams}:P) {
   const available=(stable.data??[]).filter(i=>!pantry.includes(i.id));
   const pantryNames=new Map((stable.data??[]).map(i=>[i.id,i.name_bg]));
 
-  return <SiteShell lang="bg"><div className="wrap" style={{paddingTop:32,paddingBottom:64}}>
+  return <SiteShell lang="bg"><div className="wrap ks-app-page">
     <p><Link href="/app">← Моите менюта</Link></p>
     <h1>Домакинство и наличности</h1>
     {notice && notices[notice]&&<p role={notice==="saved"?"status":"alert"}>{notices[notice]}</p>}

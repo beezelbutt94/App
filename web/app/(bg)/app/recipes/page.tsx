@@ -22,7 +22,7 @@ export default async function RecipeBook({searchParams}:Props){
   const {data,error}=await db.from("personal_recipe_drafts")
     .select("id,title,source_url,ingredients_text,instructions_text,status,allergy_verification,created_at")
     .eq("owner_id",user.id).order("created_at",{ascending:false}).limit(200);
-  return <SiteShell lang="bg"><div className="wrap" style={{paddingTop:36,paddingBottom:64}}>
+  return <SiteShell lang="bg"><div className="wrap ks-app-page">
     <p><Link href="/app">← Моят ден</Link></p>
     <h1>Моята книга с рецепти</h1>
     <p className="note">Запази рецепта от линк или въведи своя. Рецептите остават лични. Добавеният линк се записва за проверка — автоматично извличане на съставките все още не е включено.</p>

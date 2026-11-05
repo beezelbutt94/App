@@ -17,7 +17,7 @@ function SignInForm({ lang }: { lang: LoginLang }) {
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState<LoginIssue | null>(null);
   const [resetSent, setResetSent] = useState(false);
-  const [registering, setRegistering] = useState(false);
+  const [registering, setRegistering] = useState(params.get("mode") === "register");
   const [registrationSent, setRegistrationSent] = useState(false);
   const [weakPassword, setWeakPassword] = useState(false);
   const [resetNeedsEmail, setResetNeedsEmail] = useState(false);
@@ -107,7 +107,7 @@ function SignInForm({ lang }: { lang: LoginLang }) {
 
   const callbackIssue = queryLoginIssue(params.get("error"));
   return (
-    <div className="wrap" style={{ maxWidth: 530, paddingTop: 48, paddingBottom: 64 }}>
+    <div className="wrap ks-login-page">
       <h1>{registering ? t.headingRegister : t.headingLogin}</h1>
       <p>{t.intro}</p>
       <button type="button" className="btn secondary" disabled={busy} onClick={() => {

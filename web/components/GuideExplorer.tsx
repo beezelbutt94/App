@@ -22,7 +22,7 @@ export function GuideExplorer(){
  <label className="ks-search"><KoIcon name="search" size={19}/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Търси съвети, идеи и техники…" aria-label="Търси в ръководствата"/></label>
  <div className="ks-guide-tags" aria-label="Филтри по тема">{TABS.map(t=><button type="button" key={t.value} aria-pressed={cat===t.value} onClick={()=>setCat(t.value)}>{t.label}</button>)}</div>
  <div className="ks-guide-grid">{list.map((item,i)=><article className="ks-guide-card" key={item.title}>
- <span className={"ks-feature-icon ks-tone-"+i%6}><KoIcon name={item.icon} size={23}/></span><h2>{item.title}</h2><p>{item.summary}</p><ol>{item.steps.map(step=><li key={step}>{step}</li>)}</ol>
+ <span className={"ks-feature-icon ks-tone-"+(i%6)}><KoIcon name={item.icon} size={23}/></span><h2>{item.title}</h2><p>{item.summary}</p><ol>{item.steps.map(step=><li key={step}>{step}</li>)}</ol>
  <Link href={item.link}>{item.linkText} →</Link></article>)}</div>
  {list.length===0&&<p role="status" className="card">Няма резултати. Опитай различна дума или избери „Всички“.</p>}
  </>;
