@@ -3,7 +3,7 @@
  * trips, expiration routing ("cook by") and the transparent cost breakdown shown in the app.
  */
 import { effectivePrice, type Ingredient, type Offer, type PlanDraft, type Perishability, type PriceSource,
-  type RecipeUnit } from "./types.js";
+  type RecipeUnit, type BaseUnit } from "./types.js";
 
 export const TRIP_LENGTH_DAYS = 7;
 const EPS = 1e-9;
@@ -164,7 +164,7 @@ export function weighOut(offer: Offer, quantity: number): Offer {
   };
 }
 
-export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: boolean): { offer: Offer; packs: number } | null {
+export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: boolean, baseUnit?: BaseUnit): { offer: Offer; packs: number } | null {
   if (!Number.isFinite(quantity) || quantity <= 0) return null;
   let pool = offers.filter(validOffer);
   if (avoidLowQuality) {
@@ -175,11 +175,11 @@ export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: 
   for (const listed of pool) {
     const offer = weighOut(listed, quantity);
     const packs = offer.soldByWeight ? 1 : Math.max(1, Math.ceil(quantity / offer.packSize - EPS));
-    // Avoid disproportionate 10+ base-unit wholesale packs for small needs.
-    // Whole-piece quantities (notably eggs) must retain normal 10/12-piece cartons.
-    // Fractional quantities represent kg/l; avoid oversized wholesale sacks there.
-    // This is a conservative heuristic pending ingredient-unit-aware selection.
-    if (!offer.soldByWeight && !Number.isInteger(quantity) && offer.packSize >= 10 && packs * offer.packSize > quantity * 3 + EPS) continue;
+    // Reject wholesale sacks and cartons only for kg/l ingredients, never for piece goods (e.g. eggs).
+    // Unknown-unit direct callers retain the previous fractional-quantity heuristic.
+    const bulkTooLarge = !offer.soldByWeight && offer.packSize >= 10 && packs * offer.packSize > quantity * 3 + EPS;
+    if (bulkTooLarge && (baseUnit === "kg" || baseUnit === "l" ||
+        (baseUnit === undefined && !Number.isInteger(quantity)))) continue;
     const cost = packs * effectivePrice(offer);
     const waste = packs * offer.packSize - quantity;
     const better =
@@ -221,7 +221,7 @@ export function buildGroceryList(
     const ing = ingredients.get(need.ingredientId)!;
     const tripStart = need.trip * TRIP_LENGTH_DAYS;
     const shopOn = addDays(startDate, tripStart);
-    const choice = chooseOffer(need.quantity, offersForShoppingDate(offersByIngredient.get(need.ingredientId) ?? [], shopOn), avoidLowQuality);
+    const choice = chooseOffer(need.quantity, offersForShoppingDate(offersByIngredient.get(need.ingredientId) ?? [], shopOn), avoidLowQuality, ing.baseUnit);
     if (!choice) {
       missing.push(need.ingredientId);
       continue;
