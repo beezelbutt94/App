@@ -2,11 +2,12 @@
 
 import { createBrowserClient } from "@supabase/ssr";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useRef, useState, type FormEvent } from "react";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 import { authIssueMessage, classifyAuthFailure, queryLoginIssue, type LoginIssue } from "@/lib/authFeedback";
 import { isStrongPassword } from "@/lib/passwordPolicy";
 import { loginCopy, type LoginLang } from "@/lib/loginCopy";
+import { normalizedResetEmail } from "@/lib/resetRequest";
 
 function SignInForm({ lang }: { lang: LoginLang }) {
   const t = loginCopy[lang];
@@ -19,6 +20,9 @@ function SignInForm({ lang }: { lang: LoginLang }) {
   const [registering, setRegistering] = useState(false);
   const [registrationSent, setRegistrationSent] = useState(false);
   const [weakPassword, setWeakPassword] = useState(false);
+  const [resetNeedsEmail, setResetNeedsEmail] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
   const supabase = () => createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   async function googleSignIn() {
@@ -76,17 +80,20 @@ function SignInForm({ lang }: { lang: LoginLang }) {
   }
 
   async function requestPasswordReset() {
-    if (!email.trim() || !email.includes("@")) {
-      setIssue("login_failed");
+    const address = normalizedResetEmail(email);
+    if (!address) {
+      setResetNeedsEmail(true);
+      emailRef.current?.focus();
       return;
     }
+    setResetNeedsEmail(false);
     setBusy(true);
     setIssue(null);
     setResetSent(false);
     try {
       const callback = new URL("/app/auth/callback", window.location.origin);
       callback.searchParams.set("next", "/app/password-reset");
-      const { error } = await supabase().auth.resetPasswordForEmail(email.trim(), {
+      const { error } = await supabase().auth.resetPasswordForEmail(address, {
         redirectTo: callback.toString(),
       });
       if (error) setIssue(classifyAuthFailure(error.message));
@@ -121,13 +128,21 @@ function SignInForm({ lang }: { lang: LoginLang }) {
         <p className="note">{registering ? t.dividerRegister : t.dividerLogin}</p>
         <form className="form" onSubmit={passwordSignIn}>
           <label htmlFor="web-email">{t.email}</label>
-          <input id="web-email" type="email" autoComplete="email" required value={email}
-            onChange={(event) => setEmail(event.target.value)} />
+          <input id="web-email" name="email" ref={emailRef} type="email" autoComplete="username" required value={email}
+            aria-invalid={resetNeedsEmail || undefined}
+            aria-describedby={resetNeedsEmail ? "recovery-email-error" : undefined}
+            onChange={(event) => { setEmail(event.target.value); setResetNeedsEmail(false); }} />
+          {resetNeedsEmail && <p id="recovery-email-error" role="alert">{t.resetEmailRequired}</p>}
           <label htmlFor="web-password">{t.password}</label>
-          <input id="web-password" type="password" autoComplete={registering ? "new-password" : "current-password"} required value={password}
-            onChange={(event) => setPassword(event.target.value)} />
+          <input id="web-password" name="password" type={passwordVisible ? "text" : "password"}
+            autoComplete={registering ? "new-password" : "current-password"} required value={password}
+            aria-describedby={registering ? "password-strength-hint" : undefined}
+            onChange={(event) => { setPassword(event.target.value); setWeakPassword(false); }} />
+          <button type="button" className="btn secondary" aria-pressed={passwordVisible}
+            onClick={() => setPasswordVisible(value => !value)}>{passwordVisible ? t.hidePassword : t.showPassword}</button>
+          {registering && <p id="password-strength-hint" className="note">{t.weakPassword}</p>}
           <button type="submit" disabled={busy}>{busy ? t.busy : registering ? t.submitRegister : t.submitLogin}</button>
-          {!registering && <button type="button" className="btn secondary" onClick={requestPasswordReset} disabled={busy || !email.trim()}>
+          {!registering && <button type="button" className="btn secondary" onClick={requestPasswordReset} disabled={busy}>
             {t.forgot}
           </button>}
         </form>
