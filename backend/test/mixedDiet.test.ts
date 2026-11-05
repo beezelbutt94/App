@@ -41,7 +41,7 @@ describe("mixed-diet households", () => {
       ...plan.recipes[0]!.ingredients, { ingredientId: "chicken_breast", quantityPerPortion: 100, unit: "g" }] }] };
     expect(validatePlanSafety(inBase, ingredients(), allowed, household).map((v) => v.kind)).toEqual(["diet"]);
 
-    const veganAddOn: PlanDraft = { ...plan, recipes: [{ ...plan.recipes[0]!, addOns: [{ ...plan.recipes[0]!.addOns![0]!, diet: "vegan" }] }] };
+    const veganAddOn: PlanDraft = { ...plan, recipes: [{ ...plan.recipes[0]!, addOns: [{ ...plan.recipes[0]!.addOns![0]!, diet: "vegan", portions: 1 }] }] };
     expect(validatePlanSafety(veganAddOn, ingredients(), allowed, household)[0]?.detail).toContain("vegan add-on");
   });
 
