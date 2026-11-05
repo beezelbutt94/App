@@ -27,8 +27,9 @@ function StockAction({kind,operation,id,label}:{
   </form>;
 }
 export default async function PreferencesPage({searchParams}:P) {
-  const {city:rawCity="",notice}=await searchParams;
-  const city=rawCity.trim().slice(0,70).replace(/[%_]/g,"");
+  const query=await searchParams;
+  const notice=typeof query.notice==="string" ? query.notice : undefined;
+  const city=(typeof query.city==="string" ? query.city : "").trim().slice(0,70).replace(/[%_]/g,"");
   const db=await sessionClient();
   const {data:{user},error:authError}=await db.auth.getUser();
   if (authError || !user) redirect("/app/login");
@@ -46,6 +47,7 @@ export default async function PreferencesPage({searchParams}:P) {
   ]);
   const allStoreRows=[...(selectedStores.data??[]),...(cityStores.data??[])];
   const storeOptions=[...new Map(allStoreRows.map(s=>[s.id,s])).values()];
+  const missingSelected=chosen.filter(id=>!storeOptions.some(store=>store.id===id));
   const available=(stable.data??[]).filter(i=>!pantry.includes(i.id));
   const pantryNames=new Map((stable.data??[]).map(i=>[i.id,i.name_bg]));
 
@@ -85,6 +87,10 @@ export default async function PreferencesPage({searchParams}:P) {
           {s.chain_code} — {s.name} ({s.city??"без град"}){" "}
           <StockAction kind="store" operation={chosen.includes(s.id)?"remove":"add"} id={s.id}
             label={chosen.includes(s.id)?"Премахни":"Избери"}/>
+        </li>)}</ul>
+        <ul>{missingSelected.map(id=><li key={id} className="card">
+          Неактивен или недостъпен магазин: {id}{" "}
+          <StockAction kind="store" operation="remove" id={id} label="Премахни"/>
         </li>)}</ul>
         <p className="note">Показани са избраните магазини и до 50 резултата от търсенето. Промените влизат в сила за следващите менюта.</p>
       </section>
