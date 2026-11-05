@@ -16,6 +16,16 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-
 const eur = (v: unknown) => Number.isFinite(Number(v))
   ? new Intl.NumberFormat("bg-BG", { style: "currency", currency: "EUR" }).format(Number(v)) : "—";
 const mealName: Record<string, string> = { breakfast: "Закуска", lunch: "Обяд", dinner: "Вечеря", snack: "Междинно хранене" };
+const dietName: Record<string, string> = {
+  omnivore: "смесено хранене",
+  vegetarian: "вегетарианско хранене",
+  vegan: "веган хранене",
+  pescatarian: "пескетарианско хранене",
+  keto: "кето режим",
+  low_carb: "нисковъглехидратно хранене",
+  gluten_free: "безглутеново хранене",
+  halal: "халал хранене",
+};
 
 export default async function MenuDetails({ params }: Props) {
   const { id } = await params;
@@ -66,7 +76,7 @@ export default async function MenuDetails({ params }: Props) {
                     : <p className="note">Няма записани количества за тази рецепта.</p>}
                 </div>}
                 {meal.addOns?.map((addon, j) => <div key={j}>
-                  <p><strong>Допълнение за {addon.diet}</strong>{addon.note ? ` — ${addon.note}` : ""}</p>
+                  <p><strong>Допълнение за {dietName[addon.diet] ?? addon.diet}</strong>{addon.note ? ` — ${addon.note}` : ""}</p>
                   <ul>{addon.ingredients.map((ingredient, k) =>
                     <li key={k}>{ingredient.name} — {ingredient.amount}</li>)}</ul>
                 </div>)}
