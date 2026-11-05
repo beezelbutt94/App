@@ -55,3 +55,11 @@ def test_chili_and_blue_cheese_are_not_the_staples():
     assert m.match("Червени чушки").ingredient.id == "peppers"
     assert m.match("Бели чушки").ingredient.id == "peppers"
     assert m.match("КИСЕЛОВО Сирене от краве мляко").ingredient.id == "white_cheese"
+
+
+def test_juice_exclusion_does_not_reject_longer_unrelated_word():
+    # "сок" is a complete word, not a stem: do not reject a brand/name prefix.
+    match = matcher.match("Соколов домати на кг")
+    assert match is not None
+    assert match.ingredient.id == "tomatoes"
+    assert matcher.match("Доматен сок 1л") is None
