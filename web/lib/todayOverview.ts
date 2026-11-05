@@ -33,3 +33,21 @@ export function focusDay(plan: unknown, startDate: string, today: string): Focus
   if (next) return { kind: "upcoming", date: next.date, meals: next.meals };
   return { kind: "finished" };
 }
+
+/** Prefer the menu covering today, then the nearest upcoming plan, then recent history.
+ * Keep the existing input order (newest-created first) when two active plans overlap.
+ */
+export function chooseRelevantMenu<T extends { status: string; start_date: string; days: number }>(
+  menus: readonly T[], today: string,
+): T | undefined {
+  const ready = menus.filter(menu => menu.status === "ready");
+  if (!validDay(today)) return ready[0];
+  const coversToday = (menu: T) => validDay(menu.start_date)
+    && Number.isInteger(menu.days) && menu.days >= 1 && menu.days <= 31
+    && menu.start_date <= today && dateForDay(menu.start_date, menu.days - 1) >= today;
+  const current = ready.find(coversToday);
+  if (current) return current;
+  const upcoming = ready.filter(menu => validDay(menu.start_date) && menu.start_date > today)
+    .sort((a, b) => a.start_date.localeCompare(b.start_date));
+  return upcoming[0] ?? ready[0];
+}
