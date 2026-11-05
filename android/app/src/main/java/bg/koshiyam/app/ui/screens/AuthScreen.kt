@@ -112,7 +112,13 @@ class AuthViewModel(private val auth: AuthRepository) : ViewModel() {
 
     fun signIn(email: String, password: String, locale: String) = run {
         auth.signIn(email.trim(), password)
-        auth.recordConsents(locale)
+        try {
+            auth.recordConsents(locale)
+        } catch (e: Exception) {
+            // Authentication has already succeeded. A consent-sync failure must not
+            // be reported as incorrect credentials or a failed login.
+            _state.update { it.copy(message = R.string.google_consent_sync_failed) }
+        }
     }
 
     fun signUp(email: String, password: String, locale: String) = run {
