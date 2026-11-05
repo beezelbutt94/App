@@ -24,3 +24,8 @@ enabled = true
 client_id = "env(GOOGLE_WEB_CLIENT_ID)"
 secret = "env(GOOGLE_CLIENT_SECRET)"
 skip_nonce_check = false
+
+# Stage-only service-to-service intake authenticates a dedicated secret in the handler.
+# No user JWT is sent by the nightly worker; Supabase otherwise rejects before the handler runs.
+[functions.tinyfish-ingest]
+verify_jwt = false
