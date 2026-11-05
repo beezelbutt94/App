@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from .promotion_hash import FlyerItem, PARSER_VERSION, canonical_text
+from .promotion_hash import PARSER_VERSION, FlyerItem, canonical_text
 
 
 class PromotionParseCache:
