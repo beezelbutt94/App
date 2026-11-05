@@ -276,7 +276,7 @@ section[id], main[id] { scroll-margin-top: 20px; }
  .grocery-table-wrap { overflow: visible; border: 0; background: transparent; }
  .grocery-table { display: block; }
  .grocery-table caption { display: block; }
- .grocery-table thead { display: none; }
+ .grocery-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; clip-path: inset(50%); }
  .grocery-table tbody { display: grid; gap: 10px; }
  .grocery-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
  .grocery-table tr.grocery-review-row { border-color: var(--promo); }
