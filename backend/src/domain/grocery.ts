@@ -176,9 +176,10 @@ export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: 
     const offer = weighOut(listed, quantity);
     const packs = offer.soldByWeight ? 1 : Math.max(1, Math.ceil(quantity / offer.packSize - EPS));
     // Avoid disproportionate 10+ base-unit wholesale packs for small needs.
-    // Smaller packs may be eggs counted in pieces, so must not be filtered here.
-    // This is a shopping heuristic, not a nutrition or safety limit.
-    if (!offer.soldByWeight && offer.packSize >= 10 && packs * offer.packSize > quantity * 3 + EPS) continue;
+    // Whole-piece quantities (notably eggs) must retain normal 10/12-piece cartons.
+    // Fractional quantities represent kg/l; avoid oversized wholesale sacks there.
+    // This is a conservative heuristic pending ingredient-unit-aware selection.
+    if (!offer.soldByWeight && !Number.isInteger(quantity) && offer.packSize >= 10 && packs * offer.packSize > quantity * 3 + EPS) continue;
     const cost = packs * effectivePrice(offer);
     const waste = packs * offer.packSize - quantity;
     const better =
