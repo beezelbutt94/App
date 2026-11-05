@@ -198,8 +198,16 @@ object Budget {
 
 /** Legal documents are published on the website: BG at the root, EN under /en. */
 object Legal {
+    private const val OFFICIAL_LEGAL_ORIGIN = "https://koshiyam.app"
+    private val pages = setOf("terms", "privacy", "eula", "refund", "disclaimer")
+
     fun url(website: String, doc: String, locale: String): String {
-        val base = website.trimEnd('/')
+        require(doc in pages) { "Unrecognized legal document" }
+        // Old 1.3.9 builds carried a stale cross-brand WEBSITE_URL override
+        // and opened viraltrending.online/terms and /privacy (404).
+        // The documents belong to KoShiYam regardless of build environment.
+        val base = website.trimEnd('/').takeIf { it == OFFICIAL_LEGAL_ORIGIN }
+            ?: OFFICIAL_LEGAL_ORIGIN
         return if (locale.startsWith("en")) "$base/en/$doc" else "$base/$doc"
     }
 }
