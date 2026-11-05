@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { focusDay, todayInSofia } from "../lib/todayOverview";
+import { focusDay, todayInSofia, chooseRelevantMenu } from "../lib/todayOverview";
 
 const plan = {
   recipes: [
@@ -36,6 +36,32 @@ describe("Everyday view over persisted menu", () => {
     expect(todayInSofia(new Date("2026-11-04T22:30:00Z"))).toBe("2026-11-05");
     expect(todayInSofia(new Date("2026-03-28T22:30:00Z"))).toBe("2026-03-29");
   });
+  it("prefers the ready menu covering today, not merely the newest created one", () => {
+    const menus = [
+      { id: "future", status: "ready", start_date: "2026-11-12", days: 7 },
+      { id: "today", status: "ready", start_date: "2026-11-02", days: 7 },
+      { id: "old", status: "ready", start_date: "2026-10-15", days: 7 },
+    ];
+    expect(chooseRelevantMenu(menus, "2026-11-05")?.id).toBe("today");
+  });
+  it("prefers the nearest upcoming plan when nothing covers today", () => {
+    const menus = [
+      { id: "later", status: "ready", start_date: "2026-11-20", days: 7 },
+      { id: "nearer", status: "ready", start_date: "2026-11-08", days: 7 },
+      { id: "old", status: "ready", start_date: "2026-10-01", days: 7 },
+    ];
+    expect(chooseRelevantMenu(menus, "2026-11-05")?.id).toBe("nearer");
+    expect(chooseRelevantMenu([], "2026-11-05")).toBeUndefined();
+  });
+  it("excludes failed menus and plans with invalid dates", () => {
+    const menus = [
+      { id: "bad", status: "failed", start_date: "2026-11-05", days: 7 },
+      { id: "invalid", status: "ready", start_date: "2026-02-30", days: 7 },
+      { id: "good", status: "ready", start_date: "2026-11-05", days: 7 },
+    ];
+    expect(chooseRelevantMenu(menus, "2026-11-05")?.id).toBe("good");
+  });
+
   it("keeps an empty scheduled day empty", () => {
     const result = focusDay({ recipes: [], days: [{ day: 0, meals: [] }] }, "2026-11-05", "2026-11-05");
     expect(result).toEqual({ kind: "today", date: "2026-11-05", meals: [] });
