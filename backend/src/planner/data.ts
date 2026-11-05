@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db, must } from "../supabase.js";
 import type { Ingredient, Offer, Preferences, PriceSource } from "../domain/types.js";
+import { parseMenuStyle, parsePortionChoice } from "../domain/menuPersonalization.js";
 import { swapLessons, type PastSwap } from "../domain/swapLessons.js";
 
 export async function loadIngredients(): Promise<Map<string, Ingredient>> {
@@ -68,6 +69,8 @@ export async function loadPreferences(userId: string): Promise<Preferences | nul
     locale: profile?.locale ?? "bg",
     pantry: (p.pantry as string[] | undefined) ?? [],
     dietGroups: parseDietGroups(p.diet_groups),
+    menuStyle: parseMenuStyle(p.menu_style),
+    portionChoice: parsePortionChoice(p.portion_choice),
   };
 }
 
