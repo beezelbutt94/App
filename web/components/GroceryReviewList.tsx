@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { quantityReview, type GroceryQuantity } from "@/lib/groceryReview";
+import { quantityReview, filterGroceryItems, type GroceryQuantity } from "@/lib/groceryReview";
 
 export type GroceryReviewItem = GroceryQuantity & {
   id: string;
@@ -21,11 +21,8 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
   const [reviewOnly, setReviewOnly] = useState(false);
   const purchased = items.filter(item => item.checked).length;
   const warnings = useMemo(() => items.filter(item => quantityReview(item) !== null).length, [items]);
-  const visible = useMemo(() => items.filter(item =>
-    (!remainingOnly || !item.checked) &&
-    (!reviewOnly || quantityReview(item) !== null) &&
-    item.display_name.toLocaleLowerCase("bg").includes(query.trim().toLocaleLowerCase("bg"))
-  ), [items, query, remainingOnly, reviewOnly]);
+  const visible = useMemo(() => filterGroceryItems(items, { query, remainingOnly, reviewOnly }),
+    [items, query, remainingOnly, reviewOnly]);
   const clear = () => { setQuery(""); setRemainingOnly(false); setReviewOnly(false); };
   return <div className="grocery-workspace">
     <div className="grocery-summary">
