@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const { exchange, getUser, createClient } = vi.hoisted(() => ({
-  exchange: vi.fn(), getUser: vi.fn(), createClient: vi.fn(),
+const { exchange, verifyOtp, getUser, createClient } = vi.hoisted(() => ({
+  exchange: vi.fn(), verifyOtp: vi.fn(), getUser: vi.fn(), createClient: vi.fn(),
 }));
 vi.mock("@supabase/ssr", () => ({ createServerClient: createClient }));
 vi.mock("@/lib/config", () => ({ SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "public-test-key" }));
@@ -16,7 +16,11 @@ beforeEach(() => {
       options.cookies.setAll([{ name: "sb-test-auth-token", value: "mock-session", options: { path: "/", httpOnly: true } }]);
       return { error: null };
     });
-    return { auth: { exchangeCodeForSession: exchange, getUser } };
+    verifyOtp.mockImplementation(async () => {
+      options.cookies.setAll([{ name: "sb-test-auth-token", value: "email-confirmed-session", options: { path: "/", httpOnly: true } }]);
+      return { error: null };
+    });
+    return { auth: { exchangeCodeForSession: exchange, verifyOtp, getUser } };
   });
 });
 
@@ -67,6 +71,31 @@ describe("public web app OAuth callback", () => {
     const res = await GET(new NextRequest("https://koshiyam.app/app/auth/callback?code=one-time"));
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toContain("/app/login?error=login_failed");
+  });
+  it("accepts a verified email token hash and establishes the server-side session", async () => {
+    const res = await GET(new NextRequest("https://koshiyam.app/app/auth/callback?token_hash=email-hash&type=email"));
+    expect(verifyOtp).toHaveBeenCalledWith({ token_hash: "email-hash", type: "email" });
+    expect(exchange).not.toHaveBeenCalled();
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("https://koshiyam.app/app");
+    expect(res.cookies.get("sb-test-auth-token")?.value).toBe("email-confirmed-session");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+  it("accepts recovery token hashes only for the password reset route", async () => {
+    const res = await GET(new NextRequest("https://koshiyam.app/app/auth/callback?token_hash=reset-hash&type=recovery&next=%2Fapp%2Fpassword-reset"));
+    expect(verifyOtp).toHaveBeenCalledWith({ token_hash: "reset-hash", type: "recovery" });
+    expect(res.headers.get("location")).toBe("https://koshiyam.app/app/password-reset");
+  });
+  it("does not process unexpected token types", async () => {
+    const res = await GET(new NextRequest("https://koshiyam.app/app/auth/callback?token_hash=hash&type=invite"));
+    expect(res.headers.get("location")).toContain("error=expired_link");
+    expect(verifyOtp).not.toHaveBeenCalled();
+  });
+  it("returns an expired-link error without leaking token hashes", async () => {
+    verifyOtp.mockResolvedValueOnce({ error: { message: "otp_expired" } });
+    const res = await GET(new NextRequest("https://koshiyam.app/app/auth/callback?token_hash=secret-hash&type=email"));
+    expect(res.headers.get("location")).toContain("error=expired_link");
+    expect(res.headers.get("location")).not.toContain("secret-hash");
   });
   it("rejects missing codes", async () => {
     const res = await GET(new NextRequest("https://koshiyam.app/app/auth/callback"));
