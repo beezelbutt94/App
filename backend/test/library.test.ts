@@ -163,7 +163,7 @@ describe("menus from the library", () => {
 
   it("says when a meal type has no recipe the household may eat", () => {
     const offers = catalogOffers((id) => !["oats", "eggs", "yogurt", "potatoes", "bread_white", "bread_wholegrain", "milk",
-      "tofu", "cottage_cheese", "flour", "rice"].includes(id));
+      "tofu", "cottage_cheese", "kashkaval", "flour", "rice"].includes(id));
     const result = planFromLibrary(inputsFor(prefs({ budgetEur: 200 }), offers));
     expect(result).toMatchObject({ ok: false, reason: "no_recipes" });
   });
