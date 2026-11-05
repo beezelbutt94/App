@@ -33,20 +33,36 @@ class PromotionParseCache:
             return
         if len(entries) > 200:
             raise ValueError("cache insert cannot exceed 200 entries")
+        from psycopg.types.json import Jsonb
+
+        batch = [
+            {
+                "digest": digest,
+                "retailer": source.retailer,
+                "source_url": source.url,
+                "parser_version": PARSER_VERSION,
+                "language": source.language,
+                "raw_text": canonical_text(source.text),
+                "parsed_shape": shape,
+            }
+            for digest, (source, shape) in entries.items()
+        ]
+        # One JSONB-to-recordset insertion for ≤200 cards, instead of a SQL
+        # statement and database round-trip for every product.
         with self.conn.cursor() as cur:
-            for key, (source, parsed) in entries.items():
-                # psycopg adapts JSONB via Jsonb. Import only when a worker truly uses the DB.
-                from psycopg.types.json import Jsonb
-                cur.execute(
-                    """
-                    insert into public.promotion_parse_cache
-                      (digest, retailer, source_url, parser_version, language, raw_text, parsed_shape)
-                    values (%s,%s,%s,%s,%s,%s,%s)
-                    on conflict (digest) do nothing
-                    """,
-                    (key, source.retailer, source.url, PARSER_VERSION,
-                     source.language, canonical_text(source.text), Jsonb(parsed)),
+            cur.execute(
+                """
+                insert into public.promotion_parse_cache
+                  (digest, retailer, source_url, parser_version, language, raw_text, parsed_shape)
+                select digest, retailer, source_url, parser_version, language, raw_text, parsed_shape
+                from jsonb_to_recordset(%s::jsonb) as src(
+                  digest text, retailer text, source_url text, parser_version text,
+                  language text, raw_text text, parsed_shape jsonb
                 )
+                on conflict (digest) do nothing
+                """,
+                (Jsonb(batch),),
+            )
         self.conn.commit()
 
     def mark_reused(self, keys: list[str]) -> None:
