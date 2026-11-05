@@ -73,6 +73,7 @@ export default async function MyMenus() {
           <h1>Моят ден</h1>
           <p className="note">Влязъл акаунт: {user.email ?? "КоШиЯм потребител"}</p>
           <p><Link href="/app/preferences">Домакинство, наличности и магазини</Link></p>
+          <p><Link href="/app/recipes">Моята книга с рецепти</Link></p>
         </div>
         <form action="/app/sign-out" method="post"><button className="btn secondary" type="submit">Изход</button></form>
       </div>
