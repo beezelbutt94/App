@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
@@ -170,7 +170,8 @@ def parse_offers(chain: str, result: object, today: date) -> list[RawOffer]:
 
 
 def fetch(tinyfish: TinyFish, client: PoliteClient, chains: Iterable[str], today: date | None = None,
-          timeout_s: float = 2400) -> dict[str, list[RawOffer] | Exception]:
+          timeout_s: float = 2400,
+          on_complete: Callable[[str, RunResult], None] | None = None) -> dict[str, list[RawOffer] | Exception]:
     """Runs the agent on every allowed chain at once; each chain maps to its offers or the reason it has none."""
     today = today or date.today()
     started: dict[str, str] = {}
@@ -190,6 +191,14 @@ def fetch(tinyfish: TinyFish, client: PoliteClient, chains: Iterable[str], today
         if run.status != "COMPLETED":
             out[chain] = RuntimeError(f"TinyFish run {run_id} {run.status}: {run.error}")
             continue
+        # An immutable staging receipt is required before any agent result can be counted.
+        # A failed receipt is never silently replaced with a direct price write.
+        if on_complete is not None:
+            try:
+                on_complete(chain, run)
+            except Exception as exc:  # noqa: BLE001 - external Edge API, no credentials in logs
+                out[chain] = RuntimeError(f"review staging failed ({type(exc).__name__})")
+                continue
         offers = parse_offers(chain, run.result, today)
         log.info("TinyFish deals %s: %d offers (%d agent steps)", chain, len(offers), run.steps)
         out[chain] = offers if offers else RuntimeError(f"TinyFish run {run_id} returned no usable offers")
