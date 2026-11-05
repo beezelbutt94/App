@@ -71,6 +71,7 @@ export default async function MyMenus() {
           : <div className="grid3">
             {list.map((menu) => <article className="card" key={menu.id}>
               <h3>{menu.start_date} · {menu.days} дни</h3>
+              {menu.status === "ready" && <p><Link href={`/app/menus/${menu.id}`}>Цялата седмица · печат · CSV</Link></p>}
               <p><strong>{statusLabel(menu.status)}</strong></p>
               <p>Бюджет: {euro(menu.budget_eur)}</p>
               <p>Изчислена цена: {euro(menu.total_cost_eur)}</p>
