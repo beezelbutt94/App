@@ -50,7 +50,7 @@ values
 
 -- An APPROVED version still cannot be published with a standalone UPDATE:
 -- otherwise its cache change event could be lost.
-do $
+do $$
 declare blocked boolean := false;
 begin
   begin
@@ -59,9 +59,9 @@ begin
   exception when raise_exception then blocked := true; end;
   if not blocked then raise exception 'approved direct publication was allowed without a change event'; end if;
 end;
-$;
+$$;
 
-do $
+do $$
 declare blocked boolean := false;
 begin
   begin
