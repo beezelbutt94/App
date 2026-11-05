@@ -35,7 +35,8 @@ export function frontLoadPerishables(plan: PlanDraft, ingredients: Map<string, I
     const day = plan.days[dayIndex];
     let min = Number.POSITIVE_INFINITY;
     for (const meal of day?.meals ?? []) {
-      for (const item of recipes.get(meal.recipeId)?.ingredients ?? []) {
+      const recipe = recipes.get(meal.recipeId);
+      for (const item of [...(recipe?.ingredients ?? []), ...(recipe?.addOns ?? []).flatMap(a => a.ingredients)]) {
         const ing = ingredients.get(item.ingredientId);
         if (ing && ing.perishability !== "stable") min = Math.min(min, ing.shelfLifeDays);
       }
