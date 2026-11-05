@@ -3,7 +3,7 @@
  * trips, expiration routing ("cook by") and the transparent cost breakdown shown in the app.
  */
 import { effectivePrice, type Ingredient, type Offer, type PlanDraft, type Perishability, type PriceSource,
-  type RecipeUnit } from "./types.js";
+  type RecipeUnit, type BaseUnit } from "./types.js";
 
 export const TRIP_LENGTH_DAYS = 7;
 const EPS = 1e-9;
@@ -106,6 +106,7 @@ export interface GroceryLine {
   cookBy: string | null;
   leftover: number; // base units bought but not used
   priceSource: PriceSource;
+  baseUnit?: BaseUnit; // enables unit-aware bulk-pack checks during later quality upgrades
 }
 
 function validOffer(o: Offer): boolean {
@@ -164,7 +165,30 @@ export function weighOut(offer: Offer, quantity: number): Offer {
   };
 }
 
-export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: boolean): { offer: Offer; packs: number } | null {
+/**
+ * Avoid absurd retailer bulk packs for normal household needs. The surplus
+ * cap is deliberately in base units (kg/l vs pieces): a 10-egg carton can be
+ * sensible for two eggs, but a 10 kg onion sack for 800 g is not.
+ *
+ * If only excessive packs are offered, do not silently buy them: return
+ * missing-price/offer status and request a sensible store offer instead.
+ */
+export function plausiblePurchaseQuantity(
+  quantity: number,
+  offer: Offer,
+  packs: number,
+  unit: BaseUnit = "kg",
+): boolean {
+  if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isSafeInteger(packs) || packs < 1) return false;
+  if (offer.soldByWeight) return true;
+  const surplus = packs * offer.packSize - quantity;
+  if (!Number.isFinite(surplus) || surplus < -EPS) return false;
+  const allowance = unit === "pc" ? Math.max(10, quantity * 2) : Math.max(2, quantity * 2);
+  return surplus <= allowance + EPS;
+}
+
+export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: boolean,
+  unit: BaseUnit = "kg"): { offer: Offer; packs: number } | null {
   if (!Number.isFinite(quantity) || quantity <= 0) return null;
   let pool = offers.filter(validOffer);
   if (avoidLowQuality) {
@@ -175,6 +199,7 @@ export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: 
   for (const listed of pool) {
     const offer = weighOut(listed, quantity);
     const packs = offer.soldByWeight ? 1 : Math.max(1, Math.ceil(quantity / offer.packSize - EPS));
+    if (!plausiblePurchaseQuantity(quantity, offer, packs, unit)) continue;
     const cost = packs * effectivePrice(offer);
     const waste = packs * offer.packSize - quantity;
     const better =
@@ -216,7 +241,7 @@ export function buildGroceryList(
     const ing = ingredients.get(need.ingredientId)!;
     const tripStart = need.trip * TRIP_LENGTH_DAYS;
     const shopOn = addDays(startDate, tripStart);
-    const choice = chooseOffer(need.quantity, offersForShoppingDate(offersByIngredient.get(need.ingredientId) ?? [], shopOn), avoidLowQuality);
+    const choice = chooseOffer(need.quantity, offersForShoppingDate(offersByIngredient.get(need.ingredientId) ?? [], shopOn), avoidLowQuality, ing.baseUnit);
     if (!choice) {
       missing.push(need.ingredientId);
       continue;
@@ -242,6 +267,7 @@ export function buildGroceryList(
       cookBy: cookByOffset === null ? null : addDays(startDate, Math.min(cookByOffset, need.lastDay)),
       leftover: choice.packs * choice.offer.packSize - need.quantity,
       priceSource: choice.offer.source,
+      baseUnit: ing.baseUnit,
     });
   }
   const total = round2(lines.reduce((s, l) => s + l.cost, 0));
@@ -274,6 +300,7 @@ export function upgradeQuality(
         // Preserve weighed quantities and date validity when upgrading quality.
         const offer = weighOut(o, line.quantityNeeded);
         const packs = offer.soldByWeight ? 1 : Math.max(1, Math.ceil(line.quantityNeeded / offer.packSize - EPS));
+        if (!plausiblePurchaseQuantity(line.quantityNeeded, offer, packs, line.baseUnit ?? "kg")) continue;
         const cost = packs * effectivePrice(offer);
         const extra = cost - line.cost;
         if (extra > EPS && total + extra > limit + 1e-9) continue;
