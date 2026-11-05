@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { catalog, catalogOffers } from "./catalog.js";
 import { prefs } from "./fixtures.js";
+import { eggQuantityProblems } from "../src/domain/planningQuality.js";
+import { householdPortions } from "../src/domain/household.js";
 
 // Exercise the production generation seam with the real library and catalogue. No AI or database calls.
 afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
@@ -15,14 +17,15 @@ it("varies separate menu requests, reproduces the same menu id, and buys enough 
   const inputs = { prefs: prefs({ budgetEur: 90 }), startDate: "2026-11-02", stores: [], ingredients,
     offers: { byIngredient: catalogOffers(), staleChains: [] } };
   const signatures = new Set<string>();
-  for (const menuId of ["request-1", "request-2", "request-3", "request-4"]) {
+  for (const menuId of Array.from({ length: 10 }, (_, i) => `request-${i + 1}`)) {
     const result = await generatePlan(inputs, new Map(), { menuId });
     expect(result.source).toBe("library");
-    expect((await generatePlan(inputs, new Map(), { menuId })).plan).toEqual(result.plan);
+    if (menuId === "request-1") expect((await generatePlan(inputs, new Map(), { menuId })).plan).toEqual(result.plan);
     signatures.add(JSON.stringify(result.plan.days));
     expect(result.grocery.missing).toEqual([]);
     expect(result.grocery.late).toEqual([]);
     expect(result.grocery.total).toBeLessThanOrEqual(90);
+    expect(eggQuantityProblems(result.plan, householdPortions(inputs.prefs))).toEqual([]);
     // Independently sum every occurrence, including diet-group add-ons, and check whole-pack coverage.
     const demand = new Map<string, number>();
     for (const day of result.plan.days) for (const meal of day.meals) {

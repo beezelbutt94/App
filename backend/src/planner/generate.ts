@@ -7,7 +7,7 @@ import {
 } from "../domain/grocery.js";
 import { adultCalorieTarget, householdPortions } from "../domain/household.js";
 import { macrosPerPortion } from "../domain/nutrition.js";
-import { hasCompleteNutrition, nutritionFeedback, planningAdvice, recalculatePlanCalories } from "../domain/planningQuality.js";
+import { eggQuantityProblems, hasCompleteNutrition, nutritionFeedback, planningAdvice, recalculatePlanCalories } from "../domain/planningQuality.js";
 import { atHome, withPantry } from "../domain/pantry.js";
 import { dietsAllowing, effectiveAllergies, validatePlanSafety } from "../domain/safety.js";
 import { recentPublicHoliday } from "../domain/season.js";
@@ -196,7 +196,7 @@ export async function generatePlan(
     const plan = frontLoadPerishables(recalculatePlanCalories(draft, inputs.ingredients), inputs.ingredients);
     const grocery = buildGroceryList(plan, inputs.ingredients, inputs.offers.byIngredient, portions, inputs.startDate,
       prefs.avoidLowQuality, atHome(prefs, inputs.ingredients));
-    const problems: string[] = nutritionFeedback(plan, prefs, inputs.ingredients);
+    const problems: string[] = [...nutritionFeedback(plan, prefs, inputs.ingredients), ...eggQuantityProblems(plan, portions)];
     if (grocery.missing.length) problems.push(`These ingredients cannot be bought in the chosen stores: ${grocery.missing.join(", ")}.`);
     for (const l of grocery.late) {
       problems.push(`${l.ingredientId} is used on day ${l.day} but spoils by ${l.cookBy}; use it earlier in the week or drop it.`);
@@ -296,7 +296,7 @@ export function allergyNotes(prefs: Preferences): string[] {
 export async function savePlan(menuId: string, userId: string, inputs: PlanInputs, result: PlanResult): Promise<void> {
   const { prefs, startDate, stores, ingredients } = inputs;
   const { plan, grocery } = result;
-  const problems = structureFeedback(plan, prefs);
+  const problems = [...structureFeedback(plan, prefs), ...eggQuantityProblems(plan, householdPortions(prefs))];
   if (problems.length) throw new PlanningError("ai_failed", "Cannot save an incomplete menu", { problems });
   const name = (id: string) => {
     const i = ingredients.get(id);
