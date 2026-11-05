@@ -91,19 +91,24 @@ begin
     raise exception 'Failed validation was not atomic';
   end if;
 
-  begin
-    update public.tinyfish_ingestion_raw_captures set original_body='tampered'
-    where run_id='pr001-fixture-run-good-01';
-    raise exception 'Immutable raw capture was updated';
-  exception when object_not_in_prerequisite_state then null;
-  end;
   if (select count(*) from public.prices
       where product_id='13333333-2222-4333-8333-111111111111')<>before_prices then
     raise exception 'Staging unexpectedly published canonical price history';
   end if;
 end $$;
 reset role;
-do $$
+-- Elevated migration-owner UPDATE reaches the immutable trigger; the service-role test above
+-- intentionally has no UPDATE grant and must not be used to infer trigger behavior.
+do $
+begin
+  begin
+    update public.tinyfish_ingestion_raw_captures set original_body='tampered'
+      where run_id='pr001-fixture-run-good-01';
+    raise exception 'Immutable raw capture was updated';
+  exception when object_not_in_prerequisite_state then null;
+  end;
+end $;
+do $
 begin
   if has_table_privilege('anon','public.tinyfish_ingestion_raw_captures','select') or
      has_table_privilege('authenticated','public.tinyfish_ingestion_candidates','select') or
