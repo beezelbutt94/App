@@ -18,7 +18,10 @@ export async function GET(request: NextRequest) {
     .filter(Boolean).join(" ");
   if (providerError) return loginFailure(request, classifyAuthFailure(providerError));
   const code = query.get("code");
-  if (!code) return loginFailure(request, "expired_link");
+  const tokenHash = query.get("token_hash");
+  const tokenType = query.get("type");
+  const validEmailType = tokenType === "email" || tokenType === "magiclink" || tokenType === "recovery";
+  if (!code && !(tokenHash && validEmailType)) return loginFailure(request, "expired_link");
 
   // Only allow the dedicated recovery page. Never redirect to a user-supplied URL.
   const destination = query.get("next") === "/app/password-reset" ? "/app/password-reset" : "/app";
@@ -36,7 +39,11 @@ export async function GET(request: NextRequest) {
     },
   });
   try {
-    const { error } = await client.auth.exchangeCodeForSession(code);
+    // Email templates may link directly to this server endpoint using TokenHash; exchange it
+    // only through Supabase, never consume tokens or redirect destinations supplied by the caller.
+    const { error } = code
+      ? await client.auth.exchangeCodeForSession(code)
+      : await client.auth.verifyOtp({ token_hash: tokenHash!, type: tokenType as "email" | "magiclink" | "recovery" });
     if (error) return loginFailure(request, classifyAuthFailure(error.message, "expired_link"), response);
     const { data: { user }, error: userError } = await client.auth.getUser();
     if (userError || !user) return loginFailure(request, "login_failed", response);
