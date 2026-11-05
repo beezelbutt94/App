@@ -68,12 +68,21 @@ begin
   exception when raise_exception then blocked := true; end;
   if not blocked then raise exception 'duplicate publication was allowed'; end if;
   retired_epoch := public.recipe_retire('00000000-0000-4000-8000-000000009901',
-    'CI retirement for durable offline tombstone');
+    '00000000-0000-4000-8000-000000009910', 'CI retirement for durable offline tombstone');
   if retired_epoch <> 2 then raise exception 'retirement epoch not ordered'; end if;
   if (select count(*) from public.recipe_catalog_changes
       where epoch=2 and action='delete' and recipe_version_id is null) <> 1 then
     raise exception 'retirement tombstone missing';
   end if;
+  if (select count(*) from public.recipe_catalog_retirements
+      where epoch=2 and reviewed_by='00000000-0000-4000-8000-000000009910') <> 1 then
+    raise exception 'retirement reviewer audit missing';
+  end if;
+  blocked := false;
+  begin
+    delete from public.recipe_catalog_changes where epoch=1;
+  exception when raise_exception then blocked := true; end;
+  if not blocked then raise exception 'offline catalog event could be deleted'; end if;
   if (select count(*) from public.recipe_versions where published_at is not null
       and id='00000000-0000-4000-8000-000000009902') <> 1 then
     raise exception 'immutable offline history was destroyed by retirement';
@@ -85,7 +94,7 @@ do $$
 begin
   if has_function_privilege('anon','public.recipe_publish_reviewed_version(uuid)','EXECUTE') or
      has_function_privilege('authenticated','public.recipe_publish_reviewed_version(uuid)','EXECUTE') or
-     has_function_privilege('authenticated','public.recipe_retire(uuid,text)','EXECUTE') or
+     has_function_privilege('authenticated','public.recipe_retire(uuid,uuid,text)','EXECUTE') or
      has_table_privilege('authenticated','public.recipe_version_approvals','SELECT') then
     raise exception 'publisher or review access exposed to a public client';
   end if;
