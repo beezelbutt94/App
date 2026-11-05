@@ -214,12 +214,23 @@ fun GroceryScreen() {
             item { PantryCheckCard(staples, onHave = vm::haveAtHome, onDone = { pantryChecked = true }) }
         }
         if (byAisle) {
-            // One card per aisle across every trip, for a single big shop.
-            items.groupBy { it.category }.toList().sortedWith(compareBy({ aisleRank(it.first) }, { it.first })).forEach { (category, catItems) ->
+            // Visit each store once, then follow its department order. Never bounce
+            // between Kaufland and METRO for every category in the same shopping trip.
+            items.groupBy { it.storeName ?: "" }.toSortedMap().forEach { (store, storeItems) ->
                 item {
                     SectionCard {
-                        Text(categoryLabel(category), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                        catItems.sortedWith(compareBy({ it.storeName ?: "" }, { it.trip }, { it.displayName })).forEach { GroceryRow(it, today, showStore = true, onCheckOnline = { vm.checkOnline(it) }) { vm.toggle(it) } }
+                        if (store.isNotEmpty()) {
+                            Text(store, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                        storeItems.groupBy { it.category }.toList()
+                            .sortedWith(compareBy({ aisleRank(it.first) }, { it.first }))
+                            .forEach { (category, catItems) ->
+                                Text(categoryLabel(category), style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(top = 8.dp))
+                                catItems.sortedWith(compareBy({ it.trip }, { it.displayName })).forEach {
+                                    GroceryRow(it, today, onCheckOnline = { vm.checkOnline(it) }) { vm.toggle(it) }
+                                }
+                            }
                     }
                 }
             }
