@@ -127,6 +127,9 @@ data class PromoCacheEntity(
 
 @Dao
 interface PromoCacheDao {
+    @Query("SELECT * FROM promo_cache WHERE validFrom <= :today AND validUntil >= :today AND promoPriceEur > 0 ORDER BY promoPriceEur ASC LIMIT 20")
+    fun active(today: String): Flow<List<PromoCacheEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<PromoCacheEntity>)
 
