@@ -6,22 +6,22 @@ import { estimateSavings, formatEur, PLAN_PER_WEEK } from "@/lib/savings";
 
 const COPY = {
   bg: {
-    title: "Пресметни спестяванията си",
+    title: "Какво би означавало да спестяваш?",
     spend: "Колко харчите за храна на седмица?",
     perWeek: "на седмица", perYear: "на година",
-    could: "Можете да спестите",
+    could: "Хипотетично спестяване",
     net: (n: string, plan: string) => `След годишния абонамент (${plan} на седмица) остават около ${n} на седмица в джоба ви.`,
     notWorth: (plan: string) => `При тази сметка абонаментът (${plan} на седмица) може да струва колкото спестява — пробвайте безплатното първо меню и вижте сами.`,
-    note: "Оценка: броим само покупките на промоция (10–20 % от сметката) — толкова спестяват менютата ни. Точната сума за всеки продукт виждате в приложението.",
+    note: "Сценарий, не обещание: допуснати са 10–20% спестявания върху седмичния бюджет. Това не са измерени резултати на КоШиЯм. Реалните цени и спестявания зависят от магазините, офертите и покупките.",
   },
   en: {
-    title: "Calculate your savings",
+    title: "What could saving look like?",
     spend: "How much do you spend on groceries per week?",
     perWeek: "per week", perYear: "per year",
-    could: "You could save",
+    could: "Hypothetical savings",
     net: (n: string, plan: string) => `After the yearly plan (${plan} a week) that leaves about ${n} a week in your pocket.`,
     notWorth: (plan: string) => `At this spend the plan (${plan} a week) may cost about what it saves — try the free first menu and see for yourself.`,
-    note: "Estimate: we only count buying on promotion (10–20% of the bill), which is what our menus save. The app shows the exact amount for every product.",
+    note: "Illustrative scenario, not a promise: assumes 10–20% savings on weekly spending. These are not measured KoShiYam outcomes. Real savings depend on shops, offers and what you buy.",
   },
 } as const;
 
