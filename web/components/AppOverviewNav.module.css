@@ -1,0 +1,4 @@
+.nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 0 6px; }
+.nav a { color: var(--brand); border: 1px solid var(--line); border-radius: 999px; background: var(--surface); padding: 8px 13px; font-size: 13px; font-weight: 650; text-decoration: none; }
+.nav a:hover, .nav a:focus-visible { border-color: var(--brand); background: var(--brand-soft); }
+@media (max-width: 480px) { .nav { gap: 6px; } .nav a { flex: 1 1 auto; text-align: center; min-height: 42px; display: inline-flex; align-items: center; justify-content: center; } }
