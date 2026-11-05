@@ -88,8 +88,8 @@ describe("counted produce and diet add-ons", () => {
   });
 
   it("rejects unknown count-based vegetables instead of inventing a conversion", () => {
-    const draft = plan(["cabbage"]);
-    draft.recipes[0]!.ingredients = [{ ingredientId: "cabbage", quantityPerPortion: 1, unit: "pc" }];
+    const draft = plan(["rice"]);
+    draft.recipes[0]!.ingredients = [{ ingredientId: "rice", quantityPerPortion: 1, unit: "pc" }];
     const normalized = normalizeProduceCounts(draft);
     const issues = validatePlanSafety(normalized, ingredients(), new Set(ingredients().keys()), prefs());
     expect(issues.some((issue) => issue.kind === "unit")).toBe(true);
