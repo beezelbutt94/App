@@ -22,6 +22,7 @@ describe("user-controlled menu personalization", () => {
   it("prefers genuinely grilled dishes only when the user selects grill", () => {
     expect(menuStylePenalty("grill", meal)).toBeLessThan(menuStylePenalty("balanced", meal));
     expect(menuStylePenalty("grill", { ...meal, name: "Варени зеленчуци", steps: ["Сварете зеленчуците."] })).toBe(0);
+    expect(menuStylePenalty("grill", { ...meal, name: "Grilled chicken", steps: ["Serve hot."] })).toBeLessThan(0);
   });
   it("simple style favors shorter novice recipes, without imposing a hard exclusion", () => {
     const simple = { name: "Бърза салата", prepMinutes: 12, difficulty: "novice" as const, steps: ["Нарежете."] };
