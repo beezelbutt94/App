@@ -357,4 +357,5 @@
     <string name="google_credential_failed">Could not connect to Google on this device. Check Google sign-in configuration and try again.</string>
     <string name="google_token_rejected">Google account selected, but sign-in was rejected by the server. Check OAuth configuration or try again.</string>
     <string name="google_consent_sync_failed">Signed in, but account consent settings could not be saved. Retry after checking your connection.</string>
+    <string name="auth_consent_sync_failed">Signed in, but consent settings could not be saved. Retry after checking your connection.</string>
 </resources>
