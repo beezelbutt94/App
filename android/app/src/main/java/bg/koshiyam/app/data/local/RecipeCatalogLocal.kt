@@ -16,6 +16,8 @@ import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonArray
 
 /**
  * An immutable published recipe version downloaded through the authenticated catalog API.
@@ -84,6 +86,26 @@ internal fun verifiedRecipePayload(rawBytes: ByteArray, advertisedSha256: String
     return text
 }
 
+/** Reject an authenticated-but-mismatched response before caching any version. */
+internal fun requireRecipeVersionIdentity(json: String, versionId: String, recipeId: String) {
+    val payload = Json.parseToJsonElement(json) as? JsonObject
+    val recipe = payload?.get("recipe") as? JsonObject
+    val versionInBody = (recipe?.get("id") as? JsonPrimitive)?.content
+    val recipeInBody = (recipe?.get("recipe_id") as? JsonPrimitive)?.content
+    val publishedAt = (recipe?.get("published_at") as? JsonPrimitive)?.content
+    val nutrition = payload?.get("nutrition") as? JsonObject
+    val complete = (nutrition?.get("complete") as? JsonPrimitive)?.content
+    val verified = (nutrition?.get("verified") as? JsonPrimitive)?.content
+    val ingredients = payload?.get("ingredients") as? JsonArray
+    val steps = payload?.get("steps") as? JsonArray
+    require(
+        versionInBody == versionId && recipeInBody == recipeId &&
+        !publishedAt.isNullOrBlank() && publishedAt != "null" &&
+        complete == "true" && verified == "true" &&
+        !ingredients.isNullOrEmpty() && !steps.isNullOrEmpty()
+    ) { "Catalog snapshot is incomplete, unverified or has mismatched identity" }
+}
+
 @Dao
 interface RecipeCatalogDao {
     @Query("SELECT committedEpoch FROM recipe_catalog_sync WHERE id = 1")
@@ -114,6 +136,7 @@ interface RecipeCatalogDao {
     @Transaction
     suspend fun cacheVerifiedVersion(versionId: String, recipeId: String, body: ByteArray, sha256: String) {
         val text = verifiedRecipePayload(body, sha256)
+        requireRecipeVersionIdentity(text, versionId, recipeId)
         val existing = cachedVersion(versionId)
         if (existing != null) {
             require(existing.recipeId == recipeId && existing.sha256 == sha256 && existing.contentJson == text) {
