@@ -99,7 +99,7 @@ describe("expiration routing", () => {
         { id: "mixed", name: "Rice with optional chicken", mealType: "dinner", prepMinutes: 30,
           kcalPerPortion: 450, difficulty: "novice", cuisine: "bulgarian",
           steps: [], ingredients: [{ ingredientId: "rice", quantityPerPortion: 100, unit: "g" }],
-          addOns: [{ diet: "omnivore", portions: 1, ingredients: [
+          addOns: [{ diet: "omnivore", portions: 1, note: "Chicken for omnivores", ingredients: [
             { ingredientId: "chicken_breast", quantityPerPortion: 200, unit: "g" },
           ] }] },
       ],
