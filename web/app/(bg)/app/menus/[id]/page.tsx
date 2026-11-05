@@ -17,14 +17,14 @@ type WasteAuditView = { lines: WasteLine[]; sharedIngredientCount: number; lefto
 function parseWasteAudit(value: unknown): WasteAuditView | null {
   if (!value || typeof value !== "object") return null;
   const data = value as Record<string, unknown>;
-  if (!Array.isArray(data.lines) || !Number.isFinite(data.sharedIngredientCount) ||
-      !Number.isFinite(data.averageLeftoverShare)) return null;
+  if (!Array.isArray(data.lines) || typeof data.sharedIngredientCount !== "number" || !Number.isFinite(data.sharedIngredientCount) ||
+      typeof data.averageLeftoverShare !== "number" || !Number.isFinite(data.averageLeftoverShare)) return null;
   const lines = data.lines.filter((line): line is WasteLine => {
     if (!line || typeof line !== "object") return false;
     const x = line as Record<string, unknown>;
     return typeof x.ingredientId === "string" && typeof x.trip === "number" &&
       ["required", "purchased", "leftover", "leftoverShare", "recipeCount"].every(k =>
-        typeof x[k] === "number" && Number.isFinite(x[k]));
+        typeof x[k] === "number" && Number.isFinite(x[k] as number));
   });
   return { lines, sharedIngredientCount: Number(data.sharedIngredientCount),
     leftoverIngredientCount: Number(data.leftoverIngredientCount) || 0,
