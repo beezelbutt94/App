@@ -196,3 +196,24 @@ describe("loyalty-card prices", () => {
     expect(loyaltyColumn(promoBetter)).toEqual({});
   });
 });
+
+
+describe("mixed-diet grocery scaling", () => {
+  it("counts a shared base for the household and a side only for its diet group", () => {
+    const plan: PlanDraft = {
+      recipes: [{ id: "shared", name: "Ориз с добавка", mealType: "dinner", prepMinutes: 20,
+        kcalPerPortion: 350, difficulty: "novice", cuisine: "bulgarian", steps: [],
+        ingredients: [{ ingredientId: "rice", quantityPerPortion: 100, unit: "g" }],
+        addOns: [{ diet: "omnivore", portions: 1, note: "Separate serving",
+          ingredients: [{ ingredientId: "chicken_breast", quantityPerPortion: 150, unit: "g" }] }] }],
+      days: [{ day: 0, meals: [{ mealType: "dinner", recipeId: "shared" }] }], notes: [],
+    };
+    const grocery = buildGroceryList(plan, ingredients(), new Map([
+      ["rice", [offer({ ingredientId: "rice", packSize: 1, price: 2 })]],
+      ["chicken_breast", [offer({ ingredientId: "chicken_breast", packSize: 0.5, price: 4 })]],
+    ]), 3, "2026-11-05", true);
+    expect(grocery.missing).toEqual([]);
+    expect(grocery.lines.find((line) => line.ingredientId === "rice")?.quantityNeeded).toBeCloseTo(0.3);
+    expect(grocery.lines.find((line) => line.ingredientId === "chicken_breast")?.quantityNeeded).toBeCloseTo(0.15);
+  });
+});
