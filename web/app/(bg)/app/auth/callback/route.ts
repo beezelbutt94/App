@@ -18,10 +18,15 @@ export async function GET(request: NextRequest) {
     .filter(Boolean).join(" ");
   if (providerError) return loginFailure(request, classifyAuthFailure(providerError));
   const code = query.get("code");
-  if (!code) return loginFailure(request, "expired_link");
+  const tokenHash = query.get("token_hash");
+  const tokenType = query.get("type");
+  // Supabase confirmation templates may use either a PKCE code or a TokenHash.
+  // Reject ambiguous/malformed callbacks and do not permit arbitrary OTP types or redirects.
+  if ((!code && !tokenHash) || (code && tokenHash)) return loginFailure(request, "expired_link");
+  if (tokenHash && tokenType !== "email" && tokenType !== "recovery") return loginFailure(request, "expired_link");
 
-  // Only allow the dedicated recovery page. Never redirect to a user-supplied URL.
-  const destination = query.get("next") === "/app/password-reset" ? "/app/password-reset" : "/app";
+  const destination = tokenType === "recovery" || query.get("next") === "/app/password-reset"
+    ? "/app/password-reset" : "/app";
   const response = NextResponse.redirect(new URL(destination, request.nextUrl.origin), { status: 303 });
   response.headers.set("cache-control", "no-store");
   const client = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -36,7 +41,9 @@ export async function GET(request: NextRequest) {
     },
   });
   try {
-    const { error } = await client.auth.exchangeCodeForSession(code);
+    const { error } = code
+      ? await client.auth.exchangeCodeForSession(code)
+      : await client.auth.verifyOtp({ token_hash: tokenHash!, type: tokenType as "email" | "recovery" });
     if (error) return loginFailure(request, classifyAuthFailure(error.message, "expired_link"), response);
     const { data: { user }, error: userError } = await client.auth.getUser();
     if (userError || !user) return loginFailure(request, "login_failed", response);
