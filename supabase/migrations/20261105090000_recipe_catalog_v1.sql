@@ -121,8 +121,8 @@ create table public.product_ingredient_match_candidates (
 create index recipe_matches_pending_idx on public.product_ingredient_match_candidates (created_at)
   where status = 'pending';
 
--- Verified product-label evidence is separate from ingredient identity and cannot be guessed by vector search.
--- Empty declared arrays only mean no allergen declarations when verified = true.
+-- Verified manufacturer/retailer allergen labels are separate from inferred ingredient identity.
+-- Empty allergen arrays are trustworthy only when verified = true.
 create table public.product_label_evidence (
   id uuid primary key default gen_random_uuid(),
   product_id uuid not null references public.products(id) on delete cascade,
@@ -132,7 +132,19 @@ create table public.product_label_evidence (
   may_contain_allergens text[] not null default '{}',
   source_kind text not null check (source_kind in ('manufacturer','retailer','other')),
   source_url text check (source_url is null or (source_url ~ '^https://' and char_length(source_url) <= 2048)),
-  evidence_sha256 text not null check (evidence_sha256 ~ '^[a-f0-9]{64}
+  evidence_sha256 text not null check (evidence_sha256 ~ '^[a-f0-9]{64}$'),
+  observed_at timestamptz not null,
+  verified boolean not null default false,
+  reviewed_by uuid references public.profiles(id) on delete set null,
+  reviewed_at timestamptz,
+  constraint label_verification_has_reviewer check (
+    not verified or (reviewed_by is not null and reviewed_at is not null)),
+  unique (product_id, evidence_sha256)
+);
+create index product_label_verified_idx on public.product_label_evidence(product_id, observed_at desc)
+  where verified;
+
+-- Single-row publisher lock establishes commit-ordered epochs without sequence gaps.
 -- Backend MUST lock this row FOR UPDATE and publish all changes in the same transaction.
 create table public.recipe_catalog_control (
   singleton boolean primary key default true check (singleton = true),
@@ -240,13 +252,13 @@ create trigger recipe_measure_check before insert or update on public.ingredient
   for each row execute function public.recipe_measure_base_unit_guard();
 
 create function public.recipe_guard_verified_label() returns trigger
-language plpgsql set search_path = '' as $
+language plpgsql set search_path = '' as $$
 begin
   if old.verified then raise exception 'verified product labels are immutable'; end if;
   if tg_op = 'DELETE' then return old; end if;
   return new;
 end;
-$;
+$$;
 create trigger product_verified_label_immutable before update or delete on public.product_label_evidence
   for each row execute function public.recipe_guard_verified_label();
 
@@ -303,142 +315,3 @@ revoke execute on function public.recipe_guard_published_version() from public, 
 revoke execute on function public.recipe_guard_published_parts() from public, anon, authenticated;
 revoke execute on function public.recipe_measure_base_unit_guard() from public, anon, authenticated;
 revoke execute on function public.recipe_guard_verified_label() from public, anon, authenticated;
-),
-  observed_at timestamptz not null,
-  verified boolean not null default false,
-  reviewed_by uuid references public.profiles(id) on delete set null,
-  reviewed_at timestamptz,
-  constraint label_verification_has_reviewer check (
-    not verified or (reviewed_by is not null and reviewed_at is not null)),
-  unique (product_id, evidence_sha256)
-);
-create index product_label_verified_idx on public.product_label_evidence(product_id, observed_at desc)
-  where verified;
-
--- Single-row publisher lock establishes commit-ordered epochs without sequence gaps.
--- Backend MUST lock this row FOR UPDATE and publish all changes in the same transaction.
-create table public.recipe_catalog_control (
-  singleton boolean primary key default true check (singleton = true),
-  epoch bigint not null default 0 check (epoch >= 0),
-  updated_at timestamptz not null default now()
-);
-insert into public.recipe_catalog_control (singleton, epoch) values (true, 0);
-
--- Version changes and tombstones, durable for Room catch-up after days offline.
-create table public.recipe_catalog_changes (
-  epoch bigint not null check (epoch > 0),
-  recipe_id uuid not null references public.recipes(id) on delete restrict,
-  recipe_version_id uuid,
-  action text not null check (action in ('upsert','delete')),
-  created_at timestamptz not null default now(),
-  primary key (epoch, recipe_id),
-  foreign key (recipe_id, recipe_version_id) references public.recipe_versions(recipe_id,id),
-  constraint recipe_change_version check (
-    (action = 'upsert' and recipe_version_id is not null)
-    or (action = 'delete' and recipe_version_id is null))
-);
-create index recipe_catalog_changes_recipe_idx on public.recipe_catalog_changes(recipe_id, epoch desc);
-
--- Lock published versions and their components against accidental edits.
-create function public.recipe_guard_published_version() returns trigger
-language plpgsql set search_path = '' as $$
-begin
-  if old.published_at is not null then
-    raise exception 'published recipe versions are immutable';
-  end if;
-  if tg_op = 'DELETE' then return old; end if;
-  return new;
-end;
-$$;
-create trigger recipe_versions_immutable before update or delete on public.recipe_versions
-  for each row execute function public.recipe_guard_published_version();
-
-create function public.recipe_guard_published_parts() returns trigger
-language plpgsql set search_path = '' as $$
-declare version_id uuid;
-begin
-  if tg_op = 'DELETE' then version_id := old.recipe_version_id;
-  else version_id := new.recipe_version_id; end if;
-  if exists(select 1 from public.recipe_versions where id = version_id and published_at is not null) then
-    raise exception 'published recipe components are immutable';
-  end if;
-  if tg_op = 'UPDATE' and new.recipe_version_id is distinct from old.recipe_version_id then
-    if exists(select 1 from public.recipe_versions
-              where id = old.recipe_version_id and published_at is not null) then
-      raise exception 'published recipe components are immutable';
-    end if;
-  end if;
-  if tg_op = 'DELETE' then return old; end if;
-  return new;
-end;
-$$;
-create trigger recipe_ingredients_immutable before insert or update or delete on public.recipe_ingredients
-  for each row execute function public.recipe_guard_published_parts();
-create trigger recipe_steps_immutable before insert or update or delete on public.recipe_steps
-  for each row execute function public.recipe_guard_published_parts();
-create trigger recipe_nutrition_immutable before insert or update or delete on public.recipe_nutrition
-  for each row execute function public.recipe_guard_published_parts();
-
-create function public.recipe_measure_base_unit_guard() returns trigger
-language plpgsql set search_path = '' as $$
-declare expected text;
-begin
-  select i.base_unit into expected from public.ingredients i where i.id = new.ingredient_id;
-  if expected is null or new.base_unit <> expected then
-    raise exception 'conversion base_unit must match the canonical ingredient base_unit';
-  end if;
-  return new;
-end;
-$$;
-create trigger recipe_measure_check before insert or update on public.ingredient_measure_conversions
-  for each row execute function public.recipe_measure_base_unit_guard();
-
--- Explicit Data API grants (auto exposure was disabled for new tables in 2026).
--- Authenticated users may read only published recipes and verified conversions.
-alter table public.recipes enable row level security;
-alter table public.recipe_versions enable row level security;
-alter table public.recipe_ingredients enable row level security;
-alter table public.recipe_steps enable row level security;
-alter table public.recipe_nutrition enable row level security;
-alter table public.ingredient_measure_conversions enable row level security;
-alter table public.product_ingredient_match_candidates enable row level security;
-alter table public.recipe_catalog_control enable row level security;
-alter table public.recipe_catalog_changes enable row level security;
-
-revoke all on public.recipes, public.recipe_versions, public.recipe_ingredients,
-  public.recipe_steps, public.recipe_nutrition, public.ingredient_measure_conversions,
-  public.product_ingredient_match_candidates, public.recipe_catalog_control,
-  public.recipe_catalog_changes from public, anon, authenticated;
-grant select on public.recipes, public.recipe_versions, public.recipe_ingredients,
-  public.recipe_steps, public.recipe_nutrition, public.ingredient_measure_conversions,
-  public.recipe_catalog_control, public.recipe_catalog_changes to authenticated;
-grant all on public.recipes, public.recipe_versions, public.recipe_ingredients,
-  public.recipe_steps, public.recipe_nutrition, public.ingredient_measure_conversions,
-  public.product_ingredient_match_candidates, public.recipe_catalog_control,
-  public.recipe_catalog_changes to service_role;
-
-create policy recipes_published_read on public.recipes for select to authenticated using (
-  exists (select 1 from public.recipe_versions rv where rv.recipe_id = id and rv.published_at is not null)
-);
-create policy recipe_versions_published_read on public.recipe_versions for select to authenticated
-  using (published_at is not null);
-create policy recipe_ingredients_published_read on public.recipe_ingredients for select to authenticated
-  using (exists (select 1 from public.recipe_versions rv
-    where rv.id = recipe_version_id and rv.published_at is not null));
-create policy recipe_steps_published_read on public.recipe_steps for select to authenticated
-  using (exists (select 1 from public.recipe_versions rv
-    where rv.id = recipe_version_id and rv.published_at is not null));
-create policy recipe_nutrition_published_read on public.recipe_nutrition for select to authenticated
-  using (exists (select 1 from public.recipe_versions rv
-    where rv.id = recipe_version_id and rv.published_at is not null));
-create policy recipe_conversions_verified_read on public.ingredient_measure_conversions
-  for select to authenticated using (verified);
-create policy recipe_catalog_control_read on public.recipe_catalog_control
-  for select to authenticated using (true);
-create policy recipe_catalog_changes_read on public.recipe_catalog_changes
-  for select to authenticated using (true);
-
--- Keep publisher/validation functions off the Data API until a reviewed backend RPC exists.
-revoke execute on function public.recipe_guard_published_version() from public, anon, authenticated;
-revoke execute on function public.recipe_guard_published_parts() from public, anon, authenticated;
-revoke execute on function public.recipe_measure_base_unit_guard() from public, anon, authenticated;
