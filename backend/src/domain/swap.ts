@@ -148,7 +148,7 @@ export function reconcileGrocery(
     const extra = need.quantity - (bought.get(key(need.ingredientId, need.trip)) ?? 0);
     if (extra <= EPS) continue;
     const choice = chooseOffer(extra, offersForShoppingDate(offersByIngredient.get(need.ingredientId) ?? [],
-      addDays(startDate, tripStart)), avoidLowQuality);
+      addDays(startDate, tripStart)), avoidLowQuality, ing.baseUnit);
     if (!choice) {
       missing.push(need.ingredientId);
       continue;
