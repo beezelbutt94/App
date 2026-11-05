@@ -49,7 +49,7 @@ class IngredientMatcher:
         """Pick the alias that appears earliest in the name (Bulgarian product names lead with the
         head noun: "Кашкавал от краве мляко" is cheese, not milk); ties go to the longest alias."""
         name = _norm(raw_name)
-        if any(f" {w}" in name for w in self._global_exclude):
+        if any((f" {w} " in name if w == "сок" else f" {w}" in name) for w in self._global_exclude):
             return None
         best: tuple[int, int, Match] | None = None
         for alias, ing in self._entries:
