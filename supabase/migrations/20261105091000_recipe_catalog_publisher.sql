@@ -25,6 +25,35 @@ grant select, insert on public.recipe_version_approvals to service_role;
 alter table public.recipe_catalog_changes
   add column publication_xid bigint not null default txid_current();
 
+-- Prevent premature approvals that would permanently freeze an incomplete draft.
+-- Reviewer must be a currently authorized app admin; macro verification is independent
+-- from the importer's calculated-but-unverified nutritional snapshot.
+create function public.recipe_guard_approval_ready() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if not exists (select 1 from public.app_admins ad where ad.user_id = new.reviewed_by) then
+    raise exception 'recipe approval requires a current administrator';
+  end if;
+  if not exists (select 1 from public.recipe_versions rv
+                 where rv.id = new.recipe_version_id and rv.published_at is null) then
+    raise exception 'recipe approval requires an unpublished draft';
+  end if;
+  if not exists (select 1 from public.recipe_ingredients ri
+                 where ri.recipe_version_id = new.recipe_version_id)
+     or not exists (select 1 from public.recipe_steps rs
+                    where rs.recipe_version_id = new.recipe_version_id)
+     or not exists (select 1 from public.recipe_nutrition rn
+                    where rn.recipe_version_id = new.recipe_version_id
+                      and rn.complete and rn.verified) then
+    raise exception 'recipe approval requires verified nutrition, ingredients and steps';
+  end if;
+  return new;
+end;
+$$;
+create trigger recipe_require_reviewable_draft
+  before insert on public.recipe_version_approvals
+  for each row execute function public.recipe_guard_approval_ready();
+
 -- A review freezes the complete draft, so the reviewed version cannot change underneath approval.
 create function public.recipe_guard_approved_version() returns trigger
 language plpgsql set search_path = '' as $$
@@ -207,6 +236,7 @@ end;
 $$;
 
 revoke execute on function public.recipe_guard_approved_version() from public, anon, authenticated;
+revoke execute on function public.recipe_guard_approval_ready() from public, anon, authenticated;
 revoke execute on function public.recipe_guard_approved_parts() from public, anon, authenticated;
 revoke execute on function public.recipe_publish_reviewed_version(uuid) from public, anon, authenticated;
 revoke execute on function public.recipe_retire(uuid,uuid,text) from public, anon, authenticated;
