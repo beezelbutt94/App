@@ -263,7 +263,7 @@ export function storedRecipe(r: Recipe, name: (ingredientId: string) => string, 
 }
 
 /** What the menu tells the user about its prices: chosen stores that have none, so nothing is bought there. */
-export function priceNotes(inputs: Pick<PlanInputs, "prefs" | "offers">, estimatedOnList: string[] = []): string[] {
+export function priceNotes(inputs: Pick<PlanInputs, "prefs" | "offers">, estimatedOnList: string[] = [], estimatedIdsOnList: string[] = []): string[] {
   const bg = inputs.prefs.locale === "bg";
   const notes: string[] = [];
   const missing = inputs.offers.storesWithoutPrices ?? [];
@@ -272,7 +272,9 @@ export function priceNotes(inputs: Pick<PlanInputs, "prefs" | "offers">, estimat
       ? `Няма цени за: ${missing.join(", ")}. Списъкът за пазаруване е само от другите избрани магазини.`
       : `No prices for: ${missing.join(", ")}. The shopping list uses only your other chosen stores.`);
   }
-  const regionalEstimated = inputs.offers.regionalEstimatedIngredients ?? [];
+  const estimatedBasketIds = new Set(estimatedIdsOnList);
+  const regionalEstimated = [...new Set(inputs.offers.regionalEstimatedIngredients ?? [])]
+    .filter((id) => estimatedBasketIds.has(id));
   if (regionalEstimated.length) {
     const city = inputs.offers.regionalPriceCity ?? "";
     notes.push(bg
@@ -398,7 +400,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
         total_cost_eur: grocery.total,
         regular_cost_eur: grocery.regularTotal,
         savings_eur: grocery.savings,
-        plan: { recipes, days, notes: [...plan.notes, ...priceNotes(inputs, estimatedLines.map((l) => name(l.ingredientId))),
+        plan: { recipes, days, notes: [...plan.notes, ...priceNotes(inputs, estimatedLines.map((l) => name(l.ingredientId)), estimatedLines.map((l) => l.ingredientId)),
         ...allergyNotes(prefs)], guidance: result.guidance, source: result.source ?? "ai" },
         cost_breakdown: costBreakdown,
         price_data_stale: inputs.offers.staleChains.length > 0,
