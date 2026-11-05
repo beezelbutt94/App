@@ -28,7 +28,7 @@ export const POST = handle(async (request) => {
   const minObserved = new Date(now.getTime() - 48 * 3600_000).toISOString();
   const maxObserved = new Date(now.getTime() + 5 * 60_000).toISOString();
   const result = await db().from("prices")
-    .select("id,product_id,store_id,valid_from,valid_to,observed_at,source,price_eur,promo_price_eur,products!inner(raw_name)")
+    .select("id,product_id,store_id,valid_from,valid_to,observed_at,source,price_eur,promo_price_eur,products!inner(raw_name),stores!inner(name)")
     .in("store_id", ids).eq("quarantined", false)
     .in("source", ["scraper", "kzp_open_data"])
     .lte("valid_from", today).gte("valid_to", today)
