@@ -32,6 +32,8 @@ const result = (lines: GroceryLine[]): PlanResult => ({
     mealType: mealType as "breakfast" | "lunch" | "dinner", recipeId: "rice-recipe",
   })) }], notes: ["Existing note"] },
   grocery: { lines, missing: [], late: [], total: lines.length * 2, regularTotal: lines.length * 2, savings: 0 },
+  wasteAudit: { lines: [], sharedIngredientCount: 0, leftoverIngredientCount: 0,
+    averageLeftoverShare: 0, missingIngredients: [] },
   guidance: [], attempts: 1, feasibility: { feasible: true, estimatedMinimumEur: 2, eurPerKcal: 0.002, maxDaysForBudget: 1 },
 });
 
