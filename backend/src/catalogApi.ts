@@ -3,7 +3,7 @@ import { handle, HttpError, json } from "./http.js";
 import { db, must } from "./supabase.js";
 import { requireCatalogRead } from "./catalogRead.js";
 import {
-  safeCatalogEpoch, catalogPage, catalogPageSize, decodeCatalogCursor, NIL_RECIPE_ID,
+  safeCatalogEpoch, catalogSinceEpoch, catalogPage, catalogPageSize, decodeCatalogCursor, NIL_RECIPE_ID,
   RECIPE_UUID, type CatalogChange,
 } from "./domain/catalogSync.js";
 
@@ -26,15 +26,21 @@ export const catalogChanges = handle(async (request) => {
   const url = new URL(request.url);
   const limitRaw = url.searchParams.get("limit");
   const cursorRaw = url.searchParams.get("cursor");
-  if ([...url.searchParams.keys()].some(k => k !== "limit" && k !== "cursor") ||
-      url.searchParams.getAll("cursor").length > 1 || url.searchParams.getAll("limit").length > 1) {
+  const sinceRaw = url.searchParams.get("since_epoch");
+  if ([...url.searchParams.keys()].some(k => !["limit", "cursor", "since_epoch"].includes(k)) ||
+      url.searchParams.getAll("cursor").length > 1 ||
+      url.searchParams.getAll("limit").length > 1 ||
+      url.searchParams.getAll("since_epoch").length > 1 ||
+      (cursorRaw !== null && sinceRaw !== null)) {
     throw new HttpError(400, "invalid_request", "Unexpected catalog query parameter");
   }
   let limit: number;
   let cursor: ReturnType<typeof decodeCatalogCursor> | null;
+  let sinceEpoch: number;
   try {
     limit = catalogPageSize(limitRaw);
     cursor = cursorRaw === null ? null : decodeCatalogCursor(cursorRaw);
+    sinceEpoch = catalogSinceEpoch(sinceRaw);
   } catch {
     throw new HttpError(400, "invalid_cursor", "Invalid catalog cursor or page size");
   }
@@ -43,10 +49,10 @@ export const catalogChanges = handle(async (request) => {
   if (!control) throw new HttpError(503, "catalog_unavailable", "Catalog is unavailable");
   const currentEpoch = safeCatalogEpoch(control.epoch);
   const snapshotEpoch = cursor?.snapshotEpoch ?? currentEpoch;
-  if (snapshotEpoch > currentEpoch) {
+  if (snapshotEpoch > currentEpoch || sinceEpoch > currentEpoch) {
     throw new HttpError(409, "cursor_ahead", "Catalog cursor is newer than the current server");
   }
-  const epoch = cursor?.epoch ?? 0;
+  const epoch = cursor?.epoch ?? sinceEpoch;
   const id = cursor?.recipeId ?? NIL_RECIPE_ID;
   // All values are validated integers/UUIDs before using PostgREST boolean filters.
   const filter = `epoch.gt.${epoch},and(epoch.eq.${epoch},recipe_id.gt.${id})`;
