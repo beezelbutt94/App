@@ -53,14 +53,13 @@ Deno.serve(async (req) => {
   const sourceUrl = data.source_url;
   if (sourceUrl !== undefined && sourceUrl !== null &&
       (typeof sourceUrl !== "string" || sourceUrl.length > 2048 ||
-       !/^https:\/\/[^\\s@/]+(?:\/[^\\s]*)?$/.test(sourceUrl)))
+       !/^https:\/\/[^\s@/]+(?:\/[^\s]*)?$/.test(sourceUrl)))
     return respond(422, { error: "invalid_source" });
   if (typeof runId !== "string" || !/^[a-zA-Z0-9_-]{8,128}$/.test(runId) ||
       typeof chain !== "string" || !/^[a-z0-9_-]{2,40}$/.test(chain) ||
       data.status !== "COMPLETED" || !Array.isArray(items) || items.length > 1000)
     return respond(422, { error: "invalid_run" });
   // Reject the entire batch if any price is nonsensical; never trust model-extracted prices.
-  const validated = [];
   const seen = new Set<string>();
   for (const item of items) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return respond(422, { error: "invalid_item" });
@@ -78,7 +77,7 @@ Deno.serve(async (req) => {
           Math.abs(i.promo_price_eur * 100 - Math.round(i.promo_price_eur * 100)) > 1e-7)
         return respond(422, { error: "invalid_promotion_price" });
     }
-    const datePattern = /^\\d{4}-\\d{2}-\\d{2}$/;
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
     for (const field of ["valid_from", "valid_to"] as const) {
       const value = i[field];
       if (value !== undefined && value !== null && (typeof value !== "string" || !datePattern.test(value)))
@@ -86,7 +85,6 @@ Deno.serve(async (req) => {
     }
     if (seen.has(i.external_code)) return respond(422, { error: "duplicate_external_code" });
     seen.add(i.external_code);
-    validated.push({ external_code: i.external_code, name: i.name.trim(), price_eur: i.price_eur });
   }
   // SHA-256 covers the exact UTF-8 bytes received, including provider evidence.
   // The SQL RPC recomputes the hash and atomically writes the immutable raw capture,
