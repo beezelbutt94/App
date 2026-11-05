@@ -11,7 +11,11 @@ One Next.js 16 project serves two hosts (see `proxy.ts` and `lib/routing.ts`):
 
 ## Download and onboarding
 
-Hero and pricing actions lead to `#download`, with installation guidance and setup steps in BG/EN.
+The landing page is the entry point for the **whole KoShiYam platform**, not just the APK.
+The global navigation and hero expose `/app` (user dashboard), `/app/login` (account sign-in),
+and `#download` (Android APK/Play link) in BG/EN, including on mobile.
+The current web application allows viewing existing menus and grocery lists; only the Android
+app can generate new menus until the authenticated web editor is implemented and tested.
 The `#faq` section covers subscriptions, refunds, platforms, offline use and allergy limitations.
 Leave `NEXT_PUBLIC_PLAY_STORE_URL` empty until a public listing exists; downloads then use the
 bundled signed APK. Update `lib/download.ts` when replacing the APK. Play instructions apply when
