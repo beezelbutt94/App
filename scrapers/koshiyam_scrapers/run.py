@@ -14,13 +14,13 @@ import sys
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 
-from . import broshura, geo, osm, tinyfish
+from . import broshura, geo, osm, staged_ingestion
 from .db import Database
 from .http import PoliteClient
 from .matcher import IngredientMatcher
 from .models import RawOffer
 from .pipeline import build_batch
-from .sources import billa, deals, kaufland, kzp
+from .sources import billa, kaufland, kzp
 
 log = logging.getLogger("koshiyam_scrapers")
 
@@ -87,9 +87,12 @@ PLACES_COLUMNS = {
 
 
 def run(sources: list[str], dry_run: bool = False) -> int:
-    if "tinyfish" in sources and not tinyfish.api_key():
-        log.error("TinyFish-only ingestion requires TINYFISH_API_KEY before any database work")
-        return 2
+    if "tinyfish" in sources:
+        if sources != ["tinyfish"]:
+            log.error("Never mix AI staging with a canonical price writer in one ingestion process")
+            return 2
+        # No DATABASE_URL or owner credential; only the isolated Edge staging boundary.
+        return staged_ingestion.run_staged(dry_run=dry_run)
     dsn = os.getenv("DATABASE_URL")
     if not dry_run and not dsn:
         log.error("DATABASE_URL is not set")
@@ -184,52 +187,17 @@ def run(sources: list[str], dry_run: bool = False) -> int:
 
 def ingest_deals(db: Database | None, sources: list[str], not_ok: set[str], matcher: IngredientMatcher,
                  client: PoliteClient) -> int:
-    """Weekly deals through the TinyFish agent (sources/deals.py): the deal chains on TINYFISH_DEALS_DAYS (or every run
-    with --sources deals), plus any chain whose own scraper failed this run.
+    """Never let TinyFish/AI results bypass PR-001 staging into canonical prices.
 
-    Returns failures of required sources: every chain in TinyFish-only mode, or a fallback for a failed scraper.
-    Optional weekly deals remain warnings, but provider errors and degraded mapping cannot pass a TinyFish-only job.
+    Legacy KZP/Kaufland/BILLA imports still use their source-specific deterministic
+    writers. AI-only deals and failed-scraper fallbacks are deliberately NOT trusted.
     """
-    # The GitHub secret wins; otherwise the key the operator stored in Supabase Vault (koshiyam_tinyfish_api_key).
-    # In the new boundary the scraper receives its own provider secret; a DB credential must not also
-    # grant a way to retrieve the TinyFish credential. Legacy manual modes retain compatibility only.
-    key = tinyfish.api_key() or (db.vault_secret(tinyfish.VAULT_NAME) if db and "tinyfish" not in sources else None)
-    if not key:
-        if "tinyfish" in sources:
-            log.error("TinyFish-only ingestion requires its own TINYFISH_API_KEY; database Vault fallback is disabled")
-            return 1
-        if "deals" in sources or not_ok:
-            log.warning("TinyFish deals skipped: no TINYFISH_API_KEY and no %s in Supabase Vault", tinyfish.VAULT_NAME)
-        return 0
-    days = {int(d) for d in os.getenv("TINYFISH_DEALS_DAYS", "0,3").split(",") if d.strip().isdigit()}
-    chains = set(not_ok) & set(deals.SITES)
-    if "tinyfish" in sources:
-        chains |= set(deals.SITES)
-    if "deals" in sources or datetime.now(UTC).weekday() in days:
-        chains |= set(deals.WEEKLY_CHAINS)
-    if not chains:
-        return 0
-    if not_ok & chains:
-        log.warning("TinyFish fallback for %s (own scraper failed or degraded)", ", ".join(sorted(not_ok & chains)))
-    with tinyfish.TinyFish(key) as agent:
-        results = deals.fetch(agent, client, sorted(chains))
-    failed = 0
-    for chain, outcome in sorted(results.items()):
-        fallback = chain in not_ok
-        required = fallback or "tinyfish" in sources
-        if isinstance(outcome, Exception):
-            (log.error if required else log.warning)("TinyFish deals %s: %s", chain, outcome)
-            if db:
-                db.finish_run(db.start_run(deals.RUN_SOURCE, chain), "failed", 0, str(outcome)[:500])
-            failed += required
-            continue
-        try:
-            status = _ingest(db, deals.RUN_SOURCE, chain, lambda o=outcome: o, matcher, client, min_mapped=5)
-            if required and status != "ok":
-                failed += 1
-        except Exception:  # noqa: BLE001 — already logged and recorded in scraper_runs
-            failed += required
-    return failed
+    if "deals" in sources or "tinyfish" in sources:
+        log.error("Direct TinyFish catalog ingestion prohibited. Use --sources tinyfish staging mode.")
+        return 1
+    if not_ok:
+        log.warning("No AI fallback for %s; unavailable source needs a verified recovery", ",".join(sorted(not_ok)))
+    return 0
 
 
 def place_from_openstreetmap(db: Database, geocoder: geo.Geocoder) -> None:
