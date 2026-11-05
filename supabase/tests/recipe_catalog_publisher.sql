@@ -3,7 +3,8 @@ begin;
 insert into auth.users(id,email) values
   ('00000000-0000-4000-8000-000000009910','reviewer@example.invalid');
 insert into public.profiles(id,email) values
-  ('00000000-0000-4000-8000-000000009910','reviewer@example.invalid');
+  ('00000000-0000-4000-8000-000000009910','reviewer@example.invalid')
+on conflict (id) do nothing;
 insert into public.app_admins(user_id) values ('00000000-0000-4000-8000-000000009910');
 
 insert into public.recipes(id,slug) values
