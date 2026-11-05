@@ -41,16 +41,21 @@ export default async function MyMenus() {
   const { data: { user }, error: authError } = await client.auth.getUser();
   if (authError || !user) redirect("/app/login");
 
-  // Own rows only: both tables use Supabase RLS; no service-role key on this website.
+  // Household members read their owner's menus just as on Android; RLS rechecks every row.
+  // If household membership cannot be verified, never broaden access to other users.
+  const { data: membership, error: memberError } = await client.from("household_members")
+    .select("owner_id").eq("member_id", user.id).maybeSingle();
+  if (memberError) throw new Error("Unable to verify household access");
+  const householdOwner = membership?.owner_id ?? user.id;
   const { data: menus, error: menusError } = await client.from("menus")
     .select("id,status,start_date,days,budget_eur,total_cost_eur,savings_eur,price_data_stale,safety_check_passed,created_at")
-    .eq("user_id", user.id).order("created_at", { ascending: false }).limit(12);
+    .eq("user_id", householdOwner).order("created_at", { ascending: false }).limit(12);
   const list = (menus ?? []) as Menu[];
   const latestReady = list.find((menu) => menu.status === "ready");
   const grocery = latestReady
     ? await client.from("grocery_items")
         .select("id,menu_id,display_name,quantity_needed,unit,packs,cost_eur,checked")
-        .eq("user_id", user.id).eq("menu_id", latestReady.id).order("display_name").limit(100)
+        .eq("user_id", householdOwner).eq("menu_id", latestReady.id).order("display_name").limit(100)
     : null;
   const groceries = (grocery?.data ?? []) as GroceryItem[];
 
