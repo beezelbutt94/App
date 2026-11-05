@@ -1,0 +1,33 @@
+-- Private, user-owned drafts of imported or hand-written recipes.
+-- These are NOT verified recipes and are not eligible for menu swaps or automatic publication.
+create table public.personal_recipe_drafts (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references public.profiles(id) on delete cascade,
+  title text not null check (char_length(title) between 2 and 240),
+  source_url text check (source_url is null or
+    (source_url ~ '^https://[^[:space:]]+$' and char_length(source_url) <= 2048)),
+  notes text not null default '' check (char_length(notes) <= 8000),
+  ingredients_text text not null default '' check (char_length(ingredients_text) <= 12000),
+  instructions_text text not null default '' check (char_length(instructions_text) <= 12000),
+  status text not null default 'needs_review' check (status in ('needs_review','reviewed','archived')),
+  allergy_verification text not null default 'unverified' check (allergy_verification = 'unverified'),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index personal_recipe_drafts_owner_idx on public.personal_recipe_drafts(owner_id,created_at desc);
+alter table public.personal_recipe_drafts enable row level security;
+revoke all on public.personal_recipe_drafts from public,anon,authenticated;
+grant select,insert,delete on public.personal_recipe_drafts to authenticated;
+grant update (title,source_url,notes,ingredients_text,instructions_text,status,updated_at) on public.personal_recipe_drafts to authenticated;
+create policy personal_recipe_drafts_select_own on public.personal_recipe_drafts
+  for select to authenticated using (owner_id = (select auth.uid()));
+create policy personal_recipe_drafts_insert_own on public.personal_recipe_drafts
+  for insert to authenticated with check (
+    owner_id = (select auth.uid()) and status='needs_review' and allergy_verification='unverified');
+create policy personal_recipe_drafts_update_own on public.personal_recipe_drafts
+  for update to authenticated using (owner_id = (select auth.uid()))
+  with check (owner_id = (select auth.uid()) and allergy_verification='unverified');
+create policy personal_recipe_drafts_delete_own on public.personal_recipe_drafts
+  for delete to authenticated using (owner_id = (select auth.uid()));
+comment on table public.personal_recipe_drafts is
+  'Private user drafts only; imported allergens, units and nutrients remain unverified, never auto-eligible for menu swaps.';
