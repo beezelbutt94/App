@@ -26,6 +26,13 @@ export function safeCatalogEpoch(raw: unknown): number {
   return n;
 }
 
+/** Incremental sync starts strictly AFTER the client's fully committed epoch. */
+export function catalogSinceEpoch(raw: string | null): number {
+  if (raw === null) return 0; // fresh install / full rebuild
+  if (!/^(?:0|[1-9]\\d*)$/.test(raw)) throw new Error("invalid_since_epoch");
+  return safeCatalogEpoch(raw);
+}
+
 export function catalogPageSize(raw: string | null): number {
   if (raw === null) return DEFAULT_PAGE_SIZE;
   if (!/^[1-9]\d{0,2}$/.test(raw)) throw new Error("invalid_page_size");
