@@ -11,6 +11,7 @@ import androidx.room.Transaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import kotlinx.serialization.json.Json
@@ -71,10 +72,14 @@ internal fun verifiedRecipePayload(rawBytes: ByteArray, advertisedSha256: String
         advertisedSha256.substring(index * 2, index * 2 + 2).toInt(16).toByte()
     }
     require(MessageDigest.isEqual(actual, expected)) { "Recipe content integrity check failed" }
-    val text = Charsets.UTF_8.newDecoder()
-        .onMalformedInput(CodingErrorAction.REPORT)
-        .onUnmappableCharacter(CodingErrorAction.REPORT)
-        .decode(ByteBuffer.wrap(rawBytes)).toString()
+    val text = try {
+        Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(rawBytes)).toString()
+    } catch (e: CharacterCodingException) {
+        throw IllegalArgumentException("Catalog body must be valid UTF-8", e)
+    }
     require(Json.parseToJsonElement(text) is JsonObject) { "Invalid catalog JSON payload" }
     return text
 }
