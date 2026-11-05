@@ -329,6 +329,10 @@ interface RecipeCatalogDao {
                     require(version.recipeId == event.recipeId) {
                         "Catalog change does not match the cached recipe identity"
                     }
+                    // Detect disk corruption before making a cached version visible.
+                    // Any mismatch aborts this entire Room transaction.
+                    verifiedRecipePayload(version.contentJson.toByteArray(Charsets.UTF_8), version.sha256)
+                    requireRecipeVersionIdentity(version.contentJson, version.versionId, event.recipeId)
                     replaceActiveVersion(RecipeCatalogActiveEntity(event.recipeId, version.versionId))
                 }
                 "delete" -> removeActiveRecipe(event.recipeId)
