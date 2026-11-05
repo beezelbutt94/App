@@ -19,6 +19,7 @@ from .promotion_hash import FlyerItem, text_digest
 log = logging.getLogger(__name__)
 FAST_BATCH = 20
 MAX_CARDS = 500
+MAX_PREMIUM_ATTEMPTS = 25  # hard per-run escalation ceiling
 DIGEST_RE = re.compile(r"^[a-f0-9]{64}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -189,6 +190,9 @@ def process_cards(
                 failed[digest] = "cheap model failed: " + type(exc).__name__
     for digest, item in pending:
         if digest not in failed:
+            continue
+        if premium_attempts >= MAX_PREMIUM_ATTEMPTS:
+            review(digest, item, "premium_attempt_budget_exhausted")
             continue
         premium_attempts += 1
         try:
