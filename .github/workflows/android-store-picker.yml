@@ -23,7 +23,6 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
-      - uses: android-actions/setup-android@v3
       - name: Compile Android debug app
         working-directory: android
         run: bash ./gradlew :app:assembleDebug --no-daemon --stacktrace
