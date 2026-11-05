@@ -15,7 +15,10 @@ export interface PromotionRow {
 export interface PromoSnapshot {
   id: string;
   product_id: string;
+  store_id: string;
   title: string;
+  regular_price_eur: number;
+  promo_price_eur: number;
   image_url: null;
   valid_from: string;
   valid_until: string;
@@ -42,7 +45,8 @@ export function safePromoSnapshot(rows: PromotionRow[], today: string, allowedSt
       !row.product_id || seen.has(id)) continue;
     seen.add(id);
     out.push({
-      id, product_id: row.product_id, title,
+      id, product_id: row.product_id, store_id: row.store_id, title,
+      regular_price_eur: regular, promo_price_eur: promo,
       image_url: null, valid_from: row.valid_from,
       valid_until: row.valid_to!, observed_at: row.observed_at,
     });
