@@ -289,3 +289,18 @@ section[id], main[id] { scroll-margin-top: 20px; }
  .grocery-table-wrap { overflow: visible; }
  .grocery-table tr { break-inside: avoid; }
 }
+
+
+/* Print the unfiltered grocery list, not the currently searched/filtered subset. */
+.grocery-print-only { display: none; }
+@media print {
+ .grocery-workspace .grocery-table-wrap,
+ .grocery-workspace .grocery-empty,
+ .grocery-workspace .grocery-summary,
+ .grocery-workspace > .note { display: none !important; }
+ .grocery-print-only { display: block !important; }
+ .grocery-print-only table { width: 100%; border-collapse: collapse; }
+ .grocery-print-only caption { text-align: left; padding: 8px 0; font-weight: 700; }
+ .grocery-print-only th, .grocery-print-only td { border: 1px solid #aaa; padding: 6px; text-align: left; }
+ .grocery-print-only tr { break-inside: avoid; }
+}
