@@ -42,7 +42,7 @@ export function SiteShell({ lang, children, alternate }: { lang: Lang; children:
               ? "КоШиЯм не е свързан с, одобрен или спонсориран от Kaufland, Lidl, BILLA или METRO. Цените са ориентировъчни; винаги проверявайте етикетите за алергени."
               : "КоШиЯм is not affiliated with, endorsed or sponsored by Kaufland, Lidl, BILLA or METRO. Prices are estimates; always check labels for allergens."}
           </p>
-          <p>© {new Date().getFullYear()} Peshets LTD · koshiyam.app</p>
+          <p>© {new Date().getFullYear()} ПЕШЕЦ ЕООД (PESHETS LTD) · ЕИК 208456762 · koshiyam.app</p>
         </div>
       </footer>
     </>
