@@ -14,7 +14,7 @@ import sys
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 
-from . import broshura, geo, osm, tinyfish
+from . import broshura, geo, ingestion_staging, osm, tinyfish
 from .db import Database
 from .http import PoliteClient
 from .matcher import IngredientMatcher
@@ -89,6 +89,9 @@ PLACES_COLUMNS = {
 def run(sources: list[str], dry_run: bool = False) -> int:
     if "tinyfish" in sources and not tinyfish.api_key():
         log.error("TinyFish-only ingestion requires TINYFISH_API_KEY before any database work")
+        return 2
+    if "tinyfish" in sources and not dry_run and not ingestion_staging.configured():
+        log.error("TinyFish-only ingestion requires TINYFISH_INGEST_URL and TINYFISH_INGEST_SECRET")
         return 2
     dsn = os.getenv("DATABASE_URL")
     if not dry_run and not dsn:
@@ -201,18 +204,34 @@ def ingest_deals(db: Database | None, sources: list[str], not_ok: set[str], matc
         if "deals" in sources or not_ok:
             log.warning("TinyFish deals skipped: no TINYFISH_API_KEY and no %s in Supabase Vault", tinyfish.VAULT_NAME)
         return 0
+    if db and not ingestion_staging.configured():
+        if "tinyfish" in sources or "deals" in sources or not_ok:
+            log.error("TinyFish evidence staging not configured; refusing direct publication")
+            return 1
+        log.warning("Optional TinyFish promotions skipped: secure evidence staging unavailable")
+        return 0
     days = {int(d) for d in os.getenv("TINYFISH_DEALS_DAYS", "0,3").split(",") if d.strip().isdigit()}
-    chains = set(not_ok) & set(deals.SITES)
+    # PR-001 only stages the four approved registry chains. BILLA and METRO remain
+    # covered by KZP; their official websites are not authorized for AI crawling.
+    # TMarket/CBA weekly AI sources wait for a separate permission-reviewed registry.
+    supported = {"kaufland", "lidl"}
+    chains = (set(not_ok) & set(deals.SITES)) & supported
     if "tinyfish" in sources:
-        chains |= set(deals.SITES)
+        chains |= supported
     if "deals" in sources or datetime.now(UTC).weekday() in days:
-        chains |= set(deals.WEEKLY_CHAINS)
+        chains |= set(deals.WEEKLY_CHAINS) & supported
     if not chains:
         return 0
     if not_ok & chains:
         log.warning("TinyFish fallback for %s (own scraper failed or degraded)", ", ".join(sorted(not_ok & chains)))
+    def stage(chain: str, result: tinyfish.RunResult) -> None:
+        intake = ingestion_staging.envelope(chain, deals.SITES[chain].url, result)
+        receipt = ingestion_staging.send(intake)
+        log.info("TinyFish %s: staged %d observations, dropped %d malformed; review state %s",
+                 chain, len(intake.items), intake.dropped, receipt.get("state", "unknown"))
+
     with tinyfish.TinyFish(key) as agent:
-        results = deals.fetch(agent, client, sorted(chains))
+        results = deals.fetch(agent, client, sorted(chains), on_complete=stage if db else None)
     failed = 0
     for chain, outcome in sorted(results.items()):
         fallback = chain in not_ok
@@ -223,12 +242,15 @@ def ingest_deals(db: Database | None, sources: list[str], not_ok: set[str], matc
                 db.finish_run(db.start_run(deals.RUN_SOURCE, chain), "failed", 0, str(outcome)[:500])
             failed += required
             continue
-        try:
-            status = _ingest(db, deals.RUN_SOURCE, chain, lambda o=outcome: o, matcher, client, min_mapped=5)
-            if required and status != "ok":
-                failed += 1
-        except Exception:  # noqa: BLE001 — already logged and recorded in scraper_runs
-            failed += required
+        # No AI extraction may write directly to products or prices.
+        # The receipt above is the only accepted output of a completed run.
+        if db:
+            db.finish_run(db.start_run(deals.RUN_SOURCE, chain), "degraded", 0,
+                          "Evidence staged for human review; trusted prices unchanged")
+        else:
+            log.info("TinyFish dry-run %s: %d usable offers; no staging or price writes", chain, len(outcome))
+        if required and len(outcome) < 5:
+            failed += 1
     return failed
 
 
