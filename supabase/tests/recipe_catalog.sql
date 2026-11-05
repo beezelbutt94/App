@@ -42,6 +42,19 @@ begin
 end;
 $$;
 
+-- The stacked publisher migration requires a current administrator review even for direct SQL updates.
+insert into auth.users(id,email) values
+ ('00000000-0000-4000-8000-000000001110','catalog-review@example.invalid');
+insert into public.profiles(id,email) values
+ ('00000000-0000-4000-8000-000000001110','catalog-review@example.invalid')
+on conflict (id) do nothing;
+insert into public.app_admins(user_id) values ('00000000-0000-4000-8000-000000001110');
+insert into public.recipe_version_approvals
+ (recipe_version_id,reviewed_by,nutrition_checked,allergen_text_checked,
+ quantity_checked,bilingual_steps_checked,evidence)
+values ('00000000-0000-4000-8000-000000001102',
+ '00000000-0000-4000-8000-000000001110',true,true,true,true,'{"fixture":"catalog-v1"}'::jsonb);
+
 update public.recipe_versions
 set published_at = now()
 where id = '00000000-0000-4000-8000-000000001102';
