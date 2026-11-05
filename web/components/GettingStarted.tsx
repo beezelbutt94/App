@@ -5,6 +5,7 @@ import { legalHref } from "./SiteShell";
 const COPY = {
   en: {
     title: "Start with your free menu", intro: "Create menus in the Android app. A browser view of your existing menus and shopping lists is being introduced at /app.",
+    web: "Open web app", signIn: "Log in to your account",
     download: "Download for Android", version: `Test version ${APK_VERSION}`,
     steps: [
       ["Download and install", "Open this page on your Android phone and download the APK. Open the downloaded file and, if asked, allow your browser to install this app. You can turn that permission off again afterwards. Only install files from a source you trust."],
@@ -23,6 +24,7 @@ const COPY = {
   },
   bg: {
     title: "Започни с безплатно меню", intro: "Създаването на меню е достъпно за Android. В браузъра вече можеш да преглеждаш своите записани менюта и покупки от /app.",
+    web: "Отвори уеб приложението", signIn: "Вход в профила",
     download: "Изтегли за Android", version: `Тестова версия ${APK_VERSION}`,
     steps: [
       ["Изтегли и инсталирай", "Отвори тази страница на телефона си с Android и изтегли APK файла. Отвори изтегления файл и при нужда разреши на браузъра да инсталира приложението. След това можеш отново да изключиш това разрешение. Инсталирай файлове само от източник, на който имаш доверие."],
@@ -47,6 +49,10 @@ export function GettingStarted({ lang }: { lang: Lang }) {
     <section className="block" id="download" aria-labelledby="download-title">
       <h2 id="download-title">{c.title}</h2>
       <p>{c.intro}</p>
+      <div className="platform-actions">
+        <a className="btn secondary" href="/app">{c.web}</a>{" "}
+        <a className="btn secondary" href="/app/login">{c.signIn}</a>
+      </div>
       <a className="btn" href={PLAY_URL || APK_URL} download={PLAY_URL ? undefined : true}>{c.download}</a>
       {!PLAY_URL && <p className="note">{c.version} · APK</p>}
       <ol className="install-steps card">
