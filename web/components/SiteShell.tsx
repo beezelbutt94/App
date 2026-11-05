@@ -29,8 +29,9 @@ export function SiteShell({ lang, children, alternate }: { lang: Lang; children:
         </div>
       </header>
       <main id="main-content">{children}</main>
-      <footer className="site">
+      <footer className="site" id="legal-links">
         <div className="wrap">
+          <h2>{lang === "en" ? "Legal information" : "Правна информация"}</h2>
           <div className="links">
             {(Object.keys(LEGAL_DOCS) as LegalSlug[]).map((slug) => (
               <Link key={slug} href={legalHref(lang, slug)}>{LEGAL_DOCS[slug][lang]}</Link>
