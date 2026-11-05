@@ -45,7 +45,7 @@ create table public.media_library (
   title text not null check (char_length(title) between 5 and 180),
   description text not null default '' check (char_length(description) <= 3000),
   source_label text not null check (char_length(source_label) between 2 and 150),
-  source_url text not null check (source_url ~* '^https://[^[:space:]]+$' and char_length(source_url) <= 2048),
+  source_url text not null check (source_url ~* '^https://[^[:space:]]+$$' and char_length(source_url) <= 2048),
   valid_from date,
   valid_to date,
   status text not null default 'draft' check (status in ('draft','published','archived')),
@@ -117,7 +117,7 @@ create policy media_library_admin on public.media_library
 
 -- Pending submissions still consume storage. Enforce per-user limits atomically.
 create function public.community_submission_limit() returns trigger
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare who uuid; frequency int; cap int;
 begin
   -- Read only fields present in the triggering table's row type.
@@ -148,7 +148,7 @@ begin
     raise exception 'Community request rate limited' using errcode='P0001', hint='rate_limited';
   end if;
   return new;
-end $;
+end $$;
 revoke all on function public.community_submission_limit() from public,anon,authenticated;
 create trigger forum_posts_rate_limit before insert on public.forum_posts
  for each row execute function public.community_submission_limit();
