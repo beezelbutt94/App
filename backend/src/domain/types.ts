@@ -13,6 +13,8 @@ export type Diet =
   | "gluten_free"
   | "high_protein";
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
+import type { MenuStyle, PortionChoice } from "./menuPersonalization.js";
+
 export type Locale = "bg" | "en";
 export type Difficulty = "novice" | "moderate" | "test_of_skill" | "master_chef";
 export type Cuisine = "bulgarian" | "mediterranean" | "asian" | "mexican" | "international";
@@ -74,6 +76,10 @@ export interface Preferences {
   pantry?: string[];
   /** Members who eat differently from `diet` (e.g. 1 vegan among meat eaters); they are part of adults/children. */
   dietGroups?: DietGroup[];
+  /** Soft cooking preference, never a dietary exemption. */
+  menuStyle?: MenuStyle;
+  /** Slightly more food, subject to all existing nutrition, cart and budget checks. */
+  portionChoice?: PortionChoice;
 }
 
 export interface DietGroup {
