@@ -20,6 +20,7 @@ import { cartQuantityProblems, scrapsProblems } from "../board/guards.js";
 import { applySwap, freshRecipeId, reasonProblems, reconcileGrocery, type ExistingLine, type Reconciled, type SwapReason } from "../domain/swap.js";
 import type { AddOn, Diet, Ingredient, MealType, Offer, PlanDraft, PlanDay, Preferences, Recipe } from "../domain/types.js";
 import { LIBRARY, OPTIONAL, SUBSTITUTES, type LibraryRecipe, type Protein } from "./recipes.js";
+import { menuStylePenalty, portionMultiplier } from "../domain/menuPersonalization.js";
 
 export interface LibraryInputs {
   prefs: Preferences;
@@ -169,7 +170,7 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
     const written = [...quantities].map(([ingredientId, x]) => ({ ingredientId, ...x }));
     // One adult portion as written in the library, scaled to this household's calorie target for the meal.
     const kcal = kcalOf(written, ingredients);
-    const scale = kcal > 0 ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, kcalTarget(prefs, mealType) / kcal)) : 1;
+    const scale = kcal > 0 ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, kcalTarget(prefs, mealType) * portionMultiplier(prefs.portionChoice) / kcal)) : 1;
     const items = written.map((x) => ({ ...x, quantityPerPortion: roundQuantity(x.quantityPerPortion * scale, x.unit) }));
     const addOns = sidesFor(lib, inp);
     const recipe: Recipe = {
@@ -300,7 +301,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   const varietyCost = (c: Candidate, s: Slot, d: PlanDay[]): number => {
     const k = key(c);
     const elsewhere = d.flatMap((x) => x.meals.filter((_, i) => !(x.day === s.day && i === s.index)));
-    let cost = elsewhere.filter((m) => m.recipeId === k).length * 0.6 * perSlot;
+    let cost = elsewhere.filter((m) => m.recipeId === k).length * 0.6 * perSlot * (prefs.menuStyle === "varied" ? 2 : 1);
     const protein = c.lib.protein;
     if (isMain(s.mealType)) {
       // Rotate the main protein through the week: beans, chicken, fish, vegetables, pork...
@@ -320,7 +321,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
       const target = proteinTarget * kcalTarget(prefs, s.mealType) / adultCalorieTarget(prefs);
       cost += 1.5 * perSlot * Math.max(0, 1 - c.protein / target);
     }
-    return cost + jitter(c, s);
+    return cost + jitter(c, s) + perSlot * menuStylePenalty(prefs.menuStyle, c.recipe);
   };
 
   /**
