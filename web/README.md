@@ -26,11 +26,13 @@ links to these pages.
 ## User web app (first functional slice)
 
 - `/app/login` supports the same Supabase Google OAuth and existing email/password account as Android.
-- `/app/auth/callback` exchanges the PKCE code with session cookies and redirects to `/app`; `/app/sign-out` clears the session.
+- `/app/auth/callback` exchanges the PKCE code with session cookies and redirects to `/app` (or the exact allowlisted recovery page); `/app/sign-out` clears the session.
+- The login screen can request password recovery; `/app/password-reset` accepts the verified PKCE recovery session, checks password strength against backend policy, and signs out after updating the password. Error messages do not disclose whether an email has an account.
+- All `/app` responses use `Cache-Control: private, no-store`; CDN rules must never override this for authenticated routes.
 - `/app` is server-side authenticated and reads only the signed-in user's menu history (up to 12) and the latest ready menu's grocery lines (up to 100) through user-scoped Supabase RLS.
 - The user web view deliberately does **not** generate/edit plans, change payments, or offer purchases yet. Those operations require an authenticated onboarding/editor flow and release testing. Shopping quantities are shown as recorded; the source-quality fixes are tracked separately.
 
-**Owner configuration:** Add `https://koshiyam.app/app/auth/callback` to Supabase Auth → URL Configuration → Redirect URLs. This URL is a *Supabase redirect target*, **not** a Google Cloud OAuth redirect URI: the latter remains `https://vrmcostsvticqtyqycky.supabase.co/auth/v1/callback`. Add development/preview callback URLs only for trusted environments. Do not expose service-role credentials to the public website.
+**Owner configuration:** Add `https://koshiyam.app/app/auth/callback` and the recovery redirect variant `https://koshiyam.app/app/auth/callback?next=%2Fapp%2Fpassword-reset` (or an explicitly scoped allowlist pattern matching both) to Supabase Auth → URL Configuration → Redirect URLs. This URL is a *Supabase redirect target*, **not** a Google Cloud OAuth redirect URI: the latter remains `https://vrmcostsvticqtyqycky.supabase.co/auth/v1/callback`. Add development/preview callback URLs only for trusted environments. Do not expose service-role credentials to the public website.
 
 ## Admin dashboard
 
