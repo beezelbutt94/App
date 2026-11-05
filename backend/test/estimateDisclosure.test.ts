@@ -43,6 +43,27 @@ describe("persisted estimate disclosure uses actual selected prices", () => {
     mocks.update.mockReturnValue({ eq: mocks.eq });
   });
 
+  it.each([false, undefined])("persists a mixed packed/weighed basket without null weight flags (packed flag %s)", async (soldByWeight) => {
+    const packed = selected("scraper");
+    packed.offer.soldByWeight = soldByWeight;
+    const weighed = selected("scraper", "potatoes");
+    weighed.offer.soldByWeight = true;
+    // PostgREST uses the union of a bulk insert's columns. A missing flag in any row becomes
+    // NULL, rather than the column's DEFAULT false, when another row includes that flag.
+    mocks.insert.mockImplementation(async (rows: Record<string, unknown>[]) => ({
+      data: null,
+      error: rows.some((row) => typeof row.sold_by_weight !== "boolean")
+        ? new Error('null value in column "sold_by_weight" violates not-null constraint') : undefined,
+    }));
+
+    await expect(savePlan("menu", "user", inputs("en"), result([packed, weighed]))).resolves.toBeUndefined();
+    expect(mocks.insert.mock.calls[0]![0]).toEqual([
+      expect.objectContaining({ ingredient_id: "rice", sold_by_weight: false }),
+      expect.objectContaining({ ingredient_id: "potatoes", sold_by_weight: true }),
+    ]);
+    expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ status: "ready", total_cost_eur: 4 }));
+  });
+
   it.each(["bg", "en"] as const)("discloses selected baseline prices even with fresh chains and no estimated ingredient hint (%s)", async (locale) => {
     await savePlan("menu", "user", inputs(locale), result([selected("baseline"), selected("baseline")]));
     const saved = mocks.update.mock.calls[0]![0];

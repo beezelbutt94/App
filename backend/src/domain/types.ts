@@ -135,14 +135,15 @@ export const loyaltyPrice = (o: Offer): number | null =>
  * columns its rows carry, so this keeps working on a database without the column.
  */
 /**
- * grocery_items columns for a weighed line, left out for packed goods so a bulk insert keeps working on a database
- * without the column. The name drops the "~10КГ" / "около 2 кг" size and carries the weight to buy, so even an app
+ * grocery_items weight flag must be explicit on every row: in mixed bulk inserts PostgREST turns an omitted
+ * field into NULL, which violates the NOT NULL column. The name drops the "~10КГ" / "около 2 кг" size and
+ * carries the weight to buy, so even an app
  * that only prints "packs × name" shows "1 × КАРТОФИ 50/70 · 6,6 кг" rather than a sack count.
  */
-export const weighedColumns = (o: Offer, displayName: string, locale: "bg" | "en" = "bg"): { display_name: string; sold_by_weight?: boolean } => {
+export const weighedColumns = (o: Offer, displayName: string, locale: "bg" | "en" = "bg"): { display_name: string; sold_by_weight: boolean } => {
   // A baseline line is an estimate (stale chain data, or no price in the chosen stores): say so on the line.
   const approx = o.source === "baseline" ? (locale === "bg" ? " (ориентировъчна цена)" : " (approximate price)") : "";
-  if (!o.soldByWeight) return { display_name: `${displayName}${approx}` };
+  if (!o.soldByWeight) return { display_name: `${displayName}${approx}`, sold_by_weight: false };
   const name = displayName.replace(/(?:около|ок\.|~|прибл\.?)\s*\d+(?:[.,]\d+)?\s*(?:кг|kg|л|l)\.?/giu, " ")
     .replace(/\s{2,}/g, " ").trim();
   return { display_name: `${name} · ${formatWeight(o.packSize)}${approx}`, sold_by_weight: true };
