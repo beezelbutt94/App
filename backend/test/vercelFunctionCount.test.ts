@@ -24,5 +24,15 @@ describe("Vercel Hobby deployment limits", () => {
     expect(config.rewrites).toContainEqual({
       source: "/api/stores/match", destination: "/api/health?operation=store_match",
     });
+    for (const [route, operation] of [
+      ["manifest", "catalog_manifest"],
+      ["changes", "catalog_changes"],
+      ["version", "catalog_version"],
+    ]) {
+      expect(config.rewrites).toContainEqual({
+        source: `/api/catalog/${route}`,
+        destination: `/api/health?operation=${operation}`,
+      });
+    }
   });
 });

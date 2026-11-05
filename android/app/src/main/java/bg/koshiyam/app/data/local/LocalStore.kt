@@ -152,17 +152,18 @@ interface PromoCacheDao {
     }
 }
 
-@Database(entities = [MenuEntity::class, GroceryItemEntity::class, PromoCacheEntity::class], version = 5, exportSchema = true)
+@Database(entities = [MenuEntity::class, GroceryItemEntity::class, PromoCacheEntity::class, RecipeCatalogVersionEntity::class, RecipeCatalogActiveEntity::class, RecipeCatalogEventEntity::class, RecipeCatalogSyncEntity::class], version = 6, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun menus(): MenuDao
     abstract fun grocery(): GroceryDao
     abstract fun promotions(): PromoCacheDao
+    abstract fun recipeCatalog(): RecipeCatalogDao
 
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "koshiyam.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5) // keeps ticks made offline that are not synced yet
-                .fallbackToDestructiveMigration() // it is only a cache of server data
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                // No destructive fallback: grocery checks and future offline operations are user data.
                 .build()
     }
 }
