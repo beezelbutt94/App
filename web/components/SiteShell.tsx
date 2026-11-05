@@ -19,7 +19,7 @@ export function SiteShell({lang,children,alternate}:{lang:Lang;children:ReactNod
  </nav>
  <div className="ks-header-actions"><Link className="ks-lang" href={alternate??n.langUrl} hrefLang={en?"bg":"en"}><KoIcon name="globe" size={17}/><span>{n.language}</span></Link><AuthNav lang={lang}/></div>
  <details className="ks-mobile-nav"><summary aria-label={en?"Open menu":"Отвори менюто"}><KoIcon name="menu" size={23}/></summary><nav aria-label={en?"Mobile navigation":"Мобилно меню"}>
- <Link href={n.home+"#how"}>{n.how}</Link><Link href={n.home+"#features"}>{n.features}</Link><Link href="/guides">{n.guides}</Link><Link href="/blog">{n.news}</Link><Link href="/forum">{n.community}</Link><Link href={n.home+"#download"}>Android</Link></nav></details>
+ <Link href={n.home+"#how"}>{n.how}</Link><Link href={n.home+"#features"}>{n.features}</Link><Link href="/guides">{n.guides}</Link><Link href="/blog">{n.news}</Link><Link href="/forum">{n.community}</Link><Link href={n.home+"#download"}>Android</Link><div className="ks-mobile-account"><AuthNav lang={lang}/></div></nav></details>
  </div></header>
  <main id="main-content">{children}</main>
  <footer className="site ks-footer"><div className="ks-footer-inner">
