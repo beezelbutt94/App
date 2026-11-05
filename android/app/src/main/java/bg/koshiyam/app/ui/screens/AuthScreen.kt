@@ -125,8 +125,20 @@ class AuthViewModel(private val auth: AuthRepository) : ViewModel() {
             _state.update { it.copy(message = R.string.google_not_configured) }
             return@run
         }
-        auth.signInWithGoogle(activity)
-        auth.recordConsents(locale)
+        try {
+            auth.signInWithGoogle(activity)
+        } catch (e: AuthRestException) {
+            // Google account selection succeeded, but Supabase rejected the ID token.
+            // Do not misreport a provider/configuration error as bad email/password.
+            _state.update { it.copy(message = R.string.google_token_rejected) }
+            return@run
+        }
+        try {
+            auth.recordConsents(locale)
+        } catch (e: Exception) {
+            // Sign-in succeeded; consent recording is a separate operation.
+            _state.update { it.copy(message = R.string.google_consent_sync_failed) }
+        }
     }
 
     fun resetPassword(email: String) = run {
