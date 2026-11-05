@@ -19,7 +19,7 @@ from .tinyfish import RunResult
 
 
 def verified_date(value: object) -> str | None:
-    if not isinstance(value, str) or not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
         return None
     try:
         date.fromisoformat(value)
