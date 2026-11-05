@@ -21,6 +21,10 @@ export type AdminUser = { email?: string | null; email_confirmed_at?: string | n
 export function adminGate(pathname: string, user: AdminUser): string | null {
   if (!isProtectedAdminPath(pathname)) return null;
   if (!user) return "/admin/login";
-  if (!user.email_confirmed_at || !isAdmin(user.email)) return "/admin/login?denied=1";
+  if (!user.email_confirmed_at) return "/admin/login?denied=1";
+  // Edge proxy is only an early filter. A signed-in staff account must still pass
+  // owner-controlled DB grant, marker, scoped permissions and MFA on EVERY server action.
+  if (process.env.STAFF_RBAC_ENABLED === "1") return null;
+  if (!isAdmin(user.email)) return "/admin/login?denied=1";
   return null;
 }
