@@ -172,6 +172,27 @@ describe("quality upgrades when the budget allows", () => {
   const fake = offer({ ingredientId: "white_cheese", packSize: 0.4, price: 3.2, qualityScore: 95, lowQuality: true });
   const offers = new Map([["white_cheese", [economy, bds, fake]]]);
 
+  it("never upgrades a modest potato basket into an oversized wholesale sack", () => {
+    const potatoPlan: PlanDraft = {
+      recipes: [{ id: "potato", name: "Печени картофи", mealType: "dinner", prepMinutes: 25,
+        kcalPerPortion: 300, difficulty: "novice", cuisine: "bulgarian", steps: [],
+        ingredients: [{ ingredientId: "potatoes", quantityPerPortion: 400, unit: "g" }] }],
+      days: [{ day: 0, meals: [{ mealType: "dinner", recipeId: "potato" }] }],
+      notes: [],
+    };
+    const ordinary = offer({ ingredientId: "potatoes", name: "1КГ КАРТОФИ", packSize: 1,
+      price: 1.5, qualityScore: 50 });
+    const oversized = offer({ ingredientId: "potatoes", name: "10КГ ПРЕМИУМ КАРТОФИ", packSize: 10,
+      price: 9, qualityScore: 95 });
+    const catalog = new Map([["potatoes", [ordinary, oversized]]]);
+    const before = buildGroceryList(potatoPlan, ingredients(), catalog, 2, "2026-11-02", true);
+    expect(before.lines[0]?.offer).toBe(ordinary);
+    const after = upgradeQuality(before, catalog, 100);
+    expect(after.lines[0]?.offer).toBe(ordinary);
+    expect(after.lines[0]?.packs).toBe(1);
+    expect(after.lines[0]?.leftover).toBeCloseTo(0.2);
+  });
+
   it("upgrades to the БДС product when there is room in the budget", () => {
     const base = buildGroceryList(plan, ingredients(), offers, 2, "2026-11-02", true);
     expect(base.lines[0]?.offer).toBe(economy);
