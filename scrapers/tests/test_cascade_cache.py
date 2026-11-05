@@ -85,6 +85,44 @@ def test_duplicates_and_cache_hits_skip_both_models():
     assert (result.source_cards, result.unique_cards, result.cache_hits) == (2, 1, 1)
 
 
+
+def test_repeated_digests_in_model_output_cannot_override_duplicate_violation():
+    item = card(23)
+    key = digest(item)
+    escalated = []
+    stored = {}
+    result = process_cards(
+        [item], lookup=lambda _: {}, save=stored.update,
+        cheap=lambda _: [
+            parsed(key, discounted_price_eur=3.99),
+            parsed(key, discounted_price_eur=2.99),
+            parsed(key, discounted_price_eur=1.99),
+        ],
+        premium=lambda batch: escalated.append(batch[0][0]) or [parsed(key)],
+        review=lambda *_: pytest.fail("premium parser returned a valid result"),
+    )
+    assert result.premium_attempts == 1
+    assert escalated == [key]
+    assert stored[key][1]["discounted_price_eur"] == "1.99"
+
+
+def test_premium_budget_caps_paid_attempts_then_routes_remaining_to_review():
+    items = [card(i + 501) for i in range(40)]
+    escalated = []
+    reviewed = []
+    result = process_cards(
+        items, lookup=lambda _: {}, save=lambda _: None,
+        cheap=lambda _: [],  # Missing items require a fallback.
+        premium=lambda batch: escalated.append(batch[0][0]) or [parsed(batch[0][0])],
+        review=lambda key, _item, reason: reviewed.append((key, reason)),
+    )
+    assert result.premium_attempts == 25
+    assert result.manual_review == 15
+    assert len(escalated) == 25
+    assert len(reviewed) == 15
+    assert all(reason == "premium_attempt_budget_exhausted" for _, reason in reviewed)
+
+
 def test_one_failed_batch_only_escalates_its_members_not_previously_cached_rows():
     cards = [card(i) for i in range(3)]
     escalations = []
