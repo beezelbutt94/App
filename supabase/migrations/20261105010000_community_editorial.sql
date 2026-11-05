@@ -120,7 +120,14 @@ create function public.community_submission_limit() returns trigger
 language plpgsql security definer set search_path='' as $
 declare who uuid; frequency int; cap int;
 begin
-  who := case when TG_TABLE_NAME='forum_reports' then new.reporter_id else new.author_id end;
+  -- Read only fields present in the triggering table's row type.
+  if TG_TABLE_NAME='forum_reports' then
+    who := new.reporter_id;
+  else
+    who := new.author_id;
+  end if;
+  -- Do not allow clients to predate submissions and bypass the hourly cap.
+  new.created_at := now();
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(TG_TABLE_NAME),pg_catalog.hashtext(who::text));
   if TG_TABLE_NAME='forum_posts' then
     select count(*) into frequency from public.forum_posts
