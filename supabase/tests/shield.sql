@@ -15,11 +15,19 @@ begin
       raise exception 'authenticated can truncate public.%', t;
     end if;
     -- Community writes are intentionally RLS-gated and column-scoped; see community_media.sql.
-    if t not in ('preferences', 'consents', 'forum_posts', 'forum_replies', 'forum_reports', 'media_library')
+    if t not in ('preferences', 'consents', 'forum_posts', 'forum_replies', 'forum_reports', 'media_library', 'personal_recipe_drafts')
        and has_table_privilege('authenticated', format('public.%I', t), 'INSERT,UPDATE,DELETE') then
       raise exception 'authenticated can write public.%', t;
     end if;
   end loop;
+  -- Personal recipe drafts are private RLS-gated rows. Never expose owner or verification columns for client UPDATE.
+  if not (select relrowsecurity from pg_class where oid = 'public.personal_recipe_drafts'::regclass)
+     or has_column_privilege('authenticated', 'public.personal_recipe_drafts', 'owner_id', 'UPDATE')
+     or has_column_privilege('authenticated', 'public.personal_recipe_drafts', 'allergy_verification', 'UPDATE')
+     or has_table_privilege('anon', 'public.personal_recipe_drafts', 'SELECT,INSERT,UPDATE,DELETE')
+     or has_table_privilege('authenticated', 'public.personal_recipe_drafts', 'TRUNCATE') then
+    raise exception 'personal recipe draft access exceeds owner-only and unverified contract';
+  end if;
   -- Quota and trial columns are server-only.
   -- Protect immutable community user content and report reason; moderators update status only.
   if has_column_privilege('authenticated', 'public.forum_posts', 'body', 'UPDATE')
