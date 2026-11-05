@@ -29,6 +29,12 @@ begin
     perform public.recipe_publish_reviewed_version('00000000-0000-4000-8000-000000009902');
   exception when raise_exception then blocked := true; end;
   if not blocked then raise exception 'unreviewed publication was permitted'; end if;
+  blocked := false;
+  begin
+    update public.recipe_versions set published_at = now()
+      where id = '00000000-0000-4000-8000-000000009902';
+  exception when raise_exception then blocked := true; end;
+  if not blocked then raise exception 'direct unreviewed publication bypassed the publisher'; end if;
   if (select epoch from public.recipe_catalog_control) <> 0 then
     raise exception 'rejected publish modified the epoch';
   end if;
