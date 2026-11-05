@@ -48,6 +48,7 @@ The cache does not delete historical verified versions when the active recipe is
 
 - JVM tests in `RecipeCatalogIntegrityTest` verify digest matching and tamper/malformed UTF-8/size rejection.
 - JVM tests in `RecipeCatalogPagingTest` verify continuous epochs, ordered events, incremental catch-up, strict cursor continuation, tombstones and incomplete snapshot rejection.
+- JVM preflight in `RecipeCatalogMigrationSqlTest` asserts the 5→6 migration only creates new tables/indexes and initializes the sync row; it rejects SQL touching `menus`, `grocery_items` or `promo_cache`. **An instrumented upgrade with a real v5 database remains mandatory.**
 - CI must compile the Room entity and migration with KSP, Android lint and minification, and verify exported Room schema.
 - **Still required before a user-facing release:** actual instrumentation migration testing with on-device Room v5→v6, update over the installed signed APK, test that pendingSync grocery ticks and `promo_cache` survive, multi-account behavior, offline process kill and partial page resume, and verified end-to-end API/Room sync.
 - Do not remove the migration path or reinstate destructive fallback to satisfy a CI issue. Preserve existing user data and fail closed.
