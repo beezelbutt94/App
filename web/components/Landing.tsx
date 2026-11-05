@@ -77,7 +77,7 @@ export function Landing({ lang }: { lang: Lang }) {
           <p className="lead">{c.lead}</p>
           <div className="platform-actions">
             <a className="btn" href="/app">{c.web}</a>{" "}
-            <a className="btn secondary" href="/app/login">{c.login}</a>{" "}
+            <a className="btn secondary" href={lang === "en" ? "/en/app/login" : "/app/login"}>{c.login}</a>{" "}
             <a className="btn secondary" href="#download">{c.cta}</a>
           </div>
           <p className="note">{c.webNote}</p>
