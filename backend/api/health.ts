@@ -8,6 +8,7 @@ import { adminDashboard, adminAction } from "../src/adminApi.js";
 import { boardAdmin } from "../src/board/admin.js";
 import { currentVersionPolicy } from "../src/version.js";
 import { matchStore } from "../src/storeMatch.js";
+import { catalogManifest, catalogChanges, catalogVersion } from "../src/catalogApi.js";
 
 // The original URL may survive a Vercel rewrite; the fixed operation also covers
 // runtimes exposing the rewritten destination URL. Both use the same user auth.
@@ -16,8 +17,25 @@ function isStoreMatch(request: Request): boolean {
   return url.pathname === "/api/stores/match" || ["store_match", "store-match"].includes(url.searchParams.get("operation") ?? "");
 }
 
+/** Shared read-only catalog routes; never add separate Vercel function entrypoints. */
+function catalogRoute(request: Request): Promise<Response> | null {
+  const url = new URL(request.url);
+  const operation = url.searchParams.get("operation");
+  const endpoint = url.pathname === "/api/catalog/manifest" || operation === "catalog_manifest" ? catalogManifest
+    : url.pathname === "/api/catalog/changes" || operation === "catalog_changes" ? catalogChanges
+    : url.pathname === "/api/catalog/version" || operation === "catalog_version" ? catalogVersion
+    : null;
+  if (!endpoint) return null;
+  // A Vercel rewrite adds the 'operation' dispatch key. Remove only that key,
+  // not the user's limit/cursor/version_id parameters or Authorization header.
+  url.searchParams.delete("operation");
+  return endpoint(new Request(url, request));
+}
+
 export async function GET(request: Request): Promise<Response> {
   if (isStoreMatch(request)) return json({ error: { code: "method_not_allowed" } }, 405, { allow: "POST" });
+  const catalog = catalogRoute(request);
+  if (catalog) return catalog;
   // Authenticated admin requests reuse this function to keep the deployment within
   // Vercel Hobby\'s 12-function limit. Public health responses are unchanged.
   const params = new URL(request.url).searchParams;

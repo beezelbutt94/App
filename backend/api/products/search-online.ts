@@ -30,9 +30,9 @@ export const POST = handle(async (request) => {
   const { query } = await readJson(request, Body);
   if (!allow(user.id)) throw new HttpError(429, "rate_limited", "Too many searches, try again in a minute");
 
-  const prefs = must(await db().from("preferences").select("store_ids").eq("user_id", user.id).maybeSingle(), "preferences") as
-    { store_ids: string[] | null } | null;
-  const storeIds = prefs?.store_ids ?? [];
+  const prefs = must(await db().from("preferences").select("preferred_store_ids").eq("user_id", user.id).maybeSingle(), "preferences") as
+    { preferred_store_ids: string[] | null } | null;
+  const storeIds = prefs?.preferred_store_ids ?? [];
   let chains = Object.keys(CHAIN_HOSTS);
   if (storeIds.length) {
     const rows = must(await db().from("stores").select("chain_code").in("id", storeIds), "stores") as { chain_code: string }[];

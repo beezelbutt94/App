@@ -2,6 +2,53 @@ import type { LibraryRecipe } from "./recipes.js";
 
 /** Additional low-starch mains: real catalogue foods, enough energy, no invented GI or clinical claims. */
 export const LOW_CARB_RECIPES: LibraryRecipe[] = [
+  // Egg-free low-carbohydrate breakfasts prevent a strict egg-cart limit from
+  // leaving keto/low-carb households without any meal on later days.
+  {
+    id: "lib-cottage-tomato-walnut-breakfast",
+    name: { bg: "Извара с домати и орехи", en: "Cottage cheese with tomatoes and walnuts" },
+    meals: ["breakfast"], prepMinutes: 10, difficulty: "novice", cuisine: "bulgarian", protein: "dairy",
+    ingredients: [["cottage_cheese", 200, "g"], ["tomatoes", 130, "g"], ["walnuts", 30, "g"],
+      ["olive_oil", 10, "ml"], ["salt", 1, "g"]],
+    steps: {
+      bg: ["Нарежете доматите. Разпределете изварата и доматите в чиния.",
+        "Полейте със зехтина и поръсете със сол.",
+        "Сервирайте с натрошените орехи отстрани."],
+      en: ["Slice the tomatoes and arrange with the cottage cheese on a plate.",
+        "Drizzle with olive oil and season with salt.",
+        "Serve with chopped walnuts on the side."],
+    },
+  },
+  {
+    id: "lib-yogurt-walnut-breakfast",
+    name: { bg: "Кисело мляко с орехи", en: "Yogurt and walnuts bowl" },
+    meals: ["breakfast"], prepMinutes: 5, difficulty: "novice", cuisine: "bulgarian", protein: "dairy",
+    ingredients: [["yogurt", 250, "g"], ["walnuts", 45, "g"]],
+    steps: {
+      bg: ["Разбъркайте киселото мляко до гладкост.",
+        "Нарежете орехите и ги поръсете върху киселото мляко.",
+        "Сервирайте веднага."],
+      en: ["Stir the yogurt until smooth.",
+        "Chop the walnuts and scatter them over the yogurt.",
+        "Serve immediately."],
+    },
+  },
+  {
+    id: "lib-grilled-kashkaval-zucchini-breakfast",
+    name: { bg: "Запечен кашкавал с тиквички", en: "Grilled kashkaval cheese with zucchini" },
+    meals: ["breakfast"], prepMinutes: 20, difficulty: "novice", cuisine: "bulgarian", protein: "dairy",
+    ingredients: [["kashkaval", 100, "g"], ["zucchini", 200, "g"], ["olive_oil", 15, "ml"],
+      ["salt", 1, "g"]],
+    steps: {
+      bg: ["Нарежете тиквичката на тънки кръгчета и подсушете.",
+        "Намажете със зехтина и запечете на тиган 8–10 минути до омекване.",
+        "Добавете парчетата кашкавал, запечете още 2–3 минути до разтапяне и поднесете със солта."],
+      en: ["Thinly slice and pat dry the zucchini.",
+        "Brush with olive oil and cook in a pan for 8–10 minutes until tender.",
+        "Add the kashkaval pieces, cook a further 2–3 minutes until melted and serve with salt."],
+    },
+  },
+
   {
     id: "lib-hake-spinach-lemon", name: {bg: "Хек със спанак и лимон", en: "Hake with spinach and lemon"},
     meals: ["lunch", "dinner"], prepMinutes: 30, difficulty: "novice", cuisine: "mediterranean", protein: "fish",

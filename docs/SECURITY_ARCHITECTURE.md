@@ -6,6 +6,19 @@ Status, 3 November 2026:
 - **Done** means applied and verified.
 - **Owner** means it needs an account holder: a dashboard setting, a key rotation or 2FA.
 
+## Authenticated API session checks — 4 November 2026
+
+The backend verifies each user JWT, then checks its user/session pair through the existing service-only
+`board_dashboard_session_live` RPC before running an authenticated app operation. Signed-out, deleted,
+expired or missing sessions receive 401; session-check outages receive a generic 503 and cannot authorize
+work. No positive result is cached across requests. The lookup exposes no session data and remains denied
+to public and authenticated Data API clients. This extends the existing dashboard revocation protection
+to app endpoints, including billing, account deletion, menu generation and provider-backed searches.
+
+This is backend API protection. Direct Supabase Data API requests retain their existing RLS and JWT
+expiration behavior; session revocation does not instantly invalidate an already issued access JWT there.
+The change requires deployment. It does not rotate signing keys or claim universal breach isolation.
+
 ## 1. Compartments and what each one holds
 
 | Compartment | Holds | Can reach | Cannot reach |

@@ -16,11 +16,11 @@ export function classifyAuthFailure(message: string, fallback: LoginIssue = "log
 
 export function authIssueMessage(issue: LoginIssue): string {
   switch (issue) {
-    case "provider_disabled": return "Google login is not enabled for KoShiYam yet. Use your existing email and password, or contact the administrator.";
-    case "expired_link": return "This email link has expired or was already used. Sign in with your password instead.";
-    case "rate_limited": return "Supabase has temporarily limited sign-in emails. Please use email and password instead of requesting another link.";
-    case "invalid_credentials": return "Incorrect email or password. Check your details and try again.";
-    default: return "Sign-in failed. Please try email and password, or contact support.";
+    case "provider_disabled": return "Входът с Google все още не е активиран за КоШиЯм. Използвай имейл и парола или се свържи с администратора.";
+    case "expired_link": return "Линкът е изтекъл или вече е използван. Поискай нов линк или влез с парола.";
+    case "rate_limited": return "Заявките за имейл са временно ограничени. Опитай отново по-късно или влез с парола.";
+    case "invalid_credentials": return "Невалиден имейл или парола. Провери данните и опитай отново.";
+    default: return "Неуспешен вход. Опитай отново или използвай имейл и парола.";
   }
 }
 

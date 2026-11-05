@@ -76,6 +76,9 @@ android {
   }
   androidResources { generateLocaleConfig = true }
   testOptions { unitTests.isReturnDefaultValues = true }
+  // Include checked-in historical schemas and the generated current Room schema
+  // in Android instrumentation assets for full SQLite migration validation.
+  sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
@@ -125,5 +128,11 @@ dependencies {
 
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
+
+  // Test-only dependencies: no additional runtime libraries in the published APK.
+  androidTestImplementation("androidx.test:core:1.6.1")
+  androidTestImplementation("androidx.test:runner:1.6.2")
+  androidTestImplementation("androidx.test.ext:junit:1.2.1")
+  androidTestImplementation("androidx.room:room-testing:2.6.1")
 }
 

@@ -137,6 +137,8 @@ jobs:
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/household_sharing.sql | grep 'household sharing: ok' >/dev/null
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/shield.sql | grep 'shield: ok' >/dev/null
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/expert_board.sql | grep 'expert board: ok' >/dev/null
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/community_media.sql | grep 'community media: ok' >/dev/null
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/pr001_ingestion.sql | grep 'pr001 ingestion: ok' >/dev/null
       - run:
           name: Test scraper DB writes against migrated schema
           command: |

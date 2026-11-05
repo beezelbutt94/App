@@ -109,16 +109,61 @@ interface GroceryDao {
     }
 }
 
-@Database(entities = [MenuEntity::class, GroceryItemEntity::class], version = 3, exportSchema = true)
+/** Optional promotion metadata cache. Never confuse promotion expiry with food expiry or menu retention. */
+@Entity(tableName = "promo_cache", indices = [Index("validUntil")])
+data class PromoCacheEntity(
+    @PrimaryKey val id: String,
+    val productId: String,
+    val title: String,
+    val imageUrl: String?,
+    @ColumnInfo(defaultValue = "''") val storeId: String = "",
+    @ColumnInfo(defaultValue = "''") val storeName: String = "",
+    @ColumnInfo(defaultValue = "0") val regularPriceEur: Double = 0.0,
+    @ColumnInfo(defaultValue = "0") val promoPriceEur: Double = 0.0,
+    val validFrom: String,
+    val validUntil: String,
+    val observedAt: String,
+)
+
+@Dao
+interface PromoCacheDao {
+    @Query("SELECT * FROM promo_cache WHERE validFrom <= :today AND validUntil >= :today AND promoPriceEur > 0 ORDER BY promoPriceEur ASC LIMIT 20")
+    fun active(today: String): Flow<List<PromoCacheEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<PromoCacheEntity>)
+
+    @Query("DELETE FROM promo_cache WHERE validUntil < :today")
+    suspend fun deleteExpired(today: String): Int
+
+    @Query("SELECT imageUrl FROM promo_cache WHERE validUntil >= :today AND imageUrl IS NOT NULL")
+    suspend fun activeImageUrls(today: String): List<String>
+
+    @Query("DELETE FROM promo_cache")
+    suspend fun clear()
+
+    /** A successful, authoritative server snapshot replaces revoked/removed promos atomically.
+     * If the HTTP fetch fails this is never called, so existing offline cache remains.
+     */
+    @Transaction
+    suspend fun replaceSnapshot(items: List<PromoCacheEntity>) {
+        clear()
+        upsertAll(items)
+    }
+}
+
+@Database(entities = [MenuEntity::class, GroceryItemEntity::class, PromoCacheEntity::class, RecipeCatalogVersionEntity::class, RecipeCatalogActiveEntity::class, RecipeCatalogEventEntity::class, RecipeCatalogSyncEntity::class], version = 6, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun menus(): MenuDao
     abstract fun grocery(): GroceryDao
+    abstract fun promotions(): PromoCacheDao
+    abstract fun recipeCatalog(): RecipeCatalogDao
 
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "koshiyam.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3) // keeps ticks made offline that are not synced yet
-                .fallbackToDestructiveMigration() // it is only a cache of server data
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                // No destructive fallback: grocery checks and future offline operations are user data.
                 .build()
     }
 }
@@ -134,5 +179,33 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE grocery_items ADD COLUMN soldByWeight INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/** 3 → 4: isolated expiring promotion metadata; preserve offline shopping ticks and menus. */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS promo_cache (
+                id TEXT NOT NULL PRIMARY KEY,
+                productId TEXT NOT NULL,
+                title TEXT NOT NULL,
+                imageUrl TEXT,
+                validFrom TEXT NOT NULL,
+                validUntil TEXT NOT NULL,
+                observedAt TEXT NOT NULL
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_promo_cache_validUntil ON promo_cache(validUntil)")
+    }
+}
+
+/** 4 → 5: verified store and price metadata, without destroying offline user data. */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE promo_cache ADD COLUMN storeId TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE promo_cache ADD COLUMN storeName TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE promo_cache ADD COLUMN regularPriceEur REAL NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE promo_cache ADD COLUMN promoPriceEur REAL NOT NULL DEFAULT 0")
     }
 }
