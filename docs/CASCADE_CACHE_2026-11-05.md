@@ -24,7 +24,7 @@ unchanged; this PR does **not** certify any price or publish a new Android/web r
 - `backend/src/finops/promoDelta.ts` — conditional HEAD with redirects blocked,
   approved retailer hosts, strict failure semantics, and weekly reconciliation
   when ETags remain stable or do not exist.
-- `backend/api/cron/promo-delta.ts` — Vercel Cron handler with CRON_SECRET,
+- `backend/src/finops/promoCron.ts` via existing `backend/api/cron/normalize.ts` — Vercel Cron handler with CRON_SECRET,
   `PROMO_DELTA_ENABLED=1` gate, and a bounded Supabase queue. It only queues
   capture intent; it **never** runs Firecrawl or AI in the request.
 - `supabase/migrations/20261105090000_promo_delta_queue.sql` — RLS-isolated,
@@ -115,12 +115,12 @@ agent will continue to incur charges until the new route is safely integrated.
 
 ## Vercel schedule
 
-The additional Cron is `10 2 * * *` (UTC). It performs **only** HEADs
+The additional Cron schedule reuses `/api/cron/normalize?job=promo-delta` and is `10 2 * * *` (UTC). It performs **only** HEADs
 and database enqueues, subject to Vercel function billing. The daily cadence
 allows off-cycle changes; Monday/Thursday are heuristics, not guaranteed retailer
 release times. Vercel Hobby supports at most daily precision, while Pro can run
 more frequently. Cron runs only on production deployments; preview deployment
-does not activate it. Its endpoint returns `status: disabled` unless the
+does not activate it. Its existing secured endpoint returns `status: disabled` unless the
 explicit feature flag is set.
 
 **Never** turn off the existing canonical price feed or release a signed APK
