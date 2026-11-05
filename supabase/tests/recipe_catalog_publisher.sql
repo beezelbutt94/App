@@ -41,6 +41,26 @@ begin
 end;
 $$;
 
+-- Reject an approval that would freeze a draft with unverified nutrition.
+update public.recipe_nutrition set verified=false
+where recipe_version_id='00000000-0000-4000-8000-000000009902';
+do $$
+declare blocked boolean := false;
+begin
+  begin
+    insert into public.recipe_version_approvals
+      (recipe_version_id,reviewed_by,nutrition_checked,allergen_text_checked,
+       quantity_checked,bilingual_steps_checked,evidence)
+    values ('00000000-0000-4000-8000-000000009902',
+      '00000000-0000-4000-8000-000000009910',
+      true,true,true,true,'{"test_id":"premature-review"}'::jsonb);
+  exception when raise_exception then blocked := true; end;
+  if not blocked then raise exception 'unverified nutritional draft was approved'; end if;
+end;
+$$;
+update public.recipe_nutrition set verified=true
+where recipe_version_id='00000000-0000-4000-8000-000000009902';
+
 insert into public.recipe_version_approvals
  (recipe_version_id,reviewed_by,nutrition_checked,allergen_text_checked,
   quantity_checked,bilingual_steps_checked,evidence)
