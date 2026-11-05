@@ -45,7 +45,7 @@ describe("mixed-diet households", () => {
     expect(validatePlanSafety(veganAddOn, ingredients(), allowed, household)[0]?.detail).toContain("vegan add-on");
   });
 
-  it("rejects count units for potatoes, carrots and meat in diet add-ons before grocery math", () => {
+  it("rejects count units for potatoes and meat in diet add-ons before grocery math", () => {
     const allowed = new Set(Object.keys(ING));
     for (const ingredientId of ["potatoes", "chicken_breast"]) {
       const invalid: PlanDraft = {
