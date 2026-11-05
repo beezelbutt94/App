@@ -51,7 +51,10 @@ class AppContainer(private val app: Application) {
         require(snapshot.items.size <= 200) { "Promotion response exceeds cache bound" }
         val today = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Sofia")).toString()
         val items = snapshot.items.mapNotNull { item ->
-            if (item.id.isBlank() || item.productId.isBlank() || item.title.isBlank() ||
+            if (item.id.isBlank() || item.productId.isBlank() || item.storeId.isBlank() || item.title.isBlank() ||
+                !item.regularPriceEur.isFinite() || !item.promoPriceEur.isFinite() ||
+                item.regularPriceEur <= 0 || item.promoPriceEur <= 0 ||
+                item.promoPriceEur >= item.regularPriceEur ||
                 item.validFrom > today || item.validUntil < today ||
                 runCatching { java.time.LocalDate.parse(item.validFrom) }.isFailure ||
                 runCatching { java.time.LocalDate.parse(item.validUntil) }.isFailure) null
@@ -60,6 +63,9 @@ class AppContainer(private val app: Application) {
                 productId = item.productId,
                 title = item.title.take(220),
                 imageUrl = null, // No unlicensed third-party image caching.
+                storeId = item.storeId,
+                regularPriceEur = item.regularPriceEur,
+                promoPriceEur = item.promoPriceEur,
                 validFrom = item.validFrom,
                 validUntil = item.validUntil,
                 observedAt = item.observedAt,
