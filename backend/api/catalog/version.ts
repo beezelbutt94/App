@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { handle, HttpError, json } from "../../src/http.js";
+import { handle, HttpError } from "../../src/http.js";
 import { db, must } from "../../src/supabase.js";
 import { requireCatalogRead } from "../../src/catalogRead.js";
 import { RECIPE_UUID } from "../../src/domain/catalogSync.js";
@@ -44,7 +44,19 @@ export const GET = handle(async (request) => {
     nutrition,
     product_allergen_verification: "not_included",
   };
-  // Hash is over the stable JSON payload returned to the client, not a price claim.
-  const sha256 = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
-  return json({ ...snapshot, sha256 }, 200, { etag: `"${sha256}"` });
+  // Hash the exact UTF-8 bytes emitted on the wire: Android/Kotlin and Web may
+  // deserialize and reserialize JSON differently, so they must verify the raw body.
+  const body = JSON.stringify(snapshot);
+  const sha256 = createHash("sha256").update(Buffer.from(body, "utf8")).digest("hex");
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "etag": `"${sha256}"`,
+      "x-koshiyam-content-sha256": sha256,
+      // A dedicated CORS allowlist for the future Web client must precede
+      // cross-origin access. Do not use wildcard CORS with authorization.
+    },
+  });
 });
