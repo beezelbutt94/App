@@ -48,7 +48,20 @@ values
  ('00000000-0000-4000-8000-000000009902','00000000-0000-4000-8000-000000009910',
   true,true,true,true,'{"test_id":"ci-review"}'::jsonb);
 
-do $$
+-- An APPROVED version still cannot be published with a standalone UPDATE:
+-- otherwise its cache change event could be lost.
+do $
+declare blocked boolean := false;
+begin
+  begin
+    update public.recipe_versions set published_at = now()
+    where id = '00000000-0000-4000-8000-000000009902';
+  exception when raise_exception then blocked := true; end;
+  if not blocked then raise exception 'approved direct publication was allowed without a change event'; end if;
+end;
+$;
+
+do $
 declare blocked boolean := false;
 begin
   begin
