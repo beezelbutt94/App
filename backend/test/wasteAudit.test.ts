@@ -33,6 +33,19 @@ describe("read-only zero-waste audit", () => {
     expect(JSON.stringify(grocery)).toBe(before);
   });
 
+  it("ignores recipes that are not scheduled in the menu", () => {
+    const single: PlanDraft = {
+      ...plan,
+      days: [{ day: 0, meals: [{ mealType: "dinner", recipeId: "a" }] }],
+    };
+    const grocery = buildGroceryList(single, ingredients(),
+      new Map([["rice", [offer({ ingredientId: "rice", packSize: 1, price: 2 })]]]),
+      2, "2026-11-05", false);
+    const audit = auditGroceryWaste(single, grocery);
+    expect(audit.sharedIngredientCount).toBe(0);
+    expect(audit.lines[0]?.recipeCount).toBe(1);
+  });
+
   it("returns zero metrics for an empty basket and preserves missing ingredient warnings", () => {
     const grocery = { lines: [], missing: ["rice"], late: [], total: 0, regularTotal: 0, savings: 0 };
     const audit = auditGroceryWaste(plan, grocery);
