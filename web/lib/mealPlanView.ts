@@ -21,12 +21,12 @@ export function projectWeek(plan: unknown): DayView[] {
       day: number,
       meals: day.meals.slice(0, 5).map((rawMeal) => {
         const meal = record(rawMeal);
-        const recipe = recipes.get(text(meal.recipeId));
+        const recipe = recipes.get(text(meal.recipe_id ?? meal.recipeId));
         return {
-          kind: bounded(meal.mealType) || "Хранене",
+          kind: bounded(meal.meal_type ?? meal.mealType) || "Хранене",
           title: bounded(recipe?.name) || "Рецептата не е налична",
           steps: Array.isArray(recipe?.steps) ? recipe.steps.filter((s): s is string => typeof s === "string").slice(0, 30).map(s => s.slice(0, 1000)) : [],
-          minutes: Number.isFinite(recipe?.prepMinutes) && Number(recipe?.prepMinutes) >= 0 ? Number(recipe?.prepMinutes) : null,
+          minutes: Number.isFinite(recipe?.prep_minutes ?? recipe?.prepMinutes) && Number(recipe?.prep_minutes ?? recipe?.prepMinutes) >= 0 ? Number(recipe?.prep_minutes ?? recipe?.prepMinutes) : null,
         };
       }),
     }];
