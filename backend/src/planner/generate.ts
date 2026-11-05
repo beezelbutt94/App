@@ -318,6 +318,8 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
   const estimatedLines = grocery.lines.filter((l) => l.offer.source === "baseline");
   const costBreakdown = {
     numeric_audit: result.financeAudit ?? null,
+    // Read-only shopping insights. Existing clients can ignore this optional JSON field.
+    waste_audit: result.wasteAudit,
     budget_eur: prefs.budgetEur,
     total_eur: grocery.total,
     regular_total_eur: grocery.regularTotal,
