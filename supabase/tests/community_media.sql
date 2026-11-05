@@ -55,7 +55,7 @@ insert into public.media_library(id,created_by,kind,title,source_label,source_ur
  ('00000000-0000-4000-8000-000000000032','00000000-0000-4000-8000-000000000093',
   'brochure','Expired brochure','Retail source','https://example.org/expired.pdf','published',current_date-4,current_date-1);
 set local role anon;
-do $
+do $$
 begin
  if (select count(*) from public.forum_posts where id in
    ('00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000012'))<>1
@@ -63,11 +63,11 @@ begin
  if (select count(*) from public.media_library where id in
    ('00000000-0000-4000-8000-000000000031','00000000-0000-4000-8000-000000000032'))<>1
  then raise exception 'Anon must not see expired brochure'; end if;
-end $;
+end $$;
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000092',true);
-do $
+do $$
 declare changes integer;
 begin
  if exists (select 1 from public.forum_posts where id='00000000-0000-4000-8000-000000000011')
@@ -75,21 +75,21 @@ begin
  update public.forum_posts set status='hidden' where id='00000000-0000-4000-8000-000000000012';
  get diagnostics changes = row_count;
  if changes<>0 then raise exception 'Non-admin can moderate'; end if;
-end $;
+end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000091',true);
-do $
+do $$
 begin
  if not exists(select 1 from public.forum_posts where id='00000000-0000-4000-8000-000000000011')
  then raise exception 'Author cannot read their pending topic'; end if;
-end $;
+end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000093',true);
-do $
+do $$
 declare changes integer;
 begin
  update public.forum_posts set status='published' where id='00000000-0000-4000-8000-000000000011';
  get diagnostics changes = row_count;
  if changes<>1 then raise exception 'Verified admin cannot moderate'; end if;
-end $;
+end $$;
 reset role;
 rollback;
 select 'community media: ok';
