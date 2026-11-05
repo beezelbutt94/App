@@ -156,6 +156,7 @@ export function reconcileGrocery(
     const unitPrice = effectivePrice(choice.offer);
     add.push({
       ingredientId: ing.id,
+      baseUnit: ing.baseUnit,
       trip: need.trip,
       shopOn: addDays(startDate, tripStart),
       offer: choice.offer,
