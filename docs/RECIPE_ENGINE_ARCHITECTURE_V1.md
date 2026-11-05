@@ -1,10 +1,10 @@
 # KoShiYam Recipe Engine — architecture contract v1
 
-**First PR:** additive recipe database, verified unit conversions, read-only product match candidates, typed TypeScript candidate generation, and CI tests. Existing public.ingredients, products, prices, menus(plan JSONB), grocery_items, Android Room v3 and active backend LIBRARY remain unchanged. This PR does not switch production generation or deploy a live Supabase migration.
+**First PR:** additive recipe database, verified unit conversions, read-only product match candidates, typed TypeScript candidate generation, and CI tests. Existing public.ingredients, products, prices, menus(plan JSONB), grocery_items, Android Room v4 (including promotion metadata) and active backend LIBRARY remain unchanged. This PR does not switch production generation or deploy a live Supabase migration.
 
 ## 1. Existing system and new relational layer
 
-The current canonical catalogue already holds ingredients (TEXT slugs, base unit kg/l/pc, macros and allergen markers), aliases, retailer products with optional ingredient_id, observed/promo prices, store records and retailer freshness. Backend deterministic recipes currently live in backend/src/library/recipes.ts. Android LocalStore.kt uses Room v3: cached menu JSON and grocery lines with pendingSync for checkboxes. Reuse this data, do not create parallel catalogues.
+The current canonical catalogue already holds ingredients (TEXT slugs, base unit kg/l/pc, macros and allergen markers), aliases, retailer products with optional ingredient_id, observed/promo prices, store records and retailer freshness. Backend deterministic recipes currently live in backend/src/library/recipes.ts. Android LocalStore.kt uses Room v4: cached menu JSON, grocery pendingSync flags and promotion metadata, with explicit 1→2→3→4 migrations. Reuse this data, do not create parallel catalogues.
 
 ~~~text
 ingredients TEXT PK ---- ingredient_aliases
@@ -60,6 +60,8 @@ Match order: verified retailer identity and product code; exact canonical/alias 
 
 An acceptance gate requires a confirmed ingredient identity, expected base unit, package interpretation, source provenance, cross-contamination warnings and product-form compatibility. AI/TinyFish micro-agents may extract evidence but cannot override deterministic restrictions. First use built-in Postgres text search; adopt pg_trgm/pgvector only after a measured Bulgarian/English precision benchmark. Embeddings are server-only and optional: Android must work without a vector service.
 
+**Compatibility with existing colloquial measurements:** `main` already includes `public.measurement_conversions`, whose Bulgarian `с.л.`/`ч.л.` mappings are product/SKU-specific. Recipe ingredient `tbsp`/`tsp` conversions are different and cannot be inferred from that table. Resolve each conversion in its verified context; missing values are unknown, not zero. The SQL tests must apply both registries on the same clean schema.
+
 ## 3. Menu optimization algorithm and hard boundaries
 
 ~~~typescript
@@ -113,7 +115,7 @@ Benchmark before switching engines: ten varied real-world menu fixtures across h
 
 The new catalogue uses published **immutable recipe versions**. A publisher acquires the single recipe_catalog_control row FOR UPDATE, allocates a commit-ordered epoch, validates and freezes versions, appends recipe_catalog_changes entries, then commits. An API returns a consistent snapshot epoch and pages of ordered changes keyed by (epoch,recipe_id). Room downloads content to staging rows, verifies counts/hashes and references, then commits the cache plus cursor in **one local transaction**. Cursor changes never precede data promotion. Tombstones remove recipes from new-plan selection; cached offline menus show "verification pending" until refreshed.
 
-**Planned Room v4 (not implemented in PR 1):**
+**Planned Room v5 or newer (not implemented in this PR):**
 ~~~text
 RecipeEntity(id,slug)
 RecipeVersionEntity(id,recipeId,revision,checksum,publishedAt)
@@ -125,7 +127,7 @@ PendingPlanOperation(opId,menuId,baseRevision,type,payloadJSON,state)
 PlanConflict(opId,remoteRevision,snapshotJSON,resolutionRequired)
 ~~~
 
-Existing LocalStore.kt uses fallbackToDestructiveMigration on Room v3. This is unsafe once the device has pending operations. The separate Room v3→v4 implementation must provide explicit non-destructive migrations, preserve pendingSync grocery ticks and support install/update over the signed APK; offline restart/upgrade tests are release gates.
+The latest LocalStore.kt already has Room v4 and explicit migrations 1→2→3→4, but still includes fallbackToDestructiveMigration(). This can erase unsynced grocery ticks on an unsupported schema upgrade. The future Room v4→v5 implementation must remove that fallback for user-editable data, preserve grocery pendingSync and promo cache, and test upgrade from the signed APK. Offline restart/upgrade tests are release gates.
 
 **Future editing protocol:** an offline meal swap or grocery tick is written locally and appended to PendingPlanOperation with stable UUID opId, menu baseRevision and payload, atomically. WorkManager retries with the same opId and exponential backoff. The backend performs server-side session/RLS checks and idempotency handling and uses a compare-and-swap menu revision. Non-overlapping changes may rebase only after re-evaluating allergies, costs and nutrition; competing same-slot swaps produce a visible conflict. Grocery checks merge by item-level revision and operation identity, never by unreliable device timestamps. Household access revocation blocks queued updates. No destructive conflict resolution.
 
@@ -188,7 +190,7 @@ Share **semantic design tokens**, not code binaries: surface/bg/text/brand/promo
 1. **PR 1 (this PR)**: additive SQL, RLS/grants/immutable snapshots, matching candidates, typed scorer and tests, architecture/UI/offline specification. Existing Android/Web/plan calculations untouched. Validate migrations in a disposable Postgres CI database; do not silently apply to hosted Supabase.
 2. **PR 2**: import and validate existing TypeScript LIBRARY by slug, verify every ingredient FK, derive nutrition from canonical values, implement catalog publisher and paginated delta API including tombstones.
 3. **PR 3**: wire new catalogue into a feature-flagged generator, rigorous allergy/nutrition checks, ten-menu quality and pack-cost suite, independent store/price validation.
-4. **PR 4**: Room v4 explicit migration, offline catalogue sync/outbox, server idempotency + CAS, household concurrency/revocation acceptance.
+4. **PR 4**: Room v5 non-destructive migration, offline catalogue sync/outbox, server idempotency + CAS, household concurrency/revocation acceptance.
 5. **PR 5**: shared UX tokens and Android Compose/Web components, live authenticated flows and real-device test evidence.
 
 **Release holds:** green CI proves compilation and isolated contracts, not manufacturer-label completeness, Google sign-in, nutrition accuracy, physical-device updates or safe real-user generation. Follow docs/RELEASE_ACCEPTANCE.md and audit data freshness and rejected matches before any production cutover.
