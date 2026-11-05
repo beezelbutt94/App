@@ -11,6 +11,8 @@ export default function Preferences(){
   const [userId,setUserId]=useState<string|null>(null);
   const [message,setMessage]=useState("");
   const [busy,setBusy]=useState(true);
+  const [saving,setSaving]=useState(false);
+  const [loadError,setLoadError]=useState(false);
   useEffect(()=>{let active=true;(async()=>{
     const {data:{user}}=await db.auth.getUser();
     if(!active)return;
@@ -18,27 +20,27 @@ export default function Preferences(){
     setUserId(user.id);
     const {data,error}=await db.from("preferences").select("budget_eur,timeframe_days,household_adults,household_children,meals_per_day").eq("user_id",user.id).maybeSingle();
     if(!active)return;
-    if(error)setMessage("Неуспешно зареждане: "+error.message);
+    if(error){setMessage("Неуспешно зареждане: "+error.message);setLoadError(true);}
     else if(data)setPrefs({budget_eur:Number(data.budget_eur),timeframe_days:data.timeframe_days,household_adults:data.household_adults,household_children:data.household_children,meals_per_day:data.meals_per_day});
     setBusy(false);
   })();return()=>{active=false}},[db]);
-  async function save(e:FormEvent){e.preventDefault();if(!userId)return;setBusy(true);setMessage("");
+  async function save(e:FormEvent){e.preventDefault();if(!userId||busy||saving||loadError)return;setSaving(true);setMessage("");
     const {error}=await db.from("preferences").upsert({user_id:userId,...prefs},{onConflict:"user_id"});
     setMessage(error?"Неуспешно запазване: "+error.message:"Настройките са запазени.");
-    setBusy(false);
+    setSaving(false);
   }
   const field=(key:keyof Pref,label:string,min:number,max:number)=><label style={{display:"grid",gap:4}} key={key}>{label}<input type="number" min={min} max={max} step={key==="budget_eur"?"0.01":"1"} required value={prefs[key]} onChange={e=>setPrefs(p=>({...p,[key]:Number(e.target.value)}))} style={{padding:12}} /></label>;
-  return <main className="wrap" style={{maxWidth:650,paddingTop:32,paddingBottom:64}}>
-    <Link href="/app">← Моите менюта</Link><h1>Настройки на домакинството</h1>
+  return <main className="wrap kosh-workspace" style={{maxWidth:760}}>
+    <Link className="kosh-text-link" href="/app">← Моите менюта</Link><span className="kosh-eyebrow" style={{display:"block",marginTop:24}}>Лични настройки</span><h1>Настройки на домакинството</h1>
     <p>Използват се от Android и Web. Алергиите и изборът на магазини засега се редактират от Android.</p>
-    <form onSubmit={save} className="card" style={{display:"grid",gap:16}}>
+    <form onSubmit={save} className="card kosh-preferences-form" aria-busy={saving}>
       {field("budget_eur","Бюджет (€)",1,100000)}
       {field("timeframe_days","Дни",1,31)}
       {field("household_adults","Възрастни",1,12)}
       {field("household_children","Деца",0,12)}
       {field("meals_per_day","Хранения на ден",1,5)}
-      <button disabled={busy||!userId} type="submit" style={{padding:12}}>{busy?"Зареждане…":"Запази"}</button>
-      {message&&<p role="status">{message}</p>}
+      <button className="btn" disabled={busy||saving||!userId||loadError} type="submit">{busy?"Зареждане…":saving?"Запазване…":"Запази настройките"}</button>
+      {message&&<p role={loadError||message.startsWith("Неуспешно")?"alert":"status"} aria-live="polite">{message}</p>}
     </form>
   </main>;
 }
