@@ -1,11 +1,16 @@
 import { redirect } from "next/navigation";
 import { isAdmin } from "./adminAccess";
 import { sessionClient } from "./supabase";
+import { requireStaff, type StaffRole } from "./staff";
 
 export { adminEmails, isAdmin } from "./adminAccess";
 
 /** Every privileged operation requires a verified session and an explicit grant tied to its immutable user ID. */
-export async function requireAdmin(): Promise<{ email: string }> {
+export async function requireAdmin(): Promise<{ email: string; role?: StaffRole; marker?: string }> {
+  if (process.env.STAFF_RBAC_ENABLED === "1") {
+    const staff = await requireStaff("billing.read");
+    return { email: staff.email, role: staff.role, marker: staff.marker };
+  }
   const supabase = await sessionClient();
   const { data, error: authError } = await supabase.auth.getUser();
   const user = data.user;
