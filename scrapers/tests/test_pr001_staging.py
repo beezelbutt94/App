@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import ClassVar
 from unittest.mock import patch
 
 import httpx
@@ -22,7 +23,7 @@ class Browser:
 
 class Agent:
     status = "COMPLETED"
-    result = {
+    result: ClassVar[dict] = {
         "offers": [{
             "name": "Кисело мляко", "pack_size": "400 g", "promo_price_eur": 1.50,
             "regular_price_eur": 2.00, "loyalty_card_only": False,
