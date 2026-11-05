@@ -267,3 +267,21 @@ data class OnlineResultDto(
 
 @Serializable
 data class OnlineSearchDto(val results: List<OnlineResultDto> = emptyList())
+
+@Serializable
+data class PromotionSnapshotItemDto(
+    val id: String,
+    @SerialName("product_id") val productId: String,
+    val title: String,
+    @SerialName("image_url") val imageUrl: String? = null,
+    @SerialName("valid_from") val validFrom: String,
+    @SerialName("valid_until") val validUntil: String,
+    @SerialName("observed_at") val observedAt: String,
+)
+
+@Serializable
+data class PromotionSnapshotDto(
+    val items: List<PromotionSnapshotItemDto> = emptyList(),
+    @SerialName("as_of") val asOf: String,
+)
+
