@@ -8,6 +8,10 @@ The server environment must explicitly set `RECIPE_CATALOG_READ_API=enabled` **a
 
 The API does **not** declare product substitutions allergy-safe. A recipe version contains canonical ingredient information only, and the response marks `product_allergen_verification: "not_included"`. A separate final product-label check is necessary before generating a safe shopping list.
 
+## Vercel Hobby routing (12-function limit)
+
+All three externally stable `/api/catalog/*` URLs are **rewritten** by `backend/vercel.json` to the existing `/api/health` serverless function. That function dispatches to `backend/src/catalogApi.ts`. This avoids adding any extra function entrypoints and retains the pre-existing store-matching, version and admin routes. The URL's rewrite `operation` key is stripped before parsing catalogue query parameters. Each catalogue operation performs its own feature gate and `requireUser` check; public health remains public and unchanged. CI tests the rewritten and original URLs, the 12-function cap, and the disabled/unauthenticated responses.
+
 ## Endpoints
 
 ```text
