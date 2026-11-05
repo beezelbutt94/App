@@ -19,7 +19,7 @@ describe("Daily navigation for saved weekly recipes", () => {
     expect(html).toContain('href="#day-0"');
     expect(html).toContain('href="#day-3"');
     expect(html).toContain('aria-current="date"');
-    expect(html).toContain('dateTime="2026-11-05"'.toLowerCase().slice(0,0) || 'dateTime'); // time output checked below
+    expect(html).toMatch(/datetime="2026-11-05"/i);
     expect(html).not.toContain("Картофи със сирене");
     expect(html.indexOf('href="#day-0"')).toBeLessThan(html.indexOf('href="#day-3"'));
   });
