@@ -5,14 +5,20 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 import { authIssueMessage, classifyAuthFailure, queryLoginIssue, type LoginIssue } from "@/lib/authFeedback";
+import { isStrongPassword } from "@/lib/passwordPolicy";
+import { loginCopy, type LoginLang } from "@/lib/loginCopy";
 
-function SignInForm() {
+function SignInForm({ lang }: { lang: LoginLang }) {
+  const t = loginCopy[lang];
   const params = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState<LoginIssue | null>(null);
   const [resetSent, setResetSent] = useState(false);
+  const [registering, setRegistering] = useState(false);
+  const [registrationSent, setRegistrationSent] = useState(false);
+  const [weakPassword, setWeakPassword] = useState(false);
   const supabase = () => createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   async function googleSignIn() {
@@ -42,11 +48,26 @@ function SignInForm() {
   async function passwordSignIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setIssue(null);
+    setWeakPassword(false);
     setBusy(true);
     try {
-      const { error } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
-      if (error) setIssue(classifyAuthFailure(error.message));
-      else window.location.assign("/app");
+      if (registering) {
+        if (!isStrongPassword(password)) {
+          setWeakPassword(true);
+          return;
+        }
+        const { data, error } = await supabase().auth.signUp({
+          email: email.trim(), password,
+          options: { emailRedirectTo: `${window.location.origin}/app/auth/callback` },
+        });
+        if (error) setIssue(classifyAuthFailure(error.message));
+        else if (data.session) window.location.assign("/app");
+        else setRegistrationSent(true);
+      } else {
+        const { error } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
+        if (error) setIssue(classifyAuthFailure(error.message));
+        else window.location.assign("/app");
+      }
     } catch {
       setIssue("login_failed");
     } finally {
@@ -80,32 +101,46 @@ function SignInForm() {
   const callbackIssue = queryLoginIssue(params.get("error"));
   return (
     <div className="wrap" style={{ maxWidth: 530, paddingTop: 48, paddingBottom: 64 }}>
-      <h1>Вход в КоШиЯм</h1>
-      <p>Използвай същия акаунт като в Android приложението. Менютата и списъците за пазаруване са свързани с твоя профил.</p>
-      {(issue || callbackIssue) && <p className="alert" role="alert">{authIssueMessage(issue ?? callbackIssue!)}</p>}
-      {resetSent && <p role="status">Ако този имейл е регистриран, ще получиш линк за смяна на паролата. Провери и папката за нежелана поща.</p>}
+      <h1>{registering ? t.headingRegister : t.headingLogin}</h1>
+      <p>{t.intro}</p>
+      <button type="button" className="btn secondary" disabled={busy} onClick={() => {
+        setRegistering(value => !value);
+        setIssue(null);
+        setRegistrationSent(false);
+        setResetSent(false);
+        setWeakPassword(false);
+      }}>{registering ? t.loginLink : t.signupLink}</button>
+      {!registering && <p><button type="button" className="btn secondary" disabled={busy} onClick={() => {
+        setRegistering(true);
+        setIssue(null);
+        setRegistrationSent(false);
+      }}>Нямаш профил? Регистрирай се с имейл</button></p>}
+      {(issue || callbackIssue) && <p className="alert" role="alert">{authIssueMessage(issue ?? callbackIssue!, lang)}</p>}
+      {registrationSent && <p role="status">{t.registrationSuccess}</p>}
+      {weakPassword && <p className="alert" role="alert">{t.weakPassword}</p>}
+      {resetSent && <p role="status">{t.resetSuccess}</p>}
       <div className="card form">
         <button type="button" disabled={busy} onClick={googleSignIn}>
-          {busy ? "Свързване…" : "Продължи с Google"}
+          {busy ? t.connecting : t.google}
         </button>
-        <p className="note">Или влез с вече съществуващ имейл акаунт.</p>
+        <p className="note">{registering ? t.dividerRegister : t.dividerLogin}</p>
         <form className="form" onSubmit={passwordSignIn}>
-          <label htmlFor="web-email">Имейл</label>
+          <label htmlFor="web-email">{t.email}</label>
           <input id="web-email" type="email" autoComplete="email" required value={email}
             onChange={(event) => setEmail(event.target.value)} />
-          <label htmlFor="web-password">Парола</label>
-          <input id="web-password" type="password" autoComplete="current-password" required value={password}
+          <label htmlFor="web-password">{t.password}</label>
+          <input id="web-password" type="password" autoComplete={registering ? "new-password" : "current-password"} required value={password}
             onChange={(event) => setPassword(event.target.value)} />
-          <button type="submit" disabled={busy}>{busy ? "Влизане…" : "Вход с имейл"}</button>
-          <button type="button" className="btn secondary" onClick={requestPasswordReset} disabled={busy || !email.trim()}>
-            Забравена парола? Изпрати линк за възстановяване
-          </button>
+          <button type="submit" disabled={busy}>{busy ? t.busy : registering ? t.submitRegister : t.submitLogin}</button>
+          {!registering && <button type="button" className="btn secondary" onClick={requestPasswordReset} disabled={busy || !email.trim()}>
+            {t.forgot}
+          </button>}
         </form>
       </div>
     </div>
   );
 }
 
-export default function UserLoginForm() {
-  return <Suspense><SignInForm /></Suspense>;
+export default function UserLoginForm({ lang = "bg" }: { lang?: LoginLang }) {
+  return <Suspense><SignInForm lang={lang} /></Suspense>;
 }
