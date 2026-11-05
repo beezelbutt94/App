@@ -13,6 +13,15 @@ describe("public email onboarding localization", () => {
     expect(loginCopy.en.weakPassword).toContain("8");
   });
 
+  it("offers password recovery and visibility controls in both languages", () => {
+    expect(loginCopy.bg.forgot).toContain("Забравена");
+    expect(loginCopy.en.forgot).toContain("Forgot");
+    expect(loginCopy.bg.resetEmailRequired).toContain("имейл");
+    expect(loginCopy.en.resetEmailRequired).toContain("email");
+    expect(loginCopy.bg.showPassword).not.toBe(loginCopy.bg.hidePassword);
+    expect(loginCopy.en.showPassword).not.toBe(loginCopy.en.hidePassword);
+  });
+
   it("keeps the existing Bulgarian sign-in copy", () => {
     expect(loginCopy.bg.headingLogin).toBe("Вход в КоШиЯм");
     expect(loginCopy.bg.google).toBe("Продължи с Google");
