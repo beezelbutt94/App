@@ -43,14 +43,14 @@ export default function UserApp() {
       <Link className="logo" href="/">КоШиЯм</Link>
       {user && <button onClick={signOut} type="button">Изход</button>}
     </header>
-    <h1>Моите менюта</h1>
+    <h1>Моите менюта</h1>\n    <p><Link href="/app/preferences">Настройки на домакинството</Link></p>
     <p className="note">Същият профил и база данни като Android. В тази първа версия менютата са само за преглед.</p>
     {user && <p>Профил: {user.email ?? "Потребител"}</p>}
     {busy && <p role="status">Зареждане…</p>}
     {error && <p role="alert" style={{color:"var(--danger)"}}>{error}</p>}
     {!busy && !error && (menus.length ? <div style={{display:"grid",gap:12}}>
       {menus.map(menu => <article key={menu.id} className="card">
-        <h2 style={{marginTop:0,fontSize:20}}>Меню от {menu.start_date ?? "неизвестна дата"}</h2>
+        <h2 style={{marginTop:0,fontSize:20}}><Link href={\`/app/menus/\${menu.id}\`}>Меню от {menu.start_date ?? "неизвестна дата"}</Link></h2>
         <p>Статус: {menu.status} · {menu.days ?? "—"} дни · Бюджет: {menu.budget_eur ?? "—"} €</p>
       </article>)}
     </div> : <section className="card"><h2>Все още няма менюта</h2><p>Създадените в Android менюта ще се появяват тук след синхронизация.</p></section>)}
