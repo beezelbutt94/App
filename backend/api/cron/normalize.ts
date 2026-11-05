@@ -9,6 +9,7 @@ import { loadIngredients } from "../../src/planner/data.js";
 import { db, must } from "../../src/supabase.js";
 import { reportError } from "../../src/observability.js";
 import { createMarketingDraft } from "../../src/board/admin.js";
+import { runPromoDeltaCron } from "../../src/finops/promoCron.js";
 import { createHash, timingSafeEqual } from "node:crypto";
 
 export const config = { maxDuration: 300 };
@@ -23,6 +24,7 @@ export async function GET(request: Request): Promise<Response> {
     return json({ error: "unauthorized" }, 401);
   }
   try {
+    if (new URL(request.url).searchParams.get("job") === "promo-delta") return runPromoDeltaCron();
     if (new URL(request.url).searchParams.get("job") === "board") {
       if (process.env.BOARD_CMO_SCHEDULED !== "1") return json({status: "disabled"});
       await createMarketingDraft();
