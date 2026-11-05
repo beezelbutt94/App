@@ -1,5 +1,7 @@
 # КоШиЯм (working title "BudgetBite / SmartPlate") — master tracker
 
+> **Current remaining-work index (5 Nov 2026):** [docs/OPEN_WORK_2026-11-05.md](docs/OPEN_WORK_2026-11-05.md). This file includes historical status statements; use [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) and [docs/release/acceptance.json](docs/release/acceptance.json) for release decisions. Do not interpret an [x] in historical entries as current deployment or acceptance.
+
 Read this first when resuming work. One line per requirement from the owner's directives, updated as
 work lands. Status:
 
