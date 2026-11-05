@@ -72,7 +72,7 @@ export async function requireUser(request: Request): Promise<AuthUser> {
   }
   if (!live) throw new HttpError(401, "unauthenticated", "Session expired, sign in again");
   const aal = typeof data.jwtClaims?.aal === "string" ? data.jwtClaims.aal : null;
-  return { id: data.userClaims.id, email: data.userClaims.email ?? null, sessionId, aal };
+  return { id: data.userClaims.id, email: data.userClaims.email ?? null, sessionId, ...(aal ? { aal } : {}) };
 }
 
 /** Throw on a Supabase error, returning the data otherwise. */
