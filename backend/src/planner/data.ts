@@ -94,6 +94,7 @@ export interface OfferSet {
   nationalPrices?: Map<string, number>;
   regionalPrices?: Map<string, number>;
   regionalPriceCity?: string;
+  regionalEstimatedIngredients?: string[];
   /** Ingredients no chosen store has a price for, listed with an approximate price (see withEstimates). */
   estimatedIngredients?: string[];
 }
@@ -121,6 +122,7 @@ export function withEstimates(set: OfferSet, ingredients: Map<string, Ingredient
   if (!home) return set;
   const byIngredient = new Map(set.byIngredient);
   const estimated: string[] = [];
+  const regionalEstimated: string[] = [];
   for (const ing of ingredients.values()) {
     if (byIngredient.get(ing.id)?.length) continue;
     const perUnit = set.regionalPrices?.get(ing.id) ?? set.nationalPrices?.get(ing.id) ?? REFERENCE_PRICES[ing.id];
@@ -131,8 +133,9 @@ export function withEstimates(set: OfferSet, ingredients: Map<string, Ingredient
       source: "baseline", validTo: null, soldByWeight: ing.baseUnit !== "pc",
     }]);
     estimated.push(ing.id);
+    if (set.regionalPrices?.has(ing.id)) regionalEstimated.push(ing.id);
   }
-  return { ...set, byIngredient, estimatedIngredients: estimated };
+  return { ...set, byIngredient, estimatedIngredients: estimated, regionalEstimatedIngredients: regionalEstimated };
 }
 
 /** Regional reference observations are non-store estimates, not retailer offers. */
