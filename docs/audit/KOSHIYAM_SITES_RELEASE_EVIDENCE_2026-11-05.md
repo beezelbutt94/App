@@ -71,3 +71,37 @@ Project: koshiyam, schema public, 2026-11-05. 10 chains, 15 885 products, 635 08
 
 ## Sites / workspace
 Интерактивен, български, standalone control panel: https://www.magicpath.ai/files/469133326976946176. Source: ops/sites/KoShiYam.tsx и KoShiYam.css. Експорт/импорт в JSON, 10 user tests и P0/P1/P2. **Snapshot е ръчно поддържан, не live мониторинг.**
+
+
+## Проверка на свежестта на цените и планираните jobs — production read-only snapshot
+
+Дата на анализа: **2026-11-05**. Supabase project **koshiyam**. Заявка само с SELECT върху prices, products, scraper_runs; никакви изтривания, записи или старт на скрепери.
+
+Дефиниция за valid_today към 2026-11-05: valid_from <= 2026-11-05 AND (valid_to IS NULL OR valid_to >= 2026-11-05) AND NOT quarantined. Дефиниция за observed_7d: observed_at >= 2026-10-29T00:00:00Z. И в двата случая това **не е независимо потвърждение от сайта на търговеца**, а качество и валидност на записите в базата.
+
+| Верига | Price rows | valid_today | observed_7d | Последно observed_at (2026-11-05 UTC) |
+| --- | ---: | ---: | ---: | --- |
+| BILLA | 168896 | 84383 | 168896 | 06:21:11 |
+| CBA | 40266 | 16122 | 32304 | 06:21:37 |
+| Fantastico | 68395 | 27498 | 54968 | 06:20:20 |
+| Kaufland | 82653 | 51251 | 82615 | 06:22:28 |
+| Kome | 30015 | 11960 | 24038 | 06:22:03 |
+| Lidl | 41475 | 16655 | 33299 | 06:20:32 |
+| METRO | 13829 | 5560 | 11121 | 06:21:47 |
+| Minimart | 108229 | 43308 | 86616 | 06:20:42 |
+| Patsoni | 45636 | 22818 | 45636 | 06:21:01 |
+| T Market | 41678 | 16735 | 33366 | 06:21:54 |
+
+Проверено: scraper_runs има **55** записа. Последен успешен Kaufland scraper run: **2026-11-05 06:22:20 UTC** (5 успешни записи в групата за този source/chain), Kaufland KZP успешен в **06:22:06 UTC**. Последният CBA TinyFish run от **2026-11-02 21:58:54 UTC** е failed; CBA KZP има по-късен успешен run **2026-11-05 06:21:32 UTC**. Следователно не твърдим, че CBA е тотално недостъпен, но мониторингът на source-level failures е нужен. Source=KZP и source=TinyFish не доказват едно и също ниво на верифициране или специални категории.
+
+### Workflow schedules (GitHub files verified on main)
+
+| Файл | Job / UTC cron | Условие |
+| --- | --- | --- |
+| .github/workflows/scrapers.yml | Nightly prices, 0 0 * * * | Дневен; default legacy, optional tinyfish, protected env/config required |
+| .github/workflows/operations-swarm.yml | 19 */4 * * * | Наблюдение на всеки 4 часа; scraping retry само ако vars + stale checks разрешат |
+| .github/workflows/maintenance.yml | 17 4 * * * | Ежедневен incident collection |
+| .github/workflows/maintenance.yml | 43 5 * * 1 | Понеделник model change checks |
+| backend/vercel.json в PR #146 | 10 2 * * *, /api/cron/normalize?job=promo-delta | **Draft, не е включен в production**, нужен е PROMO_DELTA_ENABLED=1 и одобрени sources |
+
+Планиран cron в YAML е конфигурация на график, не доказателство, че последният run е успешен. Freshness данните са **моментен snapshot** и следва да се обновяват при следваща проверка на date/timestamp, с нов evidence artifact. Няма доказателство за пълно покритие на Kaufland special categories: това изисква самостоятелен category → SKU → source URL → validity преглед.
