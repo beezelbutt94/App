@@ -2,10 +2,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
 import GroceryReviewList from "@/components/GroceryReviewList";
+import TodayOverview from "@/components/TodayOverview";
+import { todayInSofia } from "@/lib/todayOverview";
 import { sessionClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Моите менюта" };
+export const metadata = { title: "Моят ден · КоШиЯм" };
 
 type Menu = {
   id: string;
@@ -50,6 +52,10 @@ export default async function MyMenus() {
     .order("created_at", { ascending: false }).limit(12);
   const list = (menus ?? []) as Menu[];
   const latestReady = list.find((menu) => menu.status === "ready");
+  // Read only one full plan through the existing signed-in RLS session.
+  const planRecord = latestReady
+    ? await client.from("menus").select("plan").eq("id", latestReady.id).maybeSingle()
+    : null;
   const grocery = latestReady
     ? await client.from("grocery_items")
         .select("id,menu_id,display_name,quantity_needed,unit,packs,cost_eur,checked")
@@ -61,13 +67,19 @@ export default async function MyMenus() {
     <div className="wrap" style={{ paddingTop: 32, paddingBottom: 64 }}>
       <div className="bar" style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
         <div>
-          <h1>Моите менюта</h1>
+          <h1>Моят ден</h1>
           <p className="note">Влязъл акаунт: {user.email ?? "КоШиЯм потребител"}</p>
           <p><Link href="/app/preferences">Домакинство, наличности и магазини</Link></p>
         </div>
         <form action="/app/sign-out" method="post"><button className="btn secondary" type="submit">Изход</button></form>
       </div>
       <p>Тук виждаш своите и споделените с теб менюта и покупки от същата база като Android. Ново меню се създава през приложението, докато уеб редакторът се разработва.</p>
+      {latestReady && (planRecord?.error || !planRecord?.data
+        ? <p className="alert" role="status">Не успяхме да заредим подробностите за дневното меню. Записаните менюта остават достъпни по-долу.</p>
+        : <TodayOverview menuId={latestReady.id} startDate={latestReady.start_date}
+            plan={planRecord.data.plan} today={todayInSofia()} budgetEur={latestReady.budget_eur}
+            totalCostEur={latestReady.total_cost_eur} priceDataStale={latestReady.price_data_stale}
+            safetyCheckPassed={latestReady.safety_check_passed} />)}
       <section className="block">
         <h2>Последни менюта</h2>
         {menusError ? <p className="alert" role="alert">Менютата не могат да се заредят. Опитай отново по-късно.</p>
@@ -85,7 +97,7 @@ export default async function MyMenus() {
             </article>)}
           </div>}
       </section>
-      {latestReady && <section className="block">
+      {latestReady && <section className="block" id="shopping-list">
         <h2>Списък за покупки · {latestReady.start_date}</h2>
         {grocery?.error ? <p className="alert" role="alert">Неуспешно зареждане на покупките.</p>
           : groceries.length === 0 ? <p className="note">Няма записани продукти за това меню.</p>
