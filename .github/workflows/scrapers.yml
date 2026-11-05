@@ -56,6 +56,9 @@ jobs:
       # Optional: TinyFish web agent key. Reads the weekly deals of Lidl, T Market and CBA on Mondays and Thursdays,
       # and stands in for the Kaufland scraper when it fails (scrapers/koshiyam_scrapers/sources/deals.py).
       TINYFISH_API_KEY: ${{ secrets.TINYFISH_API_KEY }}
+      # Required for TinyFish-only mode: provider results are reviewed, never written to public.prices.
+      TINYFISH_INGEST_URL: ${{ vars.TINYFISH_INGEST_URL }}
+      TINYFISH_INGEST_SECRET: ${{ secrets.TINYFISH_INGEST_SECRET }}
       # Explicit migration switch: current schedule keeps its existing sources until the owner provisions
       # a dedicated TinyFish key and verifies the restricted DATABASE_URL. Never silently fall back on error.
       PRICE_INGESTION_PROVIDER: ${{ vars.PRICE_INGESTION_PROVIDER || 'legacy' }}
