@@ -12,9 +12,9 @@ import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
-from typing import Callable, Mapping
+from collections.abc import Callable, Mapping
 
-from .promotion_hash import FlyerItem, canonical_text, text_digest
+from .promotion_hash import FlyerItem, text_digest
 
 log = logging.getLogger(__name__)
 FAST_BATCH = 20
@@ -37,7 +37,7 @@ def _money(value: object) -> Decimal | None:
         amount = Decimal(str(value))
     except (InvalidOperation, ValueError):
         return None
-    if not amount.is_finite() or not Decimal("0.05") <= amount <= Decimal("500"):
+    if not amount.is_finite() or not Decimal("0.05") <= amount <= Decimal(500):
         return None
     if amount != amount.quantize(Decimal("0.01")):
         return None
@@ -59,7 +59,7 @@ def _date(value: object) -> str | None:
 def validate_shape(item: object) -> dict:
     """Business checks AFTER model/schema checks. Do not silently repair model numbers."""
     if not isinstance(item, dict):
-        raise ValueError("not an object")
+        raise TypeError("not an object")
     name = item.get("product_name")
     brand = item.get("brand")
     unit = item.get("unit")
@@ -153,7 +153,7 @@ def process_cards(
             if digest in found:
                 try:
                     cached[digest] = validate_shape(found[digest])
-                except ValueError:
+                except (ValueError, TypeError):
                     log.warning("Invalid cached parse shape for digest %s; reparsing", digest[:12])
     pending = [(digest, unique[digest]) for digest in keys if digest not in cached]
     parsed: dict[str, dict] = {}
@@ -166,7 +166,7 @@ def process_cards(
         try:
             responses = cheap(batch)
             if not isinstance(responses, list):
-                raise ValueError("cheap model must return a list")
+                raise TypeError("cheap model must return a list")
             # Schema must echo the exact cache key to prevent row-order contamination.
             lookup_rows: dict[str, dict] = {}
             for response in responses:
@@ -182,9 +182,9 @@ def process_cards(
                     if digest not in lookup_rows:
                         raise ValueError("missing cheap output")
                     parsed[digest] = validate_shape(lookup_rows[digest])
-                except ValueError as exc:
+                except (ValueError, TypeError) as exc:
                     failed[digest] = str(exc)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - untrusted provider errors fail closed
             for digest, _ in batch:
                 failed[digest] = "cheap model failed: " + type(exc).__name__
     for digest, item in pending:
@@ -199,7 +199,7 @@ def process_cards(
                 raise ValueError("premium digest mismatch")
             parsed[digest] = validate_shape(responses[0])
             failed.pop(digest, None)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - failed provider never publishes
             # No raw product, price or allergen is promoted after a failed premium parse.
             review(digest, item, str(exc)[:500])
     if parsed:
