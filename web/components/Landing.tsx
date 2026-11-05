@@ -9,6 +9,9 @@ const COPY = {
     title: "Седмично меню от промоциите в твоя магазин",
     lead: "КоШиЯм събира актуалните цени на Lidl, Kaufland, BILLA, T Market, Fantastico, CBA, METRO и други вериги близо до теб и съставя меню и списък за пазаруване за твоя бюджет, семейство и алергии.",
     cta: "Изтегли за Android",
+    web: "Отвори уеб приложението",
+    login: "Вход в профила",
+    webNote: "Уеб версията позволява вход, преглед на менюта и списъци за покупки. Създаването на нови менюта засега е в Android приложението.",
     secondary: "Как работи",
     receipt: "Примерна сметка · 2 възрастни + 1 дете · 7 дни",
     lines: [["Пилешко филе · Lidl Варна", "2 × 5,29 €", "promo"], ["Кромид лук 2 кг · Kaufland", "1,49 €", ""], ["Бяло сирене БДС 400 г", "4,49 €", ""], ["Брашно + мая (домашен хляб)", "1,72 €", ""], ["… още 23 продукта", "34,12 €", ""]],
@@ -36,6 +39,9 @@ const COPY = {
     title: "A weekly menu from the offers in your store",
     lead: "КоШиЯм collects current prices from Lidl, Kaufland, BILLA, T Market, Fantastico, CBA, METRO and more chains near you and builds a menu and shopping list for your budget, family and allergies.",
     cta: "Get it on Android",
+    web: "Open web app",
+    login: "Log in",
+    webNote: "The web version lets you sign in and view saved menus and shopping lists. New menu generation is currently available in the Android app.",
     secondary: "How it works",
     receipt: "Example bill · 2 adults + 1 child · 7 days",
     lines: [["Chicken breast · Lidl Varna", "2 × €5.29", "promo"], ["Onions 2 kg · Kaufland", "€1.49", ""], ["БДС white cheese 400 g", "€4.49", ""], ["Flour + yeast (home-made bread)", "€1.72", ""], ["… 23 more items", "€34.12", ""]],
@@ -69,8 +75,13 @@ export function Landing({ lang }: { lang: Lang }) {
         <div>
           <h1>{c.title}</h1>
           <p className="lead">{c.lead}</p>
-          <a className="btn" href="#download">{c.cta}</a>{" "}
-          <a className="btn secondary" href="#how">{c.secondary}</a>
+          <div className="platform-actions">
+            <a className="btn" href="/app">{c.web}</a>{" "}
+            <a className="btn secondary" href="/app/login">{c.login}</a>{" "}
+            <a className="btn secondary" href="#download">{c.cta}</a>
+          </div>
+          <p className="note">{c.webNote}</p>
+          <a href="#how">{c.secondary}</a>
 
         </div>
         <div className="card receipt" aria-label={c.receipt}>
