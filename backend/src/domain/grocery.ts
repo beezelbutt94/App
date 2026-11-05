@@ -183,7 +183,9 @@ export function plausiblePurchaseQuantity(
   if (offer.soldByWeight) return true;
   const surplus = packs * offer.packSize - quantity;
   if (!Number.isFinite(surplus) || surplus < -EPS) return false;
-  const allowance = unit === "pc" ? Math.max(10, quantity * 2) : Math.max(2, quantity * 2);
+  // 12-egg cartons and ordinary pantry packages are acceptable; prevent
+  // extreme sacks without restricting common 2–5 kg family purchases.
+  const allowance = unit === "pc" ? Math.max(12, quantity * 2) : Math.max(5, quantity * 3);
   return surplus <= allowance + EPS;
 }
 
