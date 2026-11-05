@@ -44,3 +44,22 @@
 5. Other P0s in Todoist (menus/allergies/quantity, APK and admin permissions) remain release blockers until separately verified.
 
 **Verdict:** INCOMPLETE EVIDENCE for whole-product production readiness. The public marketing site loads, but the authenticated product workflows and mobile install were not validated by this audit.
+
+
+## Follow-up: real Android emulator and public website audit — 2026-11-05
+
+Evidence: Limrun disposable Android emulator `android_euna_01m6nryhtaftesn2ekr29zxpv5` (720 × 1616), Chrome direct download `https://koshiyam.app/download/koshiyam.apk`. Current TinyFish run: https://agent.tinyfish.ai/runs/3972eb43-7b05-407b-9ea8-13be73012144. Screenshots were captured by the emulator tool in the ChatGPT audit session.
+
+- **APK download PASS**: Android Chrome downloaded `koshiyam.apk` (8.03 MB), despite a static crawler's failure to fetch the URL. Do not propagate the crawler failure as a confirmed broken download.
+- **Fresh install PASS**: Android system installer displayed app `КоШиЯм` and `App installed.`; app launched and rendered registration and login forms without an immediate visible crash. **Upgrade over previous release NOT TESTED**.
+- **P0 Android released APK / source mismatch**: On the actually installed APK, neither registration nor login screen displayed a `Continue with Google` button, including after scrolling login. Meanwhile the current `android/app/src/main/java/bg/koshiyam/app/ui/screens/AuthScreen.kt` on main already contains an unconditional Google `OutlinedButton` with `R.string.continue_with_google`. This strongly suggests stale APK distribution, differing built source, or a release pipeline issue; it does **not** prove backend Google OAuth is configured. Block release until the current signed artifact is rebuilt, installed, and the OAuth flow is completed with a fresh account.
+- **P1 Android Bulgarian-language entry**: The installed APK's first login and registration screens render English (tagline, consent, labels and actions). Current `res/values/strings.xml` also has English defaults. Verify BG locale on a Bulgarian-configured Android system and implement consistent localized Android resources/settings before Bulgarian-market release. Emulator device locale was not checked; do not assume the APK ignores a Bulgarian device setting.
+- **P1 Consent UX**: The installed login view requests acceptance of Terms/Privacy/EULA even for existing-account email sign-in. Inspect whether this is necessary and whether it blocks authentication; retain explicit consent where required for sensitive data/marketing.
+- **P1 New authenticated-browser test limitation**: The second TinyFish run unexpectedly accessed `/app` in an already-active session and observed menu cards and links. This demonstrates the app is renderable with a session but does **not** prove fresh Google sign-in, registration, account isolation or that anonymous users cannot access private data.
+- **P1 Work-in-progress entry**: The signed-in dashboard reportedly labels its web editor as under development. Do not advertise unfinished editing as available.
+
+Sitelemetry full public website assessment recorded blended **84/100**, 41 findings (1 high, 16 medium, 17 low, 7 informational), but it is a *static* assessment, not evidence that menus or safety pass. The high-severity static finding `/app <main> empty` requires review in a JS-capable client: TinyFish could render the signed-in dashboard, so it is not verified as a total app failure. Security review flagged permissive CSP `unsafe-inline` and wildcard CORS; verify route-specific exposure, server controls and rollout safety before changing headers. Missing canonical, sitemap, JSON-LD and some duplicated public titles are lower priority than user-critical fixes.
+
+**Todoist**: 15 audit/regression tasks were successfully created under the existing `Work` project; a new project could not be created because the account reached its active-project limit. Tasks cover OAuth, menus, allergens, Android install/update, RBAC, sync, security, SSR, onboarding, consent, price provenance, SEO, mobile UX and Supabase advisors.
+
+**Updated readiness verdict: FAIL for publishing a new top-tier Android release** while the distributed APK lacks visible Google sign-in and critical user/safety tests remain unverified. New web changes in this draft PR are still unmerged/unpublished. Fix pipeline, test artifact, then release conditionally under the risk-based safety policy; do not treat a code-level UI button as evidence that the public artifact contains it.
