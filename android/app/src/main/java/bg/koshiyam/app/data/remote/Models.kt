@@ -273,6 +273,7 @@ data class PromotionSnapshotItemDto(
     val id: String,
     @SerialName("product_id") val productId: String,
     @SerialName("store_id") val storeId: String,
+    @SerialName("store_name") val storeName: String,
     val title: String,
     @SerialName("regular_price_eur") val regularPriceEur: Double,
     @SerialName("promo_price_eur") val promoPriceEur: Double,
