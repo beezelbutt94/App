@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
 import { sessionClient } from "@/lib/supabase";
+import { menuStatusLabel, menuRiskMessage } from "@/lib/menuSafetyStatus";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Моите менюта" };
@@ -32,10 +33,6 @@ type GroceryItem = {
 const euro = (amount: number | null) =>
   amount === null ? "—" : new Intl.NumberFormat("bg-BG", { style: "currency", currency: "EUR" }).format(amount);
 const quantity = (amount: number) => new Intl.NumberFormat("bg-BG", { maximumFractionDigits: 3 }).format(amount);
-const statusLabel = (status: Menu["status"]) => ({
-  generating: "Генерира се", ready: "Готово", failed: "Грешка", archived: "Архив",
-})[status];
-
 export default async function MyMenus() {
   const client = await sessionClient();
   const { data: { user }, error: authError } = await client.auth.getUser();
@@ -75,12 +72,11 @@ export default async function MyMenus() {
             {list.map((menu) => <article className="card" key={menu.id}>
               <h3>{menu.start_date} · {menu.days} дни</h3>
               {menu.status === "ready" && <p><Link href={`/app/menus/${menu.id}`}>Цялата седмица · печат · CSV</Link></p>}
-              <p><strong>{statusLabel(menu.status)}</strong></p>
+              <p><strong>{menuStatusLabel(menu)}</strong></p>
               <p>Бюджет: {euro(menu.budget_eur)}</p>
               <p>Изчислена цена: {euro(menu.total_cost_eur)}</p>
               <p>Спестени: {euro(menu.savings_eur)}</p>
-              {menu.status === "ready" && (!menu.safety_check_passed || menu.price_data_stale) &&
-                <p className="note" role="status">Провери отново алергените и актуалността на цените преди покупка.</p>}
+              {menuRiskMessage(menu) && <p className="alert" role="status">{menuRiskMessage(menu)}</p>}
             </article>)}
           </div>}
       </section>
