@@ -223,3 +223,14 @@ section[id], main[id] { scroll-margin-top: 20px; }
   .catalog-header { align-items: flex-start; }
   .catalog-filters .catalog-primary { grid-column: auto; }
 }
+
+/* Compact desktop printing: no navigation or download controls in the printed menu. */
+@media print {
+  .no-print, header, footer, nav:not(.printable-menu nav), .site-nav { display: none !important; }
+  .printable-menu { max-width: none !important; padding: 0 !important; color: #111 !important; background: #fff !important; }
+  .printable-menu .grid3 { display: block !important; }
+  .printable-menu .card { break-inside: avoid; page-break-inside: avoid; border: 1px solid #aaa; margin: 0 0 12px; padding: 12px; }
+  .printable-menu .table-wrap { overflow: visible; }
+  .printable-menu table { width: 100%; border-collapse: collapse; }
+  .printable-menu td, .printable-menu th { border-bottom: 1px solid #ddd; padding: 4px; text-align: start; }
+}
