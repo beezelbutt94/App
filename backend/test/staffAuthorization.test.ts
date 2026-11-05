@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { canStaff, canDelegate, isStaffMarker, type StaffGrant } from "../src/domain/staffRoles.js";
 
 const owner: StaffGrant = {
-  role: "owner", marker: "KYM-OWN-2D5D6D54ABAC43CD", active: true,
+  role: "owner", marker: "KYM-OWN-0123456789ABCDEF", active: true,
   permissions: [], aal: "aal2",
 };
 const moderator: StaffGrant = {
