@@ -1,6 +1,8 @@
 # Nightly price ingestion: KZP "Колко струва" open data (Lidl, METRO, BILLA, Fantastico, T Market,
 # CBA, Minimart, Patsoni, Kome — per store), Kaufland offers and store finder, BILLA store list.
 #
+# PR-001: TinyFish-only mode submits immutable quarantine evidence to the Supabase Edge intake.
+# It never uses DATABASE_URL or writes public.products/prices. Legacy open-data writers remain separate.
 # This replaces the Railway service when it is not set up: same code, same command. Run only one of
 # the two (both would just do the same work twice; the writes are diffs, so nothing breaks).
 #
@@ -56,6 +58,9 @@ jobs:
       # Optional: TinyFish web agent key. Reads the weekly deals of Lidl, T Market and CBA on Mondays and Thursdays,
       # and stands in for the Kaufland scraper when it fails (scrapers/koshiyam_scrapers/sources/deals.py).
       TINYFISH_API_KEY: ${{ secrets.TINYFISH_API_KEY }}
+      # Separate staging intake secret; never reuse the provider key.
+      TINYFISH_INGEST_SECRET: ${{ secrets.TINYFISH_INGEST_SECRET }}
+      SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://vrmcostsvticqtyqycky.supabase.co' }}
       # Explicit migration switch: current schedule keeps its existing sources until the owner provisions
       # a dedicated TinyFish key and verifies the restricted DATABASE_URL. Never silently fall back on error.
       PRICE_INGESTION_PROVIDER: ${{ vars.PRICE_INGESTION_PROVIDER || 'legacy' }}
@@ -65,10 +70,27 @@ jobs:
       - name: Check configuration
         working-directory: .  # runs before checkout, when scrapers/ does not exist yet
         run: |
-          if [ "$INGESTION_DRY_RUN" != 'true' ] && [ -z "$DATABASE_URL" ]; then
-            echo "::error::Add the DATABASE_URL repository secret (Supabase → Connect → Session pooler URI)."
-            exit 1
+          set -euo pipefail
+          provider="$PRICE_INGESTION_PROVIDER"
+          if [ "$MANUAL_INGESTION_PROVIDER" != 'configured' ]; then
+            provider="$MANUAL_INGESTION_PROVIDER"
           fi
+          case "$provider" in
+            tinyfish)
+              if [ -z "$TINYFISH_API_KEY" ]; then
+                echo "::error::Missing TINYFISH_API_KEY"; exit 2
+              fi
+              if [ "$INGESTION_DRY_RUN" != 'true' ] && [ -z "$TINYFISH_INGEST_SECRET" ]; then
+                echo "::error::Missing separate TINYFISH_INGEST_SECRET for staged ingestion"; exit 2
+              fi
+              ;;
+            legacy)
+              if [ "$INGESTION_DRY_RUN" != 'true' ] && [ -z "$DATABASE_URL" ]; then
+                echo "::error::Missing restricted DATABASE_URL for official/legacy price ingestion"; exit 2
+              fi
+              ;;
+            *) echo "::error::Invalid ingestion provider"; exit 2 ;;
+          esac
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
