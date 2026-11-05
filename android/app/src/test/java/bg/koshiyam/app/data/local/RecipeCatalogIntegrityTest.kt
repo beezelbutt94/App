@@ -53,9 +53,9 @@ class RecipeCatalogIntegrityTest {
         requireRecipeVersionIdentity(text, versionId, recipeId)
         rejects { requireRecipeVersionIdentity(text, recipeId, recipeId) }
         rejects { requireRecipeVersionIdentity(text, versionId, versionId) }
-        rejects { requireRecipeVersionIdentity(text.replace(""""verified":true""", """"verified":false"""), versionId, recipeId) }
+        rejects { requireRecipeVersionIdentity(text.replace("\"verified\":true", "\"verified\":false"), versionId, recipeId) }
         rejects { requireRecipeVersionIdentity(text.replace("2026-11-05T06:00:00Z", ""), versionId, recipeId) }
-        rejects { requireRecipeVersionIdentity(text.replace(""""ingredients":[{"ingredient_id":"tomatoes"}]""", """"ingredients":[]"""), versionId, recipeId) }
+        rejects { requireRecipeVersionIdentity(text.replace("\"ingredients\":[{\"ingredient_id\":\"tomatoes\"}]", "\"ingredients\":[]"), versionId, recipeId) }
     }
 
     @Test
