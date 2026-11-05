@@ -146,8 +146,8 @@ export function normalizeProduceCounts(plan: PlanDraft): PlanDraft {
     ...plan,
     recipes,
     notes: estimated.size ? [...plan.notes,
-      `Approximate produce weights (medium pieces): ${[...estimated].sort().map((id) =>
-        `${id} ≈ ${PRODUCE_GRAMS_PER_PIECE[id]} g/piece`).join(", ")}. Actual weights vary.`] : plan.notes,
+      `Ориентировъчни тегла за средни по размер продукти: ${[...estimated].sort().map((id) =>
+        `${id} ≈ ${PRODUCE_GRAMS_PER_PIECE[id]} г/бр.`).join(", ")}. Реалното тегло може да се различава.`] : plan.notes,
   };
 }
 
