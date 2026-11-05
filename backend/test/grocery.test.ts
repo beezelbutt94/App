@@ -196,3 +196,36 @@ describe("loyalty-card prices", () => {
     expect(loyaltyColumn(promoBetter)).toEqual({});
   });
 });
+
+
+describe("grocery quantity aggregation regressions", () => {
+  it("aggregates repeated meals in grams and rounds packed purchases only once", () => {
+    const plan: PlanDraft = {
+      recipes: [{ id: "rice-meal", name: "Ориз", mealType: "dinner", prepMinutes: 15,
+        kcalPerPortion: 300, difficulty: "novice", cuisine: "bulgarian", steps: [],
+        ingredients: [{ ingredientId: "rice", quantityPerPortion: 125, unit: "g" }] }],
+      days: [0, 1, 2].map((day) => ({ day, meals: [{ mealType: "dinner" as const, recipeId: "rice-meal" }] })),
+      notes: [],
+    };
+    const result = buildGroceryList(plan, ingredients(), new Map([
+      ["rice", [offer({ ingredientId: "rice", packSize: 1, price: 2 })]],
+    ]), 2, "2026-11-05", true);
+    expect(result.missing).toEqual([]);
+    expect(result.lines).toHaveLength(1);
+    expect(result.lines[0]).toMatchObject({ ingredientId: "rice", quantityNeeded: 0.75, packs: 1, cost: 2 });
+  });
+
+  it("does not confuse egg pieces with grams when scaling the household", () => {
+    const plan: PlanDraft = {
+      recipes: [{ id: "eggs-meal", name: "Яйца", mealType: "breakfast", prepMinutes: 10,
+        kcalPerPortion: 150, difficulty: "novice", cuisine: "bulgarian", steps: [],
+        ingredients: [{ ingredientId: "eggs", quantityPerPortion: 2, unit: "pc" }] }],
+      days: [{ day: 0, meals: [{ mealType: "breakfast", recipeId: "eggs-meal" }] }], notes: [],
+    };
+    const result = buildGroceryList(plan, ingredients(), new Map([
+      ["eggs", [offer({ ingredientId: "eggs", packSize: 6, price: 2.4 })]],
+    ]), 2, "2026-11-05", true);
+    expect(result.missing).toEqual([]);
+    expect(result.lines[0]).toMatchObject({ quantityNeeded: 4, packs: 1, cost: 2.4 });
+  });
+});
