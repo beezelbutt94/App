@@ -106,7 +106,7 @@ class RecipeCatalogRoomUpgradeTest {
             var blocked = false
             try { dao.promoteSnapshot(1) } catch (_: IllegalArgumentException) { blocked = true }
             assertTrue("Missing immutable version must abort promotion", blocked)
-            assertEquals(0, dao.committedEpoch())
+            assertEquals(0L, dao.committedEpoch())
             assertEquals(listOf(RecipeCatalogActiveEntity("existing", "old-version")),
                 dao.activeRecipes())
 
@@ -117,7 +117,7 @@ class RecipeCatalogRoomUpgradeTest {
                 .joinToString("") { "%02x".format(it) }
             dao.cacheVerifiedVersion(versionId, recipeId, json.toByteArray(), digest)
             dao.promoteSnapshot(1)
-            assertEquals(1, dao.committedEpoch())
+            assertEquals(1L, dao.committedEpoch())
             assertEquals(2, dao.activeRecipes().size)
             assertFalse(dao.syncState()?.allPagesReceived ?: true)
             assertEquals(1, room.grocery().pending().size)
