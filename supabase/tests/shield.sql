@@ -14,12 +14,23 @@ begin
     if has_table_privilege('authenticated', format('public.%I', t), 'TRUNCATE') then
       raise exception 'authenticated can truncate public.%', t;
     end if;
-    if t not in ('preferences', 'consents')
+    -- Community writes are intentionally RLS-gated and column-scoped; see community_media.sql.
+    if t not in ('preferences', 'consents', 'forum_posts', 'forum_replies', 'forum_reports', 'media_library')
        and has_table_privilege('authenticated', format('public.%I', t), 'INSERT,UPDATE,DELETE') then
       raise exception 'authenticated can write public.%', t;
     end if;
   end loop;
   -- Quota and trial columns are server-only.
+  -- Protect immutable community user content and report reason; moderators update status only.
+  if has_column_privilege('authenticated', 'public.forum_posts', 'body', 'UPDATE')
+     or has_column_privilege('authenticated', 'public.forum_posts', 'author_id', 'UPDATE')
+     or has_column_privilege('authenticated', 'public.forum_replies', 'body', 'UPDATE')
+     or has_column_privilege('authenticated', 'public.forum_reports', 'reason', 'UPDATE')
+     or has_table_privilege('authenticated', 'public.forum_posts', 'DELETE')
+     or has_table_privilege('authenticated', 'public.forum_replies', 'DELETE')
+     or has_table_privilege('authenticated', 'public.forum_reports', 'DELETE') then
+    raise exception 'community content or reports are client mutable beyond limited grants';
+  end if;
   if has_column_privilege('authenticated', 'public.profiles', 'free_plans_used', 'UPDATE')
      or has_column_privilege('authenticated', 'public.profiles', 'has_used_trial', 'UPDATE')
      or has_column_privilege('authenticated', 'public.grocery_items', 'cost_eur', 'UPDATE') then
@@ -34,7 +45,8 @@ begin
   if public.haversine_km(90, 0, -90, 0) is null then raise exception 'antipodal distance failed'; end if;
   -- Blast radius of the price job's role: ingestion tables only, nothing about people or money.
   foreach t in array array['profiles', 'preferences', 'menus', 'grocery_items', 'subscriptions', 'stripe_events',
-                           'support_tickets', 'consents', 'app_admins', 'household_members', 'trial_claims'] loop
+                           'support_tickets', 'consents', 'app_admins', 'household_members', 'trial_claims',
+                           'forum_posts', 'forum_replies', 'forum_reports', 'media_library'] loop
     if has_table_privilege('koshiyam_scraper', format('public.%I', t), 'SELECT,INSERT,UPDATE,DELETE') then
       raise exception 'the price job role can access public.%', t;
     end if;
