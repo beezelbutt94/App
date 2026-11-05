@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
-import { assess, renderReport, allowScraperRetry, evaluateSourceCi, type Check, type Role, type Status, type Owner, type WorkflowRun } from "./swarm-core.ts";
+import { assess, renderReport, allowScraperRetry, evaluateSourceCi, evaluatePublicWebSurface, type PublicWebSurface, type Check, type Role, type Status, type Owner, type WorkflowRun } from "./swarm-core.ts";
 
 const SITE = "https://koshiyam.app";
 const ADMIN = "https://admin.koshiyam.app";
@@ -110,6 +110,24 @@ async function collect(): Promise<{ checks: Check[]; retryAllowed: boolean; stal
       const body = res.ok ? await bodyLimited(res, 64 * 1024) : "";
       return { status: res.status === 200 && body.includes("admin") ? "pass" : "fail", detail: "Admin login HTTP " + res.status };
     }, "agent", true));
+
+  // These are availability/isolation smoke tests only. Real sign-in and household reads
+  // require consent-based device/browser acceptance and cannot earn automatic PASS here.
+  const surfaces: Array<{id: PublicWebSurface; path: string; remedy: string}> = [
+    {id:"user_login",path:"/app/login",remedy:"Deploy the signed-in web client and verify its Google/email login form"},
+    {id:"user_session_gate",path:"/app",remedy:"Restore server-side redirect of anonymous users to /app/login"},
+    {id:"community",path:"/forum",remedy:"Deploy the moderated forum and verify database RLS migration"},
+    {id:"media",path:"/media",remedy:"Deploy the published-media catalog and verify expiry rules"},
+  ];
+  for (const surface of surfaces) {
+    push(await guard("website", surface.id, SITE + surface.path, surface.remedy,
+      "Anonymous GET " + surface.path + " must satisfy the exact public UI/access contract",
+      async () => {
+        const res = await fetchUrl(SITE + surface.path);
+        const body = res.status === 200 ? await bodyLimited(res, 64 * 1024) : "";
+        return evaluatePublicWebSurface(surface.id, res.status, body, res.headers.get("location"));
+      }, "agent", true));
+  }
 
   let health: Record<string, unknown> | null = null;
   try { health = await fetchJson(API + "/api/health"); } catch { /* unknown below */ }
