@@ -47,6 +47,22 @@ begin
                       and rn.complete and rn.verified) then
     raise exception 'recipe approval requires verified nutrition, ingredients and steps';
   end if;
+  if exists (
+    select 1 from public.recipe_ingredients ri
+    join public.ingredients i on i.id = ri.ingredient_id
+    where ri.recipe_version_id = new.recipe_version_id and not (
+      (ri.unit='g' and i.base_unit='kg')
+      or (ri.unit='ml' and i.base_unit='l')
+      or (ri.unit='pc' and i.base_unit='pc')
+      or (ri.unit in ('tbsp','tsp') and exists (
+        select 1 from public.ingredient_measure_conversions mc
+        where mc.ingredient_id=ri.ingredient_id and mc.from_unit=ri.unit
+          and mc.base_unit=i.base_unit and mc.verified
+      ))
+    )
+  ) then
+    raise exception 'recipe approval requires verified and compatible measurement units';
+  end if;
   return new;
 end;
 $$;
