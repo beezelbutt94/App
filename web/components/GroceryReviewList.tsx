@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { quantityReview, filterGroceryItems, type GroceryQuantity } from "@/lib/groceryReview";
+import priceStyles from "./GroceryPrice.module.css";
 
 export type GroceryReviewItem = GroceryQuantity & {
   id: string;
@@ -48,7 +49,7 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
       {warnings > 0 && <p className="grocery-warning-summary" role="status">
         {warnings} {warnings === 1 ? "продукт изисква" : "продукта изискват"} проверка на количеството.
       </p>}
-      {unconfirmedPrices > 0 && <p className="grocery-price-notice" role="status">
+      {unconfirmedPrices > 0 && <p className={priceStyles.notice} role="status">
         За {unconfirmedPrices} {unconfirmedPrices === 1 ? "продукт" : "продукта"} няма потвърдена записана каталожна цена. Ориентировъчната оценка не се представя като точна цена.
       </p>}
     </div>
@@ -79,7 +80,7 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
             <td data-label="Количество" className="num">{decimal(item.quantity_needed)} {item.unit}</td>
             <td data-label="Опаковки" className="num">{decimal(item.packs)}</td>
             <td data-label="Цена" className="num">{shownPrice(item)}
-              <span className="grocery-price-source">{sourceLabel(item.price_source)}</span></td>
+              <span className={priceStyles.source}>{sourceLabel(item.price_source)}</span></td>
             <td data-label="Статус"><span className={item.checked ? "grocery-done" : "grocery-pending"}>
               {item.checked ? "Купено" : "За купуване"}</span></td>
           </tr>;
