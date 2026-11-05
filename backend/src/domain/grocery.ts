@@ -178,7 +178,7 @@ export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: 
     // A cheap wholesale sack is not a practical grocery recommendation for a
     // small household need. Keep the ingredient missing if no suitable pack exists.
     // This is a shopping suitability rule, not a nutrition or safety limit.
-    if (!offer.soldByWeight && packs * offer.packSize > quantity * 3 + EPS) continue;
+    if (!offer.soldByWeight && offer.packSize > 1 && packs * offer.packSize > quantity * 3 + EPS) continue;
     const cost = packs * effectivePrice(offer);
     const waste = packs * offer.packSize - quantity;
     const better =
