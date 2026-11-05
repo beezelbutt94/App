@@ -24,7 +24,7 @@
       "schedule": "15 3 * * *"
     },
     {
-      "path": "/api/cron/promo-delta",
+      "path": "/api/cron/normalize?job=promo-delta",
       "schedule": "10 2 * * *"
     }
   ],
