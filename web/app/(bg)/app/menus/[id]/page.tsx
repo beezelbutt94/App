@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
 import PrintMenuButton from "@/components/PrintMenuButton";
+import GroceryReviewList from "@/components/GroceryReviewList";
 import { dateForDay, projectWeek } from "@/lib/mealPlanView";
 import { sessionClient } from "@/lib/supabase";
 
@@ -61,16 +62,8 @@ export default async function MenuDetails({ params }: Props) {
       </section>
       <section className="block">
         <h2>Списък за пазаруване</h2>
-        {(items ?? []).length === 0 ? <p>Няма записани покупки.</p> : <div className="table-wrap">
-          <table className="data">
-            <caption>Покупки за меню от {menu.start_date}</caption>
-            <thead><tr><th scope="col">Продукт</th><th scope="col">Количество</th><th scope="col">Опаковки</th><th scope="col">Цена</th><th scope="col">Купено</th></tr></thead>
-            <tbody>{(items ?? []).map(item => <tr key={item.id}>
-              <td>{item.display_name}</td><td>{item.quantity_needed} {item.unit}</td>
-              <td>{item.packs}</td><td>{eur(item.cost_eur)}</td><td>{item.checked ? "Да" : "Не"}</td>
-            </tr>)}</tbody>
-          </table>
-        </div>}
+        {(items ?? []).length === 0 ? <p>Няма записани покупки.</p>
+          : <GroceryReviewList items={items ?? []} title={`Покупки за меню от ${menu.start_date}`} />}
         {(items ?? []).length > 500 && <p role="alert">Списъкът е по-дълъг от 500 позиции. Експортът отказва непълни данни.</p>}
         <p className="note">Ориентировъчните цени не са гарантирани. Провери разфасовките и количествата преди покупка.</p>
       </section>
