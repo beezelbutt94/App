@@ -21,8 +21,7 @@ export function excessiveProduceProblems(plan: PlanDraft, householdPortions: num
       ...(recipe.addOns ?? []).map((side) => ({ ingredients: side.ingredients, portions: side.portions })),
     ]) for (const item of part.ingredients) {
       if (!(item.ingredientId in WEEKLY_KG_PER_PORTION)) continue;
-      const kg = item.unit === "g" ? item.quantityPerPortion / 1000
-        : item.unit === "kg" ? item.quantityPerPortion : Number.NaN;
+      const kg = item.unit === "g" ? item.quantityPerPortion / 1000 : Number.NaN;
       if (!Number.isFinite(kg) || kg < 0 || !Number.isFinite(part.portions) || part.portions < 0)
         return [`Invalid produce quantity for ${item.ingredientId}.`];
       totals.set(item.ingredientId, (totals.get(item.ingredientId) ?? 0) + kg * part.portions);
