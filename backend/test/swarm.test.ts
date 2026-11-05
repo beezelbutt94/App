@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowScraperRetry, assess, renderReport, evaluateSourceCi, REQUIRED, type Check, type Role, type Status, type WorkflowRun } from "../scripts/ops/swarm-core.ts";
+import { allowScraperRetry, assess, renderReport, evaluateSourceCi, evaluatePublicWebSurface, REQUIRED, type Check, type Role, type Status, type WorkflowRun } from "../scripts/ops/swarm-core.ts";
 
 const known = (role: Role, id: string, status: Status = "pass", launchBlocker = false): Check => ({
   role, id, status, launchBlocker, owner: "agent",
@@ -69,6 +69,32 @@ describe("guarded scraper workflow retries", () => {
     expect(allowScraperRetry(["lidl"], [run("completed", "failure", 15, now)], now)).toBe(false);
     expect(allowScraperRetry(["lidl"], [run("completed", "failure", 5, now), run("completed", "success", 30, now)], now)).toBe(false);
     expect(allowScraperRetry(["lidl"], [], now)).toBe(false);
+  });
+});
+
+describe("independently verified public web surfaces", () => {
+  it("requires anonymous menu access to redirect only to the local login route", () => {
+    expect(evaluatePublicWebSurface("user_session_gate", 307, "", "/app/login").status).toBe("pass");
+    expect(evaluatePublicWebSurface("user_session_gate", 200, "personal menus", null).status).toBe("fail");
+    expect(evaluatePublicWebSurface("user_session_gate", 307, "", "//other.example/app/login").status).toBe("fail");
+    expect(evaluatePublicWebSurface("user_session_gate", 404, "", null).status).toBe("fail");
+  });
+  it("never passes an unavailable portal or an incomplete sign-in page", () => {
+    expect(evaluatePublicWebSurface("user_login", 200,
+      'Вход в КоШиЯм · Продължи с Google <input id="web-email" />', null).status).toBe("pass");
+    expect(evaluatePublicWebSurface("user_login", 200, "Marketing splash", null).status).toBe("fail");
+    expect(evaluatePublicWebSurface("community", 200, "Форум на КоШиЯм", null).status).toBe("pass");
+    expect(evaluatePublicWebSurface("community", 200,
+      "Форум на КоШиЯм · Форумът временно не е достъпен", null).status).toBe("fail");
+    expect(evaluatePublicWebSurface("media", 200, "Видеа и брошури", null).status).toBe("pass");
+    expect(evaluatePublicWebSurface("media", 200,
+      "Видеа и брошури · Съдържанието временно не може да се зареди", null).status).toBe("fail");
+  });
+  it("sets launch HOLD when any of the new web probes is absent", () => {
+    const report = assess(complete().filter((c) => c.id !== "user_session_gate"), "e".repeat(40));
+    expect(report.launchReady).toBe(false);
+    expect(report.problems.some((c) => c.role === "website" && c.id === "user_session_gate" &&
+      c.status === "unknown")).toBe(true);
   });
 });
 
