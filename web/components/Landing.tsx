@@ -13,6 +13,7 @@ const COPY = {
     login: "Вход в профила",
     webNote: "Уеб версията позволява вход, преглед на менюта и списъци за покупки. Създаването на нови менюта засега е в Android приложението.",
     secondary: "Как работи",
+    legalJump: "Условия и поверителност",
     receipt: "Примерна сметка · 2 възрастни + 1 дете · 7 дни",
     lines: [["Пилешко филе · Lidl Варна", "2 × 5,29 €", "promo"], ["Кромид лук 2 кг · Kaufland", "1,49 €", ""], ["Бяло сирене БДС 400 г", "4,49 €", ""], ["Брашно + мая (домашен хляб)", "1,72 €", ""], ["… още 23 продукта", "34,12 €", ""]],
     total: "Общо за седмицата", totalValue: "52,40 €", saved: "Примерно спестяване", savedValue: "+11,85 €",
@@ -44,6 +45,7 @@ const COPY = {
     login: "Log in",
     webNote: "The web version lets you sign in and view saved menus and shopping lists. New menu generation is currently available in the Android app.",
     secondary: "How it works",
+    legalJump: "Terms and privacy",
     receipt: "Example bill · 2 adults + 1 child · 7 days",
     lines: [["Chicken breast · Lidl Varna", "2 × €5.29", "promo"], ["Onions 2 kg · Kaufland", "€1.49", ""], ["БДС white cheese 400 g", "€4.49", ""], ["Flour + yeast (home-made bread)", "€1.72", ""], ["… 23 more items", "€34.12", ""]],
     total: "Total for the week", totalValue: "€52.40", saved: "Illustrative savings", savedValue: "+€11.85",
@@ -83,7 +85,7 @@ export function Landing({ lang }: { lang: Lang }) {
             <a className="btn secondary" href="#download">{c.cta}</a>
           </div>
           <p className="note">{c.webNote}</p>
-          <a href="#how">{c.secondary}</a>
+          <a href="#how">{c.secondary}</a> {" · "} <a href="#legal-links">{c.legalJump}</a>
 
         </div>
         <div className="card receipt" aria-label={c.receipt}>
