@@ -95,6 +95,8 @@ grant select, insert on public.ingestion_raw_observations to service_role;
 grant select, insert, update on public.ingestion_review_queue to service_role;
 grant select, insert on public.ingestion_sync_outbox to service_role;
 grant select, insert, update on public.tinyfish_ingestion_batches to service_role;
+grant select on public.chains, public.products, public.prices to service_role;
+grant usage on schema extensions to service_role;
 -- No client RLS policies: ordinary users and the price writer cannot inspect review data.
 -- Scraper role continues to use only its legacy KZP-compatible tables.
 
@@ -182,13 +184,119 @@ begin
     v_from := null;
     v_to := null;
     if v_item->>'valid_from' is not null then
-      if (v_item->>'valid_from') !~ '^\\d{4}-\\d{2}-\\d{2}$' then
+      if (v_item->>'valid_from') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2} then
         raise exception 'invalid_validity' using errcode = '22023';
       end if;
       v_from := (v_item->>'valid_from')::date;
     end if;
     if v_item->>'valid_to' is not null then
       if (v_item->>'valid_to') !~ '^\\d{4}-\\d{2}-\\d{2}$' then
+        raise exception 'invalid_validity' using errcode = '22023';
+      end if;
+      v_to := (v_item->>'valid_to')::date;
+    end if;
+    v_reason := '';
+    if not v_verified then v_reason := 'unreviewed_source'; end if;
+    if v_from is null or v_to is null or v_to < v_from or v_to < current_date
+      or (v_to - v_from) > 31 then
+      v_reason := concat_ws(';',nullif(v_reason,''),'unverified_validity');
+    end if;
+
+    -- Price tripwire uses three independent historical observations, never AI estimates.
+    select avg(coalesce(pr.promo_price_eur,pr.price_eur)),count(*)
+      into v_previous,v_samples
+      from public.products p join public.prices pr on pr.product_id=p.id
+      where p.chain_code=p_chain_code and p.external_code=v_external
+        and pr.observed_at >= now()-interval '30 days'
+        and pr.observed_at < now()-interval '36 hours'
+        and not pr.quarantined;
+    if v_samples >= 3 and v_previous > 0 and (v_price::numeric/100) < v_previous * 0.2 then
+      v_reason := concat_ws(';',nullif(v_reason,''),'price_drop_over_80_percent');
+    end if;
+
+    v_verdict := case when v_reason='' then 'pending_review' else 'quarantined' end;
+    if v_verdict='quarantined' then v_quarantined := v_quarantined+1; end if;
+    insert into public.ingestion_raw_observations
+      (run_id,ordinal,external_code,product_name,price_cents,valid_from,valid_to,
+       source_url,evidence,evidence_sha256)
+    values (p_run_id,v_index,v_external,v_name,v_price,v_from,v_to,p_source_url,
+      coalesce(v_item->'raw_item',v_item),
+      encode(extensions.digest(pg_catalog.convert_to(v_item::text,'UTF8'),'sha256'),'hex'));
+    insert into public.ingestion_review_queue(run_id,ordinal,verdict,reason)
+      values (p_run_id,v_index,v_verdict,v_reason);
+  end loop;
+  v_status := case when v_count=0 then 'empty'
+    when v_quarantined=v_count then 'rejected' else 'pending_review' end;
+  update public.tinyfish_ingestion_batches
+    set status=v_status,quarantined_count=v_quarantined where run_id=p_run_id;
+  return pg_catalog.jsonb_build_object('run_id',p_run_id,'accepted',v_count,
+    'quarantined',v_quarantined,'duplicate',false,'state',v_status);
+end $$;
+revoke execute on function public.pr001_stage_tinyfish_run(text,text,text,jsonb)
+  from public,anon,authenticated,koshiyam_scraper;
+grant execute on function public.pr001_stage_tinyfish_run(text,text,text,jsonb) to service_role;
+
+comment on table public.ingestion_raw_observations is
+  'Immutable source observations. No inferred allergen is considered verified; price publication requires separate review.';
+comment on table public.ingestion_review_queue is
+  'AI-extracted prices awaiting human verification; no automatic promotion to trusted products/prices.';
+ then
+        raise exception 'invalid_validity' using errcode = '22023';
+      end if;
+      v_from := (v_item->>'valid_from')::date;
+    end if;
+    if v_item->>'valid_to' is not null then
+      if (v_item->>'valid_to') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2} then
+        raise exception 'invalid_validity' using errcode = '22023';
+      end if;
+      v_to := (v_item->>'valid_to')::date;
+    end if;
+    v_reason := '';
+    if not v_verified then v_reason := 'unreviewed_source'; end if;
+    if v_from is null or v_to is null or v_to < v_from or v_to < current_date
+      or (v_to - v_from) > 31 then
+      v_reason := concat_ws(';',nullif(v_reason,''),'unverified_validity');
+    end if;
+
+    -- Price tripwire uses three independent historical observations, never AI estimates.
+    select avg(coalesce(pr.promo_price_eur,pr.price_eur)),count(*)
+      into v_previous,v_samples
+      from public.products p join public.prices pr on pr.product_id=p.id
+      where p.chain_code=p_chain_code and p.external_code=v_external
+        and pr.observed_at >= now()-interval '30 days'
+        and pr.observed_at < now()-interval '36 hours'
+        and not pr.quarantined;
+    if v_samples >= 3 and v_previous > 0 and (v_price::numeric/100) < v_previous * 0.2 then
+      v_reason := concat_ws(';',nullif(v_reason,''),'price_drop_over_80_percent');
+    end if;
+
+    v_verdict := case when v_reason='' then 'pending_review' else 'quarantined' end;
+    if v_verdict='quarantined' then v_quarantined := v_quarantined+1; end if;
+    insert into public.ingestion_raw_observations
+      (run_id,ordinal,external_code,product_name,price_cents,valid_from,valid_to,
+       source_url,evidence,evidence_sha256)
+    values (p_run_id,v_index,v_external,v_name,v_price,v_from,v_to,p_source_url,
+      coalesce(v_item->'raw_item',v_item),
+      encode(extensions.digest(pg_catalog.convert_to(v_item::text,'UTF8'),'sha256'),'hex'));
+    insert into public.ingestion_review_queue(run_id,ordinal,verdict,reason)
+      values (p_run_id,v_index,v_verdict,v_reason);
+  end loop;
+  v_status := case when v_count=0 then 'empty'
+    when v_quarantined=v_count then 'rejected' else 'pending_review' end;
+  update public.tinyfish_ingestion_batches
+    set status=v_status,quarantined_count=v_quarantined where run_id=p_run_id;
+  return pg_catalog.jsonb_build_object('run_id',p_run_id,'accepted',v_count,
+    'quarantined',v_quarantined,'duplicate',false,'state',v_status);
+end $$;
+revoke execute on function public.pr001_stage_tinyfish_run(text,text,text,jsonb)
+  from public,anon,authenticated,koshiyam_scraper;
+grant execute on function public.pr001_stage_tinyfish_run(text,text,text,jsonb) to service_role;
+
+comment on table public.ingestion_raw_observations is
+  'Immutable source observations. No inferred allergen is considered verified; price publication requires separate review.';
+comment on table public.ingestion_review_queue is
+  'AI-extracted prices awaiting human verification; no automatic promotion to trusted products/prices.';
+ then
         raise exception 'invalid_validity' using errcode = '22023';
       end if;
       v_to := (v_item->>'valid_to')::date;
