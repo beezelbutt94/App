@@ -12,6 +12,11 @@ describe("admin authentication diagnostics", () => {
   it("treats expired and replayed email links as expired", () => {
     expect(classifyAuthFailure("Email link is invalid or has expired")).toBe("expired_link");
   });
+  it("localizes provider errors without revealing technical details", () => {
+    expect(authIssueMessage("provider_disabled", "en")).toContain("Google");
+    expect(authIssueMessage("rate_limited", "en")).toContain("later");
+    expect(authIssueMessage("invalid_credentials", "bg")).toContain("Невалиден");
+  });
   it("does not trust arbitrary error query values", () => {
     expect(queryLoginIssue("provider_disabled")).toBe("provider_disabled");
     expect(queryLoginIssue("error=<secret>")).toBe("login_failed");
