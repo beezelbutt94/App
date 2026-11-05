@@ -41,21 +41,18 @@ export default async function MyMenus() {
   const { data: { user }, error: authError } = await client.auth.getUser();
   if (authError || !user) redirect("/app/login");
 
-  // Household members read their owner's menus just as on Android; RLS rechecks every row.
-  // If household membership cannot be verified, never broaden access to other users.
-  const { data: membership, error: memberError } = await client.from("household_members")
-    .select("owner_id").eq("member_id", user.id).maybeSingle();
-  if (memberError) throw new Error("Unable to verify household access");
-  const householdOwner = membership?.owner_id ?? user.id;
+  // Include all OWN and SHARED menus granted by the existing Supabase RLS policies.
+  // Filtering by a single household owner silently hid other permitted menus.
+  // Never use the service role or trust a caller-supplied owner ID.
   const { data: menus, error: menusError } = await client.from("menus")
     .select("id,status,start_date,days,budget_eur,total_cost_eur,savings_eur,price_data_stale,safety_check_passed,created_at")
-    .eq("user_id", householdOwner).order("created_at", { ascending: false }).limit(12);
+    .order("created_at", { ascending: false }).limit(12);
   const list = (menus ?? []) as Menu[];
   const latestReady = list.find((menu) => menu.status === "ready");
   const grocery = latestReady
     ? await client.from("grocery_items")
         .select("id,menu_id,display_name,quantity_needed,unit,packs,cost_eur,checked")
-        .eq("user_id", householdOwner).eq("menu_id", latestReady.id).order("display_name").limit(100)
+        .eq("menu_id", latestReady.id).order("display_name").limit(100)
     : null;
   const groceries = (grocery?.data ?? []) as GroceryItem[];
 
@@ -69,7 +66,7 @@ export default async function MyMenus() {
         </div>
         <form action="/app/sign-out" method="post"><button className="btn secondary" type="submit">Изход</button></form>
       </div>
-      <p>Тук виждаш менюта и покупки от същия акаунт като в Android. Ново меню се създава през приложението, докато уеб редакторът се разработва.</p>
+      <p>Тук виждаш своите и споделените с теб менюта и покупки от същата база като Android. Ново меню се създава през приложението, докато уеб редакторът се разработва.</p>
       <section className="block">
         <h2>Последни менюта</h2>
         {menusError ? <p className="alert" role="alert">Менютата не могат да се заредят. Опитай отново по-късно.</p>
