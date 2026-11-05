@@ -92,6 +92,8 @@ export interface OfferSet {
   storesWithoutPrices?: string[]; // chosen stores with no price at all (no offers and no baseline)
   /** National median price per base unit and ingredient (every chain's 30-day baseline), for gaps. */
   nationalPrices?: Map<string, number>;
+  regionalPrices?: Map<string, number>;
+  regionalPriceCity?: string;
   /** Ingredients no chosen store has a price for, listed with an approximate price (see withEstimates). */
   estimatedIngredients?: string[];
 }
@@ -121,7 +123,7 @@ export function withEstimates(set: OfferSet, ingredients: Map<string, Ingredient
   const estimated: string[] = [];
   for (const ing of ingredients.values()) {
     if (byIngredient.get(ing.id)?.length) continue;
-    const perUnit = set.nationalPrices?.get(ing.id) ?? REFERENCE_PRICES[ing.id];
+    const perUnit = set.regionalPrices?.get(ing.id) ?? set.nationalPrices?.get(ing.id) ?? REFERENCE_PRICES[ing.id];
     if (!perUnit || !Number.isFinite(perUnit) || perUnit <= 0) continue;
     byIngredient.set(ing.id, [{
       ingredientId: ing.id, productId: null, storeId: home.id, chain: home.chain, name: ing.id, packSize: 1,
@@ -131,6 +133,37 @@ export function withEstimates(set: OfferSet, ingredients: Map<string, Ingredient
     estimated.push(ing.id);
   }
   return { ...set, byIngredient, estimatedIngredients: estimated };
+}
+
+/** Regional reference observations are non-store estimates, not retailer offers. */
+export interface RegionalReferenceRow {
+  ingredient_id: string;
+  city_name: string;
+  price_eur_per_unit: number;
+  source_unit: string;
+  observed_on: string;
+  sample_count: number;
+  verified: boolean;
+}
+export function regionalReferencePrices(
+  rows: RegionalReferenceRow[], city: string, ingredients: Map<string, Ingredient>, today: string,
+): Map<string, number> {
+  const now = Date.parse(today + "T12:00:00Z");
+  const chosen = new Map<string, { price: number; day: number }>();
+  if (!city || !Number.isFinite(now)) return new Map();
+  for (const row of rows) {
+    const ingredient = ingredients.get(row.ingredient_id);
+    if (!ingredient || !row.verified || row.city_name !== city ||
+        row.source_unit !== ingredient.baseUnit || !Number.isSafeInteger(row.sample_count) ||
+        row.sample_count < 1 || !/^\d{4}-\d{2}-\d{2}$/.test(row.observed_on)) continue;
+    const day = Date.parse(row.observed_on + "T12:00:00Z");
+    const price = Number(row.price_eur_per_unit);
+    if (!Number.isFinite(day) || now - day < 0 || now - day > 14 * 86400_000 ||
+        !Number.isFinite(price) || price <= 0 || price > 10000) continue;
+    const existing = chosen.get(row.ingredient_id);
+    if (!existing || day > existing.day) chosen.set(row.ingredient_id, { price, day });
+  }
+  return new Map([...chosen].map(([id, observation]) => [id, observation.price]));
 }
 
 /** Median of each ingredient's per-unit baseline across chains. */
@@ -172,7 +205,23 @@ export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<O
     "load baseline prices",
   ) as BaselineSample[], observedAt);
   const set = assembleOffers(stores, rows, staleChains, baseline.filter((b) => staleChains.includes(b.chain_code)));
-  return { ...set, nationalPrices: nationalMedians(baseline) };
+  // A city-specific reference is only eligible if ALL selected stores are in one city.
+  const city = stores.length && stores[0]!.city?.trim() &&
+    stores.every((s) => s.city?.trim() === stores[0]!.city?.trim())
+    ? stores[0]!.city!.trim() : null;
+  let regionalPrices = new Map<string, number>();
+  if (city) {
+    const cutoff = new Date(Date.now() - 14 * 86400_000).toISOString().slice(0, 10);
+    const { data: regionRows, error: regionalError } = await db().from("regional_reference_prices")
+      .select("ingredient_id,city_name,price_eur_per_unit,source_unit,observed_on,sample_count,verified")
+      .eq("city_name", city).eq("verified", true).gte("observed_on", cutoff)
+      .lte("observed_on", onDate).order("observed_on", { ascending: false }).limit(1000);
+    if (regionalError) throw new Error("regional reference lookup failed: " + regionalError.code);
+    regionalPrices = regionalReferencePrices(
+      (regionRows ?? []) as RegionalReferenceRow[], city, await loadIngredients(), onDate,
+    );
+  }
+  return { ...set, regionalPrices, regionalPriceCity: city ?? undefined, nationalPrices: nationalMedians(baseline) };
 }
 
 export type OfferRow = Record<string, unknown>;
