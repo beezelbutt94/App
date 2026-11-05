@@ -121,6 +121,31 @@ export function findAllergenWords(text: string, allergies: string[]): { allergen
 }
 
 const UNIT_FOR_BASE = { kg: "g", l: "ml", pc: "pc" } as const;
+// Approximate edible weight for one medium item. Used only when a recipe specifies produce by count.
+// These are planning estimates, not measured retail weights.
+export const PRODUCE_GRAMS_PER_PIECE: Readonly<Record<string, number>> = {
+  potatoes: 180, carrots: 80, tomatoes: 120, peppers: 150, cucumbers: 300,
+  onions: 110, apples: 180, bananas: 120, oranges: 150, zucchini: 200,
+  lemons: 100, garlic: 35, mushrooms: 20,
+};
+
+/** Convert count-based produce to estimated grams before nutrition and grocery calculations. */
+export function normalizeProduceCounts(plan: PlanDraft): PlanDraft {
+  return {
+    ...plan,
+    recipes: plan.recipes.map((recipe) => {
+      const convert = (items: typeof recipe.ingredients) => items.map((item) => {
+        const grams = PRODUCE_GRAMS_PER_PIECE[item.ingredientId];
+        return item.unit === "pc" && grams !== undefined
+          ? { ...item, quantityPerPortion: item.quantityPerPortion * grams, unit: "g" as const }
+          : item;
+      });
+      return { ...recipe, ingredients: convert(recipe.ingredients),
+        addOns: recipe.addOns?.map((addOn) => ({ ...addOn, ingredients: convert(addOn.ingredients) })) };
+    }),
+  };
+}
+
 
 /**
  * Validate a draft plan against the household's constraints. Returns every violation found;
@@ -175,6 +200,10 @@ export function validatePlanSafety(
             detail: `add-on "${item.ingredientId}" is not in the allowed ingredient list` });
           continue;
         }
+        const expectedUnit = UNIT_FOR_BASE[ing.baseUnit];
+        const compatible = item.unit === expectedUnit || (ing.baseUnit !== "pc" && item.unit !== "pc");
+        if (!compatible) violations.push({ kind: "unit", recipeId: recipe.id,
+          detail: `add-on ${ing.id} must be measured in ${expectedUnit}, got ${item.unit}` });
         const reason = addOnExclusionReason(ing, strictPrefs, addOn.diet);
         if (reason) {
           violations.push({ kind: reason.startsWith("allergen") ? "allergen" : reason.startsWith("diet") ? "diet" : "excluded",
