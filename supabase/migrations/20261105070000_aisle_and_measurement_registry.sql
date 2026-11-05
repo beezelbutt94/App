@@ -57,8 +57,9 @@ create table public.measurement_conversions (
  source_url text not null check(source_url ~ '^https://[^[:space:]@/]+(/[^[:space:]]*)?$'),
  verified_at timestamptz not null,
  check(valid_until is null or valid_until>=valid_from),
- check((external_product_code is not null) or (local_unit in ('брой'))),
- unique(ingredient_id,local_unit,external_product_code,valid_from)
+ check(external_product_code is not null or local_unit = 'брой'),
+ check(local_unit <> 'брой' or (base_unit = 'pc' and quantity = 1)),
+ unique nulls not distinct (ingredient_id,local_unit,external_product_code,valid_from)
 );
 create index measurement_conversion_lookup on public.measurement_conversions(ingredient_id,local_unit,valid_from desc);
 alter table public.measurement_conversions enable row level security;
