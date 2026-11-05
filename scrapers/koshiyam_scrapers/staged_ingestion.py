@@ -86,7 +86,7 @@ def run_staged(*, dry_run: bool = False, today: date | None = None) -> int:
                 continue
             try:
                 started[chain] = agent.start(site.url, deals.goal_for(site), deals.OUTPUT_SCHEMA)
-            except Exception as exc:
+            except (tinyfish.TinyFishError, httpx.HTTPError, ValueError) as exc:
                 log.error("TinyFish %s start failed: %s", chain, type(exc).__name__)
                 failed += 1
         completed = agent.wait_all(list(started.values())) if started else {}
