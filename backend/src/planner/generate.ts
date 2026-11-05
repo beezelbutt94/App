@@ -297,7 +297,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
   const { prefs, startDate, stores, ingredients } = inputs;
   const { plan, grocery } = result;
   const problems = [...structureFeedback(plan, prefs), ...eggQuantityProblems(plan, householdPortions(prefs))];
-  if (problems.length) throw new PlanningError("ai_failed", "Cannot save an incomplete or implausible menu", { problems });
+  if (problems.length) throw new PlanningError("ai_failed", "Cannot save an incomplete menu", { problems });
   const name = (id: string) => {
     const i = ingredients.get(id);
     return i ? (prefs.locale === "bg" ? i.nameBg : i.nameEn) : id;
