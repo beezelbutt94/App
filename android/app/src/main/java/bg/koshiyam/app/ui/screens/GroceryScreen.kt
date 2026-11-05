@@ -222,6 +222,12 @@ fun GroceryScreen() {
                 }
             }
             if (items.isNotEmpty()) {
+                val remaining = items.filterNot { it.checked }
+                val plannedCost = remaining.sumOf { it.costEur }
+                SectionCard {
+                    Text("Остават ${remaining.size} продукта · ${stringResource(R.string.eur_amount, Money.format(plannedCost))}", style = MaterialTheme.typography.titleMedium)
+                    Text("Планиран разход, не потвърдена цена на каса. Проверете наличности и актуални оферти.", style = MaterialTheme.typography.bodySmall)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                     FilterChip(selected = !byAisle, onClick = { byAisle = false }, label = { Text(stringResource(R.string.group_by_day)) })
                     FilterChip(selected = byAisle, onClick = { byAisle = true }, label = { Text(stringResource(R.string.group_by_aisle)) })
