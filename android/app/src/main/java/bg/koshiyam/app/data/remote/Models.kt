@@ -272,7 +272,10 @@ data class OnlineSearchDto(val results: List<OnlineResultDto> = emptyList())
 data class PromotionSnapshotItemDto(
     val id: String,
     @SerialName("product_id") val productId: String,
+    @SerialName("store_id") val storeId: String,
     val title: String,
+    @SerialName("regular_price_eur") val regularPriceEur: Double,
+    @SerialName("promo_price_eur") val promoPriceEur: Double,
     @SerialName("image_url") val imageUrl: String? = null,
     @SerialName("valid_from") val validFrom: String,
     @SerialName("valid_until") val validUntil: String,
