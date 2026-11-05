@@ -352,4 +352,4 @@
     <string name="online_note">Prices from the stores\' websites; the price on the shelf decides. Tap to open.</string>
     <string name="full_week">Full week (7 days)</string>
     <string name="menu_day_count">Menu: %1$d days</string>
-</resources>
+    <string name="admin_dashboard">Administration</string>\n    <string name="open_admin_dashboard">Open Admin Dashboard</string>\n</resources>
