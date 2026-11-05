@@ -30,6 +30,7 @@ export const POST = handle(async (request) => {
   const result = await db().from("prices")
     .select("id,product_id,store_id,valid_from,valid_to,observed_at,price_eur,promo_price_eur,products!inner(raw_name)")
     .in("store_id", ids).eq("quarantined", false)
+    .in("source", ["scraper", "kzp_open_data"])
     .lte("valid_from", today).gte("valid_to", today)
     .gte("observed_at", minObserved).lte("observed_at", maxObserved)
     .not("promo_price_eur", "is", null)
