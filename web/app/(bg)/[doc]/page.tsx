@@ -8,7 +8,7 @@ export const generateStaticParams = () => Object.keys(LEGAL_DOCS).map((doc) => (
 
 export async function generateMetadata({ params }: { params: Promise<{ doc: string }> }): Promise<Metadata> {
   const { doc } = await params;
-  return isLegalSlug(doc) ? { title: LEGAL_DOCS[doc].bg, alternates: { languages: { en: `/en/${doc}` } } } : {};
+  return isLegalSlug(doc) ? { title: LEGAL_DOCS[doc].bg, description: `${LEGAL_DOCS[doc].bg} — информация за използването на КоШиЯм.`, alternates: { canonical: `/${doc}`, languages: { bg: `/${doc}`, en: `/en/${doc}` } } } : {};
 }
 
 export default async function LegalPage({ params }: { params: Promise<{ doc: string }> }) {
