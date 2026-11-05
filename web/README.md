@@ -4,14 +4,18 @@ One Next.js 16 project serves two hosts (see `proxy.ts` and `lib/routing.ts`):
 
 | Host | Serves |
 |---|---|
-| `koshiyam.app` | BG landing page `/`, EN landing `/en`, legal documents `/terms` `/privacy` `/eula` `/refund` `/disclaimer` (EN under `/en/…`) |
+| `koshiyam.app` | BG landing page `/`, EN landing `/en`, signed-in user menu viewer `/app`, legal documents `/terms` `/privacy` `/eula` `/refund` `/disclaimer` (EN under `/en/…`) |
 | `admin.koshiyam.app` | Admin dashboard (`app/(admin)/admin`), served at the host root |
 
 `/admin` returns 404 on the public host. Preview (`*.vercel.app`) and `localhost` can open `/admin` directly.
 
 ## Download and onboarding
 
-Hero and pricing actions lead to `#download`, with installation guidance and setup steps in BG/EN.
+The landing page is the entry point for the **whole KoShiYam platform**, not just the APK.
+The global navigation and hero expose `/app` (user dashboard), `/app/login` (account sign-in),
+and `#download` (Android APK/Play link) in BG/EN, including on mobile.
+The current web application allows viewing existing menus and grocery lists; only the Android
+app can generate new menus until the authenticated web editor is implemented and tested.
 The `#faq` section covers subscriptions, refunds, platforms, offline use and allergy limitations.
 Leave `NEXT_PUBLIC_PLAY_STORE_URL` empty until a public listing exists; downloads then use the
 bundled signed APK. Update `lib/download.ts` when replacing the APK. Play instructions apply when
@@ -22,6 +26,17 @@ a listing URL is configured.
 The Markdown sources live in `content/legal/{bg,en}/` and are rendered at build time. Fill the
 `[COMPANY NAME]`-style placeholders and have a lawyer review them before launch. The Android app
 links to these pages.
+
+## User web app (first functional slice)
+
+- `/app/login` supports the same Supabase Google OAuth and existing email/password account as Android.
+- `/app/auth/callback` exchanges the PKCE code with session cookies and redirects to `/app` (or the exact allowlisted recovery page); `/app/sign-out` clears the session.
+- The login screen can request password recovery; `/app/password-reset` accepts the verified PKCE recovery session, checks password strength against backend policy, and signs out after updating the password. Error messages do not disclose whether an email has an account.
+- All `/app` responses use `Cache-Control: private, no-store`; CDN rules must never override this for authenticated routes.
+- `/app` is server-side authenticated and reads only the signed-in user's menu history (up to 12) and the latest ready menu's grocery lines (up to 100) through user-scoped Supabase RLS.
+- The user web view deliberately does **not** generate/edit plans, change payments, or offer purchases yet. Those operations require an authenticated onboarding/editor flow and release testing. Shopping quantities are shown as recorded; the source-quality fixes are tracked separately.
+
+**Owner configuration:** Add `https://koshiyam.app/app/auth/callback` and the recovery redirect variant `https://koshiyam.app/app/auth/callback?next=%2Fapp%2Fpassword-reset` (or an explicitly scoped allowlist pattern matching both) to Supabase Auth → URL Configuration → Redirect URLs. This URL is a *Supabase redirect target*, **not** a Google Cloud OAuth redirect URI: the latter remains `https://vrmcostsvticqtyqycky.supabase.co/auth/v1/callback`. Add development/preview callback URLs only for trusted environments. Do not expose service-role credentials to the public website.
 
 ## Admin dashboard
 

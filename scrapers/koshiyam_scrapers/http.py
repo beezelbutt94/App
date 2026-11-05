@@ -66,13 +66,20 @@ class PoliteClient:
             try:
                 resp = self._client.get(f"{host}/robots.txt", timeout=15)
                 self.bytes_downloaded += len(resp.content)
-                if resp.status_code >= 400:
-                    self._robots[host] = None  # no robots.txt => allowed
+                if resp.status_code in (404, 410):
+                    self._robots[host] = None  # explicitly absent robots.txt => allowed
+                elif resp.status_code >= 400:
+                    # Access denial, rate limits and outages are not evidence of permission.
+                    parser.parse(["User-agent: *", "Disallow: /"])
+                    self._robots[host] = parser
+                    log.warning("robots.txt for %s returned HTTP %d; skipping this host", host, resp.status_code)
                 else:
                     parser.parse(resp.text.splitlines())
                     self._robots[host] = parser
             except httpx.HTTPError:
-                self._robots[host] = None
+                parser.parse(["User-agent: *", "Disallow: /"])
+                self._robots[host] = parser
+                log.warning("robots.txt for %s could not be checked; skipping this host", host)
         parser = self._robots[host]
         return parser is None or parser.can_fetch(USER_AGENT, url)
 
