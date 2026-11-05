@@ -343,4 +343,6 @@
 
     <string name="google_no_credential">Google не намери подходящ акаунт за вход. Проверете Google Play Services и опитайте отново.</string>
     <string name="google_credential_failed">Неуспешно свързване с Google на това устройство. Проверете настройките на Google входа и опитайте отново.</string>
+    <string name="google_token_rejected">Избран е Google акаунт, но сървърът отказа входа. Проверете OAuth настройките или опитайте отново.</string>
+    <string name="google_consent_sync_failed">Входът е успешен, но настройките за съгласие не бяха записани. Опитайте отново след проверка на връзката.</string>
 </resources>
