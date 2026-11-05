@@ -40,7 +40,7 @@ The existing explicit migrations 1→2→3→4→5 are retained, and `MIGRATION_
    to generate a new grocery plan; the recipe cache alone cannot certify safety.
 ```
 
-Restart options: read `syncState()` to resume the partially fetched snapshot, or call `beginSnapshot` to discard only staging and start it again. A complete snapshot with `committedEpoch==snapshotEpoch` and no events is valid; a partial or skipped epoch is rejected. The server is required to generate **exactly one catalog event for each epoch**, as the current publisher does; if this changes, the client validator and protocol version must be updated together.
+Restart options: read `syncState()` to resume the partially fetched snapshot, or call `beginSnapshot` to discard only staging and start it again. If the local catalog cache is corrupt or incomplete, explicitly call `resetCatalogForRebuild()`; it atomically clears only the recipe catalog tables and resets the epoch to 0, leaving offline shopping checks, menus and promotional data untouched. Then begin a full `since_epoch=0` download. A complete snapshot with `committedEpoch==snapshotEpoch` and no events is valid; a partial or skipped epoch is rejected. The server is required to generate **exactly one catalog event for each epoch**, as the current publisher does; if this changes, the client validator and protocol version must be updated together.
 
 The cache does not delete historical verified versions when the active recipe is retired. It does not modify `menus`, `grocery_items`, `pendingSync` or `promo_cache`. No code currently invokes these methods from an online synchronization worker, so there is **no customer-visible catalog download** yet.
 
