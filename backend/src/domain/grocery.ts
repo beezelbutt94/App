@@ -214,9 +214,12 @@ export function buildGroceryList(
   for (const need of computeNeeds(plan, ingredients, portions)) {
     if (atHome.has(need.ingredientId)) continue; // already in the pantry
     const ing = ingredients.get(need.ingredientId)!;
+    // Individual pieces (especially eggs) cannot be bought as fractions of a piece.
+    // Keep fractional serving maths inside computeNeeds; round ONLY physical grocery needs up.
+    const quantityNeeded = ing.baseUnit === "pc" ? Math.ceil(need.quantity - EPS) : need.quantity;
     const tripStart = need.trip * TRIP_LENGTH_DAYS;
     const shopOn = addDays(startDate, tripStart);
-    const choice = chooseOffer(need.quantity, offersForShoppingDate(offersByIngredient.get(need.ingredientId) ?? [], shopOn), avoidLowQuality);
+    const choice = chooseOffer(quantityNeeded, offersForShoppingDate(offersByIngredient.get(need.ingredientId) ?? [], shopOn), avoidLowQuality);
     if (!choice) {
       missing.push(need.ingredientId);
       continue;
@@ -232,7 +235,7 @@ export function buildGroceryList(
       shopOn,
       offer: choice.offer,
       packs: choice.packs,
-      quantityNeeded: need.quantity,
+      quantityNeeded,
       unitPrice: round2(unitPrice),
       cost: round2(choice.packs * unitPrice),
       regularCost: round2(choice.packs * choice.offer.price),
@@ -240,7 +243,7 @@ export function buildGroceryList(
       risk: ing.perishability,
       // Highly perishable items must be cooked by the last day they are used (never later than spoilage).
       cookBy: cookByOffset === null ? null : addDays(startDate, Math.min(cookByOffset, need.lastDay)),
-      leftover: choice.packs * choice.offer.packSize - need.quantity,
+      leftover: choice.packs * choice.offer.packSize - quantityNeeded,
       priceSource: choice.offer.source,
     });
   }
