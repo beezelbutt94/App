@@ -34,6 +34,7 @@ import java.util.concurrent.TimeUnit
 object WorkScheduler {
     private const val SYNC = "sync"
     private const val PROMO_PURGE = "promo_ttl_purge"
+    private const val PROMO_PREFETCH = "promo_wifi_prefetch"
     private const val REMINDER = "cook_reminder"
     private const val PLAN_POLL = "plan_poll"
     private const val TRIAL_REMINDER = "trial_reminder"
@@ -49,6 +50,14 @@ object WorkScheduler {
         // Local-only daily purge; it runs offline and does not delete saved plans or grocery ticks.
         val purge = PeriodicWorkRequestBuilder<PromotionPurgeWorker>(24, TimeUnit.HOURS).build()
         wm.enqueueUniquePeriodicWork(PROMO_PURGE, ExistingPeriodicWorkPolicy.KEEP, purge)
+        // A small, current flyer snapshot only on unmetered data; the offline
+        // menu and grocery list never depend on this optional background work.
+        val promotions = PeriodicWorkRequestBuilder<PromotionPrefetchWorker>(24, TimeUnit.HOURS)
+            .setConstraints(Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.UNMETERED)
+                .setRequiresBatteryNotLow(true).build())
+            .build()
+        wm.enqueueUniquePeriodicWork(PROMO_PREFETCH, ExistingPeriodicWorkPolicy.KEEP, promotions)
         // Morning reminder for food that must be cooked today; runs offline from the Room cache.
         val reminder = PeriodicWorkRequestBuilder<CookReminderWorker>(24, TimeUnit.HOURS)
             .setInitialDelay(delayUntil(LocalTime.of(9, 0)).toMinutes(), TimeUnit.MINUTES)
@@ -114,6 +123,21 @@ class PromotionPurgeWorker(context: Context, params: WorkerParameters) : Corouti
         return try {
             val db = (applicationContext as KoShiYamApp).container.database
             db.promotions().deleteExpired(LocalDate.now().toString())
+            Result.success()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (runAttemptCount < 3) Result.retry() else Result.failure()
+        }
+    }
+}
+
+/** Optional Wi-Fi flyer snapshot, strictly separated from saved menus and offline edits. */
+class PromotionPrefetchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        if ((applicationContext as KoShiYamApp).container.auth.userId == null) return Result.success()
+        return try {
+            (applicationContext as KoShiYamApp).container.refreshPromotions()
             Result.success()
         } catch (e: CancellationException) {
             throw e
