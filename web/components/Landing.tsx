@@ -15,11 +15,12 @@ const COPY = {
     secondary: "Как работи",
     receipt: "Примерна сметка · 2 възрастни + 1 дете · 7 дни",
     lines: [["Пилешко филе · Lidl Варна", "2 × 5,29 €", "promo"], ["Кромид лук 2 кг · Kaufland", "1,49 €", ""], ["Бяло сирене БДС 400 г", "4,49 €", ""], ["Брашно + мая (домашен хляб)", "1,72 €", ""], ["… още 23 продукта", "34,12 €", ""]],
-    total: "Общо за седмицата", totalValue: "52,40 €", saved: "Спестено от промоции", savedValue: "−11,85 €",
+    total: "Общо за седмицата", totalValue: "52,40 €", saved: "Примерно спестяване", savedValue: "+11,85 €",
+    receiptNote: "Илюстративна сметка — тези стойности не са проверени текущи оферти.",
     cook: "Сготви днес: пилешко филе",
     howTitle: "Как работи",
     steps: [
-      ["Избери магазини", "Посочи до 3 магазина около теб — цените са точни за конкретния обект."],
+      ["Избери магазини", "Посочи до 3 магазина. Показваме наличните цени за избраните обекти, но те могат да се променят."],
       ["Задай бюджет и алергии", "Колко души сте, какво не ядете и колко искате да похарчите за колко дни."],
       ["Готви и пазарувай", "Получаваш меню по дни, рецепти и списък по магазини, който работи и офлайн."],
     ],
@@ -45,11 +46,12 @@ const COPY = {
     secondary: "How it works",
     receipt: "Example bill · 2 adults + 1 child · 7 days",
     lines: [["Chicken breast · Lidl Varna", "2 × €5.29", "promo"], ["Onions 2 kg · Kaufland", "€1.49", ""], ["БДС white cheese 400 g", "€4.49", ""], ["Flour + yeast (home-made bread)", "€1.72", ""], ["… 23 more items", "€34.12", ""]],
-    total: "Total for the week", totalValue: "€52.40", saved: "Saved with offers", savedValue: "−€11.85",
+    total: "Total for the week", totalValue: "€52.40", saved: "Illustrative savings", savedValue: "+€11.85",
+    receiptNote: "Illustrative example — these are not verified live supermarket offers.",
     cook: "Cook today: chicken breast",
     howTitle: "How it works",
     steps: [
-      ["Pick your stores", "Choose up to 3 stores near you — prices are exact for that branch."],
+      ["Pick your stores", "Choose up to 3 stores. We show available branch-level prices where supported; check shelf prices before buying."],
       ["Set budget and allergies", "How many of you, what you don't eat, and how much to spend for how many days."],
       ["Cook and shop", "Get a day-by-day menu, recipes and a shopping list per store that works offline."],
     ],
@@ -77,7 +79,7 @@ export function Landing({ lang }: { lang: Lang }) {
           <p className="lead">{c.lead}</p>
           <div className="platform-actions">
             <a className="btn" href="/app">{c.web}</a>{" "}
-            <a className="btn secondary" href="/app/login">{c.login}</a>{" "}
+            <a className="btn secondary" href={lang === "en" ? "/en/app/login" : "/app/login"}>{c.login}</a>{" "}
             <a className="btn secondary" href="#download">{c.cta}</a>
           </div>
           <p className="note">{c.webNote}</p>
@@ -95,6 +97,7 @@ export function Landing({ lang }: { lang: Lang }) {
           <div className="row total"><span>{c.total}</span><span className="num">{c.totalValue}</span></div>
           <div className="row"><span>{c.saved}</span><span className="num" style={{ color: "var(--brand)" }}>{c.savedValue}</span></div>
           <div style={{ marginTop: 10 }}><span className="badge cook">{c.cook}</span></div>
+          <p className="note">{c.receiptNote}</p>
         </div>
       </section>
 
