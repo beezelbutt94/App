@@ -30,6 +30,7 @@ type GroceryItem = {
   unit: string;
   packs: number;
   cost_eur: number;
+  price_source: string;
   checked: boolean;
 };
 
@@ -60,7 +61,7 @@ export default async function MyMenus() {
     : null;
   const grocery = latestReady
     ? await client.from("grocery_items")
-        .select("id,menu_id,display_name,quantity_needed,unit,packs,cost_eur,checked")
+        .select("id,menu_id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source")
         .eq("menu_id", latestReady.id).order("display_name").limit(100)
     : null;
   const groceries = (grocery?.data ?? []) as GroceryItem[];
