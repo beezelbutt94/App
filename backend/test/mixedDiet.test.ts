@@ -45,6 +45,32 @@ describe("mixed-diet households", () => {
     expect(validatePlanSafety(veganAddOn, ingredients(), allowed, household)[0]?.detail).toContain("vegan add-on");
   });
 
+  it("rejects count units for potatoes, carrots and meat in diet add-ons before grocery math", () => {
+    const allowed = new Set(Object.keys(ING));
+    for (const ingredientId of ["potatoes", "chicken_breast"]) {
+      const invalid: PlanDraft = {
+        ...plan,
+        recipes: [{ ...plan.recipes[0]!, addOns: [{
+          ...plan.recipes[0]!.addOns![0]!,
+          ingredients: [{ ingredientId, quantityPerPortion: 2, unit: "pc" }],
+        }] }],
+      };
+      const violations = validatePlanSafety(invalid, ingredients(), allowed, household);
+      expect(violations.some(v => v.kind === "unit" && v.detail.includes(ingredientId))).toBe(true);
+    }
+  });
+
+  it("keeps eggs counted as individual pieces in a valid omnivore add-on", () => {
+    const valid: PlanDraft = {
+      ...plan,
+      recipes: [{ ...plan.recipes[0]!, addOns: [{
+        ...plan.recipes[0]!.addOns![0]!,
+        ingredients: [{ ingredientId: "eggs", quantityPerPortion: 1, unit: "pc" }],
+      }] }],
+    };
+    expect(validatePlanSafety(valid, ingredients(), new Set(Object.keys(ING)), household)).toEqual([]);
+  });
+
   it("buys the base for everyone and the add-on for its group only", () => {
     const offers = new Map([
       ["potatoes", [offer({ ingredientId: "potatoes", packSize: 1, price: 1 })]],
