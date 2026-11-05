@@ -244,3 +244,63 @@ section[id], main[id] { scroll-margin-top: 20px; }
   nav.site a.platform-nav, nav.site a.login-nav, nav.site a.android-nav { display: inline; }
   .platform-actions { flex-direction: column; align-items: stretch; }
 }
+
+
+/* Read-only grocery explorer shared by the user dashboard and weekly plan. */
+.grocery-workspace { min-width: 0; }
+.grocery-summary { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 18px; margin-bottom: 16px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); }
+.grocery-summary > div { display: grid; gap: 2px; }
+.grocery-summary strong { font-size: 23px; line-height: 1.15; }
+.grocery-summary span { font-size: 12px; color: var(--muted); }
+.grocery-summary progress { flex: 1; min-width: 110px; height: 12px; accent-color: var(--brand); }
+.grocery-warning-summary { margin: 0; flex-basis: 100%; color: var(--promo); font-size: 14px; font-weight: 650; }
+.grocery-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 10px; }
+.grocery-controls label { flex: 2 1 210px; display: grid; gap: 5px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.grocery-controls input { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); padding: 10px 12px; font: inherit; background: var(--surface); color: var(--text); }
+.grocery-controls button { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); cursor: pointer; font: inherit; font-size: 13px; }
+.grocery-controls button[aria-pressed="true"] { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); font-weight: 700; }
+.grocery-controls button:disabled { cursor: not-allowed; opacity: .55; }
+.grocery-table caption { padding: 10px 12px; text-align: left; font-size: 13px; color: var(--muted); }
+.grocery-table td { vertical-align: middle; }
+.grocery-review-row { background: color-mix(in srgb, var(--promo) 5%, var(--surface)); }
+.grocery-review-text { display: block; margin-top: 6px; font-size: 12px; color: var(--promo); font-weight: 600; }
+.grocery-done, .grocery-pending { font-size: 12px; font-weight: 650; white-space: nowrap; }
+.grocery-done { color: var(--brand); }
+.grocery-pending { color: var(--muted); }
+.grocery-empty { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.grocery-empty button { border: 0; background: transparent; color: var(--brand); text-decoration: underline; font: inherit; cursor: pointer; }
+@media (max-width: 660px) {
+ .grocery-controls { align-items: stretch; }
+ .grocery-controls label { flex: 1 1 100%; }
+ .grocery-controls button { flex: 1 1 auto; }
+ .grocery-table-wrap { overflow: visible; border: 0; background: transparent; }
+ .grocery-table { display: block; }
+ .grocery-table caption { display: block; }
+ .grocery-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; clip-path: inset(50%); }
+ .grocery-table tbody { display: grid; gap: 10px; }
+ .grocery-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+ .grocery-table tr.grocery-review-row { border-color: var(--promo); }
+ .grocery-table td { display: block; min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+ .grocery-table td:first-child { grid-column: 1 / -1; }
+ .grocery-table td::before { content: attr(data-label); display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
+}
+@media print {
+ .grocery-controls, .grocery-summary progress, .grocery-empty button { display: none !important; }
+ .grocery-table-wrap { overflow: visible; }
+ .grocery-table tr { break-inside: avoid; }
+}
+
+
+/* Print the unfiltered grocery list, not the currently searched/filtered subset. */
+.grocery-print-only { display: none; }
+@media print {
+ .grocery-workspace .grocery-table-wrap,
+ .grocery-workspace .grocery-empty,
+ .grocery-workspace .grocery-summary,
+ .grocery-workspace > .note { display: none !important; }
+ .grocery-print-only { display: block !important; }
+ .grocery-print-only table { width: 100%; border-collapse: collapse; }
+ .grocery-print-only caption { text-align: left; padding: 8px 0; font-weight: 700; }
+ .grocery-print-only th, .grocery-print-only td { border: 1px solid #aaa; padding: 6px; text-align: left; }
+ .grocery-print-only tr { break-inside: avoid; }
+}
