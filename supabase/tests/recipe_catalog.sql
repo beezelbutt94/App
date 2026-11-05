@@ -22,13 +22,25 @@ values ('00000000-0000-4000-8000-000000001102', 1, 'Свари доматите.
 
 insert into public.recipe_nutrition
 (recipe_version_id, kcal_per_portion, protein_g_per_portion, carbs_g_per_portion,
- fat_g_per_portion, complete, calculation_version)
-values ('00000000-0000-4000-8000-000000001102', 35, 1, 5, 0.1, true, 'ci-test-v1');
+ fat_g_per_portion, complete, verified, calculation_version)
+values ('00000000-0000-4000-8000-000000001102', 35, 1, 5, 0.1, true, true, 'ci-test-v1');
 
 -- Test a verified unit conversion with the real base-unit contract.
 insert into public.ingredient_measure_conversions
 (ingredient_id, from_unit, base_quantity, base_unit, source_reference, verified)
 values ('tomatoes', 'tbsp', 0.015, 'kg', 'ci verified fixture', true);
+
+-- Draft version without ingredients, steps and nutrition must never publish.
+do $
+declare blocked boolean := false;
+begin
+  begin
+    update public.recipe_versions set published_at = now()
+    where id = '00000000-0000-4000-8000-000000001103';
+  exception when raise_exception then blocked := true; end;
+  if not blocked then raise exception 'incomplete recipe version was published'; end if;
+end;
+$;
 
 update public.recipe_versions
 set published_at = now()
@@ -45,6 +57,8 @@ begin
   if not has_table_privilege('authenticated', 'public.recipe_versions', 'SELECT')
      or has_table_privilege('authenticated', 'public.recipe_versions', 'INSERT')
      or has_table_privilege('authenticated', 'public.product_ingredient_match_candidates', 'SELECT')
+     or not has_table_privilege('authenticated', 'public.product_label_evidence', 'SELECT')
+     or has_table_privilege('authenticated', 'public.product_label_evidence', 'INSERT')
      or has_table_privilege('anon', 'public.recipe_versions', 'SELECT') then
     raise exception 'catalog grants violate the least-privilege contract';
   end if;
