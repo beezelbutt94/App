@@ -1,11 +1,13 @@
 "use client";
 
 import { createBrowserClient } from "@supabase/ssr";
-import { useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 
-export default function UserLogin() {
+function UserLoginForm() {
+  const params = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -14,6 +16,10 @@ export default function UserLogin() {
   async function google() {
     setBusy(true); setError("");
     try {
+      const check = await fetch("/app/auth/provider", {cache:"no-store"});
+      if (!check.ok) {setError("Не можем да проверим Google входа в момента. Използвайте имейл и парола.");return;}
+      const provider = await check.json() as {enabled:boolean};
+      if (!provider.enabled) {setError("Google входът не е активиран. Използвайте имейл и парола.");return;}
       const { error } = await client().auth.signInWithOAuth({
         provider: "google", options: { redirectTo: window.location.origin + "/app/auth/callback" }
       });
@@ -30,12 +36,12 @@ export default function UserLogin() {
     } catch { setError("Входът не успя. Проверете връзката си."); }
     finally { setBusy(false); }
   }
-  return <main className="wrap" style={{maxWidth:520,paddingTop:60,paddingBottom:60}}>
+  return <main className="wrap kosh-workspace" style={{maxWidth:520}}>
     <Link href="/">← КоШиЯм</Link>
     <h1>Вход в КоШиЯм</h1>
     <p>Използвай същия профил като в Android приложението.</p>
     <section className="card">
-      {error && <p role="alert" style={{color:"var(--danger)"}}>{error}</p>}
+      {(error || params.get("error")==="oauth") && <p role="alert" style={{color:"var(--danger)"}}>{error || "Входът през Google не беше завършен. Опитайте отново или използвайте имейл."}</p>}
       <button type="button" disabled={busy} onClick={google} style={{padding:12,width:"100%",marginBottom:16}}>Продължи с Google</button>
       <form onSubmit={login} style={{display:"grid",gap:12}}>
         <label htmlFor="user-email">Имейл</label>
@@ -47,3 +53,5 @@ export default function UserLogin() {
     </section>
   </main>;
 }
+
+export default function UserLogin(){return <Suspense><UserLoginForm /></Suspense>}
