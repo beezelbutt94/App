@@ -117,7 +117,7 @@ class AuthViewModel(private val auth: AuthRepository) : ViewModel() {
         } catch (e: Exception) {
             // Authentication has already succeeded. A consent-sync failure must not
             // be reported as incorrect credentials or a failed login.
-            _state.update { it.copy(message = R.string.google_consent_sync_failed) }
+            _state.update { it.copy(message = R.string.auth_consent_sync_failed) }
         }
     }
 
@@ -143,7 +143,7 @@ class AuthViewModel(private val auth: AuthRepository) : ViewModel() {
             auth.recordConsents(locale)
         } catch (e: Exception) {
             // Sign-in succeeded; consent recording is a separate operation.
-            _state.update { it.copy(message = R.string.google_consent_sync_failed) }
+            _state.update { it.copy(message = R.string.auth_consent_sync_failed) }
         }
     }
 
