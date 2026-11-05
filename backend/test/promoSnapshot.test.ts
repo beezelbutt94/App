@@ -8,6 +8,7 @@ const row = (change: Partial<PromotionRow> = {}): PromotionRow => ({
   valid_from: "2026-11-02",
   valid_to: "2026-11-08",
   observed_at: "2026-11-05T06:00:00Z",
+  source: "scraper",
   price_eur: 2.99,
   promo_price_eur: 1.99,
   products: {raw_name: "Кисело мляко 400 g"},
@@ -30,7 +31,7 @@ describe("user-scoped offline promotional snapshot", () => {
       row({store_id:"unauthorized"}),row({valid_to:"2026-11-04"}),
       row({valid_from:"2026-11-06"}),row({valid_to:"unknown"}),
       row({promo_price_eur:3}),row({promo_price_eur:0}),row({price_eur:-2}),
-      row({products:null}),row({id:-1}),
+      row({products:null}),row({id:-1}),row({source:"baseline"}),
     ];
     expect(safePromoSnapshot(bad, "2026-11-05", shops)).toEqual([]);
   });
