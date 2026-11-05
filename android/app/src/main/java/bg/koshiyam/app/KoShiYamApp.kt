@@ -65,8 +65,9 @@ class AppContainer(private val app: Application) {
                 observedAt = item.observedAt,
             )
         }
-        database.promotions().upsertAll(items)
-        database.promotions().deleteExpired(today)
+        // Only after the complete authenticated response was validated: drop promos
+        // removed or quarantined at the server without touching menus or offline ticks.
+        database.promotions().replaceSnapshot(items)
     }
 
     /** Forced-update policy from GET /api/version; null when offline (never block an offline user). */
