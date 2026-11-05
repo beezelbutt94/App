@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
@@ -15,6 +16,16 @@ import httpx
 
 from .ingestion_guardrails import verified_money
 from .tinyfish import RunResult
+
+
+def verified_date(value: object) -> str | None:
+    if not isinstance(value, str) or not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", value):
+        return None
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return None
+    return value
 
 
 @dataclass(frozen=True)
@@ -73,8 +84,8 @@ def envelope(chain: str, url: str, run: RunResult) -> Intake:
             "external_code": code,
             "name": name.strip(),
             "price_eur": float(shelf),
-            "valid_from": item.get("valid_from") if isinstance(item.get("valid_from"), str) else None,
-            "valid_to": item.get("valid_to") if isinstance(item.get("valid_to"), str) else None,
+            "valid_from": verified_date(item.get("valid_from")),
+            "valid_to": verified_date(item.get("valid_to")),
             "raw_item": item,
         })
     return Intake(run_id=run.run_id, chain=chain, source_url=url, items=out, dropped=dropped)
@@ -98,8 +109,8 @@ def send(intake: Intake, *, transport: httpx.BaseTransport | None = None) -> dic
         parsed = httpx.URL(url)
     except Exception as exc:
         raise RuntimeError("Invalid TinyFish ingestion endpoint URL") from exc
-    if parsed.scheme != "https" or not (parsed.host or "").endswith(".supabase.co") or
-        parsed.path != "/functions/v1/tinyfish-ingest":
+    if (parsed.scheme != "https" or not (parsed.host or "").endswith(".supabase.co") or
+            parsed.path != "/functions/v1/tinyfish-ingest" or parsed.userinfo):
         raise RuntimeError("TinyFish ingestion endpoint must be the project's HTTPS Supabase Edge Function")
     payload = {
         "run_id": intake.run_id,
@@ -119,7 +130,7 @@ def send(intake: Intake, *, transport: httpx.BaseTransport | None = None) -> dic
         result: Any = response.json()
     except ValueError as exc:
         raise RuntimeError("TinyFish staging endpoint returned invalid JSON") from exc
-    if not isinstance(result, dict) or result.get("run_id") != intake.run_id or
-        not isinstance(result.get("accepted"), int) or result["accepted"] != len(intake.items):
+    if (not isinstance(result, dict) or result.get("run_id") != intake.run_id or
+            not isinstance(result.get("accepted"), int) or result["accepted"] != len(intake.items)):
         raise RuntimeError("TinyFish staging endpoint returned invalid acceptance receipt")
     return result
