@@ -3,7 +3,7 @@
  * trips, expiration routing ("cook by") and the transparent cost breakdown shown in the app.
  */
 import { effectivePrice, type Ingredient, type Offer, type PlanDraft, type Perishability, type PriceSource,
-  type RecipeUnit } from "./types.js";
+  type RecipeUnit, type BaseUnit } from "./types.js";
 
 export const TRIP_LENGTH_DAYS = 7;
 const EPS = 1e-9;
@@ -93,6 +93,8 @@ export function computeNeeds(plan: PlanDraft, ingredients: Map<string, Ingredien
 
 export interface GroceryLine {
   ingredientId: string;
+  /** Distinguishes countable eggs from kg/l bulk when upgrading product quality. */
+  baseUnit?: BaseUnit;
   trip: number;
   shopOn: string;
   offer: Offer;
@@ -164,7 +166,7 @@ export function weighOut(offer: Offer, quantity: number): Offer {
   };
 }
 
-export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: boolean): { offer: Offer; packs: number } | null {
+export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: boolean, baseUnit?: BaseUnit): { offer: Offer; packs: number } | null {
   if (!Number.isFinite(quantity) || quantity <= 0) return null;
   let pool = offers.filter(validOffer);
   if (avoidLowQuality) {
@@ -175,6 +177,11 @@ export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: 
   for (const listed of pool) {
     const offer = weighOut(listed, quantity);
     const packs = offer.soldByWeight ? 1 : Math.max(1, Math.ceil(quantity / offer.packSize - EPS));
+    // Reject wholesale sacks and cartons only for kg/l ingredients, never for piece goods (e.g. eggs).
+    // Unknown-unit direct callers retain the previous fractional-quantity heuristic.
+    const bulkTooLarge = !offer.soldByWeight && offer.packSize >= 10 && packs * offer.packSize > quantity * 3 + EPS;
+    if (bulkTooLarge && (baseUnit === "kg" || baseUnit === "l" ||
+        (baseUnit === undefined && !Number.isInteger(quantity)))) continue;
     const cost = packs * effectivePrice(offer);
     const waste = packs * offer.packSize - quantity;
     const better =
@@ -219,7 +226,7 @@ export function buildGroceryList(
     const quantityNeeded = ing.baseUnit === "pc" ? Math.ceil(need.quantity - EPS) : need.quantity;
     const tripStart = need.trip * TRIP_LENGTH_DAYS;
     const shopOn = addDays(startDate, tripStart);
-    const choice = chooseOffer(quantityNeeded, offersForShoppingDate(offersByIngredient.get(need.ingredientId) ?? [], shopOn), avoidLowQuality);
+    const choice = chooseOffer(quantityNeeded, offersForShoppingDate(offersByIngredient.get(need.ingredientId) ?? [], shopOn), avoidLowQuality, ing.baseUnit);
     if (!choice) {
       missing.push(need.ingredientId);
       continue;
@@ -231,6 +238,7 @@ export function buildGroceryList(
     const unitPrice = effectivePrice(choice.offer);
     lines.push({
       ingredientId: ing.id,
+      baseUnit: ing.baseUnit,
       trip: need.trip,
       shopOn,
       offer: choice.offer,
@@ -274,9 +282,10 @@ export function upgradeQuality(
       const currentQ = line.offer.qualityScore ?? 50;
       for (const o of offersByIngredient.get(line.ingredientId) ?? []) {
         if (!validOffer(o) || !offerValidOnDate(o, line.shopOn) || o.lowQuality || (o.qualityScore ?? 50) <= currentQ) continue;
-        // Preserve weighed quantities and date validity when upgrading quality.
-        const offer = weighOut(o, line.quantityNeeded);
-        const packs = offer.soldByWeight ? 1 : Math.max(1, Math.ceil(line.quantityNeeded / offer.packSize - EPS));
+        // Reuse the initial basket's pack guard: a premium item cannot force a wholesale sack.
+        const selected = chooseOffer(line.quantityNeeded, [o], false, line.baseUnit);
+        if (!selected) continue;
+        const { offer, packs } = selected;
         const cost = packs * effectivePrice(offer);
         const extra = cost - line.cost;
         if (extra > EPS && total + extra > limit + 1e-9) continue;
