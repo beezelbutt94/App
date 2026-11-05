@@ -17,7 +17,7 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
   const { html, unresolvedFields } = await renderLegal("en", doc);
   return (
     <SiteShell lang="en" alternate={`/${doc}`}>
-      {unresolvedFields.length > 0 && <p className="alert" role="status">This document still contains unverified company and contact details and has not been finalized. Final terms will be published after Peshets LTD registration details are confirmed.</p>}
+      {unresolvedFields.length > 0 && <p className="alert" role="status">This document still contains unverified contact details or an effective date and has not been finally approved. The legal company name, UIC and registered office were checked against public company-register records.</p>}
       <article className="legal" dangerouslySetInnerHTML={{ __html: html }} />
     </SiteShell>
   );
