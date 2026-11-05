@@ -110,11 +110,6 @@ function SignInForm({ lang }: { lang: LoginLang }) {
         setResetSent(false);
         setWeakPassword(false);
       }}>{registering ? t.loginLink : t.signupLink}</button>
-      {!registering && <p><button type="button" className="btn secondary" disabled={busy} onClick={() => {
-        setRegistering(true);
-        setIssue(null);
-        setRegistrationSent(false);
-      }}>Нямаш профил? Регистрирай се с имейл</button></p>}
       {(issue || callbackIssue) && <p className="alert" role="alert">{authIssueMessage(issue ?? callbackIssue!, lang)}</p>}
       {registrationSent && <p role="status">{t.registrationSuccess}</p>}
       {weakPassword && <p className="alert" role="alert">{t.weakPassword}</p>}
