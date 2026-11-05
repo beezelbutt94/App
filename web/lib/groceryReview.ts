@@ -33,3 +33,17 @@ export function quantityReview(item: GroceryQuantity): string | null {
   }
   return null;
 }
+
+export type GroceryFilter = { query: string; remainingOnly: boolean; reviewOnly: boolean };
+
+/** Deterministic projection: filtering must never mutate source rows or purchased state. */
+export function filterGroceryItems<T extends GroceryQuantity & { checked: boolean }>(
+  items: readonly T[], filter: GroceryFilter
+): T[] {
+  const search = filter.query.trim().toLocaleLowerCase("bg");
+  return items.filter(item =>
+    (!filter.remainingOnly || !item.checked) &&
+    (!filter.reviewOnly || quantityReview(item) !== null) &&
+    item.display_name.toLocaleLowerCase("bg").includes(search)
+  );
+}
