@@ -51,9 +51,8 @@ describe("offer selection", () => {
     const carton = offer({ ingredientId: "sugar", name: "10Х1КГ ЗАХАР", packSize: 10, price: 7.72 });
     expect(chooseOffer(0.0915, [carton], false)).toBeNull();
     const retail = offer({ ingredientId: "sugar", name: "1КГ ЗАХАР", packSize: 1, price: 1.4 });
-    // Even a normal retail pack can exceed 3x a very small recipe need.
-    // Surface missing instead of pretending the checkout amount is verified.
-    expect(chooseOffer(0.0915, [retail], false)).toBeNull();
+    // Ordinary 1 kg retail packs remain valid for small recipe needs.
+    expect(chooseOffer(0.0915, [retail], false)?.packs).toBe(1);
   });
   it("rounds up to whole packs and prefers the cheaper total, not the cheaper per-kg sack", () => {
     const small = offer({ ingredientId: "rice", packSize: 1, price: 2.5 });
