@@ -272,6 +272,15 @@ export function priceNotes(inputs: Pick<PlanInputs, "prefs" | "offers">, estimat
       ? `Няма цени за: ${missing.join(", ")}. Списъкът за пазаруване е само от другите избрани магазини.`
       : `No prices for: ${missing.join(", ")}. The shopping list uses only your other chosen stores.`);
   }
+  const regionalEstimated = inputs.offers.regionalEstimatedIngredients ?? [];
+  if (regionalEstimated.length) {
+    const city = inputs.offers.regionalPriceCity ?? "";
+    notes.push(bg
+      ? "Ориентировъчни регионални цени за " + city + " (" + regionalEstimated.length +
+        " продукта). Това са средни справочни цени, НЕ оферти или потвърдени цени в избраните магазини."
+      : "Regional reference estimates for " + city + " (" + regionalEstimated.length +
+        " ingredients). These are market reference prices, NOT verified quotes for selected stores.");
+  }
   const estimatedNames = [...new Set(estimatedOnList)];
   if (estimatedNames.length) {
     notes.push(bg
