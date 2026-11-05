@@ -31,12 +31,12 @@ export function safePromoSnapshot(rows: PromotionRow[], today: string, allowedSt
     const promo = Number(row.promo_price_eur);
     const id = String(row.id);
     if (!row.store_id || !allowedStores.has(row.store_id) ||
-      !/^\\d{4}-\\d{2}-\\d{2}$/.test(row.valid_from) ||
-      !/^\\d{4}-\\d{2}-\\d{2}$/.test(row.valid_to ?? "") ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(row.valid_from) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(row.valid_to ?? "") ||
       row.valid_from > today || row.valid_to! < today ||
       !title || title.length > 220 || !Number.isFinite(regular) || !Number.isFinite(promo) ||
       regular <= 0 || promo <= 0 || promo >= regular ||
-      !/^[1-9]\\d{0,15}$/.test(id) || !Number.isFinite(Date.parse(row.observed_at)) ||
+      !/^[1-9]\d{0,15}$/.test(id) || !Number.isFinite(Date.parse(row.observed_at)) ||
       !row.product_id || seen.has(id)) continue;
     seen.add(id);
     out.push({
