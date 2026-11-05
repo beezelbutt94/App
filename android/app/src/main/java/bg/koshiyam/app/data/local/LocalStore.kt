@@ -134,6 +134,15 @@ interface PromoCacheDao {
 
     @Query("DELETE FROM promo_cache")
     suspend fun clear()
+
+    /** A successful, authoritative server snapshot replaces revoked/removed promos atomically.
+     * If the HTTP fetch fails this is never called, so existing offline cache remains.
+     */
+    @Transaction
+    suspend fun replaceSnapshot(items: List<PromoCacheEntity>) {
+        clear()
+        upsertAll(items)
+    }
 }
 
 @Database(entities = [MenuEntity::class, GroceryItemEntity::class, PromoCacheEntity::class], version = 4, exportSchema = true)
