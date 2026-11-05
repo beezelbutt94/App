@@ -58,11 +58,24 @@ export default async function MenuDetails({ params }: Props) {
               {day.meals.map((meal, i) => <div key={i}>
                 <h4>{mealName[meal.kind] ?? meal.kind}: {meal.title}</h4>
                 {meal.minutes !== null && <p className="note">Приготвяне: {meal.minutes} мин.</p>}
+                {meal.ingredients && <div>
+                  <p><strong>Необходими продукти за домакинството</strong></p>
+                  {meal.ingredients.length > 0
+                    ? <ul>{meal.ingredients.map((ingredient, j) =>
+                        <li key={j}>{ingredient.name} — {ingredient.amount}</li>)}</ul>
+                    : <p className="note">Няма записани количества за тази рецепта.</p>}
+                </div>}
+                {meal.addOns?.map((addon, j) => <div key={j}>
+                  <p><strong>Допълнение за {addon.diet}</strong>{addon.note ? ` — ${addon.note}` : ""}</p>
+                  <ul>{addon.ingredients.map((ingredient, k) =>
+                    <li key={k}>{ingredient.name} — {ingredient.amount}</li>)}</ul>
+                </div>)}
                 {meal.steps.length > 0 && <ol>{meal.steps.map((s, j) => <li key={j}>{s}</li>)}</ol>}
               </div>)}
             </section>)}
           </div>}
       </section>
+      <p className="note">Когато стара рецепта съдържа картофи или други поддържани плодове и зеленчуци на брой, екранът показва приблизително тегло със знака ≈. Яйцата остават на брой. Това е само помощ за готвене: не променя запазените количества, цените или списъка за покупки.</p>
       <section className="block">
         <h2>Списък за пазаруване</h2>
         {(items ?? []).length === 0 ? <p>Няма записани покупки.</p>
