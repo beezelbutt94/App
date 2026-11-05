@@ -45,6 +45,20 @@ describe("persisted estimate disclosure uses actual selected prices", () => {
     mocks.update.mockReturnValue({ eq: mocks.eq });
   });
 
+  it("persists optional zero-waste insights alongside price disclosures", async () => {
+    const generated = result([selected("scraper")]);
+    generated.wasteAudit = {
+      lines: [{ ingredientId: "rice", trip: 1, required: 0.5, purchased: 1,
+        leftover: 0.5, leftoverShare: 0.5, recipeCount: 1 }],
+      sharedIngredientCount: 0, leftoverIngredientCount: 1,
+      averageLeftoverShare: 0.5, missingIngredients: [],
+    };
+    await savePlan("menu", "user", inputs("en"), generated);
+    const saved = mocks.update.mock.calls[0]![0];
+    expect(saved.cost_breakdown.waste_audit).toEqual(generated.wasteAudit);
+    expect(saved.cost_breakdown.total_eur).toBe(2);
+  });
+
   it.each([false, undefined])("persists a mixed packed/weighed basket without null weight flags (packed flag %s)", async (soldByWeight) => {
     const packed = selected("scraper");
     packed.offer.soldByWeight = soldByWeight;
