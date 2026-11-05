@@ -8,15 +8,16 @@ export const generateStaticParams = () => Object.keys(LEGAL_DOCS).map((doc) => (
 
 export async function generateMetadata({ params }: { params: Promise<{ doc: string }> }): Promise<Metadata> {
   const { doc } = await params;
-  return isLegalSlug(doc) ? { title: LEGAL_DOCS[doc].en, alternates: { languages: { bg: `/${doc}` } } } : {};
+  return isLegalSlug(doc) ? { title: LEGAL_DOCS[doc].en, description: `${LEGAL_DOCS[doc].en} — information about using KoShiYam.`, alternates: { canonical: `/en/${doc}`, languages: { bg: `/${doc}`, en: `/en/${doc}` } } } : {};
 }
 
 export default async function LegalPage({ params }: { params: Promise<{ doc: string }> }) {
   const { doc } = await params;
   if (!isLegalSlug(doc)) notFound();
-  const { html } = await renderLegal("en", doc);
+  const { html, unresolvedFields } = await renderLegal("en", doc);
   return (
     <SiteShell lang="en" alternate={`/${doc}`}>
+      {unresolvedFields.length > 0 && <p className="alert" role="status">This document still contains unverified contact details or an effective date and has not been finally approved. The legal company name, UIC and registered office were checked against public company-register records.</p>}
       <article className="legal" dangerouslySetInnerHTML={{ __html: html }} />
     </SiteShell>
   );
