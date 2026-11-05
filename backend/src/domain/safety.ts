@@ -187,7 +187,7 @@ export function validatePlanSafety(
           recipeId: recipe.id, detail: `${ing.id} (${reason})` });
       }
       const expectedUnit = UNIT_FOR_BASE[ing.baseUnit];
-      const compatible = item.unit === expectedUnit || (ing.baseUnit !== "pc" && item.unit !== "pc");
+      const compatible = item.unit === expectedUnit;
       if (!compatible) {
         violations.push({ kind: "unit", recipeId: recipe.id,
           detail: `${ing.id} must be measured in ${expectedUnit}, got ${item.unit}` });
@@ -207,7 +207,7 @@ export function validatePlanSafety(
           continue;
         }
         const expectedUnit = UNIT_FOR_BASE[ing.baseUnit];
-        const compatible = item.unit === expectedUnit || (ing.baseUnit !== "pc" && item.unit !== "pc");
+        const compatible = item.unit === expectedUnit;
         if (!compatible) violations.push({ kind: "unit", recipeId: recipe.id,
           detail: `add-on ${ing.id} must be measured in ${expectedUnit}, got ${item.unit}` });
         const reason = addOnExclusionReason(ing, strictPrefs, addOn.diet);
