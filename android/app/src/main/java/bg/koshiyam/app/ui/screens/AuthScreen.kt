@@ -36,6 +36,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -82,6 +84,10 @@ class AuthViewModel(private val auth: AuthRepository) : ViewModel() {
                 block()
             } catch (e: GetCredentialCancellationException) {
                 // user closed the Google sheet
+            } catch (e: NoCredentialException) {
+                _state.update { it.copy(message = R.string.google_no_credential) }
+            } catch (e: GetCredentialException) {
+                _state.update { it.copy(message = R.string.google_credential_failed) }
             } catch (e: AuthWeakPasswordException) {
                 _state.update { it.copy(message = R.string.password_too_weak) }
             } catch (e: ApiException) {
