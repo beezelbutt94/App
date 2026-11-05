@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
 import PrintMenuButton from "@/components/PrintMenuButton";
 import { dateForDay, projectWeek } from "@/lib/mealPlanView";
+import { classifyBasketPrices, priceSourceLabel, safeEuroAmount } from "@/lib/priceProvenance";
 import { sessionClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -10,8 +11,10 @@ export const metadata = { title: "Седмично меню | КоШиЯм" };
 
 type Props = { params: Promise<{ id: string }> };
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
-const eur = (v: unknown) => Number.isFinite(Number(v))
-  ? new Intl.NumberFormat("bg-BG", { style: "currency", currency: "EUR" }).format(Number(v)) : "—";
+const eur = (v: unknown) => {
+  const amount = safeEuroAmount(v);
+  return amount === null ? "—" : new Intl.NumberFormat("bg-BG", { style: "currency", currency: "EUR" }).format(amount);
+};
 const mealName: Record<string, string> = { breakfast: "Закуска", lunch: "Обяд", dinner: "Вечеря", snack: "Междинно хранене" };
 
 export default async function MenuDetails({ params }: Props) {
@@ -33,6 +36,7 @@ export default async function MenuDetails({ params }: Props) {
     .select("id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source")
     .eq("menu_id", menu.id).order("display_name").limit(501);
   if (groceryError) throw new Error("Unable to load grocery list");
+  const priceSummary = classifyBasketPrices(items ?? []);
 
   return <SiteShell lang="bg">
     <div className="wrap printable-menu" style={{ paddingTop: 32, paddingBottom: 64 }}>
@@ -61,13 +65,14 @@ export default async function MenuDetails({ params }: Props) {
       </section>
       <section className="block">
         <h2>Списък за пазаруване</h2>
+        {priceSummary.hasUnverifiedPrices && <p role="status" className="alert">Цените не са изцяло потвърдени: {priceSummary.estimated} ориентировъчни и {priceSummary.unknown} неизвестни позиции. Общата сума не е гарантирана цена на касата.</p>}
         {(items ?? []).length === 0 ? <p>Няма записани покупки.</p> : <div className="table-wrap">
           <table className="data">
             <caption>Покупки за меню от {menu.start_date}</caption>
-            <thead><tr><th scope="col">Продукт</th><th scope="col">Количество</th><th scope="col">Опаковки</th><th scope="col">Цена</th><th scope="col">Купено</th></tr></thead>
+            <thead><tr><th scope="col">Продукт</th><th scope="col">Количество</th><th scope="col">Опаковки</th><th scope="col">Цена</th><th scope="col">Източник на цена</th><th scope="col">Купено</th></tr></thead>
             <tbody>{(items ?? []).map(item => <tr key={item.id}>
               <td>{item.display_name}</td><td>{item.quantity_needed} {item.unit}</td>
-              <td>{item.packs}</td><td>{eur(item.cost_eur)}</td><td>{item.checked ? "Да" : "Не"}</td>
+              <td>{item.packs}</td><td>{eur(item.cost_eur)}</td><td>{safeEuroAmount(item.cost_eur) === null ? "Неизвестна" : priceSourceLabel(item.price_source)}</td><td>{item.checked ? "Да" : "Не"}</td>
             </tr>)}</tbody>
           </table>
         </div>}
