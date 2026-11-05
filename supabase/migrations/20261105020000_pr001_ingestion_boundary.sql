@@ -27,9 +27,8 @@ create table public.tinyfish_ingestion_candidates (
   quarantine_reason text,
   allergen_evidence_status text not null default 'unverified' check (allergen_evidence_status='unverified'),
   received_at timestamptz not null default now(),
-  unique(run_id,external_code),
-  constraint candidate_promotion_window check (
-    valid_from is null or valid_to is null or (valid_to>=valid_from and valid_to-valid_from<=31))
+  unique(run_id,external_code)
+  -- Invalid/reversed/expired windows are quarantined, not rejected by a table constraint.
 );
 create index tinyfish_candidates_review on public.tinyfish_ingestion_candidates(status,received_at desc);
 create index tinyfish_candidates_by_product on public.tinyfish_ingestion_candidates(matched_product_id,received_at desc);
