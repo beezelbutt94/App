@@ -51,6 +51,14 @@ This opt-in requires an exact match to the configured Supabase project host. The
 - The CI database job runs migrations and both PR1 and PR2 tests on disposable Postgres; backend CI runs the new TypeScript tests.
 - No live data migration or output from a staged script has been executed by this PR.
 
+## Concurrent main-branch compatibility discovered 5 November 2026
+
+The latest `main` branch added `supabase/migrations/20261105070000_aisle_and_measurement_registry.sql` with `public.measurement_conversions` for **product/SKU-specific** Bulgarian colloquial measurements (`с.л.`, `ч.л.`, `кофичка`, `връзка`, etc.). It also introduced Android Room **v4** for promotion metadata. This stacked PR was branched before those changes and must be reconciled with `main` prior to landing.
+
+The earlier `ingredient_measure_conversions` in PR #120 describes a canonical **recipe-ingredient** spoon-to-base-unit conversion; the new registry describes retailer/packaging-specific local measurements and requires a source URL plus verified date. These are *different contexts*, but they overlap in the word "spoon". **Do not automatically copy, union, or treat values from one registry as verified for the other.** A retailer-specific `с.л.` or `ч.л.` must use SKU-specific evidence and its validity window; a recipe's `tbsp`/`tsp` may be used only with separately reviewed canonical ingredient density. If there is any ambiguity or disagreement, abstain and request editorial review. The new planner must prefer validated canonical base quantities and must not infer density from packaging.
+
+The future Room catalog migration must target **v4→v5 or the actual latest version** and preserve promotion metadata, grocery pending sync, and pre-existing user caches. Do not copy the old planned v3→v4 schema blindly. Before changing either PR to ready, merge/reconcile current `main` and rerun the complete database/Android compatibility suite on the combined schema.
+
 ## Follow-up
 
 After both PRs land and the hosted migration is separately approved: run read-only dry-run, inspect all rejected/uncertain ingredients and nutritional values, prepare human review evidence, then stage unpublished drafts. Next: paged read-only catalog API with checksum/cursor, non-destructive Room v4 migration, multi-device conflict handling, and a feature-flagged generator that validates recipe quality before selecting offers.
