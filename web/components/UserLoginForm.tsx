@@ -19,6 +19,14 @@ function SignInForm() {
     setIssue(null);
     setBusy(true);
     try {
+      // Match the working admin flow: check provider availability before redirect.
+      const availability = await fetch("/app/auth/provider", { cache: "no-store" });
+      if (!availability.ok) throw new Error("Cannot check Google provider");
+      const { enabled } = await availability.json() as { enabled: boolean };
+      if (!enabled) {
+        setIssue("provider_disabled");
+        return;
+      }
       const { error } = await supabase().auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: `${window.location.origin}/app/auth/callback` },
