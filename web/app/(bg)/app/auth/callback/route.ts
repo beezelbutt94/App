@@ -18,7 +18,15 @@ export async function GET(request: NextRequest) {
     .filter(Boolean).join(" ");
   if (providerError) return loginFailure(request, classifyAuthFailure(providerError));
   const code = query.get("code");
-  if (!code) return loginFailure(request, "expired_link");
+  const tokenHash = query.get("token_hash");
+  const emailType = query.get("type");
+  // Email templates can supply a hashed OTP instead of a PKCE code.
+  // Accept only Supabase's supported email verification modes, not caller-chosen auth actions.
+  const allowedEmailTypes = ["signup", "email", "magiclink", "recovery", "invite", "email_change"] as const;
+  type EmailType = typeof allowedEmailTypes[number];
+  const allowedType = (value: string | null): value is EmailType =>
+    value !== null && allowedEmailTypes.some(type => type === value);
+  if (!code && !(tokenHash && allowedType(emailType))) return loginFailure(request, "expired_link");
 
   // Only allow the dedicated recovery page. Never redirect to a user-supplied URL.
   const destination = query.get("next") === "/app/password-reset" ? "/app/password-reset" : "/app";
@@ -36,7 +44,9 @@ export async function GET(request: NextRequest) {
     },
   });
   try {
-    const { error } = await client.auth.exchangeCodeForSession(code);
+    const { error } = code
+      ? await client.auth.exchangeCodeForSession(code)
+      : await client.auth.verifyOtp({ token_hash: tokenHash!, type: emailType as EmailType });
     if (error) return loginFailure(request, classifyAuthFailure(error.message, "expired_link"), response);
     const { data: { user }, error: userError } = await client.auth.getUser();
     if (userError || !user) return loginFailure(request, "login_failed", response);
