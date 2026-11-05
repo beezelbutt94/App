@@ -117,6 +117,7 @@ data class PromoCacheEntity(
     val title: String,
     val imageUrl: String?,
     @ColumnInfo(defaultValue = "''") val storeId: String = "",
+    @ColumnInfo(defaultValue = "''") val storeName: String = "",
     @ColumnInfo(defaultValue = "0") val regularPriceEur: Double = 0.0,
     @ColumnInfo(defaultValue = "0") val promoPriceEur: Double = 0.0,
     val validFrom: String,
@@ -199,6 +200,7 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
 val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE promo_cache ADD COLUMN storeId TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE promo_cache ADD COLUMN storeName TEXT NOT NULL DEFAULT ''")
         db.execSQL("ALTER TABLE promo_cache ADD COLUMN regularPriceEur REAL NOT NULL DEFAULT 0")
         db.execSQL("ALTER TABLE promo_cache ADD COLUMN promoPriceEur REAL NOT NULL DEFAULT 0")
     }
