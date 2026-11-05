@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
 import GroceryReviewList from "@/components/GroceryReviewList";
 import TodayOverview from "@/components/TodayOverview";
+import AppOverviewNav from "@/components/AppOverviewNav";
 import { todayInSofia, chooseRelevantMenu } from "@/lib/todayOverview";
 import { sessionClient } from "@/lib/supabase";
 
@@ -75,14 +76,22 @@ export default async function MyMenus() {
         <form action="/app/sign-out" method="post"><button className="btn secondary" type="submit">Изход</button></form>
       </div>
       <p>Тук виждаш своите и споделените с теб менюта и покупки от същата база като Android. Ново меню се създава през приложението, докато уеб редакторът се разработва.</p>
+      <AppOverviewNav hasToday={Boolean(latestReady && planRecord?.data && !planRecord.error)} hasShopping={Boolean(latestReady)} />
       {latestReady && (planRecord?.error || !planRecord?.data
         ? <p className="alert" role="status">Не успяхме да заредим подробностите за дневното меню. Записаните менюта остават достъпни по-долу.</p>
         : <TodayOverview menuId={latestReady.id} startDate={latestReady.start_date}
             plan={planRecord.data.plan} today={today} budgetEur={latestReady.budget_eur}
             totalCostEur={latestReady.total_cost_eur} priceDataStale={latestReady.price_data_stale}
             safetyCheckPassed={latestReady.safety_check_passed} />)}
-      <section className="block">
-        <h2>Последни менюта</h2>
+      {latestReady && <section className="block" id="shopping-list">
+        <h2>Списък за покупки · {latestReady.start_date}</h2>
+        {grocery?.error ? <p className="alert" role="alert">Неуспешно зареждане на покупките.</p>
+          : groceries.length === 0 ? <p className="note">Няма записани продукти за това меню.</p>
+          : <GroceryReviewList items={groceries} title={`Покупки за меню от ${latestReady.start_date}`} />}
+        <p className="note">Количествата са показани както са записани. Проверявай реалните нужди, единиците, цените и алергените преди покупка. Показани са до 100 позиции.</p>
+      </section>}
+      <section className="block" id="menu-history">
+        <h2>История на менюта</h2>
         {menusError ? <p className="alert" role="alert">Менютата не могат да се заредят. Опитай отново по-късно.</p>
           : list.length === 0 ? <div className="card">Все още нямаш меню. <Link href="/#download">Изтегли Android приложението</Link>, за да създадеш първото.</div>
           : <div className="grid3">
@@ -98,13 +107,6 @@ export default async function MyMenus() {
             </article>)}
           </div>}
       </section>
-      {latestReady && <section className="block" id="shopping-list">
-        <h2>Списък за покупки · {latestReady.start_date}</h2>
-        {grocery?.error ? <p className="alert" role="alert">Неуспешно зареждане на покупките.</p>
-          : groceries.length === 0 ? <p className="note">Няма записани продукти за това меню.</p>
-          : <GroceryReviewList items={groceries} title={`Покупки за меню от ${latestReady.start_date}`} />}
-        <p className="note">Количествата са показани както са записани. Проверявай реалните нужди, единиците, цените и алергените преди покупка. Показани са до 100 позиции.</p>
-      </section>}
     </div>
   </SiteShell>;
 }
