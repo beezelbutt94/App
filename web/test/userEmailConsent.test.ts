@@ -37,7 +37,7 @@ describe("account confirmation prevents cross-site sign-in CSRF", () => {
     expect(await response.text()).toContain('method="post"');
     expect(verifyOtp).not.toHaveBeenCalled();
     expect(getUser).not.toHaveBeenCalled();
-    expect(response.cookies.getAll()).toHaveLength(0);
+    expect(response.cookies.get("kym-email-csrf")?.httpOnly).toBe(true);
   });
 
   it("rejects cross-origin or originless POST without touching authentication", async () => {
@@ -54,10 +54,14 @@ describe("account confirmation prevents cross-site sign-in CSRF", () => {
   });
 
   it("only verifies on a same-origin POST with an explicit confirmation", async () => {
+    const entry = await GET(new NextRequest(url));
+    const page = await entry.text();
+    const csrf = page.match(/name="csrf" value="([0-9a-f]{64})"/)?.[1] ?? "";
+    const cookie = entry.cookies.get("kym-email-csrf")?.value ?? "";
     const response = await POST(new NextRequest("https://koshiyam.app/app/auth/callback", {
       method: "POST",
-      headers: { origin: "https://koshiyam.app", "content-type": "application/x-www-form-urlencoded", "sec-fetch-site": "same-origin" },
-      body: new URLSearchParams({ token_hash: token, type: "signup", next: "/app" }),
+      headers: { origin: "https://koshiyam.app", "content-type": "application/x-www-form-urlencoded", "sec-fetch-site": "same-origin", cookie: "kym-email-csrf=" + cookie },
+      body: new URLSearchParams({ token_hash: token, type: "signup", next: "/app", csrf }),
     }));
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("https://koshiyam.app/app");
