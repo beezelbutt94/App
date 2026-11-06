@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,12 +73,19 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
     var subscription by remember { mutableStateOf<SubscriptionDto?>(null) }
     var admin by remember { mutableStateOf(false) }
     var pantry by remember { mutableStateOf<List<IngredientNameDto>>(emptyList()) }
+    var preferredFoods by remember { mutableStateOf<List<String>>(emptyList()) }
+    var foodChoices by remember { mutableStateOf<List<IngredientNameDto>>(emptyList()) }
+    var foodPicker by remember { mutableStateOf(false) }
+    var foodSearch by remember { mutableStateOf("") }
+    var foodError by remember { mutableStateOf(false) }
     var scanning by rememberSaveable { mutableStateOf(false) }
     var lookingUp by remember { mutableStateOf(false) }
     var scanned by remember { mutableStateOf<ScannedProduct?>(null) }
     LaunchedEffect(Unit) {
         val uid = container.auth.userId ?: return@LaunchedEffect
         pantry = runCatching { container.pantry.names(container.pantry.load(uid)) }.getOrDefault(emptyList())
+        preferredFoods = runCatching { container.preferences.load(uid)?.preferredIngredients.orEmpty() }.getOrDefault(emptyList())
+        foodChoices = runCatching { container.preferences.foodChoices() }.getOrDefault(emptyList())
         city = runCatching {
             val ids = container.preferences.load(uid)?.storeIds.orEmpty()
             container.stores.byIds(ids).mapNotNull { it.city }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
@@ -130,6 +138,65 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
             Link(stringResource(R.string.change_stores), onClick = onChangeStores)
         }
         HouseholdCard()
+        SectionCard {
+            Text(if (locale == "bg") "Продукти, които консумирам" else "Foods I eat",
+                style = MaterialTheme.typography.titleMedium)
+            Text(if (locale == "bg") "Тези продукти се предпочитат в менюто. Тофу е изключено, освен ако не го избереш. Алергиите винаги имат предимство."
+                 else "These foods are preferred in menus. Tofu is excluded unless selected. Allergies always take priority.",
+                style = MaterialTheme.typography.bodySmall)
+            preferredFoods.forEach { id ->
+                val name = foodChoices.firstOrNull { it.id == id }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(if (locale == "bg") name?.nameBg ?: id else name?.nameEn ?: id,
+                        modifier = Modifier.weight(1f))
+                    IconButton(onClick = {
+                        scope.launch {
+                            val uid = container.auth.userId ?: return@launch
+                            val next = preferredFoods - id
+                            runCatching { container.preferences.setPreferredFoods(uid, next) }
+                                .onSuccess { preferredFoods = next; foodError = false }
+                                .onFailure { foodError = true }
+                        }
+                    }) { Icon(Icons.Default.Close, contentDescription = if (locale == "bg") "Премахни" else "Remove") }
+                }
+            }
+            if (foodError) Text(if (locale == "bg") "Неуспешно записване." else "Could not save preference.",
+                color = MaterialTheme.colorScheme.error)
+            Link(if (locale == "bg") "Добави продукт" else "Add food", onClick = { foodPicker = true })
+        }
+        if (foodPicker) {
+            AlertDialog(
+                onDismissRequest = { foodPicker = false },
+                title = { Text(if (locale == "bg") "Избери продукти" else "Choose foods") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = foodSearch, onValueChange = { foodSearch = it.take(80) },
+                            label = { Text(if (locale == "bg") "Търси" else "Search") },
+                            modifier = Modifier.fillMaxWidth())
+                        LazyColumn(Modifier.heightIn(max = 350.dp)) {
+                            items(foodChoices.filter {
+                                !preferredFoods.contains(it.id) && (it.nameBg.contains(foodSearch, true) ||
+                                    it.nameEn.contains(foodSearch, true))
+                            }.take(80), key = { it.id }) { food ->
+                                Text(if (locale == "bg") food.nameBg else food.nameEn,
+                                    Modifier.fillMaxWidth().clickable {
+                                        scope.launch {
+                                            val uid = container.auth.userId ?: return@launch
+                                            val next = (preferredFoods + food.id).distinct()
+                                            runCatching { container.preferences.setPreferredFoods(uid, next) }
+                                                .onSuccess { preferredFoods = next; foodError = false }
+                                                .onFailure { foodError = true }
+                                        }
+                                    }.padding(10.dp))
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { foodPicker = false }) {
+                    Text(if (locale == "bg") "Готово" else "Done")
+                } },
+            )
+        }
         SectionCard {
             Text(stringResource(R.string.my_pantry), style = MaterialTheme.typography.titleMedium)
             if (pantry.isEmpty()) {
