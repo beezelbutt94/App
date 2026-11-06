@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
 
+# Preserve the newest complete CI run for each PR while never canceling main CI.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
   actions: read
