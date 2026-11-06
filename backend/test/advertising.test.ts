@@ -12,7 +12,7 @@ function sample(override: Partial<AdContext> = {}): AdContext {
   return {
     featureEnabled: true,
     providerApproved: true,
-    paidAccount: false,
+    subscriptionStatus: "free",
     ageStatus: "verified-adult",
     consentValid: true,
     advertisingOptOut: false,
@@ -35,13 +35,14 @@ describe("ad eligibility only for profitable adult, opted-in pilot", () => {
       allowed: false, reason: "disabled",
     });
   });
-  it("fails closed for minor, unknown age, paid account or unverified consent", () => {
+  it("fails closed for minor, unknown age, paid or unknown account and invalid consent", () => {
     for (const flags of [
       { providerApproved: false },
       { ageStatus: "minor" as const },
       { ageStatus: "unknown" as const },
       { childDirectedContext: true },
-      { paidAccount: true },
+      { subscriptionStatus: "paid" as const },
+      { subscriptionStatus: "unknown" as const },
       { consentValid: false },
       { advertisingOptOut: true },
     ]) expect(decideAdvertising(sample(flags)).allowed).toBe(false);

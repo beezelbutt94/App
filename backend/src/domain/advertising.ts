@@ -12,7 +12,8 @@ export type AdContext = {
   /** Must come from a trusted server-controlled kill switch, never an HTTP client field. */
   featureEnabled: boolean;
   providerApproved: boolean;
-  paidAccount: boolean;
+  /** Trusted entitlement status: unresolved subscriptions never receive ads. */
+  subscriptionStatus: "free" | "paid" | "unknown";
   ageStatus: AgeStatus;
   consentValid: boolean;
   advertisingOptOut: boolean;
@@ -63,7 +64,7 @@ export function decideAdvertising(input: AdContext): AdDecision {
   const deny = (reason: string): AdDecision => ({ allowed: false, reason });
   if (!input.featureEnabled) return deny("disabled");
   if (!input.providerApproved) return deny("provider_not_approved");
-  if (input.paidAccount) return deny("paid_ad_free");
+  if (input.subscriptionStatus !== "free") return deny("paid_or_unverified_subscription");
   if (input.ageStatus !== "verified-adult" || input.childDirectedContext)
     return deny("minor_or_unverified_age");
   if (!input.consentValid || input.advertisingOptOut) return deny("no_consent");
