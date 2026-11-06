@@ -15,6 +15,7 @@ data class PreferencesDto(
     @SerialName("children_ages") val childrenAges: List<Int> = emptyList(),
     val allergies: List<String> = emptyList(),
     @SerialName("excluded_ingredients") val excludedIngredients: List<String> = emptyList(),
+    @SerialName("preferred_ingredients") val preferredIngredients: List<String> = emptyList(),
     @SerialName("meals_per_day") val mealsPerDay: Int = 3,
     @SerialName("avoid_low_quality") val avoidLowQuality: Boolean = true,
     @SerialName("allow_from_scratch") val allowFromScratch: Boolean = true,
