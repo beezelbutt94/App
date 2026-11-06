@@ -47,7 +47,7 @@ insert into public.profiles(id) values
 ('00000000-0000-4000-8000-00000000c203') on conflict do nothing;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000c202',true);
-do $
+do $quota_leak_check$
 declare target uuid;
 begin
   foreach target in array array[
@@ -61,6 +61,6 @@ begin
     exception when insufficient_privilege then null;
     end;
   end loop;
-end $;
+end $quota_leak_check$;
 rollback;
 select 'personal recipe draft quota: ok';
