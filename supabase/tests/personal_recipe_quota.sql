@@ -2,7 +2,7 @@
 begin;
 insert into auth.users(id,email,email_confirmed_at)
   values('00000000-0000-4000-8000-00000000c201','draft-quota@example.invalid',now());
-insert into public.profiles(id) values('00000000-0000-4000-8000-00000000c201');
+insert into public.profiles(id) values('00000000-0000-4000-8000-00000000c201') on conflict do nothing;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000c201',true);
 do $$
