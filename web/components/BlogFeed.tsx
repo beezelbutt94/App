@@ -6,14 +6,14 @@ import {formatMaintenanceDateTime} from "@/lib/blogTime";
 type Tab="changes"|"maintenance";
 const date=(value:string)=>new Intl.DateTimeFormat("bg-BG",{timeZone:"Europe/Sofia",day:"numeric",month:"long",year:"numeric"}).format(new Date(value));
 export function BlogFeed({updates,initialTab="changes"}:{updates:PublicUpdate[];initialTab?:Tab}){
- const [tab,setTab]=useState<Tab>(initialTab);
+ const tab=initialTab;
  const [query,setQuery]=useState("");
  const records=useMemo(()=>updates.filter(x=>(tab==="maintenance"?x.type==="maintenance":x.type==="release")
   &&(x.title+" "+x.description).toLocaleLowerCase("bg-BG").includes(query.trim().toLocaleLowerCase("bg-BG"))),[updates,tab,query]);
  return <>
  <div className="ks-blog-tabs" role="tablist" aria-label="Раздели на блога">
-  <button type="button" role="tab" aria-controls="blog-posts" aria-selected={tab==="changes"} onClick={()=>setTab("changes")}>Промени и версии</button>
-  <button type="button" role="tab" aria-controls="blog-posts" aria-selected={tab==="maintenance"} onClick={()=>setTab("maintenance")}>Планирана поддръжка</button>
+  <a href="/blog" role="tab" aria-controls="blog-posts" aria-selected={tab==="changes"}>Промени и версии</a>
+  <a href="/blog?section=maintenance" role="tab" aria-controls="blog-posts" aria-selected={tab==="maintenance"}>Планирана поддръжка</a>
  </div>
  <label className="ks-search"><KoIcon name="search" size={19}/><input type="search" value={query} onChange={e=>setQuery(e.target.value)}
   placeholder={tab==="changes"?"Търси сред версиите и промените…":"Търси съобщения за поддръжка…"} aria-label="Търси в блога"/></label>

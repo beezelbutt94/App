@@ -12,7 +12,7 @@ export default async function Blog({searchParams}:{searchParams:Promise<{section
      <h1>Идеи, новини и малки големи промени.</h1>
      <p>Следи как се развива приложението, какво предстои и кога има обявена поддръжка. Всичко на едно място.</p></div></section>
    <div className="ks-blog-panel"><div className="ks-blog-grid"><section aria-label="Публикации">
-     <BlogFeed updates={updates} initialTab={params.section==="maintenance"?"maintenance":"changes"}/>
+     <BlogFeed key={params.section==="maintenance"?"maintenance":"changes"} updates={updates} initialTab={params.section==="maintenance"?"maintenance":"changes"}/>
    </section><aside className="ks-blog-aside">
      <KoIcon name="mail" size={27}/><h2>Не пропускай новото</h2><p>Абонирай се за официалните обновления чрез RSS. Всяка публикация идва от проверена версия или предварително обявена поддръжка.</p>
      <Link href="/blog/feed.xml">Абонирай се за RSS <KoIcon name="arrow" size={17}/></Link>

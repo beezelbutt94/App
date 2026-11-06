@@ -479,8 +479,8 @@ button,a,summary { -webkit-tap-highlight-color:transparent; }
 .ks-blog-hero p {color:#64776a;max-width:650px;font-size:16px;line-height:1.7;}
 .ks-blog-panel {max-width:1130px;margin:auto;padding:32px 24px 70px;}
 .ks-blog-tabs {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:22px;}
-.ks-blog-tabs button {border:1px solid #dce8d9;background:#fff;color:#345e50;cursor:pointer;border-radius:12px;padding:12px 17px;font-size:13px;font-weight:800;}
-.ks-blog-tabs button[aria-selected="true"] {background:#15594e;color:#fff;border-color:#15594e;}
+.ks-blog-tabs a {display:inline-block;text-decoration:none;border:1px solid #dce8d9;background:#fff;color:#345e50;cursor:pointer;border-radius:12px;padding:12px 17px;font-size:13px;font-weight:800;}
+.ks-blog-tabs a[aria-selected="true"] {background:#15594e;color:#fff;border-color:#15594e;}
 .ks-search {display:flex;align-items:center;gap:11px;padding:12px 16px;background:#fff;border:1px solid #d9e7d7;border-radius:14px;max-width:610px;margin-bottom:24px;color:#497365;}
 .ks-search input {outline:none;width:100%;border:0;background:transparent;color:#20342f;min-width:0;}
 .ks-search:focus-within {outline:2px solid #15594e;outline-offset:2px;}
