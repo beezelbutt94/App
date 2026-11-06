@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import TransientNotice from "./TransientNotice";
 import { quantityReview, filterGroceryItems, type GroceryQuantity } from "@/lib/groceryReview";
 import priceStyles from "./GroceryPrice.module.css";
 
@@ -33,13 +34,24 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
   const [query, setQuery] = useState("");
   const [remainingOnly, setRemainingOnly] = useState(false);
   const [reviewOnly, setReviewOnly] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (notice === null) return;
+    const timeout = window.setTimeout(() => setNotice(null), 4500);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
   const purchased = items.filter(item => item.checked).length;
   const unconfirmedPrices = items.filter(item => shownPrice(item) === "—").length;
   const warnings = useMemo(() => items.filter(item => quantityReview(item) !== null).length, [items]);
   const visible = useMemo(() => filterGroceryItems(items, { query, remainingOnly, reviewOnly }),
     [items, query, remainingOnly, reviewOnly]);
-  const clear = () => { setQuery(""); setRemainingOnly(false); setReviewOnly(false); };
+  const clear = () => {
+    const hadFilters = Boolean(query || remainingOnly || reviewOnly);
+    setQuery(""); setRemainingOnly(false); setReviewOnly(false);
+    if (hadFilters) setNotice("Филтрите са изчистени.");
+  };
   return <div className="grocery-workspace">
+    <TransientNotice message={notice} onDismiss={() => setNotice(null)} />
     <div className="grocery-summary">
       <div>
         <strong className="num">{purchased} / {items.length}</strong>
