@@ -14,18 +14,22 @@ export async function changeHouseholdStock(form: FormData) {
   const kind = String(form.get("kind") ?? "");
   const op = String(form.get("operation") ?? "");
   const id = String(form.get("id") ?? "");
-  if (!["pantry","store"].includes(kind) || !["add","remove"].includes(op) ||
-      (kind==="store" && !uuid.test(id)) || (kind==="pantry" && !ingredientId.test(id)))
+  if (!["pantry","store","food"].includes(kind) || !["add","remove"].includes(op) ||
+      (kind==="store" && !uuid.test(id)) || ((kind==="pantry" || kind==="food") && !ingredientId.test(id)))
     redirect("/app/preferences?notice=invalid");
 
   const {data:prefs,error:prefError}=await db.from("preferences")
-    .select("pantry,preferred_store_ids,updated_at")
+    .select("pantry,preferred_store_ids,preferred_ingredients,updated_at")
     .eq("user_id",user.id).maybeSingle();
   if (prefError || !prefs) redirect("/app/preferences?notice=unavailable");
 
-  if (op === "add" && kind === "pantry") {
+  if (op === "add" && (kind === "pantry" || kind === "food")) {
     const {data:ingredient,error}=await db.from("ingredients").select("id")
-      .eq("id",id).eq("perishability","stable").maybeSingle();
+      .eq("id",id).maybeSingle();
+    if (kind === "pantry" && ingredient && !error) {
+      const {data:stable} = await db.from("ingredients").select("id").eq("id",id).eq("perishability","stable").maybeSingle();
+      if (!stable) redirect("/app/preferences?notice=invalid");
+    }
     if (error || !ingredient) redirect("/app/preferences?notice=invalid");
   }
   if (op === "add" && kind === "store") {
@@ -33,10 +37,10 @@ export async function changeHouseholdStock(form: FormData) {
       .eq("is_active",true).maybeSingle();
     if (error || !store) redirect("/app/preferences?notice=invalid");
   }
-  const column=kind==="pantry"?"pantry":"preferred_store_ids";
+  const column=kind==="pantry"?"pantry":kind==="food"?"preferred_ingredients":"preferred_store_ids";
   const old: string[]=Array.isArray(prefs[column])?prefs[column].filter((v:unknown):v is string=>typeof v==="string"):[];
   const next=op==="add" ? [...new Set([...old,id])] : old.filter(x=>x!==id);
-  if ((kind==="pantry" && next.length>200) || (kind==="store" && next.length>3))
+  if (((kind==="pantry" || kind==="food") && next.length>200) || (kind==="store" && next.length>3))
     redirect("/app/preferences?notice=limit");
   // Optimistic check: do not silently replace edits made on Android during this request.
   const {data, error}=await db.from("preferences")
