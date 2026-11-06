@@ -1,5 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin";
+import { requireStaff } from "@/lib/staff";
+import { staffCanSeeFinancials, staffDashboardLinks } from "@/lib/staffNav";
 import { formatBytes, loadDashboard, resolveErrors, resolveStoreRequest, resolveTicket, ticketCounts } from "@/lib/dashboard";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +47,26 @@ function Kpi({ label, value, sub }: { label: string; value: string; sub?: string
 }
 
 export default async function Dashboard() {
+  // In staff mode, a moderator never fetches financial aggregates or user-level AI costs.
+  // This branch is server-side, and every linked page rechecks its own capability.
+  if (process.env.STAFF_RBAC_ENABLED === "1") {
+    const staff = await requireStaff("dashboard.read");
+    if (!staffCanSeeFinancials(staff)) {
+      return <main className="wrap admin" style={{ paddingTop: 28, paddingBottom: 72 }}>
+        <h1>KoShiYam · Работно пространство</h1>
+        <p>Потвърден профил: {staff.email}</p>
+        <p className="note">Роля: {staff.role} · Маркер за отчетност: {staff.marker}</p>
+        <h2>Разрешени раздели</h2>
+        <nav aria-label="Разрешени административни функции">
+          <ul>{staffDashboardLinks(staff).map(item => <li key={item.href}>
+            <a href={item.href}>{item.title}</a>
+          </li>)}</ul>
+        </nav>
+        <p className="note">Достъпът до абонаменти, финансови показатели, роли и аварийни операции е ограничен.</p>
+        <form action="/admin/sign-out" method="post"><button type="submit">Изход</button></form>
+      </main>;
+    }
+  }
   const { email, role, marker } = await requireAdmin();
   const { metrics: m, scrapers, costs, errors, failedEvents, infra, storeRequests, tickets, glitches } = await loadDashboard();
   const changedShare = infra.scraper_24h.rows_written + infra.scraper_24h.rows_unchanged > 0
