@@ -117,6 +117,9 @@ jobs:
         run: |
           set -euo pipefail
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog.sql | grep -F "recipe catalog: ok" >/dev/null
+      - name: Staff RBAC live-session, MFA and revocation boundaries
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/staff_roles.sql | grep -F "staff RBAC: ok" >/dev/null
       - name: Reviewed recipe publisher, atomic epochs and tombstones
         run: |
           set -euo pipefail
