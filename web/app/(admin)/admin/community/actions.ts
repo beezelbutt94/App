@@ -8,7 +8,7 @@ import { sessionClient } from "@/lib/supabase";
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const TYPES = ["forum_posts", "forum_replies", "forum_reports"] as const;
 export async function moderateCommunity(form: FormData) {
-  await requireAdmin();
+  await requireAdmin("community.moderate");
   const db = await sessionClient();
   const table = String(form.get("table") ?? "");
   const id = String(form.get("id") ?? "");
@@ -29,7 +29,7 @@ export async function moderateCommunity(form: FormData) {
  * The moderator makes the decision; the underlying RLS requires am_i_admin().
  */
 export async function hideReportedContent(form: FormData) {
-  await requireAdmin();
+  await requireAdmin("community.moderate");
   const reportId = String(form.get("report_id") ?? "");
   if (!uuid.test(reportId)) redirect("/admin/community?notice=invalid");
   const db = await sessionClient();
