@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import TransientToast from "./TransientToast";
 import { quantityReview, filterGroceryItems, type GroceryQuantity } from "@/lib/groceryReview";
 import priceStyles from "./GroceryPrice.module.css";
 
@@ -33,12 +34,17 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
   const [query, setQuery] = useState("");
   const [remainingOnly, setRemainingOnly] = useState(false);
   const [reviewOnly, setReviewOnly] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const dismissToast = useCallback(() => setToast(null), []);
   const purchased = items.filter(item => item.checked).length;
   const unconfirmedPrices = items.filter(item => shownPrice(item) === "—").length;
   const warnings = useMemo(() => items.filter(item => quantityReview(item) !== null).length, [items]);
   const visible = useMemo(() => filterGroceryItems(items, { query, remainingOnly, reviewOnly }),
     [items, query, remainingOnly, reviewOnly]);
-  const clear = () => { setQuery(""); setRemainingOnly(false); setReviewOnly(false); };
+  const clear = () => {
+    setQuery(""); setRemainingOnly(false); setReviewOnly(false);
+    setToast("Филтрите са изчистени.");
+  };
   return <div className="grocery-workspace">
     <div className="grocery-summary">
       <div>
@@ -101,6 +107,7 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
         </tr>)}</tbody>
       </table>
     </div>
+    {toast && <TransientToast message={toast} onDismiss={dismissToast} />}
     <p className="note">Това е преглед на записаните данни, а не потвърждение на правилни количества, цени или алергени. Записаните каталожни цени може да са остарели; точните стойности от статистическа baseline оценка са скрити. Филтрите не променят Android списъка.</p>
   </div>;
 }
