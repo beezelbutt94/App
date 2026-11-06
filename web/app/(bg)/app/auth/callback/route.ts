@@ -21,9 +21,8 @@ function loginFailure(request: NextRequest, issue: LoginIssue, cookies?: NextRes
   return response;
 }
 
-function destinationFor(emailType: EmailType | null, next: string | null) {
-  return emailType === "recovery" || next === "/app/password-reset" ?
-    "/app/password-reset" : "/app";
+function destinationFor(emailType: EmailType | null, _next: string | null) {
+  return emailType === "recovery" ? "/app/password-reset" : "/app";
 }
 
 /**
