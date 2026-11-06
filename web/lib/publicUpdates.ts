@@ -52,6 +52,11 @@ export function normalizeMaintenance(value: unknown): PublicUpdate | null {
   if (!value || typeof value !== "object") return null;
   const issue = value as Record<string, unknown>;
   if (issue.pull_request) return null;
+  // Untrusted issue authors can edit their posts AFTER an official label is applied.
+  // Only the repository owner's own notices can ever be published as official.
+  const author = issue.user;
+  if (!author || typeof author !== "object" ||
+      (author as { login?: unknown }).login !== "beezelbutt94") return null;
   const labels = Array.isArray(issue.labels) ? issue.labels : [];
   if (!labels.some((label) => typeof label === "object" && label !== null &&
     (label as { name?: unknown }).name === "maintenance-announcement")) return null;
