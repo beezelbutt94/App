@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="t d">
+<title id="t">КоШиЯм — кошница и листо</title><desc id="d">Знак за пазаруване и свежа храна върху тъмен фон</desc>
+<rect width="160" height="160" rx="38" fill="#1A1F1B"/>
+<path d="M38 74h84l-11 48H49L38 74Z" fill="#253D29" stroke="#8BD48F" stroke-width="6" stroke-linejoin="round"/>
+<path d="M57 74 72 44M103 74 88 44" stroke="#8BD48F" stroke-width="6" stroke-linecap="round"/>
+<path d="M60 90v17M80 90v17M100 90v17" stroke="#8BD48F" stroke-width="5" stroke-linecap="round"/>
+<path d="M81 49C80 33 92 24 109 24c-1 19-10 29-28 25Z" fill="#B3E6A5"/>
+<path d="M81 49c6-9 14-15 23-20" fill="none" stroke="#4F9558" stroke-width="3" stroke-linecap="round"/>
+</svg>
