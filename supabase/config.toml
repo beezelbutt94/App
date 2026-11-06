@@ -12,7 +12,7 @@ major_version = 17
 
 [auth]
 site_url = "https://koshiyam.app"
-additional_redirect_urls = ["koshiyam://auth", "https://admin.koshiyam.app/admin/auth/callback", "https://koshiyam.app", "https://admin.viraltrending.online/admin/auth/callback", "https://viraltrending.online"]
+additional_redirect_urls = ["https://koshiyam.app/app/auth/callback", "https://koshiyam.app/app/auth/callback?next=/app/password-reset", "https://koshiyam-web-git-fix-web-auth-onboarding-b79f17-bigar1234-7811.vercel.app/app/auth/callback", "https://koshiyam-web-git-fix-web-auth-onboarding-b79f17-bigar1234-7811.vercel.app/app/auth/callback?next=/app/password-reset", "koshiyam://auth", "https://admin.koshiyam.app/admin/auth/callback", "https://koshiyam.app", "https://admin.viraltrending.online/admin/auth/callback", "https://viraltrending.online"]
 enable_signup = true
 
 [auth.email]
