@@ -61,6 +61,7 @@ export async function loadPreferences(userId: string): Promise<Preferences | nul
     childrenAges: (p.children_ages as number[]) ?? [],
     allergies: (p.allergies as string[]) ?? [],
     excludedIngredients: (p.excluded_ingredients as string[]) ?? [],
+    preferredIngredients: (p.preferred_ingredients as string[]) ?? [],
     mealsPerDay: p.meals_per_day as number,
     avoidLowQuality: Boolean(p.avoid_low_quality),
     allowFromScratch: Boolean(p.allow_from_scratch),
