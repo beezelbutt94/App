@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "./KoShiYam.css";
 import { escapeCsvCell } from "./csv";
+import { sanitizeTestRecords, sanitizeJournal } from "./snapshot";
 
 type S = "confirmed"|"missing"|"failed"|"blocked"|"tentative";
 type O = "not_run"|"pass"|"fail"|"blocked";
@@ -177,8 +178,8 @@ export const KoShiYam=()=>{
   const [toast,setToast]=useState("");
   const [hydrated,setHydrated]=useState(false);
   const [mobile,setMobile]=useState(false);
-  useEffect(()=>{try{const s=JSON.parse(localStorage.getItem(storeKey)||"null");if(s?.version===1){if(Array.isArray(s.tests))setTests(initialTests.map(t=>s.tests.find((x:T)=>x.id===t.id)||t));if(Array.isArray(s.issues))setIssues(sanitizeLocalIssues(s.issues));
-    if(Array.isArray(s.journal))setJournal(s.journal.filter((x:JournalEntry)=>typeof x.id==="string"&&typeof x.title==="string"&&typeof x.next==="string"&&typeof x.link==="string"&&(!x.link||safeWebUrl(x.link))).slice(0,200).map((x:JournalEntry)=>({...x,status:"tentative"})));}}catch{}setHydrated(true);},[]);
+  useEffect(()=>{try{const s=JSON.parse(localStorage.getItem(storeKey)||"null");if(s?.version===1){if(Array.isArray(s.tests))setTests(sanitizeTestRecords(initialTests,s.tests));if(Array.isArray(s.issues))setIssues(sanitizeLocalIssues(s.issues));
+    if(Array.isArray(s.journal))setJournal(sanitizeJournal(s.journal));}}catch{}setHydrated(true);},[]);
   useEffect(()=>{if(hydrated)try{localStorage.setItem(storeKey,JSON.stringify({version:1,tests,issues,journal,exportedAt:new Date().toISOString()}));}catch{}},[tests,issues,journal,hydrated]);
   const openTest=(t:T)=>{setOpened(t.id);setDraft({actual:t.actual,proof:t.proof,next:t.next,result:t.result});};
   const active=tests.find(t=>t.id===opened);
@@ -186,8 +187,8 @@ export const KoShiYam=()=>{
   const saveNewIssue=()=>{if(!newIssue.name.trim()||!newIssue.next.trim()){setToast("Попълни име и следващо действие.");return;}const num=issues.reduce((m,i)=>Math.max(m,Number(i.id.split("-")[1])||0),0)+1;setIssues(v=>[...v,{id:"KS-"+String(num).padStart(3,"0"),name:newIssue.name,priority:newIssue.priority,status:"tentative",owner:"Неопределен",next:newIssue.next,proof:newIssue.proof}]);setAddIssue(false);setNewIssue({name:"",priority:"P1",next:"",proof:""});setToast("Добавено като предварително, без външно потвърждение.");};
   const exportJson=()=>exportFile(JSON.stringify({version:1,tests,issues,journal,exportedAt:new Date().toISOString()},null,2),"koshiyam-workspace.json","application/json");
   const exportCsv=()=>{const q=escapeCsvCell;const rows=[["ID","Тест","Профил","Очаквано","Реално","Резултат","Доказателство","Следващо"].map(q).join(";"),...tests.map(t=>[t.id,t.name,t.profile,t.expected,t.actual,results[t.result],t.proof,t.next].map(q).join(";"))];exportFile("\uFEFF"+rows.join("\r\n"),"koshiyam-10-tests.csv","text/csv;charset=utf-8");};
-  const importJson=async(e:React.ChangeEvent<HTMLInputElement>)=>{const f=e.target.files?.[0];if(!f)return;try{if(f.size>250000)throw Error("Файлът е твърде голям.");const obj=JSON.parse(await f.text());if(obj.version!==1||!Array.isArray(obj.tests)||!Array.isArray(obj.issues))throw Error("Невалиден snapshot.");const valid=new Set(["not_run","pass","fail","blocked"]);setTests(initialTests.map(t=>{const x=obj.tests.find((v:T)=>v.id===t.id);return x&&valid.has(x.result)&&typeof x.actual==="string"&&typeof x.proof==="string"?{...t,...x}:t;}));setIssues(sanitizeLocalIssues(obj.issues));
-    setJournal(Array.isArray(obj.journal)?obj.journal.filter((v:JournalEntry)=>typeof v.id==="string"&&typeof v.title==="string"&&typeof v.next==="string"&&typeof v.link==="string"&&(!v.link||safeWebUrl(v.link))).slice(0,200).map((v:JournalEntry)=>({...v,status:"tentative"})):[]);
+  const importJson=async(e:React.ChangeEvent<HTMLInputElement>)=>{const f=e.target.files?.[0];if(!f)return;try{if(f.size>250000)throw Error("Файлът е твърде голям.");const obj=JSON.parse(await f.text());if(obj.version!==1||!Array.isArray(obj.tests)||!Array.isArray(obj.issues))throw Error("Невалиден snapshot.");setTests(sanitizeTestRecords(initialTests,obj.tests));setIssues(sanitizeLocalIssues(obj.issues));
+    setJournal(sanitizeJournal(obj.journal));
     setToast("Импортиран локален snapshot. Ръчните доказателства остават предварителни.");}catch(err){setToast("Неуспешен импорт: "+(err instanceof Error?err.message:"грешка"));}e.target.value="";};
   const saveJournal=()=>{
     const title=journalDraft.title.trim().slice(0,160);
