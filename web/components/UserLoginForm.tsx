@@ -2,12 +2,13 @@
 
 import { createBrowserClient } from "@supabase/ssr";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useRef, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 import { authIssueMessage, classifyAuthFailure, queryLoginIssue, type LoginIssue } from "@/lib/authFeedback";
 import { isStrongPassword } from "@/lib/passwordPolicy";
 import { loginCopy, type LoginLang } from "@/lib/loginCopy";
 import { normalizedResetEmail } from "@/lib/resetRequest";
+import { accountModeFromQuery } from "@/lib/loginRouteMode";
 
 function SignInForm({ lang }: { lang: LoginLang }) {
   const t = loginCopy[lang];
@@ -17,7 +18,16 @@ function SignInForm({ lang }: { lang: LoginLang }) {
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState<LoginIssue | null>(null);
   const [resetSent, setResetSent] = useState(false);
-  const [registering, setRegistering] = useState(params.get("mode") === "register");
+  const routeMode = accountModeFromQuery(params);
+  const [registering, setRegistering] = useState(routeMode === "register");
+  // Next.js may retain this mounted form when only the query string changes.
+  // Keep header "Create account" deep links authoritative across navigation.
+  useEffect(() => {
+    setRegistering(routeMode === "register");
+    setIssue(null);
+    setRegistrationSent(false);
+    setWeakPassword(false);
+  }, [routeMode]);
   const [registrationSent, setRegistrationSent] = useState(false);
   const [weakPassword, setWeakPassword] = useState(false);
   const [resetNeedsEmail, setResetNeedsEmail] = useState(false);
