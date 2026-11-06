@@ -97,7 +97,8 @@ export async function GET(request: NextRequest) {
     .filter(Boolean).join(" ");
   if (providerError) return loginFailure(request, classifyAuthFailure(providerError));
   const code = query.get("code");
-  if (code) return establishSession(request, { code }, "/app");
+  if (code) return establishSession(request, { code },
+    query.get("next") === "/app/password-reset" ? "/app/password-reset" : "/app");
 
   const tokenHash = query.get("token_hash");
   const type = query.get("type");
