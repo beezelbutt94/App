@@ -26,7 +26,7 @@ begin
   -- from the distinct quota-exceeded error even though its INSERT is denied.
   -- Reject mismatched owner_ids *before* locking or touching private rows.
   -- Service-role ingestion is still subject to the 200-draft limit.
-  if (select auth.role()) = 'authenticated'
+  if ((select auth.role()) = 'authenticated' or (select auth.uid()) is not null)
      and (new.owner_id is distinct from (select auth.uid())) then
     raise exception 'personal_recipe_draft_owner_forbidden'
       using errcode = '42501';

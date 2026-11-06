@@ -57,6 +57,16 @@ describe("user email confirmation callback", () => {
     expect(verifyOtp).toHaveBeenCalledWith({ token_hash: token, type: "recovery" });
   });
 
+  it("accepts Supabase SHA-224 and pkce-prefixed confirmation links without verifying on GET", async () => {
+    for (const hash of ["a".repeat(56), "b".repeat(64), "pkce_" + "c".repeat(56), "pkce_" + "d".repeat(64)]) {
+      const response = await GET(new NextRequest(
+        "https://koshiyam.app/app/auth/callback?token_hash=" + hash + "&type=signup"));
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain('name="token_hash" value="' + hash + '"');
+      expect(verifyOtp).not.toHaveBeenCalled();
+    }
+  });
+
   it("rejects unrecognized types and injected next routes without exchanging credentials", async () => {
     const response = await GET(new NextRequest("https://koshiyam.app/app/auth/callback?token_hash=test-hash&type=admin&next=https%3A%2F%2Fevil.test"));
     expect(response.headers.get("location")).toContain("/app/login?error=expired_link");
