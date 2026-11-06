@@ -31,7 +31,7 @@ begin
        (select auth.uid()) is not null
        or pg_catalog.current_setting('request.jwt.claim.role', true) = 'authenticated'
        or (
-         pg_catalog.nullif(pg_catalog.current_setting('request.jwt.claims', true), '')::jsonb
+         nullif(pg_catalog.current_setting('request.jwt.claims', true), '')::jsonb
            ->> 'role'
        ) = 'authenticated'
      ) then
