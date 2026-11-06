@@ -58,13 +58,13 @@ export default function AdminMfaForm() {
       });
       if (result.error) throw result.error;
       setCode("");
-      window.location.assign("/admin");
+      window.location.assign("/admin/staff");
     } catch {
       setError("Невалиден или изтекъл код. Опитайте отново.");
     } finally { setBusy(false); }
   }
   return <section className="card" style={{ maxWidth: 520, padding: 24 }}>
-    {verified ? <p role="status">Вторият фактор е потвърден. <a href="/admin">Отвори dashboard</a></p> : <>
+    {verified ? <p role="status">Вторият фактор е потвърден. <a href="/admin/staff">Отвори служебния портал</a></p> : <>
       <h2>Защита на административната сесия</h2>
       <p>Необходим е код от приложение за двуфакторна автентикация. Не споделяйте QR кода с никого.</p>
       {!factor && <button type="button" disabled={busy} onClick={enroll}>Свържи приложение за MFA</button>}
