@@ -5,6 +5,7 @@ import { requireDashboardAdmin } from "../adminAuth.js";
 import { handle, HttpError, json, readJson } from "../http.js";
 import { db, must } from "../supabase.js";
 import { verifyBoardBridge } from "./bridge.js";
+import { boardCapabilityFor } from "./permissions.js";
 import { searchFoodTrends } from "./tinyfish.js";
 import { costTrend, costingItemsSchema, localCostingContext } from "./costing.js";
 import { expertAdvice } from "./experts.js";
@@ -19,7 +20,9 @@ const Action = z.discriminatedUnion("action", [
 
 export const boardAdmin = handle(async (request) => {
   // No caller-supplied is_admin/user_metadata claim. Current account + immutable DB grant must agree.
-  await requireDashboardAdmin(request);
+  // Authenticate before processing a bridge request; read financial data only with billing.read.
+  await requireDashboardAdmin(request, "dashboard.read");
+  if (request.method === "GET") await requireDashboardAdmin(request, boardCapabilityFor(null));
   const raw = request.method === "POST" ? await request.clone().text() : "";
   if (raw.length > 4096) throw new HttpError(413, "too_large", "Administrator request too large");
   const nonce = verifyBoardBridge(request, raw);
@@ -43,6 +46,7 @@ export const boardAdmin = handle(async (request) => {
         usage_limit: 1000, quarantined: must(glitches, "board quarantine") } });
   }
   const body = await readJson(request, Action);
+  await requireDashboardAdmin(request, boardCapabilityFor(body.action));
   if (body.action === "analyse_operations") return json(await createOperationsBriefing(), 201);
   if (body.action === "review_draft") {
     const reviewed = must(await database.from("board_content_drafts").update({ status: body.decision,
