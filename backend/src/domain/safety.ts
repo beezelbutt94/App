@@ -51,6 +51,8 @@ export interface Violation {
 export function exclusionReason(ing: Ingredient, prefs: Preferences): string | null {
   const allergen = ing.allergens.find((a) => prefs.allergies.includes(a));
   if (allergen) return `allergen:${allergen}`;
+  // Tofu is never suggested unless selected explicitly in the user food list.
+  if (ing.id === "tofu" && !prefs.preferredIngredients?.includes("tofu")) return "excluded_by_default";
   for (const diet of householdDiets(prefs)) {
     const dietReason = dietExclusion(ing, diet);
     if (dietReason) return dietReason;
