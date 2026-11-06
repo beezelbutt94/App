@@ -24,7 +24,7 @@ function ModerationRow({id, table, content, statuses}: {
 export default async function CommunityModeration({searchParams}: {
   searchParams:Promise<{notice?:string}>;
 }) {
-  await requireAdmin();
+  await requireAdmin("community.moderate");
   const db=await sessionClient();
   const [posts,replies,reports]=await Promise.all([
     db.from("forum_posts").select("id,title,body").eq("status","pending").order("created_at").limit(50),
