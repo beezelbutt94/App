@@ -78,13 +78,17 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
     var foodPicker by remember { mutableStateOf(false) }
     var foodSearch by remember { mutableStateOf("") }
     var foodError by remember { mutableStateOf(false) }
+    var foodLoaded by remember { mutableStateOf(false) }
+    var foodSaving by remember { mutableStateOf(false) }
     var scanning by rememberSaveable { mutableStateOf(false) }
     var lookingUp by remember { mutableStateOf(false) }
     var scanned by remember { mutableStateOf<ScannedProduct?>(null) }
     LaunchedEffect(Unit) {
         val uid = container.auth.userId ?: return@LaunchedEffect
         pantry = runCatching { container.pantry.names(container.pantry.load(uid)) }.getOrDefault(emptyList())
-        preferredFoods = runCatching { container.preferences.load(uid)?.preferredIngredients.orEmpty() }.getOrDefault(emptyList())
+        runCatching { container.preferences.load(uid) ?: error("Preferences unavailable") }
+            .onSuccess { preferredFoods = it.preferredIngredients; foodLoaded = true }
+            .onFailure { foodLoaded = false; foodError = true }
         foodChoices = runCatching { container.preferences.foodChoices() }.getOrDefault(emptyList())
         city = runCatching {
             val ids = container.preferences.load(uid)?.storeIds.orEmpty()
@@ -149,20 +153,32 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(if (locale == "bg") name?.nameBg ?: id else name?.nameEn ?: id,
                         modifier = Modifier.weight(1f))
-                    IconButton(onClick = {
+                    IconButton(enabled = foodLoaded && !foodSaving, onClick = {
+                        foodSaving = true
                         scope.launch {
-                            val uid = container.auth.userId ?: return@launch
-                            val next = preferredFoods - id
-                            runCatching { container.preferences.setPreferredFoods(uid, next) }
-                                .onSuccess { preferredFoods = next; foodError = false }
-                                .onFailure { foodError = true }
+                            try {
+                                val uid = container.auth.userId ?: return@launch
+                                val current = preferredFoods
+                                val next = current - id
+                                runCatching { container.preferences.setPreferredFoods(uid, current, next) }
+                                    .onSuccess { preferredFoods = next; foodError = false }
+                                    .onFailure { foodError = true; foodLoaded = false }
+                            } finally { foodSaving = false }
                         }
                     }) { Icon(Icons.Default.Close, contentDescription = if (locale == "bg") "Премахни" else "Remove") }
                 }
             }
             if (foodError) Text(if (locale == "bg") "Неуспешно записване." else "Could not save preference.",
                 color = MaterialTheme.colorScheme.error)
-            Link(if (locale == "bg") "Добави продукт" else "Add food", onClick = { foodPicker = true })
+            if (foodLoaded && !foodSaving) Link(if (locale == "bg") "Добави продукт" else "Add food", onClick = { foodPicker = true })
+            if (!foodLoaded) Link(if (locale == "bg") "Презареди продуктите" else "Reload foods", onClick = {
+                scope.launch {
+                    val uid = container.auth.userId ?: return@launch
+                    runCatching { container.preferences.load(uid) ?: error("Preferences unavailable") }
+                        .onSuccess { preferredFoods = it.preferredIngredients; foodLoaded = true; foodError = false }
+                        .onFailure { foodError = true }
+                }
+            })
         }
         if (foodPicker) {
             AlertDialog(
@@ -180,12 +196,18 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
                             }.take(80), key = { it.id }) { food ->
                                 Text(if (locale == "bg") food.nameBg else food.nameEn,
                                     Modifier.fillMaxWidth().clickable {
-                                        scope.launch {
-                                            val uid = container.auth.userId ?: return@launch
-                                            val next = (preferredFoods + food.id).distinct()
-                                            runCatching { container.preferences.setPreferredFoods(uid, next) }
-                                                .onSuccess { preferredFoods = next; foodError = false }
-                                                .onFailure { foodError = true }
+                                        if (foodLoaded && !foodSaving) {
+                                            foodSaving = true
+                                            scope.launch {
+                                                try {
+                                                    val uid = container.auth.userId ?: return@launch
+                                                    val current = preferredFoods
+                                                    val next = (current + food.id).distinct()
+                                                    runCatching { container.preferences.setPreferredFoods(uid, current, next) }
+                                                        .onSuccess { preferredFoods = next; foodError = false }
+                                                        .onFailure { foodError = true; foodLoaded = false; foodPicker = false }
+                                                } finally { foodSaving = false }
+                                            }
                                         }
                                     }.padding(10.dp))
                             }
