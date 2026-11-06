@@ -1,7 +1,15 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { normalizeMaintenance, normalizeRelease, safeGithubLink, sortNewestFirst } from "../lib/publicUpdates";
 
 describe("public updates normalization", () => {
+  it("never grants official publication through a public issue template", () => {
+    const template = readFileSync(new URL("../../.github/ISSUE_TEMPLATE/maintenance-announcement.md", import.meta.url), "utf8");
+    const frontmatter = template.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    expect(frontmatter).not.toBeNull();
+    const labels = frontmatter?.[1].match(/^labels:\s*(.*)$/m)?.[1] ?? "";
+    expect(labels).not.toContain("maintenance-announcement");
+  });
   it("publishes only actual, non-draft and non-prerelease GitHub releases", () => {
     expect(normalizeRelease({ draft:false, prerelease:false, name:"v1.5", tag_name:"v1.5", published_at:"2026-11-05T10:00:00Z", body:"Small safe release", html_url:"https://github.com/beezelbutt94/App/releases/tag/v1.5" })?.type).toBe("release");
     expect(normalizeRelease({ draft:true, prerelease:false, name:"DRAFT", tag_name:"v0", published_at:"2026-11-05T10:00:00Z" })).toBeNull();
