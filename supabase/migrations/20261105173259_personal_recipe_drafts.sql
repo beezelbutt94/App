@@ -15,6 +15,27 @@ create table public.personal_recipe_drafts (
   updated_at timestamptz not null default now()
 );
 create index personal_recipe_drafts_owner_idx on public.personal_recipe_drafts(owner_id,created_at desc);
+
+-- Enforce 200 per-owner private drafts in the database, not merely the website.
+-- The per-owner transaction lock serializes competing direct authenticated inserts.
+create or replace function public.enforce_personal_recipe_draft_quota()
+returns trigger language plpgsql security definer set search_path = '' as $quota$
+begin
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(new.owner_id::text, 27017));
+  if (select count(*) from public.personal_recipe_drafts
+      where owner_id = new.owner_id) >= 200 then
+    raise exception 'personal_recipe_draft_quota_exceeded' using errcode = '23514';
+  end if;
+  return new;
+end;
+$quota$;
+revoke all on function public.enforce_personal_recipe_draft_quota()
+  from public, anon, authenticated;
+create trigger personal_recipe_drafts_before_insert_quota
+  before insert on public.personal_recipe_drafts
+  for each row execute function public.enforce_personal_recipe_draft_quota();
+
 alter table public.personal_recipe_drafts enable row level security;
 revoke all on public.personal_recipe_drafts from public,anon,authenticated;
 grant select,insert,delete on public.personal_recipe_drafts to authenticated;

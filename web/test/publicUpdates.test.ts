@@ -16,8 +16,10 @@ describe("public updates normalization", () => {
     expect(normalizeRelease({ draft:false, prerelease:true, name:"PRE", tag_name:"v0", published_at:"2026-11-05T10:00:00Z" })).toBeNull();
   });
   it("publishes only labeled maintenance issues with an explicit valid window", () => {
-    const base={ number:14, title:"Планирана поддръжка", state:"open", created_at:"2026-11-05T10:00:00Z", html_url:"https://github.com/beezelbutt94/App/issues/14" };
+    const base={ number:14, title:"Планирана поддръжка", state:"open", created_at:"2026-11-05T10:00:00Z", html_url:"https://github.com/beezelbutt94/App/issues/14", user:{login:"beezelbutt94"} };
     expect(normalizeMaintenance({ ...base, labels:[{name:"maintenance-announcement"}], body:"START: 2026-11-12T22:00:00+02:00\nEND: 2026-11-12T23:00:00+02:00" })?.type).toBe("maintenance");
+    expect(normalizeMaintenance({ ...base, user:{login:"ordinary-reporter"}, labels:[{name:"maintenance-announcement"}], body:"START: 2026-11-12T22:00:00+02:00\nEND: 2026-11-12T23:00:00+02:00" })).toBeNull();
+    expect(normalizeMaintenance({ ...base, user:{login:"ordinary-reporter"}, author_association:"OWNER", labels:[{name:"maintenance-announcement"}], body:"START: 2026-11-12T22:00:00+02:00\nEND: 2026-11-12T23:00:00+02:00" })).toBeNull();
     expect(normalizeMaintenance({ ...base, labels:[], body:"START: 2026-11-12T22:00:00+02:00\nEND: 2026-11-12T23:00:00+02:00" })).toBeNull();
     expect(normalizeMaintenance({ ...base, labels:[{name:"maintenance-announcement"}], body:"No scheduled dates" })).toBeNull();
     expect(normalizeMaintenance({ ...base, labels:[{name:"maintenance-announcement"}], body:"START: 2026-11-12T23:00:00+02:00\nEND: 2026-11-12T22:00:00+02:00" })).toBeNull();

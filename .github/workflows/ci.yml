@@ -105,6 +105,9 @@ jobs:
         run: |
           set -euo pipefail
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/expert_board.sql | grep -F "expert board: ok" >/dev/null
+      - name: Private recipe quota, RLS and direct SQL insert tests
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/personal_recipe_quota.sql | grep -F "personal recipe draft quota: ok" >/dev/null
       - name: Moderated forum and editorial media RLS contracts
         run: |
           set -euo pipefail
