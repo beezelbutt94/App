@@ -64,7 +64,7 @@ end $$;
 update auth.sessions set not_after=now()-interval '1 minute'
  where id='00000000-0000-4000-8000-000000008804';
 set local role authenticated;
-do $
+do $$
 begin
   if public.staff_can('community.moderate') then
     raise exception 'Revoked Auth session still authorized moderator';
@@ -72,7 +72,7 @@ begin
   if exists(select 1 from public.my_staff_profile()) then
     raise exception 'Revoked Auth session still exposed marker';
   end if;
-end $;
+end $$;
 reset role;
 -- Also deny a valid AAL2 claim with missing session ID.
 update auth.sessions set not_after=now()+interval '1 hour'
@@ -80,30 +80,30 @@ update auth.sessions set not_after=now()+interval '1 hour'
 set local role authenticated;
 select set_config('request.jwt.claims',
  '{"sub":"00000000-0000-4000-8000-000000008802","role":"authenticated","aal":"aal2"}',true);
-do $
+do $$
 begin
   if public.staff_can('community.moderate') then
     raise exception 'Missing session ID passed moderator gate';
   end if;
-end $;
+end $$;
 reset role;
 -- Owner directory and durable staff grants must reject a revoked owner token.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000008801',true);
 select set_config('request.jwt.claims',
  '{"sub":"00000000-0000-4000-8000-000000008801","role":"authenticated","session_id":"00000000-0000-4000-8000-000000008805","aal":"aal2"}',true);
-do $
+do $$
 begin
   if not public.staff_can('staff.manage') then raise exception 'Live owner session denied'; end if;
   if (select count(*) from public.owner_list_staff()) < 2 then
     raise exception 'Live owner cannot read staff directory';
   end if;
-end $;
+end $$;
 reset role;
 update auth.sessions set not_after=now()-interval '1 minute'
  where id='00000000-0000-4000-8000-000000008805';
 set local role authenticated;
-do $
+do $$
 begin
   begin
     perform public.owner_list_staff();
@@ -116,7 +116,7 @@ begin
     raise exception 'Revoked owner changed durable staff grant';
   exception when insufficient_privilege then null;
   end;
-end $;
+end $$;
 reset role;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000008802',true);
 select set_config('request.jwt.claims',
