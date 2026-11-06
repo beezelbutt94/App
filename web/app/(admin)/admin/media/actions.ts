@@ -9,7 +9,7 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-
 const value = (f: FormData, k: string, max = 3000) => String(f.get(k) ?? "").trim().slice(0,max+1);
 
 export async function submitEditorialAsset(form: FormData) {
-  await requireAdmin();
+  await requireAdmin("catalog.review");
   const db = await sessionClient();
   const { data: { user }, error: authError } = await db.auth.getUser();
   if (authError || !user) redirect("/admin/login");
@@ -40,7 +40,7 @@ export async function submitEditorialAsset(form: FormData) {
   redirect("/admin/media?notice="+(error ? "error":"draft"));
 }
 export async function moderateEditorialAsset(form: FormData) {
-  await requireAdmin();
+  await requireAdmin("catalog.review");
   const id = value(form,"id",36), status=value(form,"status",16);
   if (!uuid.test(id) || !["published","archived","draft"].includes(status))
     redirect("/admin/media?notice=invalid");
