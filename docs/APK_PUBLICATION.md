@@ -32,11 +32,23 @@ automatic in-place updates are blocked. Keep the existing download until a migra
    versionName gets `+run_number.sourceSHA`. Reruns reuse the same code and branch.
 3. Android's `apksigner verify` must succeed, with the pinned certificate, package
    `bg.koshiyam.app`, no debug/test flags, a strictly higher versionCode, and compatible SDKs.
-4. One commit replaces the APK, its public JSON provenance, and the website version/hash.
-   A normal PR is opened. There is no direct push to main, auto-merge, or Vercel promotion.
-5. Review CI and preview, then merge normally. A commit containing only those three generated
-   files does not start another publication. A newer source commit supersedes a running build;
-   inspect the source SHA before merging any publication PR that has since become stale.
+4. One commit prepares the APK, its public JSON provenance, and the website version/hash
+   on a separate branch. A **draft release-candidate PR** is opened; this is not an approval or
+   a publication. There is no direct push to main, auto-merge, or Vercel promotion.
+5. For a PR changing the public APK, `apk-download` intentionally fails with `Release has not
+   been approved` until `docs/release/acceptance.json` is completed for the **exact** candidate
+   APK hash/source run. Do not rerun identical CI before collecting the evidence, disable this
+   check, or mark untested gates as passed. The required gates are defined in
+   `.github/scripts/release-acceptance.py` and require dated URLs/artifacts, named testers,
+   and release-owner approval. At minimum test real install and in-place upgrade, Google sign-in,
+   menus, offline shopping, privacy, security, and production delivery readiness; a successful
+   Gradle compile does not prove these gates.
+6. Update the acceptance record on the candidate branch after verification and owner approval.
+   Re-run CI and confirm `apk-download` passes; only then mark the candidate PR ready for
+   review/merge. After merging, verify production download hashes using the documented live
+   checks. A commit containing only the three generated publication files must not trigger
+   another publication. A newer source commit supersedes an old candidate; review source SHA
+   and rebuild/retest if any application code changed.
 
 Missing credentials or any verification failure stops before publication. PR runs never receive
 the signing credentials. The legacy metadata records the commit that introduced the old APK;
