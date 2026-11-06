@@ -2,6 +2,7 @@
 import {useMemo,useState} from "react";
 import type {PublicUpdate} from "@/lib/publicUpdates";
 import {KoIcon} from "./KoIcon";
+import {formatMaintenanceDateTime} from "@/lib/blogTime";
 type Tab="changes"|"maintenance";
 const date=(value:string)=>new Intl.DateTimeFormat("bg-BG",{timeZone:"Europe/Sofia",day:"numeric",month:"long",year:"numeric"}).format(new Date(value));
 export function BlogFeed({updates,initialTab="changes"}:{updates:PublicUpdate[];initialTab?:Tab}){
@@ -22,7 +23,7 @@ export function BlogFeed({updates,initialTab="changes"}:{updates:PublicUpdate[];
    <span className="ks-eyebrow"><KoIcon name={update.type==="release"?"check":"clock"} size={16}/>{update.type==="release"?"Публикувана версия":update.status==="completed"?"Приключила поддръжка":"Обявена поддръжка"}</span>
    <h2>{update.title}</h2><p className="note"><time dateTime={update.publishedAt}>{date(update.publishedAt)}</time></p>
    <p>{update.description}</p>
-   {update.startsAt&&update.endsAt&&<p><strong>Период:</strong> <time dateTime={update.startsAt}>{date(update.startsAt)}</time> – <time dateTime={update.endsAt}>{date(update.endsAt)}</time></p>}
+   {update.startsAt&&update.endsAt&&<p><strong>Период:</strong> <time dateTime={update.startsAt}>{formatMaintenanceDateTime(update.startsAt)}</time> – <time dateTime={update.endsAt}>{formatMaintenanceDateTime(update.endsAt)}</time></p>}
    <a href={update.url} target="_blank" rel="noopener noreferrer">Официален източник <KoIcon name="arrow" size={17}/></a>
  </article>)}
  </div>
