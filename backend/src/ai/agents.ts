@@ -313,7 +313,7 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
     "- Recipes may repeat (leftovers, batch cooking), but keep variety across the week.",
     "- Optimize balance within the budget, not minimum spending alone. Include substantial vegetables daily; " +
       "potatoes, rice and pasta are starches, not substitutes for vegetables. Rotate permitted protein groups " +
-      "(legumes, fish, poultry, eggs, dairy or tofu) rather than relying on chicken, eggs and potatoes. " +
+      "(legumes, fish, poultry, eggs, dairy, and tofu only when explicitly selected) rather than relying on chicken, eggs and potatoes. " +
       "Respect every diet and allergy; never add meat to a vegetarian/vegan shared base. " +
       "Use available budget to improve variety without reducing calorie targets or buying unnecessary packs. " +
       "If available prices or restrictions prevent these goals, say which goals were not met in the notes.",
