@@ -201,3 +201,67 @@ $$;
 REVOKE ALL ON FUNCTION public.owner_manage_staff_email(text,text,text[],boolean)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.owner_manage_staff_email(text,text,text[],boolean) TO authenticated;
+
+
+-- Moderation is explicitly granted only to approved, currently active MFA staff.
+-- Retain the legacy administrator policies during a staged rollout.
+-- PostgreSQL RLS combines the permissive moderator policies with existing public/author policies.
+CREATE POLICY forum_posts_staff_moderator_read ON public.forum_posts
+FOR SELECT TO authenticated USING ((SELECT public.staff_can('community.moderate')));
+CREATE POLICY forum_posts_staff_moderator_write ON public.forum_posts
+FOR UPDATE TO authenticated
+USING ((SELECT public.staff_can('community.moderate')))
+WITH CHECK ((SELECT public.staff_can('community.moderate')));
+
+CREATE POLICY forum_replies_staff_moderator_read ON public.forum_replies
+FOR SELECT TO authenticated USING ((SELECT public.staff_can('community.moderate')));
+CREATE POLICY forum_replies_staff_moderator_write ON public.forum_replies
+FOR UPDATE TO authenticated
+USING ((SELECT public.staff_can('community.moderate')))
+WITH CHECK ((SELECT public.staff_can('community.moderate')));
+
+CREATE POLICY forum_reports_staff_moderator_read ON public.forum_reports
+FOR SELECT TO authenticated USING ((SELECT public.staff_can('community.moderate')));
+CREATE POLICY forum_reports_staff_moderator_write ON public.forum_reports
+FOR UPDATE TO authenticated
+USING ((SELECT public.staff_can('community.moderate')))
+WITH CHECK ((SELECT public.staff_can('community.moderate')));
+
+-- Staff moderation events retain the unique non-secret marker for incident attribution.
+CREATE TABLE IF NOT EXISTS public.staff_moderation_audit (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  actor_id uuid NOT NULL REFERENCES public.profiles(id),
+  actor_marker text NOT NULL,
+  object_kind text NOT NULL CHECK (object_kind IN ('forum_posts','forum_replies','forum_reports')),
+  object_id uuid NOT NULL,
+  old_status text NOT NULL,
+  new_status text NOT NULL,
+  occurred_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.staff_moderation_audit ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.staff_moderation_audit FROM PUBLIC, anon, authenticated;
+CREATE TRIGGER staff_moderation_audit_immutable BEFORE UPDATE OR DELETE ON public.staff_moderation_audit
+FOR EACH ROW EXECUTE FUNCTION public.staff_audit_immutable();
+
+CREATE OR REPLACE FUNCTION public.staff_record_moderation()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_marker text;
+BEGIN
+  IF old.status IS NOT DISTINCT FROM new.status THEN RETURN new; END IF;
+  IF public.staff_can('community.moderate') IS NOT TRUE THEN RETURN new; END IF;
+  SELECT s.staff_marker INTO v_marker FROM public.staff_access s
+    WHERE s.user_id=auth.uid() AND s.active AND s.revoked_at IS NULL;
+  IF v_marker IS NOT NULL THEN
+    INSERT INTO public.staff_moderation_audit
+    (actor_id,actor_marker,object_kind,object_id,old_status,new_status)
+    VALUES(auth.uid(),v_marker,tg_table_name,new.id,old.status,new.status);
+  END IF;
+  RETURN new;
+END;
+$$;
+CREATE TRIGGER forum_posts_staff_audit AFTER UPDATE OF status ON public.forum_posts
+FOR EACH ROW EXECUTE FUNCTION public.staff_record_moderation();
+CREATE TRIGGER forum_replies_staff_audit AFTER UPDATE OF status ON public.forum_replies
+FOR EACH ROW EXECUTE FUNCTION public.staff_record_moderation();
+CREATE TRIGGER forum_reports_staff_audit AFTER UPDATE OF status ON public.forum_reports
+FOR EACH ROW EXECUTE FUNCTION public.staff_record_moderation();
