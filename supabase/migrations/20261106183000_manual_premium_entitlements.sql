@@ -63,7 +63,7 @@ BEGIN
       AND (u.banned_until IS NULL OR u.banned_until <= now())) THEN
     RAISE EXCEPTION 'owner authorization required' USING ERRCODE='42501';
   END IF;
-  IF p_operation NOT IN ('grant','revoke') OR p_email IS NULL OR
+  IF p_operation IS NULL OR p_operation NOT IN ('grant','revoke') OR p_email IS NULL OR
      length(trim(p_email)) < 5 OR length(trim(p_email)) > 254 OR
      length(v_reason) NOT BETWEEN 10 AND 240 OR
      (p_operation='grant' AND (p_days IS NULL OR p_days NOT BETWEEN 1 AND 365)) THEN
