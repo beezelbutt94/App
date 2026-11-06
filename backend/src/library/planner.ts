@@ -301,6 +301,9 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
     const k = key(c);
     const elsewhere = d.flatMap((x) => x.meals.filter((_, i) => !(x.day === s.day && i === s.index)));
     let cost = elsewhere.filter((m) => m.recipeId === k).length * 0.6 * perSlot;
+    // Selected foods are a preference, not a whitelist: retain variety and dietary feasibility.
+    const preferred = new Set(prefs.preferredIngredients ?? []);
+    if (preferred.size && c.recipe.ingredients.some((item) => preferred.has(item.ingredientId))) cost -= 0.15 * perSlot;
     const protein = c.lib.protein;
     if (isMain(s.mealType)) {
       // Rotate the main protein through the week: beans, chicken, fish, vegetables, pork...
