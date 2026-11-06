@@ -17,7 +17,7 @@ const notices:Record<string,string>={
 };
 
 function StockAction({kind,operation,id,label}:{
-  kind:"pantry"|"store";operation:"add"|"remove";id:string;label:string;
+  kind:"pantry"|"store"|"food";operation:"add"|"remove";id:string;label:string;
 }) {
   return <form action={changeHouseholdStock}>
     <input type="hidden" name="kind" value={kind}/>
@@ -34,9 +34,10 @@ export default async function PreferencesPage({searchParams}:P) {
   const {data:{user},error:authError}=await db.auth.getUser();
   if (authError || !user) redirect("/app/login");
   const {data:prefs,error:prefsError}=await db.from("preferences")
-    .select("diet,budget_eur,timeframe_days,household_adults,household_children,allergies,pantry,preferred_store_ids")
+    .select("diet,budget_eur,timeframe_days,household_adults,household_children,allergies,pantry,preferred_ingredients,preferred_store_ids")
     .eq("user_id",user.id).maybeSingle();
   const pantry:Array<string>=Array.isArray(prefs?.pantry)?prefs.pantry:[];
+  const foods:Array<string>=Array.isArray(prefs?.preferred_ingredients)?prefs.preferred_ingredients:[];
   const chosen:Array<string>=Array.isArray(prefs?.preferred_store_ids)?prefs.preferred_store_ids:[];
   const [stable,selectedStores,cityStores]=await Promise.all([
     db.from("ingredients").select("id,name_bg").eq("perishability","stable").order("name_bg").limit(150),
@@ -50,6 +51,8 @@ export default async function PreferencesPage({searchParams}:P) {
   const missingSelected=chosen.filter(id=>!storeOptions.some(store=>store.id===id));
   const available=(stable.data??[]).filter(i=>!pantry.includes(i.id));
   const pantryNames=new Map((stable.data??[]).map(i=>[i.id,i.name_bg]));
+  const {data:allFoods,error:foodsError}=await db.from("ingredients").select("id,name_bg").order("name_bg").limit(300);
+  const foodNames=new Map((allFoods??[]).map(i=>[i.id,i.name_bg]));
 
   return <SiteShell lang="bg"><div className="wrap" style={{paddingTop:32,paddingBottom:64}}>
     <p><Link href="/app">← Моите менюта</Link></p>
@@ -63,6 +66,13 @@ export default async function PreferencesPage({searchParams}:P) {
         <p>Домакинство: {prefs.household_adults} възрастни и {prefs.household_children} деца</p>
         <p>Алергени: {(prefs.allergies??[]).join(", ")||"Няма въведени"}</p>
         <p className="note">Промяната на диета, бюджет и алергии засега се прави в Android; няма да ги променяме без пълна валидация.</p>
+      </section>
+      <section className="block"><h2>Продукти, които консумирам</h2>
+        <p className="note">Избери продукти, които харесваш. При генериране ще бъдат предпочитани, но няма да заменят алергиите, диетата или разнообразието. Тофу не се включва, освен ако не го добавиш тук.</p>
+        {foodsError&&<p role="alert">Каталогът не е достъпен.</p>}
+        <ul>{foods.map(id=><li key={id} className="card">{foodNames.get(id)??id}{" "}<StockAction kind="food" operation="remove" id={id} label="Премахни"/></li>)}</ul>
+        <h3>Добави продукт</h3>
+        <ul>{(allFoods??[]).filter(i=>!foods.includes(i.id)).map(i=><li key={i.id}>{i.name_bg}{" "}<StockAction kind="food" operation="add" id={i.id} label="Консумирам"/></li>)}</ul>
       </section>
       <section className="block"><h2>Налични продукти вкъщи</h2>
         {stable.error&&<p role="alert">Каталогът със съставки не е достъпен.</p>}
