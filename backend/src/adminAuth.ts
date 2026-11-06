@@ -32,7 +32,7 @@ export async function requireDashboardAdmin(
     const required: readonly StaffCapability[] = typeof capability === "string" ? [capability] : capability;
     if (!required.length || !required.every(permission => canStaff({
       marker: record.staff_marker, role: record.role, active: record.active,
-      permissions: record.permissions, aal: signedIn.aal,
+      permissions: record.permissions, aal: signedIn.aal ?? null,
     }, permission))) {
       throw new HttpError(403, "staff_required", "Insufficient permissions");
     }
