@@ -79,6 +79,7 @@ export default async function Dashboard() {
       <div className="bar">
         <h1>КоШиЯм admin</h1>
         {role === "owner" && <a className="btn secondary" href="/admin/team">Екип и разрешения</a>}
+        {role === "owner" && <a className="btn secondary" href="/admin/entitlements">Подарени абонаменти</a>}
         <a className="btn secondary" href="/admin/catalog">Product catalog & integration planner</a>
         <a href="/admin/board">Expert board</a>
         <a href="/admin/community">Forum moderation</a>
