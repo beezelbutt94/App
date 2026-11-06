@@ -7,7 +7,7 @@ const { getUser, exchangeCodeForSession, verifyOtp, createServerClient } = vi.ho
 vi.mock("@supabase/ssr", () => ({ createServerClient }));
 vi.mock("@/lib/config", () => ({ SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "test-public-key" }));
 vi.mock("@/lib/authFeedback", () => ({ classifyAuthFailure: () => "expired_link" }));
-import { GET } from "../app/(bg)/app/auth/callback/route";
+import { GET, POST } from "../app/(bg)/app/auth/callback/route";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -33,19 +33,28 @@ describe("user email confirmation callback", () => {
     expect(response.cookies.get("sb-test-auth-token")?.value).toBe("test-session");
   });
 
-  it("accepts a token_hash only for known email verification types", async () => {
-    const response = await GET(new NextRequest("https://koshiyam.app/app/auth/callback?token_hash=test-hash&type=signup"));
-    expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe("https://koshiyam.app/app");
-    expect(verifyOtp).toHaveBeenCalledWith({ token_hash: "test-hash", type: "signup" });
-    expect(response.cookies.get("sb-test-auth-token")?.value).toBe("test-session");
+  it("renders consent on email verification GET without signing in", async () => {
+    const token = "b".repeat(64);
+    const response = await GET(new NextRequest(`https://koshiyam.app/app/auth/callback?token_hash=${token}&type=signup`));
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('method="post"');
+    expect(verifyOtp).not.toHaveBeenCalled();
+    expect(response.cookies.getAll()).toHaveLength(0);
     expect(exchangeCodeForSession).not.toHaveBeenCalled();
   });
 
-  it("allows password reset only to the dedicated reset page", async () => {
-    const response = await GET(new NextRequest("https://koshiyam.app/app/auth/callback?token_hash=test-hash&type=recovery&next=%2Fapp%2Fpassword-reset"));
+  it("allows recovery only after same-origin confirmation, and only to reset page", async () => {
+    const token = "b".repeat(64);
+    const link = await GET(new NextRequest(`https://koshiyam.app/app/auth/callback?token_hash=${token}&type=recovery&next=%2Fapp%2Fpassword-reset`));
+    expect(link.status).toBe(200);
+    expect(verifyOtp).not.toHaveBeenCalled();
+    const response = await POST(new NextRequest("https://koshiyam.app/app/auth/callback", {
+      method: "POST",
+      headers: { origin: "https://koshiyam.app", "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token_hash: token, type: "recovery", next: "/app/password-reset" }),
+    }));
     expect(response.headers.get("location")).toBe("https://koshiyam.app/app/password-reset");
-    expect(verifyOtp).toHaveBeenCalledWith({ token_hash: "test-hash", type: "recovery" });
+    expect(verifyOtp).toHaveBeenCalledWith({ token_hash: token, type: "recovery" });
   });
 
   it("rejects unrecognized types and injected next routes without exchanging credentials", async () => {
@@ -57,7 +66,11 @@ describe("user email confirmation callback", () => {
 
   it("returns an expired-link error for a failed OTP verification", async () => {
     verifyOtp.mockResolvedValueOnce({ error: { message: "Token has expired", code: "otp_expired" } });
-    const response = await GET(new NextRequest("https://koshiyam.app/app/auth/callback?token_hash=expired&type=email"));
+    const response = await POST(new NextRequest("https://koshiyam.app/app/auth/callback", {
+      method: "POST",
+      headers: { origin: "https://koshiyam.app", "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token_hash: "f".repeat(64), type: "email" }),
+    }));
     expect(response.headers.get("location")).toContain("/app/login?error=expired_link");
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
