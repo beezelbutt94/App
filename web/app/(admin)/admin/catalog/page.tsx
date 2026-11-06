@@ -29,7 +29,7 @@ export default async function CatalogPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireAdmin();
+  await requireAdmin("staff.manage");
   const [catalog, health, version, provider, dashboard] = await Promise.all([
     loadCatalog(await searchParams),
     publicJson("https://api.koshiyam.app/api/health"),
