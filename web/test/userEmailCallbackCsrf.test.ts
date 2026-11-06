@@ -69,6 +69,34 @@ describe("email callback login CSRF", () => {
     expect(response.status).toBe(303);
     expect(exchange).toHaveBeenCalledWith("oauth-code");
   });
+  it("allows Supabase SHA-224 and PKCE-prefixed email token hashes without GET authentication", async () => {
+    for (const hash of ["a".repeat(56), "b".repeat(64), "pkce_" + "c".repeat(56), "pkce_" + "d".repeat(64)]) {
+      const response = await GET(new NextRequest(url + "?token_hash=" + hash + "&type=email"));
+      expect(response.status).toBe(200);
+      const html = await response.text();
+      expect(html).toContain('name="token_hash" value="' + hash + '"');
+      expect(verifyOtp).not.toHaveBeenCalled();
+    }
+  });
+  it("passes PKCE-prefixed SHA-224 email hashes unchanged through CSRF-protected POST", async () => {
+    const hash = "pkce_" + "f".repeat(56);
+    const response = await GET(new NextRequest(url + "?token_hash=" + hash + "&type=email"));
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    const csrf = html.match(/name="csrf" value="([0-9a-f]{64})"/)?.[1] ?? "";
+    const cookie = response.cookies.get("kym-email-csrf")?.value ?? "";
+    const verified = await POST(new NextRequest(url, {
+      method: "POST",
+      headers: {
+        origin,
+        cookie: "kym-email-csrf=" + cookie,
+        "content-type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({ token_hash: hash, type: "email", csrf }).toString(),
+    }));
+    expect(verified.headers.get("location")).toBe(origin + "/app");
+    expect(verifyOtp).toHaveBeenCalledWith({ token_hash: hash, type: "email" });
+  });
   it("rejects untrusted markup in token hashes", async () => {
     expect((await GET(new NextRequest(url + "?token_hash=%3Cimg%3E&type=signup"))).status).toBe(303);
     expect(verifyOtp).not.toHaveBeenCalled();

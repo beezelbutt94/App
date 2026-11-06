@@ -10,7 +10,7 @@ const isEmailType = (value: string | null): value is EmailType =>
   value !== null && allowedEmailTypes.some((type) => type === value);
 // Supabase token_hash is a SHA-256 hex digest, not arbitrary HTML/query content.
 const validTokenHash = (value: string | null): value is string =>
-  typeof value === "string" && /^[a-f0-9]{64}$/i.test(value);
+  typeof value === "string" && /^(?:pkce_)?(?:[a-f0-9]{56}|[a-f0-9]{64})$/i.test(value);
 
 function loginFailure(request: NextRequest, issue: LoginIssue, cookies?: NextResponse) {
   const target = new URL("/app/login", request.nextUrl.origin);
@@ -32,7 +32,7 @@ function destinationFor(emailType: EmailType | null, next: string | null) {
  * account by getting them to follow an attacker-owned OTP link.
  */
 function confirmationPage(tokenHash: string, type: EmailType, next: string | null, csrf: string) {
-  // Only known-safe strings enter the HTML: 64 hexadecimal chars, a fixed
+  // Only known-safe strings enter the HTML: 56/64 hexadecimal chars (optional pkce_ prefix), a fixed
   // email-type enum and a fixed next destination.
   const destination = destinationFor(type, next);
   const body = `<!doctype html>
