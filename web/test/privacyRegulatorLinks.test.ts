@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
+// The official CPDP public address is https://cpdp.bg/; www.cpdp.bg is obsolete.
 describe("privacy policy regulator links", () => {
   for (const locale of ["bg", "en"] as const) {
     it(`uses the official HTTPS CPDP URL in ${locale}`, () => {
