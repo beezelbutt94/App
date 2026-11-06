@@ -51,7 +51,7 @@ function LoginForm() {
         setIssue(classifyAuthFailure(error.message));
       } else {
         // Browser client stores the session cookies; the protected dashboard rechecks the user.
-        window.location.assign("/admin");
+        window.location.assign("/admin/entry");
       }
     } catch {
       setIssue("login_failed");
