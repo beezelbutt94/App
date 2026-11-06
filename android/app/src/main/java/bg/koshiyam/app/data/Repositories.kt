@@ -137,6 +137,17 @@ class PreferencesRepository(private val supabase: SupabaseClient) {
     suspend fun save(prefs: PreferencesDto) {
         supabase.from("preferences").upsert(prefs) { onConflict = "user_id" }
     }
+
+    suspend fun foodChoices(): List<IngredientNameDto> =
+        supabase.from("ingredients").select(Columns.list("id", "name_bg", "name_en"))
+            .decodeList<IngredientNameDto>()
+
+    suspend fun setPreferredFoods(userId: String, ids: List<String>) {
+        require(ids.size <= 200 && ids.all { it.matches(Regex("[a-z0-9_]{1,80}")) })
+        supabase.from("preferences").update({ set("preferred_ingredients", ids.distinct()) }) {
+            filter { eq("user_id", userId) }
+        }
+    }
 }
 
 /**
