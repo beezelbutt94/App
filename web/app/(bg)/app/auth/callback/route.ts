@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
@@ -21,7 +22,7 @@ function loginFailure(request: NextRequest, issue: LoginIssue, cookies?: NextRes
 }
 
 function destinationFor(emailType: EmailType | null, next: string | null) {
-  return emailType === "recovery" && next === "/app/password-reset" ?
+  return emailType === "recovery" || next === "/app/password-reset" ?
     "/app/password-reset" : "/app";
 }
 
@@ -30,7 +31,7 @@ function destinationFor(emailType: EmailType | null, next: string | null) {
  * a session: an attacker could otherwise log a victim into the attacker's
  * account by getting them to follow an attacker-owned OTP link.
  */
-function confirmationPage(tokenHash: string, type: EmailType, next: string | null) {
+function confirmationPage(tokenHash: string, type: EmailType, next: string | null, csrf: string) {
   // Only known-safe strings enter the HTML: 64 hexadecimal chars, a fixed
   // email-type enum and a fixed next destination.
   const destination = destinationFor(type, next);
@@ -48,6 +49,7 @@ a{margin-left:1rem;color:#226a45}p{line-height:1.5}</style>
 <input type="hidden" name="token_hash" value="${tokenHash}"/>
 <input type="hidden" name="type" value="${type}"/>
 <input type="hidden" name="next" value="${destination}"/>
+<input type="hidden" name="csrf" value="${csrf}"/>
 <button type="submit">Потвърди и продължи</button>
 <a href="/app/login">Отказ / Cancel</a>
 </form></main></body></html>`;
@@ -105,7 +107,13 @@ export async function GET(request: NextRequest) {
   if (!validTokenHash(tokenHash) || !isEmailType(type)) {
     return loginFailure(request, "expired_link");
   }
-  return confirmationPage(tokenHash, type, query.get("next"));
+  const csrf = randomBytes(32).toString("hex");
+  const response = confirmationPage(tokenHash, type, query.get("next"), csrf);
+  response.cookies.set("kym-email-csrf", csrf, {
+    httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:",
+    path: "/app/auth/callback", maxAge: 600,
+  });
+  return response;
 }
 
 export async function POST(request: NextRequest) {
@@ -123,9 +131,20 @@ export async function POST(request: NextRequest) {
         typeof type !== "string" || !isEmailType(type)) {
       return loginFailure(request, "expired_link");
     }
+    const csrf = form.get("csrf");
+    const saved = request.cookies.get("kym-email-csrf")?.value;
+    if (typeof csrf !== "string" || !/^[0-9a-f]{64}$/.test(csrf) ||
+        !saved || !/^[0-9a-f]{64}$/.test(saved) ||
+        !timingSafeEqual(Buffer.from(csrf), Buffer.from(saved)))
+      return loginFailure(request, "expired_link");
     const next = form.get("next");
     const destination = destinationFor(type, typeof next === "string" ? next : null);
-    return establishSession(request, { token_hash: tokenHash, type }, destination);
+    const response = await establishSession(request, { token_hash: tokenHash, type }, destination);
+    response.cookies.set("kym-email-csrf", "", {
+      path: "/app/auth/callback", maxAge: 0, httpOnly: true,
+      sameSite: "lax", secure: request.nextUrl.protocol === "https:",
+    });
+    return response;
   } catch {
     return loginFailure(request, "expired_link");
   }

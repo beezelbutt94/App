@@ -39,7 +39,7 @@ describe("user email confirmation callback", () => {
     expect(response.status).toBe(200);
     expect(await response.text()).toContain('method="post"');
     expect(verifyOtp).not.toHaveBeenCalled();
-    expect(response.cookies.getAll()).toHaveLength(0);
+    expect(response.cookies.get("kym-email-csrf")?.httpOnly).toBe(true);
     expect(exchangeCodeForSession).not.toHaveBeenCalled();
   });
 
@@ -47,11 +47,13 @@ describe("user email confirmation callback", () => {
     const token = "b".repeat(64);
     const link = await GET(new NextRequest(`https://koshiyam.app/app/auth/callback?token_hash=${token}&type=recovery&next=%2Fapp%2Fpassword-reset`));
     expect(link.status).toBe(200);
+    const html = await link.text();
+    const csrf = html.match(/name="csrf" value="([0-9a-f]{64})"/)?.[1] ?? "";
     expect(verifyOtp).not.toHaveBeenCalled();
     const response = await POST(new NextRequest("https://koshiyam.app/app/auth/callback", {
       method: "POST",
-      headers: { origin: "https://koshiyam.app", "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ token_hash: token, type: "recovery", next: "/app/password-reset" }),
+      headers: { origin: "https://koshiyam.app", cookie: "kym-email-csrf=" + link.cookies.get("kym-email-csrf")?.value, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token_hash: token, type: "recovery", next: "/app/password-reset", csrf }),
     }));
     expect(response.headers.get("location")).toBe("https://koshiyam.app/app/password-reset");
     expect(verifyOtp).toHaveBeenCalledWith({ token_hash: token, type: "recovery" });
@@ -66,10 +68,13 @@ describe("user email confirmation callback", () => {
 
   it("returns an expired-link error for a failed OTP verification", async () => {
     verifyOtp.mockResolvedValueOnce({ error: { message: "Token has expired", code: "otp_expired" } });
+    const link = await GET(new NextRequest("https://koshiyam.app/app/auth/callback?token_hash=" + "f".repeat(64) + "&type=email"));
+    const html = await link.text();
+    const csrf = html.match(/name="csrf" value="([0-9a-f]{64})"/)?.[1] ?? "";
     const response = await POST(new NextRequest("https://koshiyam.app/app/auth/callback", {
       method: "POST",
-      headers: { origin: "https://koshiyam.app", "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ token_hash: "f".repeat(64), type: "email" }),
+      headers: { origin: "https://koshiyam.app", cookie: "kym-email-csrf=" + link.cookies.get("kym-email-csrf")?.value, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token_hash: "f".repeat(64), type: "email", csrf }),
     }));
     expect(response.headers.get("location")).toContain("/app/login?error=expired_link");
     expect(response.headers.get("cache-control")).toBe("no-store");
