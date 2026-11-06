@@ -7,7 +7,10 @@ export function allowedDashboardEmail(email: string | null | undefined, list: st
   return Boolean(email && list.split(",").some((candidate) => candidate.trim().toLowerCase() === email.trim().toLowerCase()));
 }
 
-export async function requireDashboardAdmin(request: Request, capability: StaffCapability = "billing.read"): Promise<void> {
+export async function requireDashboardAdmin(
+  request: Request,
+  capability: StaffCapability | readonly StaffCapability[] = "dashboard.read",
+): Promise<void> {
   const signedIn = await requireUser(request); // locally verifies the Supabase access JWT
   const { data, error } = await db().auth.admin.getUserById(signedIn.id);
   if (error || !data.user || !data.user.email_confirmed_at ||
@@ -26,10 +29,11 @@ export async function requireDashboardAdmin(request: Request, capability: StaffC
       throw new HttpError(403, "staff_required", "Privileged access is restricted");
     }
     const record = row as {staff_marker: string; role: StaffGrant["role"]; active: boolean; permissions: StaffCapability[]};
-    if (!canStaff({
+    const required: readonly StaffCapability[] = typeof capability === "string" ? [capability] : capability;
+    if (!required.length || !required.every(permission => canStaff({
       marker: record.staff_marker, role: record.role, active: record.active,
       permissions: record.permissions, aal: signedIn.aal,
-    }, capability)) {
+    }, permission))) {
       throw new HttpError(403, "staff_required", "Insufficient permissions");
     }
     return;
