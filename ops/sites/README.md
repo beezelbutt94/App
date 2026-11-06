@@ -15,8 +15,9 @@
 - 10 distinct menu/user scenarios с очаквано, действително, evidence, PASS/FAIL/BLOCKED/NOT_RUN, следваща стъпка.
 - PASS/FAIL не се записва без evidence; PASS изисква реален резултат.
 - Редакция и добавяне на проблеми само като tentative, без подмяна на доказани GitHub факти.
+- Ръчен журнал за следващи PR, APK, CI, тестове, миграции, източници и поддръжка, с дата, SHA, HTTPS evidence и следващо действие; всички нови записи остават tentative.
 - Експорт на всички тестове към CSV с UTF-8 BOM, пълен JSON експорт и JSON импорт с ограничаване на файл/тип.
-- Browser localStorage persistence: koshiyam-sites-workspace-v1. Не се синхронизира между устройства; нужен е JSON transfer.
+- Browser localStorage persistence: koshiyam-sites-workspace-v1. Журналът също се пренася при JSON импорт/експорт; предишните version=1 snapshots без журнал се приемат. Не се синхронизира между устройства; нужен е JSON transfer.
 
 ## Модел на доказателството
 Статуси: confirmed (потвърден с посочен източник); missing (липсва текущо доказателство); failed (конкретен failed/conflict); blocked (има блокираща зависимост); tentative (има код/сигнал, не е end-to-end проверен). Owner-only е отделно атрибут за достъп/одобрение, не „успешен“ статус.
