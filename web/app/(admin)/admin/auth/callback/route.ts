@@ -53,12 +53,24 @@ export async function GET(request: NextRequest) {
 
     const { data: { user }, error } = await supabase.auth.getUser();
     if (error || !user) return failed(request, "login_failed", response);
-    if (!user.email || !user.email_confirmed_at || !isAdmin(user.email)) {
-      const denied = new URL("/admin/login", request.nextUrl.origin);
-      denied.searchParams.set("denied", "1");
+    if (!user.email || !user.email_confirmed_at) {
+      const denied = new URL("/admin/login?denied=1", request.nextUrl.origin);
       return redirectWithCookies(denied, response);
     }
-
+    // No email allowlist for delegated staff. Private membership is evaluated server-side,
+    // and this callback lands on MFA rather than ever granting dashboard access itself.
+    if (process.env.STAFF_RBAC_ENABLED === "1") {
+      const { data: rows, error: staffError } = await supabase.rpc("my_staff_profile");
+      if (staffError || !Array.isArray(rows) || rows.length !== 1 ||
+          typeof rows[0]?.staff_marker !== "string" ||
+          !/^KYM-(?:OWN|STAFF)-[0-9A-F]{16}$/.test(rows[0].staff_marker)) {
+        return redirectWithCookies(new URL("/admin/login?denied=1", request.nextUrl.origin), response);
+      }
+      return redirectWithCookies(new URL("/admin/mfa", request.nextUrl.origin), response);
+    }
+    if (!isAdmin(user.email)) {
+      return redirectWithCookies(new URL("/admin/login?denied=1", request.nextUrl.origin), response);
+    }
     return response;
   } catch {
     return failed(request, "login_failed", response);
