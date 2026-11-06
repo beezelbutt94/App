@@ -9,11 +9,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     JOIN auth.users person ON person.id = session.user_id
     JOIN public.staff_access staff ON staff.user_id = session.user_id
     WHERE session.user_id = (SELECT auth.uid())
-      AND session.id = NULLIF((SELECT auth.jwt()->>'session_id'),'')::uuid
+      AND session.id = CASE
+        WHEN (SELECT auth.jwt()->>'session_id') ~
+          '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+        THEN (SELECT auth.jwt()->>'session_id')::uuid
+        ELSE NULL::uuid END
       AND (session.not_after IS NULL OR session.not_after > now())
       AND person.email_confirmed_at IS NOT NULL
       AND (person.banned_until IS NULL OR person.banned_until <= now())
       AND staff.active AND staff.revoked_at IS NULL
+      AND (SELECT auth.jwt()->>'aal') = 'aal2'
   );
 $$;
 REVOKE ALL ON FUNCTION public.staff_session_live() FROM PUBLIC, anon, authenticated;

@@ -25,6 +25,24 @@ DO $$ BEGIN
     RAISE EXCEPTION 'active staff session refused';
   END IF;
 END $$;
+-- MFA cannot be bypassed by a still-live session.
+SELECT set_config('request.jwt.claims',
+ '{"session_id":"00000000-0000-4000-8000-00000000b902","aal":"aal1"}',true);
+DO $$ BEGIN
+  IF public.staff_session_live() THEN
+    RAISE EXCEPTION 'AAL1 bypassed owner/staff MFA';
+  END IF;
+END $$;
+-- A malformed session claim must fail closed, not throw a SQL cast error.
+SELECT set_config('request.jwt.claims',
+ '{"session_id":"malformed","aal":"aal2"}',true);
+DO $$ BEGIN
+  IF public.staff_session_live() THEN
+    RAISE EXCEPTION 'Malformed session claim authorized';
+  END IF;
+END $$;
+SELECT set_config('request.jwt.claims',
+ '{"session_id":"00000000-0000-4000-8000-00000000b902","aal":"aal2"}',true);
 RESET ROLE;
 
 UPDATE auth.sessions SET not_after=now()-interval '1 minute'
