@@ -13,7 +13,7 @@ export interface BoardSnapshot { audience: "admin"; prompt_version: string; queu
 
 /** This module is called exclusively by server components/actions; never add it to a client component. */
 export async function boardRequest(body?: Record<string, unknown>): Promise<BoardSnapshot | unknown> {
-  await requireAdmin();
+  await requireAdmin("staff.manage");
   const key = process.env.BOARD_BRIDGE_SECRET?.trim();
   if (!key || key.length < 32) throw new Error("Administrator bridge is not configured");
   const client = await sessionClient();
