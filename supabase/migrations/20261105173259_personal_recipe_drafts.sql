@@ -21,6 +21,16 @@ create index personal_recipe_drafts_owner_idx on public.personal_recipe_drafts(o
 create or replace function public.enforce_personal_recipe_draft_quota()
 returns trigger language plpgsql security definer set search_path = '' as $quota$
 begin
+  -- The trigger is SECURITY DEFINER and runs before INSERT RLS. If we count
+  -- first, an authenticated caller can infer another household's quota
+  -- from the distinct quota-exceeded error even though its INSERT is denied.
+  -- Reject mismatched owner_ids *before* locking or touching private rows.
+  -- Service-role ingestion is still subject to the 200-draft limit.
+  if (select auth.role()) = 'authenticated'
+     and (new.owner_id is distinct from (select auth.uid())) then
+    raise exception 'personal_recipe_draft_owner_forbidden'
+      using errcode = '42501';
+  end if;
   perform pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended(new.owner_id::text, 27017));
   if (select count(*) from public.personal_recipe_drafts

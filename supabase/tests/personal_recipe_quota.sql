@@ -35,5 +35,32 @@ begin
     raise exception 'deleted slot was not reusable';
   end if;
 end $$;
+-- The trigger must not leak quota status through error differences.
+-- From user c202, inserting for a full victim and an empty victim
+-- must always fail as an ownership violation, before any quota count.
+reset role;
+insert into auth.users(id,email,email_confirmed_at)
+values ('00000000-0000-4000-8000-00000000c202','draft-attacker@example.invalid',now()),
+       ('00000000-0000-4000-8000-00000000c203','draft-empty-victim@example.invalid',now());
+insert into public.profiles(id) values
+('00000000-0000-4000-8000-00000000c202'),
+('00000000-0000-4000-8000-00000000c203') on conflict do nothing;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000c202',true);
+do $
+declare target uuid;
+begin
+  foreach target in array array[
+    '00000000-0000-4000-8000-00000000c201'::uuid,
+    '00000000-0000-4000-8000-00000000c203'::uuid
+  ] loop
+    begin
+      insert into public.personal_recipe_drafts(owner_id,title)
+      values(target,'Чужда чернова');
+      raise exception 'Foreign draft unexpectedly accepted';
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+end $;
 rollback;
 select 'personal recipe draft quota: ok';
