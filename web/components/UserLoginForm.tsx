@@ -7,11 +7,15 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 import { authIssueMessage, classifyAuthFailure, queryLoginIssue, type LoginIssue } from "@/lib/authFeedback";
 import { isStrongPassword } from "@/lib/passwordPolicy";
 import { loginCopy, type LoginLang } from "@/lib/loginCopy";
+import { registrationProfile } from "@/lib/registrationProfile";
 import { normalizedResetEmail } from "@/lib/resetRequest";
 
 function SignInForm({ lang }: { lang: LoginLang }) {
   const t = loginCopy[lang];
   const params = useSearchParams();
+  const [name, setName] = useState("");
+  const [nickname, setNickname] = useState("");
+  const [invalidProfile, setInvalidProfile] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -56,13 +60,16 @@ function SignInForm({ lang }: { lang: LoginLang }) {
     setBusy(true);
     try {
       if (registering) {
+        const profile = registrationProfile(name, nickname);
+        if (!profile) { setInvalidProfile(true); return; }
+        setInvalidProfile(false);
         if (!isStrongPassword(password)) {
           setWeakPassword(true);
           return;
         }
         const { data, error } = await supabase().auth.signUp({
           email: email.trim(), password,
-          options: { emailRedirectTo: `${window.location.origin}/app/auth/callback` },
+          options: { emailRedirectTo: `${window.location.origin}/app/auth/callback`, data: profile },
         });
         if (error) setIssue(classifyAuthFailure(error.message));
         else if (data.session) window.location.assign("/app");
@@ -116,9 +123,12 @@ function SignInForm({ lang }: { lang: LoginLang }) {
         setRegistrationSent(false);
         setResetSent(false);
         setWeakPassword(false);
+        setInvalidProfile(false);
+        setPassword("");
       }}>{registering ? t.loginLink : t.signupLink}</button>
       {(issue || callbackIssue) && <p className="alert" role="alert">{authIssueMessage(issue ?? callbackIssue!, lang)}</p>}
       {registrationSent && <p role="status">{t.registrationSuccess}</p>}
+      {invalidProfile && <p className="alert" role="alert">{t.invalidProfile}</p>}
       {weakPassword && <p className="alert" role="alert">{t.weakPassword}</p>}
       {resetSent && <p role="status">{t.resetSuccess}</p>}
       <div className="card form">
@@ -127,6 +137,14 @@ function SignInForm({ lang }: { lang: LoginLang }) {
         </button>
         <p className="note">{registering ? t.dividerRegister : t.dividerLogin}</p>
         <form className="form" onSubmit={passwordSignIn}>
+          {registering && <>
+            <label htmlFor="web-name">{t.name}</label>
+            <input id="web-name" name="name" autoComplete="name" required maxLength={100} value={name}
+              onChange={(event) => { setName(event.target.value); setInvalidProfile(false); }} />
+            <label htmlFor="web-nickname">{t.nickname}</label>
+            <input id="web-nickname" name="nickname" autoComplete="nickname" required maxLength={40} value={nickname}
+              onChange={(event) => { setNickname(event.target.value); setInvalidProfile(false); }} />
+          </>}
           <label htmlFor="web-email">{t.email}</label>
           <input id="web-email" name="email" ref={emailRef} type="email" autoComplete="username" required value={email}
             aria-invalid={resetNeedsEmail || undefined}
@@ -136,6 +154,7 @@ function SignInForm({ lang }: { lang: LoginLang }) {
           <label htmlFor="web-password">{t.password}</label>
           <input id="web-password" name="password" type={passwordVisible ? "text" : "password"}
             autoComplete={registering ? "new-password" : "current-password"} required value={password}
+            minLength={registering ? 8 : undefined} maxLength={registering ? 72 : undefined}
             aria-describedby={registering ? "password-strength-hint" : undefined}
             onChange={(event) => { setPassword(event.target.value); setWeakPassword(false); }} />
           <button type="button" className="btn secondary" aria-pressed={passwordVisible}
