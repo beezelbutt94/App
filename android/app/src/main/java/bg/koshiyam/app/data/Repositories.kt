@@ -53,6 +53,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -135,15 +136,22 @@ class PreferencesRepository(private val supabase: SupabaseClient) {
         supabase.from("preferences").select { filter { eq("user_id", userId) } }.decodeSingleOrNull<PreferencesDto>()
 
     suspend fun save(prefs: PreferencesDto) {
-        supabase.from("preferences").upsert(prefs) { onConflict = "user_id" }
+        // The regular onboarding save must not overwrite food edits made from web or another device.
+        val fields = AppJson.encodeToJsonElement(PreferencesDto.serializer(), prefs).jsonObject
+        supabase.from("preferences").upsert(JsonObject(fields.filterKeys { it != "preferred_ingredients" })) {
+            onConflict = "user_id"
+        }
     }
 
     suspend fun foodChoices(): List<IngredientNameDto> =
         supabase.from("ingredients").select(Columns.list("id", "name_bg", "name_en"))
             .decodeList<IngredientNameDto>()
 
-    suspend fun setPreferredFoods(userId: String, ids: List<String>) {
+    suspend fun setPreferredFoods(userId: String, expected: List<String>, ids: List<String>) {
         require(ids.size <= 200 && ids.all { it.matches(Regex("[a-z0-9_]{1,80}")) })
+        // Reject an edit made from a stale or uninitialized view instead of replacing newer data.
+        val latest = load(userId) ?: error("Preferences unavailable")
+        check(latest.preferredIngredients == expected) { "Food choices were changed elsewhere; refresh settings" }
         supabase.from("preferences").update({ set("preferred_ingredients", ids.distinct()) }) {
             filter { eq("user_id", userId) }
         }
