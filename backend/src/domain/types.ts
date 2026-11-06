@@ -65,6 +65,8 @@ export interface Preferences {
   childrenAges: number[];
   allergies: string[];
   excludedIngredients: string[];
+  /** Foods intentionally selected by the user; tofu is opt-in, other entries guide recipe ranking. */
+  preferredIngredients?: string[];
   mealsPerDay: number;
   avoidLowQuality: boolean;
   allowFromScratch: boolean;
