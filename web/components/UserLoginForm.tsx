@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useRef, useState, type FormEvent } from "react";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 import { authIssueMessage, classifyAuthFailure, queryLoginIssue, type LoginIssue } from "@/lib/authFeedback";
+import { signupOutcome } from "@/lib/signupOutcome";
 import { isStrongPassword } from "@/lib/passwordPolicy";
 import { loginCopy, type LoginLang } from "@/lib/loginCopy";
 import { registrationProfile } from "@/lib/registrationProfile";
@@ -22,7 +23,7 @@ function SignInForm({ lang }: { lang: LoginLang }) {
   const [issue, setIssue] = useState<LoginIssue | null>(null);
   const [resetSent, setResetSent] = useState(false);
   const [registering, setRegistering] = useState(false);
-  const [registrationSent, setRegistrationSent] = useState(false);
+  const [registrationAccepted, setRegistrationAccepted] = useState(false);
   const [weakPassword, setWeakPassword] = useState(false);
   const [resetNeedsEmail, setResetNeedsEmail] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -57,6 +58,8 @@ function SignInForm({ lang }: { lang: LoginLang }) {
     event.preventDefault();
     setIssue(null);
     setWeakPassword(false);
+    setRegistrationAccepted(false);
+    setResetSent(false);
     setBusy(true);
     try {
       if (registering) {
@@ -71,9 +74,10 @@ function SignInForm({ lang }: { lang: LoginLang }) {
           email: email.trim(), password,
           options: { emailRedirectTo: `${window.location.origin}/app/auth/callback`, data: profile },
         });
-        if (error) setIssue(classifyAuthFailure(error.message));
-        else if (data.session) window.location.assign("/app");
-        else setRegistrationSent(true);
+        const outcome = signupOutcome(data.session, error);
+        if (outcome === "failed") setIssue(classifyAuthFailure(error!.message));
+        else if (outcome === "authenticated") window.location.assign("/app");
+        else { setRegistrationAccepted(true); setPassword(""); }
       } else {
         const { error } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
         if (error) setIssue(classifyAuthFailure(error.message));
@@ -120,14 +124,25 @@ function SignInForm({ lang }: { lang: LoginLang }) {
       <button type="button" className="btn secondary" disabled={busy} onClick={() => {
         setRegistering(value => !value);
         setIssue(null);
-        setRegistrationSent(false);
+        setRegistrationAccepted(false);
         setResetSent(false);
         setWeakPassword(false);
         setInvalidProfile(false);
         setPassword("");
       }}>{registering ? t.loginLink : t.signupLink}</button>
       {(issue || callbackIssue) && <p className="alert" role="alert">{authIssueMessage(issue ?? callbackIssue!, lang)}</p>}
-      {registrationSent && <p role="status">{t.registrationSuccess}</p>}
+      {registrationAccepted && <div>
+        <p role="status">{t.registrationSuccess}</p>
+        <button type="button" className="btn secondary" disabled={busy} onClick={() => {
+          setRegistering(false);
+          setRegistrationAccepted(false);
+          setIssue(null);
+          setPassword("");
+        }}>{t.loginLink}</button>
+        <button type="button" className="btn secondary" disabled={busy} onClick={requestPasswordReset}>
+          {t.forgot}
+        </button>
+      </div>}
       {invalidProfile && <p className="alert" role="alert">{t.invalidProfile}</p>}
       {weakPassword && <p className="alert" role="alert">{t.weakPassword}</p>}
       {resetSent && <p role="status">{t.resetSuccess}</p>}
@@ -149,7 +164,7 @@ function SignInForm({ lang }: { lang: LoginLang }) {
           <input id="web-email" name="email" ref={emailRef} type="email" autoComplete="username" required value={email}
             aria-invalid={resetNeedsEmail || undefined}
             aria-describedby={resetNeedsEmail ? "recovery-email-error" : undefined}
-            onChange={(event) => { setEmail(event.target.value); setResetNeedsEmail(false); }} />
+            onChange={(event) => { setEmail(event.target.value); setResetNeedsEmail(false); setRegistrationAccepted(false); setResetSent(false); }} />
           {resetNeedsEmail && <p id="recovery-email-error" role="alert">{t.resetEmailRequired}</p>}
           <label htmlFor="web-password">{t.password}</label>
           <input id="web-password" name="password" type={passwordVisible ? "text" : "password"}
