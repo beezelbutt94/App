@@ -116,6 +116,10 @@ data class PromoCacheEntity(
     val productId: String,
     val title: String,
     val imageUrl: String?,
+    @ColumnInfo(defaultValue = "''") val storeId: String = "",
+    @ColumnInfo(defaultValue = "''") val storeName: String = "",
+    @ColumnInfo(defaultValue = "0") val regularPriceEur: Double = 0.0,
+    @ColumnInfo(defaultValue = "0") val promoPriceEur: Double = 0.0,
     val validFrom: String,
     val validUntil: String,
     val observedAt: String,
@@ -123,6 +127,9 @@ data class PromoCacheEntity(
 
 @Dao
 interface PromoCacheDao {
+    @Query("SELECT * FROM promo_cache WHERE validFrom <= :today AND validUntil >= :today AND promoPriceEur > 0 ORDER BY promoPriceEur ASC LIMIT 20")
+    fun active(today: String): Flow<List<PromoCacheEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<PromoCacheEntity>)
 
@@ -134,19 +141,29 @@ interface PromoCacheDao {
 
     @Query("DELETE FROM promo_cache")
     suspend fun clear()
+
+    /** A successful, authoritative server snapshot replaces revoked/removed promos atomically.
+     * If the HTTP fetch fails this is never called, so existing offline cache remains.
+     */
+    @Transaction
+    suspend fun replaceSnapshot(items: List<PromoCacheEntity>) {
+        clear()
+        upsertAll(items)
+    }
 }
 
-@Database(entities = [MenuEntity::class, GroceryItemEntity::class, PromoCacheEntity::class], version = 4, exportSchema = true)
+@Database(entities = [MenuEntity::class, GroceryItemEntity::class, PromoCacheEntity::class, RecipeCatalogVersionEntity::class, RecipeCatalogActiveEntity::class, RecipeCatalogEventEntity::class, RecipeCatalogSyncEntity::class], version = 6, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun menus(): MenuDao
     abstract fun grocery(): GroceryDao
     abstract fun promotions(): PromoCacheDao
+    abstract fun recipeCatalog(): RecipeCatalogDao
 
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "koshiyam.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4) // keeps ticks made offline that are not synced yet
-                .fallbackToDestructiveMigration() // it is only a cache of server data
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                // No destructive fallback: grocery checks and future offline operations are user data.
                 .build()
     }
 }
@@ -180,5 +197,15 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX IF NOT EXISTS index_promo_cache_validUntil ON promo_cache(validUntil)")
+    }
+}
+
+/** 4 → 5: verified store and price metadata, without destroying offline user data. */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE promo_cache ADD COLUMN storeId TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE promo_cache ADD COLUMN storeName TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE promo_cache ADD COLUMN regularPriceEur REAL NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE promo_cache ADD COLUMN promoPriceEur REAL NOT NULL DEFAULT 0")
     }
 }

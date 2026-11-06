@@ -352,4 +352,9 @@
     <string name="online_note">Prices from the stores\' websites; the price on the shelf decides. Tap to open.</string>
     <string name="full_week">Full week (7 days)</string>
     <string name="menu_day_count">Menu: %1$d days</string>
+    <string name="offline_promo_title">Current offline offers (%1$d)</string>
+    <string name="offline_promo_show">Show</string>
+    <string name="offline_promo_hide">Hide</string>
+    <string name="offline_promo_disclaimer">Offers from selected stores. Prices were observed recently and may change in-store. Not included in your planned grocery total.</string>
+    <string name="offline_promo_valid_until">Valid through %1$s</string>
 </resources>

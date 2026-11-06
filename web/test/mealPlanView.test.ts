@@ -26,6 +26,49 @@ describe("Weekly planner projection", () => {
     expect(projectWeek({ days: [{day:0, meals:[{recipeId:"absent"}]}], recipes:[] })[0]?.meals[0]?.title)
       .toBe("Рецептата не е налична");
   });
+  it("keeps eggs in pieces and labels legacy vegetable piece weights as approximations", () => {
+    const source = {
+      recipes: [{
+        id: "r-count", name: "Печени зеленчуци и яйца", steps: ["Сварете яйцата"],
+        ingredients: [
+          { ingredient_id: "eggs", name: "Яйца", quantity_household: 3, unit: "pc" },
+          { ingredient_id: "potatoes", name: "Картофи", quantity_household: 2, unit: "pc" },
+          { ingredient_id: "carrots", name: "Моркови", quantity_household: 5, unit: "pc" },
+          { ingredient_id: "rice", name: "Ориз", quantity_household: 200, unit: "g" },
+          { ingredient_id: "unknown_item", name: "Друг продукт", quantity_household: 2, unit: "pc" },
+          { ingredient_id: "unknown_weight", name: "Непълен продукт", quantity_household: null, unit: "g" },
+        ],
+        add_ons: [{
+          diet: "omnivore", note: "За останалата част от семейството",
+          ingredients: [{ ingredient_id: "eggs", name: "Яйца", quantity_household: 2, unit: "pc" }],
+        }],
+      }],
+      days: [{ day: 0, meals: [{ meal_type: "dinner", recipe_id: "r-count" }] }],
+    };
+    const before = JSON.stringify(source);
+    const meal = projectWeek(source)[0]?.meals[0];
+    expect(meal?.ingredients).toEqual([
+      { name: "Яйца", amount: "3 бр.", approximate: false },
+      { name: "Картофи", amount: "2 бр. (≈ 360 г)", approximate: true },
+      { name: "Моркови", amount: "5 бр. (≈ 400 г)", approximate: true },
+      { name: "Ориз", amount: "200 г", approximate: false },
+      { name: "Друг продукт", amount: "2 бр.", approximate: false },
+      { name: "Непълен продукт", amount: "количество не е налично", approximate: false },
+    ]);
+    expect(meal?.addOns).toEqual([{
+      diet: "omnivore", note: "За останалата част от семейството",
+      ingredients: [{ name: "Яйца", amount: "2 бр.", approximate: false }],
+    }]);
+    expect(JSON.stringify(source)).toBe(before);
+  });
+  it("does not fabricate quantities where a saved recipe has no ingredient records", () => {
+    const days = projectWeek({
+      recipes: [{ id: "r-no-quantity", name: "Супа" }],
+      days: [{ day: 0, meals: [{ recipe_id: "r-no-quantity" }] }],
+    });
+    expect(days[0]?.meals[0]?.ingredients).toBeUndefined();
+    expect(days[0]?.meals[0]?.addOns).toBeUndefined();
+  });
   it("quotes CSV fields, adds a UTF-8 BOM and prevents spreadsheet formulas", () => {
     const result = groceryCsv([{
       display_name: '=IMPORTXML("https://attacker.example","x")', quantity_needed: 3,
