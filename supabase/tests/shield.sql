@@ -15,7 +15,7 @@ begin
       raise exception 'authenticated can truncate public.%', t;
     end if;
     -- Community writes are intentionally RLS-gated and column-scoped; see community_media.sql.
-    if t not in ('preferences', 'consents', 'forum_posts', 'forum_replies', 'forum_reports', 'media_library', 'personal_recipe_drafts')
+    if t not in ('preferences', 'consents', 'forum_posts', 'forum_replies', 'forum_reports', 'media_library', 'personal_recipe_drafts', 'recipe_pins')
        and has_table_privilege('authenticated', format('public.%I', t), 'INSERT,UPDATE,DELETE') then
       raise exception 'authenticated can write public.%', t;
     end if;
@@ -30,6 +30,24 @@ begin
       or has_table_privilege('anon','public.personal_recipe_drafts','SELECT,INSERT,UPDATE,DELETE')
       or has_table_privilege('koshiyam_scraper','public.personal_recipe_drafts','SELECT,INSERT,UPDATE,DELETE') then
       raise exception 'private recipe draft permissions or RLS are unsafe';
+    end if;
+  end if;
+  -- Recipe pins are user-owned, writable only through RLS. No UPDATE/TRUNCATE grants.
+  if exists (select 1 from information_schema.tables where table_schema='public' and table_name='recipe_pins') then
+    if not (select relrowsecurity from pg_class where oid='public.recipe_pins'::regclass)
+      or (select count(*) from pg_policies where schemaname='public' and tablename='recipe_pins') < 3
+      or has_table_privilege('authenticated','public.recipe_pins','UPDATE,TRUNCATE')
+      or not has_table_privilege('authenticated','public.recipe_pins','SELECT,INSERT,DELETE')
+      or has_table_privilege('anon','public.recipe_pins','SELECT,INSERT,UPDATE,DELETE')
+      or has_table_privilege('koshiyam_scraper','public.recipe_pins','SELECT,INSERT,UPDATE,DELETE') then
+      raise exception 'recipe pins permissions or RLS are unsafe';
+    end if;
+  end if;
+  if exists (select 1 from information_schema.tables where table_schema='public' and table_name='recipe_operational_tags') then
+    if not (select relrowsecurity from pg_class where oid='public.recipe_operational_tags'::regclass)
+      or has_table_privilege('authenticated','public.recipe_operational_tags','INSERT,UPDATE,DELETE,TRUNCATE')
+      or has_table_privilege('anon','public.recipe_operational_tags','SELECT,INSERT,UPDATE,DELETE') then
+      raise exception 'operational tag permissions or RLS are unsafe';
     end if;
   end if;
   -- Quota and trial columns are server-only.
