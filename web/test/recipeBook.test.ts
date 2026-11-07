@@ -3,7 +3,7 @@ import { normalizeOperationalTags, parsePersonalRecipeExtras } from "../lib/reci
 
 describe("recipe book operations", () => {
   it("normalizes known preference tags, rejects untrusted dietary/allergen safety claims", () => {
-    expect(normalizeOperationalTags(["bulgarian","breakfast","quick","gluten_free","vegetarian","tofu"])).toEqual(["bulgarian","breakfast","quick","vegetarian","tofu"]);
+    expect(normalizeOperationalTags(["bulgarian","breakfast","quick","gluten_free","vegetarian","tofu"])).toEqual(["breakfast","bulgarian","quick","tofu","vegetarian"]);
   });
   it("defaults servings and preparation time and rejects unrealistic values", () => {
     const valid = new FormData();
