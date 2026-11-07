@@ -1,5 +1,4 @@
-import test from "node:test";
-import assert from "node:assert/strict";
+import { test, expect } from "vitest";
 import { preflightBulgarianRecipes, type BulgarianRecipeCandidate } from "../src/library/bulgarianRecipeIntake.js";
 
 const sample: BulgarianRecipeCandidate = {
@@ -21,9 +20,9 @@ const sample: BulgarianRecipeCandidate = {
 
 test("accepts Bulgarian cuisine only as review-required draft", () => {
   const result = preflightBulgarianRecipes([sample]);
-  assert.equal(result.accepted.length, 1);
-  assert.equal(result.accepted[0]?.reviewRequired, true);
-  assert.equal(result.gapToTarget, 1999);
+  expect(result.accepted).toHaveLength(1);
+  expect(result.accepted[0]?.reviewRequired).toBe(true);
+  expect(result.gapToTarget).toBe(1999);
 });
 
 test("allows tofu if the cuisine evidence is valid", () => {
@@ -32,7 +31,7 @@ test("allows tofu if the cuisine evidence is valid", () => {
     titleBg: "Съвременна българска салата с тофу",
     ingredients: [{ nameBg: "тофу", quantity: 100, unit: "g" }],
   }]);
-  assert.equal(result.accepted.length, 1);
+  expect(result.accepted).toHaveLength(1);
 });
 
 test("rejects non-Bulgarian, missing permission and unsafe source", () => {
@@ -40,7 +39,7 @@ test("rejects non-Bulgarian, missing permission and unsafe source", () => {
     ...sample, cuisine: "international", license: "unknown",
     sourceUrl: "http://example.org/recipe",
   }]);
-  assert.deepEqual(result.rejected[0]?.reasons, [
+  expect(result.rejected[0]?.reasons).toEqual([
     "not_bulgarian_cuisine", "invalid_source", "unapproved_license",
   ]);
 });
@@ -49,15 +48,15 @@ test("deduplicates ingredient-order changes and previously staged recipes", () =
   const first = preflightBulgarianRecipes([sample, {
     ...sample, sourceId: "mirror", ingredients: [...sample.ingredients].reverse(),
   }]);
-  assert.equal(first.acceptedCount, 1);
-  assert.deepEqual(first.rejected[0]?.reasons, ["duplicate_recipe"]);
+  expect(first.acceptedCount).toBe(1);
+  expect(first.rejected[0]?.reasons).toEqual(["duplicate_recipe"]);
   const second = preflightBulgarianRecipes([sample], new Set([first.accepted[0]!.fingerprint]));
-  assert.deepEqual(second.rejected[0]?.reasons, ["duplicate_recipe"]);
+  expect(second.rejected[0]?.reasons).toEqual(["duplicate_recipe"]);
 });
 
 test("rejects implausible quantities and empty cooking instructions", () => {
   const result = preflightBulgarianRecipes([{
     ...sample, ingredients: [{ nameBg: "Картофи", quantity: 1_000_000, unit: "g" }], stepsBg: [""],
   }]);
-  assert.deepEqual(result.rejected[0]?.reasons, ["invalid_ingredients", "invalid_steps"]);
+  expect(result.rejected[0]?.reasons).toEqual(["invalid_ingredients", "invalid_steps"]);
 });
