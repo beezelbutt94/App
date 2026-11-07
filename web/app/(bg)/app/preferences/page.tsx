@@ -51,27 +51,27 @@ export default async function PreferencesPage({searchParams}:P) {
   const available=(stable.data??[]).filter(i=>!pantry.includes(i.id));
   const pantryNames=new Map((stable.data??[]).map(i=>[i.id,i.name_bg]));
 
-  return <SiteShell lang="bg"><div className="wrap" style={{paddingTop:32,paddingBottom:64}}>
+  return <SiteShell lang="bg"><div className="wrap ks-app-page">
     <p><Link href="/app">← Моите менюта</Link></p>
-    <h1>Домакинство и наличности</h1>
+    <p className="ks-eyebrow">НАСТРОЙКИ НА ДОМАШНОТО ПЛАНИРАНЕ</p><h1>Домакинство и наличности</h1><p className="note">Профилът и списъците се използват и от Android след успешна синхронизация. Промените се записват само през проверени действия.</p>
     {notice && notices[notice]&&<p role={notice==="saved"?"status":"alert"}>{notices[notice]}</p>}
     {prefsError&&<p role="alert">Неуспешно зареждане на настройките.</p>}
     {!prefs && <p>Нямаш записани предпочитания. Попълни ги в Android приложението.</p>}
     {prefs && <>
       <section className="block"><h2>Твоите настройки</h2>
-        <p>Режим: {prefs.diet} · Бюджет: {prefs.budget_eur} € · Период: {prefs.timeframe_days} дни</p>
-        <p>Домакинство: {prefs.household_adults} възрастни и {prefs.household_children} деца</p>
+        <div className="ks-guide-grid"><div className="ks-guide-card"><h3>Седмично планиране</h3><p>Режим: {prefs.diet}</p><p>Бюджет: {prefs.budget_eur} €</p><p>Период: {prefs.timeframe_days} дни</p></div><div className="ks-guide-card"><h3>Членове на домакинството</h3><p>{prefs.household_adults} възрастни и {prefs.household_children} деца</p></div><div className="ks-guide-card"><h3>Алергени и безопасност</h3><p className="note">Проверявай оригиналните етикети и риска от кръстосано замърсяване.</p></div></div>
+        
         <p>Алергени: {(prefs.allergies??[]).join(", ")||"Няма въведени"}</p>
         <p className="note">Промяната на диета, бюджет и алергии засега се прави в Android; няма да ги променяме без пълна валидация.</p>
       </section>
       <section className="block"><h2>Налични продукти вкъщи</h2>
         {stable.error&&<p role="alert">Каталогът със съставки не е достъпен.</p>}
-        <ul>{pantry.map(id=><li key={id} className="card">
+        <ul className="ks-guide-grid">{pantry.map(id=><li key={id} className="ks-guide-card">
           <span>{pantryNames.get(id)??id}</span>{" "}
           <StockAction kind="pantry" operation="remove" id={id} label="Премахни"/>
         </li>)}</ul>
         <h3>Добави траен продукт</h3>
-        <ul>{available.slice(0,50).map(i=><li key={i.id}>
+        <ul className="ks-guide-grid">{available.slice(0,50).map(i=><li className="ks-guide-card" key={i.id}>
           {i.name_bg}{" "}
           <StockAction kind="pantry" operation="add" id={i.id} label="Имам го"/>
         </li>)}</ul>
@@ -83,7 +83,7 @@ export default async function PreferencesPage({searchParams}:P) {
           <button type="submit">Покажи магазини</button>
         </form>
         {(selectedStores.error||cityStores.error)&&<p role="alert">Неуспешно зареждане на магазини.</p>}
-        <ul>{storeOptions.map(s=><li key={s.id} className="card">
+        <ul className="ks-guide-grid">{storeOptions.map(s=><li key={s.id} className="ks-guide-card">
           {s.chain_code} — {s.name} ({s.city??"без град"}){" "}
           <StockAction kind="store" operation={chosen.includes(s.id)?"remove":"add"} id={s.id}
             label={chosen.includes(s.id)?"Премахни":"Избери"}/>
