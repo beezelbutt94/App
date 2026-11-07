@@ -8,452 +8,517 @@
   "discovered": 64,
   "recipes": [
     {
-      "title_bg": "Крем карамел",
       "source_url": "https://menumag.bg/koledna-pitka-bogovitsa/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Пържени кюфтета",
       "source_url": "https://menumag.bg/tutmanik/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Таратор",
       "source_url": "https://menumag.bg/hlyab-limetz-kvas/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Коледна питка Боговица",
       "source_url": "https://menumag.bg/kurabii/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Тутманик",
       "source_url": "https://menumag.bg/kyopoolu/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Хляб от лимец с квас",
       "source_url": "https://menumag.bg/mramoren-keks/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Курабии",
       "source_url": "https://menumag.bg/yaytsa-panagyurski/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Свинско с кисело зеле на фурна",
       "source_url": "https://menumag.bg/svinsko-kiselo-zele-furna/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Катми с прясно мляко",
       "source_url": "https://menumag.bg/katmi-pryasno-mlyako/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Копривена супа със сирене и фиде",
       "source_url": "https://menumag.bg/koprivena-supa-fide-sirene/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Рибена чорба",
       "source_url": "https://menumag.bg/ribena-chorba/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Баница с кайма и праз",
       "source_url": "https://menumag.bg/%d0%b1%d0%b0%d0%bd%d0%b8%d1%86%d0%b0-%d1%81-%d0%ba%d0%b0%d0%b9%d0%bc%d0%b0-%d0%b8-%d0%bf%d1%80%d0%b0%d0%b7/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Спанак с ориз",
       "source_url": "https://menumag.bg/spanak-oriz/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Агнешка дроб сарма",
       "source_url": "https://menumag.bg/agneshka-drob-sarma/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Реване",
       "source_url": "https://menumag.bg/revane/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Пълнени сушени чушки",
       "source_url": "https://menumag.bg/palneni-susheni-chushki/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Мекици с мая и кисело мляко",
       "source_url": "https://menumag.bg/mekitzi-maya-kiselo-mlyako/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Пиле с ориз на фурна",
       "source_url": "https://menumag.bg/pile-oriz-furna/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Картофени кюфтета с лук и сирене",
       "source_url": "https://menumag.bg/kartofeni-kyufteta-luk-sirene/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Леща яхния",
       "source_url": "https://menumag.bg/leshta-yahniya/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Кюфтета по чирпански",
       "source_url": "https://menumag.bg/kyufteta-chirpanski/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Мусака",
       "source_url": "https://menumag.bg/musaka/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Руло Стефани",
       "source_url": "https://menumag.bg/rulo-stefani/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Винен кебап със свинско",
       "source_url": "https://menumag.bg/vinen-kebap/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Пълнени чушки с боб",
       "source_url": "https://menumag.bg/palneni-chushki-bob/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Боб яхния",
       "source_url": "https://menumag.bg/bob-yahniya/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Свински пържоли на фурна",
       "source_url": "https://menumag.bg/svinski-parjoli-furna/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Гъбена супа",
       "source_url": "https://menumag.bg/gabena-supa/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Лучена яхния с пиле",
       "source_url": "https://menumag.bg/luchena-yahniya-pile/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Пилешка кавърма",
       "source_url": "https://menumag.bg/pileshka-kavarma/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Содена питка за Бъдни вечер",
       "source_url": "https://menumag.bg/sodena-pitka-badni-vecher/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Банска капама",
       "source_url": "https://menumag.bg/banska-kapama/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Тиквеник с точени кори",
       "source_url": "https://menumag.bg/tikvenik-tocheni-kori/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Телешко варено",
       "source_url": "https://menumag.bg/teleshko-vareno/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Козунак",
       "source_url": "https://menumag.bg/kozunak/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Баница с праз и сирене",
       "source_url": "https://menumag.bg/banitza-praz-sirene/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Кекс с конфитюр и орехи",
       "source_url": "https://menumag.bg/keks-konfityur-orehi/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Агнешко бутче с розмарин и чесън",
       "source_url": "https://menumag.bg/agneshko-butche-rozmarin-chesan/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Пиле с прясно зеле",
       "source_url": "https://menumag.bg/pile-pryasno-zele/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Млечна баница",
       "source_url": "https://menumag.bg/mlechna-banitza/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Пататник с кори",
       "source_url": "https://menumag.bg/patatnik-kori/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Пилешка яхния с картофи",
       "source_url": "https://menumag.bg/pileshka-yahniya-kartofi/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Гювечета",
       "source_url": "https://menumag.bg/gyuvecheta/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Свинска кавърма",
       "source_url": "https://menumag.bg/svinska-kavarma/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Шарена боб чорба",
       "source_url": "https://menumag.bg/sharena-bob-chorba/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Агнешка курбан чорба",
       "source_url": "https://menumag.bg/kurban-chorba/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Супа топчета",
       "source_url": "https://menumag.bg/supa-topcheta-2/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Зелеви сарми с месо",
       "source_url": "https://menumag.bg/zelevi-sarmi-meso/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Мусака с праз, булгур и кашкавал",
       "source_url": "https://menumag.bg/musaka-praz-bulgur-kashkaval/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Супа от лапад",
       "source_url": "https://menumag.bg/supa-lapad/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Зимна салата",
       "source_url": "https://menumag.bg/zimna-salata/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Салата с печени чушки и варени яйца",
       "source_url": "https://menumag.bg/salata-pecheni-chushki-vareni-qica/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Шкембе чорба",
       "source_url": "https://menumag.bg/shkembe-chorba/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Пилешка супа с фиде",
       "source_url": "https://menumag.bg/pileshka-supa-fide/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Свинско месо с картофи в гювеч",
       "source_url": "https://menumag.bg/svinsko-meso-kartofi-gyuvech/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Агнешко месо с праз",
       "source_url": "https://menumag.bg/agneshko-meso-praz/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Рачел от тиква",
       "source_url": "https://menumag.bg/rachel-tikva/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Домашно филе Елена",
       "source_url": "https://menumag.bg/domashno-file-elena/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/7/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Лютеница на фурна",
       "source_url": "https://menumag.bg/lyutenitza-na-furna/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/7/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Хрупкава туршия",
       "source_url": "https://menumag.bg/hrupkava-turshiya/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/7/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Баница с яйца и сирене",
       "source_url": "https://menumag.bg/puhkava-sochna-banitza/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/7/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Чушки с доматен сос",
       "source_url": "https://menumag.bg/chushki-domaten-sos/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/7/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Патладжан бюрек",
       "source_url": "https://menumag.bg/patladzhan-byurek/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/7/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     },
     {
-      "title_bg": "Пълнени гъби с топено сирене",
       "source_url": "https://menumag.bg/palneni-gabi-topeno-sirene/",
       "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/7/",
       "status": "source_discovery",
-      "attribution_required": true
+      "attribution_required": true,
+      "title_bg": null,
+      "needs_title_verification": true
     }
-  ]
+  ],
+  "note": "Recipe URLs found in Bulgarian cuisine archive; titles deliberately withheld until each URL is independently verified, preventing incorrect title-to-link mappings. No ingredients or steps imported."
 }
