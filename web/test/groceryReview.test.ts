@@ -23,6 +23,11 @@ describe("Display-only grocery quantity review", () => {
     expect(quantityReview(row(Number.NaN, "бр"))).toContain("Невалидно");
     expect(quantityReview(row(3, "бр", 25))).toContain("опаковки");
   });
+  it("flags fractional discrete products without altering saved quantities", () => {
+    expect(quantityReview(row(1.5, "бр"))).toContain("Цял брой");
+    expect(quantityReview(row(2.25, "pc"))).toContain("Цял брой");
+    expect(quantityReview(row(6, "бр"))).toBeNull();
+  });
   it("does not confuse unknown units with kilograms", () => {
     expect(quantityReview(row(100, "unknown"))).toBeNull();
   });
