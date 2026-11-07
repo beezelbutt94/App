@@ -67,17 +67,22 @@ export default async function MyMenus() {
   const groceries = (grocery?.data ?? []) as GroceryItem[];
 
   return <SiteShell lang="bg">
-    <div className="wrap" style={{ paddingTop: 32, paddingBottom: 64 }}>
-      <div className="bar" style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+    <div className="wrap ks-dashboard">
+      <div className="ks-dashboard-header">
         <div>
-          <h1>Моят ден</h1>
-          <p className="note">Влязъл акаунт: {user.email ?? "КоШиЯм потребител"}</p>
+          <span className="ks-dashboard-kicker">МОЕТО ПРОСТРАНСТВО</span>
+          <h1>Какво ще ям днес?</h1>
+          <p>Влязъл акаунт: {user.email ?? "КоШиЯм потребител"}</p>
           <p><Link href="/app/preferences">Домакинство, наличности и магазини</Link></p>
         </div>
         <form action="/app/sign-out" method="post"><button className="btn secondary" type="submit">Изход</button></form>
       </div>
-      <p>Тук виждаш своите и споделените с теб менюта и покупки от същата база като Android. Ново меню се създава през приложението, докато уеб редакторът се разработва.</p>
-      <AppOverviewNav hasToday={Boolean(latestReady && planRecord?.data && !planRecord.error)} hasShopping={Boolean(latestReady)} />
+      <p className="note">Тук виждаш само своите и споделените с теб менюта от същия профил като Android. Създаването и смяната на ястия засега остават в Android.</p>
+      <div className="ks-dashboard-columns">
+      <aside className="ks-dashboard-sidebar" aria-label="Раздели на приложението"><h2>Бърза навигация</h2>
+        <AppOverviewNav hasToday={Boolean(latestReady && planRecord?.data && !planRecord.error)} hasShopping={Boolean(latestReady)}/>
+        <hr className="ks-sidebar-divider"/><p className="note">Цените и количествата може да са ориентировъчни. Проверявай ги преди покупка.</p>
+      </aside><div className="ks-dashboard-main">
       {latestReady && (planRecord?.error || !planRecord?.data
         ? <p className="alert" role="status">Не успяхме да заредим подробностите за дневното меню. Записаните менюта остават достъпни по-долу.</p>
         : <TodayOverview menuId={latestReady.id} startDate={latestReady.start_date}
@@ -108,6 +113,7 @@ export default async function MyMenus() {
             </article>)}
           </div>}
       </section>
+      </div></div>
     </div>
   </SiteShell>;
 }
