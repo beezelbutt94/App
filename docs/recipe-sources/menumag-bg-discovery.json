@@ -242,7 +242,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 6,
       "ingredient_lines_for_review": [
         "4 бр. яйца",
         "500 мл прясно мляко",
@@ -269,7 +269,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 4,
       "ingredient_lines_for_review": [
         "200 г коприва",
         "1 глава лук",
@@ -299,7 +299,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 6,
       "ingredient_lines_for_review": [
         "2 средни скумрии",
         "студена вода, колкото да покрие рибата, и още гореща вода при нужда",
@@ -494,7 +494,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 6,
       "ingredient_lines_for_review": [
         "1 цяло пиле, нарязано на порции",
         "вода, колкото да покрие пилето при варенето",
@@ -551,7 +551,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 4,
       "ingredient_lines_for_review": [
         "300 г кафява или зелена леща",
         "1 средна глава кромид лук, нарязана ситно",
@@ -611,7 +611,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 6,
       "ingredient_lines_for_review": [
         "500 г кайма",
         "1 кг картофи",
@@ -676,7 +676,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 4,
       "ingredient_lines_for_review": [
         "1 кг свинско месо от плешка или бут, нарязано на парчета около 3 см",
         "50 мл олио",
@@ -794,7 +794,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 4,
       "ingredient_lines_for_review": [
         "400 г пресни гъби",
         "1 морков",
@@ -853,7 +853,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 4,
       "ingredient_lines_for_review": [
         "500 г пилешко филе, нарязано на парчета около 3 см",
         "4 стръка праз лук",
@@ -938,7 +938,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 4,
       "ingredient_lines_for_review": [
         "1 яйце",
         "50 мл олио",
@@ -1035,7 +1035,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 8,
       "ingredient_lines_for_review": [
         "2 с. л. булгур (по желание)",
         "1 ч. ч. вряща вода за булгура (само ако го използвате)",
@@ -1068,7 +1068,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 8,
       "ingredient_lines_for_review": [
         "3 яйца",
         "180 г фина кристална захар",
@@ -1098,7 +1098,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 8,
       "ingredient_lines_for_review": [
         "2–2,5 кг агнешко бутче с кост или около 2 кг обезкостено",
         "5–6 скилидки чесън, пресовани",
@@ -1187,7 +1187,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 6,
       "ingredient_lines_for_review": [
         "1 кг картофи",
         "20 г сушени челядинки (или други сушени гъби – тръбенки, смръчкули)",
@@ -1248,7 +1248,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 4,
       "ingredient_lines_for_review": [
         "1 с. л. масло",
         "1 с. л. вода",
@@ -1278,7 +1278,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 4,
       "ingredient_lines_for_review": [
         "1 кг свинско месо, нарязано на приблизително еднакви кубчета",
         "4 с.л. олио, добавяно според нуждата",
@@ -1308,7 +1308,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 4,
       "ingredient_lines_for_review": [
         "1 ч.ч. сух шарен зрял фасул; провери на опаковката дали сместа съдържа червен бъбрековиден боб",
         "1 с.л. олио",
@@ -1397,7 +1397,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 4,
       "ingredient_lines_for_review": [
         "10 листа от кисело зеле",
         "до 1 ч.ч. зелев сок, според солеността",
@@ -1461,7 +1461,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 4,
       "ingredient_lines_for_review": [
         "500 г лапад и киселец общо",
         "1 морков, нарязан на ситно",
@@ -1491,7 +1491,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 4,
       "ingredient_lines_for_review": [
         "1 ч. ч. сварен и отцеден боб",
         "2–3 кисели краставички, отцедени",
@@ -1516,7 +1516,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 4,
       "ingredient_lines_for_review": [
         "6–7 бр. печени чушки",
         "400 г кисело мляко (по-гъсто)",
@@ -1568,7 +1568,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 6,
       "ingredient_lines_for_review": [
         "½ пиле с кост",
         "студена вода, колкото да покрие пилето, и още гореща вода при нужда",
@@ -1600,7 +1600,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 6,
       "ingredient_lines_for_review": [
         "1 кг свинско месо",
         "1 кг картофи",
@@ -1631,7 +1631,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 4,
       "ingredient_lines_for_review": [
         "1 кг агнешко или овнешко месо",
         "1 дафинов лист",
@@ -1769,7 +1769,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 10,
       "ingredient_lines_for_review": [
         "500 г кори за баница",
         "400 г кисело мляко",
@@ -1797,7 +1797,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 4,
       "ingredient_lines_for_review": [
         "12 чушки",
         "1 ч. ч. царевично брашно за овалване",
@@ -1870,7 +1870,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 6,
       "ingredient_lines_for_review": [
         "200 г захар за карамела",
         "300 г захар за крема",
@@ -1922,7 +1922,7 @@
       "cuisine_tags_bg": [
         "Българска кухня"
       ],
-      "servings_source": null,
+      "servings_source": 4,
       "ingredient_lines_for_review": [
         "1 краставица (около 300 г)",
         "500 г кисело мляко",
