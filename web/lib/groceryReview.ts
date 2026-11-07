@@ -23,6 +23,9 @@ export function quantityReview(item: GroceryQuantity): string | null {
     return "Над 10 кг от един продукт — провери нуждите на домакинството.";
   }
   const count = ["бр", "брой", "броя", "pcs", "pc", "pieces", "piece", "count", "ед"].includes(unit);
+  if (count && !Number.isInteger(n)) {
+    return "Цял брой е необходим за продукт, продаван на брой — провери количеството.";
+  }
   if (count && n >= 48) {
     return "48 или повече броя — провери дали количеството е реалистично.";
   }
