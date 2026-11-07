@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { basketValueLabel, basketPriceNotice } from "@/lib/pricePresentation";
 import { notFound, redirect } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
 import PrintMenuButton from "@/components/PrintMenuButton";
@@ -51,9 +52,9 @@ export default async function MenuDetails({ params }: Props) {
     <div className="wrap printable-menu" style={{ paddingTop: 32, paddingBottom: 64 }}>
       <div className="no-print"><Link href="/app">← Всички менюта</Link></div>
       <h1>Меню от {menu.start_date}</h1>
-      <p>Период: {menu.days} дни · Бюджет: {eur(menu.budget_eur)} · Сметната количка: {eur(menu.total_cost_eur)}</p>
+      <p>Период: {menu.days} дни · Бюджет: {eur(menu.budget_eur)} · {basketValueLabel(menu.price_data_stale)}: {eur(menu.total_cost_eur)}</p>
       {(!menu.safety_check_passed || menu.price_data_stale) &&
-        <p className="alert" role="status">Провери актуалните цени и всички алергени. Менюто няма потвърдена безопасност или съдържа остарели цени.</p>}
+        <p className="alert" role="status">{basketPriceNotice(menu.price_data_stale)} Провери всички алергени; автоматичната проверка не е достатъчна гаранция за безопасност.</p>}
       <nav className="no-print" aria-label="Експорт на меню">
         <a href={`/app/menus/${id}/export`} className="btn secondary">Изтегли покупки като CSV</a>
         <PrintMenuButton />

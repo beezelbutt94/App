@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { basketValueLabel, savingsValueLabel, basketPriceNotice } from "@/lib/pricePresentation";
 import { redirect } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
 import GroceryReviewList from "@/components/GroceryReviewList";
@@ -101,10 +102,10 @@ export default async function MyMenus() {
               {menu.status === "ready" && <p><Link href={`/app/menus/${menu.id}`}>Цялата седмица · печат · CSV</Link></p>}
               <p><strong>{statusLabel(menu.status)}</strong></p>
               <p>Бюджет: {euro(menu.budget_eur)}</p>
-              <p>Изчислена цена: {euro(menu.total_cost_eur)}</p>
-              <p>Спестени: {euro(menu.savings_eur)}</p>
+              <p>{basketValueLabel(menu.price_data_stale)}: {euro(menu.total_cost_eur)}</p>
+              <p>{savingsValueLabel(menu.price_data_stale)}: {euro(menu.savings_eur)}</p>
               {menu.status === "ready" && (!menu.safety_check_passed || menu.price_data_stale) &&
-                <p className="note" role="status">Провери отново алергените и актуалността на цените преди покупка.</p>}
+                <p className="note" role="status">{basketPriceNotice(menu.price_data_stale)} Провери алергените преди покупка.</p>}
             </article>)}
           </div>}
       </section>

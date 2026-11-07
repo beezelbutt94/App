@@ -23,6 +23,11 @@ describe("Display-only grocery quantity review", () => {
     expect(quantityReview(row(Number.NaN, "бр"))).toContain("Невалидно");
     expect(quantityReview(row(3, "бр", 25))).toContain("опаковки");
   });
+  it("flags fractional discrete products without altering saved quantities", () => {
+    expect(quantityReview(row(1.5, "бр"))).toContain("Цял брой");
+    expect(quantityReview(row(2.25, "pc"))).toContain("Цял брой");
+    expect(quantityReview(row(6, "бр"))).toBeNull();
+  });
   it("flags a historical bulk sack far larger than the needed kilograms", () => {
     const onion = { ...row(2.265, "кг", 1), display_name: "10КГ ЛУК КАЛИБЪР 80–100 ЧУВАЛ" };
     expect(quantityReview(onion)).toContain("разфасовка");

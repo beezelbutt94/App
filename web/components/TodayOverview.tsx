@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { basketValueLabel, basketPriceNotice } from "@/lib/pricePresentation";
 import { focusDay, type FocusDay } from "@/lib/todayOverview";
 import styles from "./TodayOverview.module.css";
 
@@ -73,15 +74,15 @@ export default function TodayOverview({
 
     <dl className={styles.budget}>
       <div><dt>Бюджет</dt><dd>{euro(budgetEur)}</dd></div>
-      <div><dt>Изчислена кошница</dt><dd>{euro(totalCostEur)}</dd></div>
+      <div><dt>{basketValueLabel(priceDataStale)}</dt><dd>{euro(totalCostEur)}</dd></div>
     </dl>
     {totalCostEur !== null && Number.isFinite(totalCostEur) && totalCostEur > budgetEur &&
       <p role="alert" className={styles.warning}>Изчислената кошница надхвърля зададения бюджет. Провери пълния план.</p>}
     {!safetyCheckPassed &&
       <p role="status" className={styles.warning}>Автоматичната проверка на хранителните ограничения не е потвърдена за това меню.</p>}
     {priceDataStale &&
-      <p role="status" className={styles.warning}>Някои цени са ориентировъчни или остарели. Провери ги преди покупка.</p>}
-    <p className={styles.disclaimer}>Преди готвене и пазаруване винаги проверявай етикетите за алергени и действителните магазинни цени.</p>
+      <p role="status" className={styles.warning}>{basketPriceNotice(true)}</p>}
+    <p className={styles.disclaimer}>{basketPriceNotice(priceDataStale)} Преди готвене проверявай етикетите за алергени.</p>
 
     <div className={styles.actions}>
       <Link className={styles.primary} href={"/app/menus/" + menuId}>Отвори рецептите</Link>
