@@ -32,11 +32,19 @@ export default async function RecipeBook({searchParams}:Props) {
       .order("version_no",{ascending:false}).limit(100),
   ]);
   const pins=new Set((pinsRes.data??[]).map(x=>x.recipe_id));
-  const uniqueRecipes=new Map<string,NonNullable<typeof catalogRes.data>[number]>();
-  for(const row of catalogRes.data??[])if(!uniqueRecipes.has(row.recipe_id))uniqueRecipes.set(row.recipe_id,row);
-  const published=[...uniqueRecipes.values()];
-  const pinned=published.filter(row=>pins.has(row.recipe_id));
-  const errors=Boolean(mineRes.error||pinsRes.error||catalogRes.error);
+  // Fetch pinned versions separately: pins outside the first catalog page must not disappear.
+  const pinnedRes=pins.size?await db.from("recipe_versions")
+    .select("recipe_id,title_bg,prep_minutes,cook_minutes,meal_types,version_no")
+    .in("recipe_id",[...pins]).not("published_at","is",null)
+    .order("version_no",{ascending:false}).limit(200):null;
+  const latestById=<T extends {recipe_id:string}>(rows:readonly T[])=>{
+    const out=new Map<string,T>();
+    for(const row of rows)if(!out.has(row.recipe_id))out.set(row.recipe_id,row);
+    return [...out.values()];
+  };
+  const published=latestById(catalogRes.data??[]);
+  const pinned=latestById(pinnedRes?.data??[]).filter(row=>pins.has(row.recipe_id));
+  const errors=Boolean(mineRes.error||pinsRes.error||catalogRes.error||pinnedRes?.error);
   return <SiteShell lang="bg"><div className="wrap ks-app-page">
     <p><Link href="/app">← Моят ден</Link></p>
     <h1>Моята книга с рецепти</h1>
