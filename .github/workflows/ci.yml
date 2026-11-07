@@ -129,6 +129,24 @@ jobs:
         run: |
           set -euo pipefail
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_publisher.sql | grep -F "recipe publisher: ok" >/dev/null
+      - name: Simulate deferred catalog recovery after newer migrations in a second disposable database
+        run: |
+          set -euo pipefail
+          PGDATABASE=postgres createdb -h localhost -U postgres -T template0 koshiyam_catalog_gap_test
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f supabase/tests/auth_stub.sql
+          # Emulate issue #182: newer migrations are already present, but catalog versions were omitted.
+          for f in supabase/migrations/*.sql; do
+            case "$f" in
+              */20261105090000_recipe_catalog_v1.sql|*/20261105091000_recipe_catalog_publisher.sql) continue ;;
+            esac
+            PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -Atc "SELECT to_regclass('public.recipes') IS NULL AND to_regclass('public.recipe_versions') IS NULL AND to_regclass('public.recipe_catalog_changes') IS NULL AND to_regclass('public.recipe_version_approvals') IS NULL" | grep -Fx t
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261105090000_recipe_catalog_v1.sql
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261105091000_recipe_catalog_publisher.sql
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog.sql | grep -Fx "recipe catalog: ok"
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_publisher.sql | grep -Fx "recipe publisher: ok"
+          echo "Deferred catalog migration simulation passed on clean-replayed source schema (not actual production clone)."
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with: { python-version: "3.12" }
       - name: Scraper writes against the migrated schema
