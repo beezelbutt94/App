@@ -22,6 +22,7 @@ export default function AppOverviewNav({ hasToday, hasShopping }: {
     <Link href="/guides"><KoIcon name="book" size={17}/> Съвети</Link>
     <Link href="/forum"><KoIcon name="home" size={17}/> Общност</Link>
     <Link href="/app/preferences#profile"><KoIcon name="settings" size={17}/> Профил</Link>
+    <Link href="/app/preferences"><KoIcon name="settings" size={17}/> Всички настройки</Link>
     <Link href="/help"><KoIcon name="book" size={17}/> Помощ</Link>
   </nav>;
 }
