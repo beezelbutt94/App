@@ -273,6 +273,11 @@
     <string name="issue_sent_title">Thank you!</string>
     <string name="issue_sent_body">We received your report and will look into it. Billing questions get an answer by e-mail.</string>
     <string name="nav_dashboard">Home</string>
+    <string name="nav_recipes">Recipes</string>
+    <string name="recipes_search">Search recipes</string>
+    <string name="recipes_cached_disclaimer">Showing only recipes from your last saved menu. Check allergens and product labels before cooking.</string>
+    <string name="recipes_no_saved_menu">No saved menu yet. Generate a menu to see its recipes.</string>
+    <string name="recipes_no_matches">No matching recipes.</string>
     <string name="nav_profile">Profile</string>
     <string name="dashboard_empty">No menu yet. Pick a budget and we will build your week from the offers in your stores.</string>
     <string name="build_my_menu">Build my menu</string>
