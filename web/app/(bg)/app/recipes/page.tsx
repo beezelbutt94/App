@@ -24,7 +24,7 @@ export default async function RecipeBook({searchParams}:Props){
     .eq("owner_id",user.id).order("created_at",{ascending:false}).limit(200);
   return <SiteShell lang="bg"><div className="wrap ks-app-page">
     <p><Link href="/app">← Моят ден</Link></p>
-    <h1>Моята книга с рецепти</h1>
+    <p className="ks-eyebrow">МОИ РЕЦЕПТИ · ЛИЧНО ПРОСТРАНСТВО</p><h1>Моята книга с рецепти</h1>
     <p className="note">Запази рецепта от линк или въведи своя. Рецептите остават лични. Добавеният линк се записва за проверка — автоматично извличане на съставките все още не е включено.</p>
     {query.notice&&notices[query.notice]&&<p role={query.notice==="saved"?"status":"alert"}>{notices[query.notice]}</p>}
     <section className="block">
@@ -46,7 +46,7 @@ export default async function RecipeBook({searchParams}:Props){
       <h2>Моите рецепти</h2>
       {error&&<p role="alert" className="alert">Неуспешно зареждане на личните рецепти.</p>}
       {(data??[]).length===0?<p>Все още нямаш лични рецепти.</p>:
-        <div className="grid3">{(data??[]).map(row=><article className="card" key={row.id}>
+        <div className="ks-guide-grid">{(data??[]).map(row=><article className="ks-guide-card" key={row.id}>
           <h3>{row.title}</h3><p className="note">Лична чернова · Алергените не са проверени</p>
           {row.source_url&&<p><a href={row.source_url} target="_blank" rel="noopener noreferrer">Отвори оригиналната рецепта</a></p>}
           {row.ingredients_text&&<p style={{whiteSpace:"pre-wrap"}}>{row.ingredients_text.slice(0,600)}</p>}
