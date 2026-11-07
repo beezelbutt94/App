@@ -21,7 +21,7 @@ export function quantityReview(item: GroceryQuantity): string | null {
     ? n : ["г", "g", "гр", "gram", "grams"].includes(unit) ? n / 1000 : null;
   // Historical catalogue rows may describe fixed wholesale sacks. Warn instead of silently
   // rewriting a saved purchase; approximate (~10KG) weighted goods are not fixed sacks.
-  const fixedPack = /^\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:кг|kg)(?=[^a-zа-я]|$)/iu
+  const fixedPack = /^\s*(\d+(?:[.,]\d+)?)\s*(?:кг|kg)(?=[^a-zа-я]|$)/iu
     .exec(String(item.display_name ?? ""));
   if (massInKg !== null && fixedPack && packs >= 1) {
     const packKg = Number(fixedPack[1]!.replace(",", "."));
