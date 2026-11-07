@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.RestaurantMenu
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -41,6 +42,7 @@ import bg.koshiyam.app.ui.screens.DashboardScreen
 import bg.koshiyam.app.ui.screens.ForceUpdateScreen
 import bg.koshiyam.app.ui.screens.GroceryScreen
 import bg.koshiyam.app.ui.screens.MenuScreen
+import bg.koshiyam.app.ui.screens.RecipesScreen
 import bg.koshiyam.app.ui.screens.OnboardingScreen
 import bg.koshiyam.app.ui.screens.PremiumScreen
 import bg.koshiyam.app.ui.screens.SettingsScreen
@@ -91,7 +93,7 @@ fun currentLocale(): String {
 }
 
 private enum class Route { Loading, Auth, Onboarding, Stores, Main }
-private enum class Tab { Dashboard, Menu, Grocery, Profile }
+private enum class Tab { Dashboard, Menu, Grocery, Recipes, Profile }
 
 @Composable
 private fun Root(pendingBilling: String?, onBillingHandled: () -> Unit) {
@@ -193,6 +195,7 @@ private fun MainTabs(locale: String, pendingBilling: String?, onBillingHandled: 
                 NavItem(tab == Tab.Dashboard, Icons.Default.Home, stringResource(R.string.nav_dashboard)) { tab = Tab.Dashboard }
                 NavItem(tab == Tab.Menu, Icons.Default.RestaurantMenu, stringResource(R.string.nav_menu)) { tab = Tab.Menu }
                 NavItem(tab == Tab.Grocery, Icons.Default.ShoppingCart, stringResource(R.string.nav_grocery)) { tab = Tab.Grocery }
+                NavItem(tab == Tab.Recipes, Icons.Default.MenuBook, stringResource(R.string.nav_recipes)) { tab = Tab.Recipes }
                 NavItem(tab == Tab.Profile, Icons.Default.Person, stringResource(R.string.nav_profile)) { tab = Tab.Profile; premium = false }
             }
         },
@@ -202,6 +205,7 @@ private fun MainTabs(locale: String, pendingBilling: String?, onBillingHandled: 
                 Tab.Dashboard -> DashboardScreen(onOpenMenu = { tab = Tab.Menu }, onOpenGrocery = { tab = Tab.Grocery })
                 Tab.Menu -> MenuScreen(onOpenPremium = openPremium)
                 Tab.Grocery -> GroceryScreen()
+                Tab.Recipes -> RecipesScreen()
                 Tab.Profile -> if (premium) PremiumScreen(locale, pendingBilling, onBillingHandled)
                 else SettingsScreen(
                     locale, onEditPreferences = { onEdit("prefs") }, onChangeStores = { onEdit("stores") }, onOpenPremium = openPremium,
