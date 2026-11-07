@@ -1,10 +1,10 @@
 {
   "source": "MenuMag",
-  "website": "https://menumag.bg/",
+  "site": "https://menumag.bg/",
   "terms": "https://menumag.bg/terms/",
-  "rights_note": "Source permits republication conditional on a dofollow link. Verify source-wide conditions and implementation of attribution on each public recipe page before publishing; confirm rights for individual user submissions. Images require independent rights verification as applicable.",
-  "source_listing": "https://menumag.bg/tag/balgarska-kuhnya/",
-  "stage": "discovery_only_no_recipe_content",
-  "count": 0,
+  "source_archive": "https://menumag.bg/tag/balgarska-kuhnya/",
+  "rights_requirement": "Every republished recipe/image must retain a dofollow link to MenuMag; verify commercial use and user-submitted content rights before publication.",
+  "stage": "discovery_only",
+  "records": 0,
   "recipes": []
 }
