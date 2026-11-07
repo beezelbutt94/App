@@ -4,10 +4,10 @@ import { basketValueLabel, savingsValueLabel, basketPriceNotice } from "../lib/p
 describe("Menu price provenance disclosure", () => {
   it("never calls a modelled basket a verified checkout total", () => {
     expect(basketValueLabel(false)).toBe("Изчислена стойност на кошницата");
-    expect(basketValueLabel(true)).toContain("ориентировъчна");
+    expect(basketValueLabel(true).toLowerCase()).toContain("ориентировъчна");
   });
   it("avoids claiming real savings when prices are uncertain", () => {
-    expect(savingsValueLabel(true)).toContain("ориентировъчна");
+    expect(savingsValueLabel(true).toLowerCase()).toContain("ориентировъчна");
     expect(savingsValueLabel(false)).toContain("Изчислена");
   });
   it("labels recorded catalogue data as distinct from live prices", () => {
