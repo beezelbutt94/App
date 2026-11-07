@@ -89,6 +89,10 @@ jobs:
     env: { PGPASSWORD: postgres, PGDATABASE: koshiyam_test }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Check migration versions and catalog schema contract (no database access)
+        run: |
+          python3 -m unittest discover -s .github/scripts -p 'test_recipe_catalog_migrations.py' -v
+          python3 .github/scripts/check_recipe_catalog_migrations.py
       - name: Apply migrations on a clean database (with a minimal Supabase auth stub)
         run: |
           PGDATABASE=postgres createdb -h localhost -U postgres -T template0 koshiyam_test
