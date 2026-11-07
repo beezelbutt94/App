@@ -261,6 +261,11 @@
     <string name="issue_sent_title">Благодарим!</string>
     <string name="issue_sent_body">Получихме сигнала и ще го прегледаме. На въпроси за плащания отговаряме по имейл.</string>
     <string name="nav_dashboard">Начало</string>
+    <string name="nav_recipes">Рецепти</string>
+    <string name="recipes_search">Търси рецепти</string>
+    <string name="recipes_cached_disclaimer">Показани са само рецептите от последното запазено меню. Проверявай алергените и етикетите преди готвене.</string>
+    <string name="recipes_no_saved_menu">Все още няма запазено меню. Генерирай меню, за да разгледаш рецептите му.</string>
+    <string name="recipes_no_matches">Няма намерени рецепти.</string>
     <string name="nav_profile">Профил</string>
     <string name="dashboard_empty">Още нямате меню. Задайте бюджет и ще съставим седмицата ви от промоциите в магазините ви.</string>
     <string name="build_my_menu">Създай моето меню</string>
