@@ -4,6 +4,7 @@ import { SiteShell } from "@/components/SiteShell";
 import { sessionClient } from "@/lib/supabase";
 import { toggleRecipePin } from "./actions";
 import { AddRecipeDialog } from "./AddRecipeDialog";
+import LegacyRecipeBook from "./LegacyRecipeBook";
 
 export const dynamic="force-dynamic";
 export const metadata={title:"Моята книга с рецепти | КоШиЯм"};
@@ -16,6 +17,8 @@ const notices:Record<string,string>={
   limit:"Достигнат е лимитът от 200 лични чернови.",
 };
 export default async function RecipeBook({searchParams}:Props) {
+  // Catalog tables are not deployed in production yet. Never expose incomplete UI by default.
+  if (process.env.RECIPE_BOOK_V2 !== "enabled") return <LegacyRecipeBook searchParams={searchParams}/>;
   const db=await sessionClient();
   const {data:{user},error:authError}=await db.auth.getUser();
   if(authError||!user)redirect("/app/login");
