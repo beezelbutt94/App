@@ -1,524 +1,1945 @@
 {
   "source": "MenuMag",
-  "origin": "https://menumag.bg/",
+  "site": "https://menumag.bg/",
   "terms": "https://menumag.bg/terms/",
-  "catalog": "https://menumag.bg/tag/balgarska-kuhnya/",
-  "status": "discovery_only_not_imported",
-  "required_attribution": "Public recipe detail must have a dofollow source link before publication. Check commercial reuse and individual submission rights.",
-  "discovered": 64,
+  "discovered": 67,
+  "stage": "non_public_source_metadata_requires_normalization_and_attribution",
+  "note": "These recipe candidates are NOT published catalog recipes. Ingredient lines may contain non-canonical units and alternatives; do not use as verified quantities or for allergen checks. Step texts/images intentionally not copied. Verify source ownership and mandatory public dofollow attribution before use.",
   "recipes": [
     {
       "source_url": "https://menumag.bg/koledna-pitka-bogovitsa/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Коледна питка Боговица — рецепта от MenuMag",
+      "source_section_bg": "Рецепти за тестени закуски и хляб",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "20 г прясна мая",
+        "1 с.л. мед",
+        "1 яйце",
+        "1 белтък",
+        "300 г кисело мляко",
+        "250 мл хладка вода",
+        "1 кг брашно тип 500",
+        "2 ч.л. морска сол",
+        "2 с.л. мас",
+        "2 с.л. зехтин или олио",
+        "100 г меко масло",
+        "1 жълтък + 2 с.л. прясно мляко за намазване"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "pastry"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/tutmanik/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Тутманик със сирене",
+      "source_section_bg": "Рецепти за тестени закуски и хляб",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "600 г брашно",
+        "1 ч.л. сол",
+        "20 г прясна мая",
+        "150 мл хладка вода",
+        "250 мл кисело мляко на стайна температура",
+        "1 яйце",
+        "120 г разтопено масло",
+        "200 г натрошено сирене",
+        "2 яйца",
+        "1 яйце"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "pastry"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/hlyab-limetz-kvas/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Хляб от лимец с квас — рецепта от MenuMag",
+      "source_section_bg": "Рецепти за тестени закуски и хляб",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "200 г активен квас",
+        "300 мл хладка вода",
+        "600 г пълнозърнесто брашно от лимец или спелта",
+        "1 ч.л. сол"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "pastry"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/kurabii/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Курабии със сушени плодове и орехи",
+      "source_section_bg": "Рецепти за десерти",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "3 ч. ч. брашно",
+        "3 ч. л. бакпулвер",
+        "1 ч. ч. захар",
+        "125 г меко масло",
+        "100 г стафиди",
+        "100 г сушени сини сливи или червени боровинки, нарязани",
+        "100 г едро смлени орехи",
+        "2 ч. л. настъргана лимонова кора",
+        "2 яйца",
+        "250 г кисело мляко",
+        "1/2 ч. л. сода бикарбонат",
+        "1 разбито яйце за потапяне",
+        "1/2 ч. ч. едра захар за потапяне"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "dessert"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/kyopoolu/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Кьопоолу",
+      "source_section_bg": "Рецепти за предястия",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "4 патладжана",
+        "6 зелени месести пиперки",
+        "2 домата",
+        "3 скилидки чесън",
+        "3 с.л. зехтин",
+        "2 с.л. ситно нарязан магданоз",
+        "сол и оцет на вкус",
+        "3 с.л. орехови ядки или орехов тахан (по желание)"
+      ],
+      "operational_tags": [
+        "bulgarian"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/mramoren-keks/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Мраморен кекс с шоколадова глазура",
+      "source_section_bg": "Рецепти за десерти",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "300 г брашно",
+        "1 пакетче бакпулвер",
+        "1/2 ч.л. сол",
+        "125 г масло, омекнало",
+        "125 мл олио от гроздови семки",
+        "360 г фина кристална захар",
+        "1 ч.л. ванилова захар",
+        "4 яйца",
+        "150 г кисело мляко",
+        "100 мл прясно мляко",
+        "1 ч.л. лимонов сок",
+        "2 с.л. какао",
+        "масло за формата",
+        "2 с.л. галета",
+        "70 г тъмен шоколад",
+        "50 г сметана",
+        "1 с.л. шамфъстък или други ядки (по желание)"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "dessert"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/yaytsa-panagyurski/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Яйца по панагюрски",
+      "source_section_bg": "Рецепти за основни ястия без месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "12 яйца",
+        "1,5 л вода",
+        "1 с.л. оцет",
+        "200 г натрошено бяло сирене",
+        "400 г изцедено кисело мляко",
+        "1 скилидка чесън",
+        "4 с.л. масло",
+        "1 ч.л. червен пипер",
+        "нарязан магданоз и пресен лук за гарниране",
+        "сол на вкус"
+      ],
+      "operational_tags": [
+        "bulgarian"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/svinsko-kiselo-zele-furna/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Свинско с кисело зеле на фурна",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 кг свинско месо (врат или плешка)",
+        "1 кг кисело зеле",
+        "1 глава лук",
+        "1 морков",
+        "3 с.л. олио",
+        "200 мл домати от консерва или настъргани домати",
+        "1 ч.л. червен пипер",
+        "1 ч.л. черен пипер",
+        "1 ч.л. чубрица",
+        "1 ч.л. ким, по желание",
+        "сол само при нужда",
+        "2 дафинови листа",
+        "около 300 мл вода"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/katmi-pryasno-mlyako/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Катми с прясно мляко",
+      "source_section_bg": "Рецепти за тестени закуски и хляб",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "4 бр. яйца",
+        "500 мл прясно мляко",
+        "200 мл вода",
+        "2 ч.л. сол",
+        "1 ч.л. захар",
+        "20 г прясна мая",
+        "около 600 г брашно",
+        "масло за намазване",
+        "олио за печене"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "pastry"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/koprivena-supa-fide-sirene/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Копривена супа със сирене и фиде",
+      "source_section_bg": "Рецепти за супи",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "200 г коприва",
+        "1 глава лук",
+        "1 бр. морков",
+        "1 бр. домат",
+        "4 с. л. олио",
+        "1/3 ч. ч. фиде",
+        "100 г сирене",
+        "2 бр. яйца",
+        "сол на вкус",
+        "пресен магданоз",
+        "щипка джоджен",
+        "щипка чубрица"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "soup"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/ribena-chorba/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Рибена чорба със скумрия",
+      "source_section_bg": "Рецепти за супи",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "2 средни скумрии",
+        "студена вода, колкото да покрие рибата, и още гореща вода при нужда",
+        "1 глава кромид лук, нарязана ситно",
+        "5 картофа, нарязани на кубчета",
+        "3 моркова, нарязани на малки кубчета",
+        "50 мл олио",
+        "2 скилидки чесън, нарязани ситно",
+        "1 с.л. ситно нарязан девесил",
+        "1 с.л. ситно нарязани листа от целина",
+        "2 ч.л. сладък червен пипер",
+        "5 с.л. пшеничен грис",
+        "сол и смлян черен пипер на вкус",
+        "пресен магданоз за сервиране"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "soup"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/%d0%b1%d0%b0%d0%bd%d0%b8%d1%86%d0%b0-%d1%81-%d0%ba%d0%b0%d0%b9%d0%bc%d0%b0-%d0%b8-%d0%bf%d1%80%d0%b0%d0%b7/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Баница с кайма и праз — рецепта от MenuMag",
+      "source_section_bg": "Рецепти за тестени закуски и хляб",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "500 г кори за баница (1 пакет)",
+        "300 г кайма",
+        "3 стръка праз",
+        "1 ч.ч. олио",
+        "сол на вкус",
+        "черен пипер на вкус"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "pastry"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/spanak-oriz/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Спанак с ориз – постна рецепта",
+      "source_section_bg": "Рецепти за основни ястия без месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "700–800 г пресен спанак",
+        "½ ч.ч. ориз",
+        "1 глава лук",
+        "4–5 с.л. олио",
+        "1½ чаши гореща вода",
+        "сол на вкус",
+        "черен пипер на вкус"
+      ],
+      "operational_tags": [
+        "bulgarian"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/agneshka-drob-sarma/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Агнешка дроб сарма с ориз",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "500 г почистен агнешки комплект",
+        "250 г гъби",
+        "2 глави лук",
+        "2 моркова",
+        "500 г ориз, измит и отцеден",
+        "около 1 л прецеден бульон от варенето на дреболиите",
+        "1 ч.л. босилек",
+        "1 ч.л. джоджен",
+        "1 с.л. универсална подправка (пикантина или вегета)",
+        "3 яйца",
+        "450 г кисело мляко",
+        "сол на вкус",
+        "олио, колкото да покрие тънко дъното на съда"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/revane/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Реване с грис",
+      "source_section_bg": "Рецепти за десерти",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "5 яйца",
+        "½ ч.ч. захар (за жълтъците)",
+        "2 с.л. захар (за белтъците)",
+        "1 ч.ч. брашно",
+        "2 с.л. грис",
+        "1 ч.л. вода",
+        "1 пакетче ванилия",
+        "масло за намазване на формата",
+        "грис за поръсване на формата",
+        "400 г захар",
+        "400 мл гореща вода",
+        "1 ч.ч. цедено кисело мляко",
+        "2 с.л. пудра захар",
+        "ягоди, боровинки, малини или френско грозде"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "dessert"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/palneni-susheni-chushki/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Пълнени сушени чушки с боб – постна рецепта",
+      "source_section_bg": "Рецепти за основни ястия без месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "8 сушени червени чушки",
+        "1 кубче зеленчуков бульон (или домашен зеленчуков бульон)",
+        "2 с.л. зехтин",
+        "2 глави червен лук, нарязани на полумесеци",
+        "1 ч.ч. напълно сварен зрял боб",
+        "1 ч.ч. счукани орехи",
+        "1 ч.ч. консервирани домати",
+        "1 ч.л. доматено пюре",
+        "1 ч.л. сушен джоджен",
+        "сол на вкус",
+        "около 500 мл вода"
+      ],
+      "operational_tags": [
+        "bulgarian"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/mekitzi-maya-kiselo-mlyako/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/2/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Мекици с мая и кисело мляко",
+      "source_section_bg": "Рецепти за тестени закуски и хляб",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1/3 кубче (14 г) прясна мая",
+        "5–6 с. л. кисело мляко",
+        "300 мл вода",
+        "500 г брашно",
+        "1 с. л. сол",
+        "1 щипка захар",
+        "олио за намазване и пържене"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "pastry"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/pile-oriz-furna/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Пиле с ориз на фурна",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 цяло пиле, нарязано на порции",
+        "вода, колкото да покрие пилето при варенето",
+        "2 глави кромид лук",
+        "1 морков",
+        "2 ч.ч. ориз, около 400 г; провери вида и указанията на опаковката",
+        "6 ч.ч. прецеден горещ пилешки бульон от варенето; използвай същата чаша като за ориза",
+        "1 ч.л. куркума",
+        "½ ч.л. джоджен",
+        "сол, добавяна постепенно",
+        "черен пипер – смлян и на зърна",
+        "сокът от ½ лимон",
+        "олио, колкото да покрие тънко дъното на тигана"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/kartofeni-kyufteta-luk-sirene/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Картофени кюфтета с лук и сирене",
+      "source_section_bg": "Рецепти за предястия",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1,5 кг картофи",
+        "200–300 г сирене",
+        "1 глава лук",
+        "3 яйца (1 цяло яйце и 1 жълтък за сместа; отделеният белтък и третото яйце за паниране)",
+        "чубрица на вкус",
+        "майорана на вкус",
+        "сол и черен пипер на вкус",
+        "2–3 скилидки чесън (по желание)",
+        "брашно за овалване",
+        "олио за пържене"
+      ],
+      "operational_tags": [
+        "bulgarian"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/leshta-yahniya/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Леща яхния – гъста постна рецепта",
+      "source_section_bg": "Рецепти за основни ястия без месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "300 г кафява или зелена леща",
+        "1 средна глава кромид лук, нарязана ситно",
+        "1 морков, нарязан на малки кубчета",
+        "1 червена чушка, нарязана на малки парчета",
+        "1 стрък целина с част от листата, нарязан ситно",
+        "2 средни домата, настъргани",
+        "4 скилидки чесън, нарязани ситно",
+        "2 с.л. олио",
+        "1 ч.л. сладък червен пипер",
+        "1 ч.л. чубрица",
+        "1 с.л. брашно, по желание",
+        "1 литър гореща вода и още 200–300 мл при нужда",
+        "сол на вкус",
+        "пресен магданоз за сервиране"
+      ],
+      "operational_tags": [
+        "bulgarian"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/kyufteta-chirpanski/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Кюфтета по чирпански",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "500 г смляно месо",
+        "2 глави лук",
+        "1 връзка магданоз",
+        "1 кг картофи",
+        "3–4 домата или 2–3 с.л. доматено пюре",
+        "1 ч.л. червен пипер",
+        "1–2 с.л. брашно",
+        "¼ ч.ч. (50 мл) растително масло",
+        "сол и черен пипер на вкус",
+        "1–2 моркова, настъргани",
+        "1 яйце за каймата"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/musaka/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Мусака с кайма и картофи",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "500 г кайма",
+        "1 кг картофи",
+        "1 глава лук",
+        "1–2 домата или 2–3 с.л. доматено пюре",
+        "1 ч.л. червен пипер",
+        "½ ч.л. кимион",
+        "½ ч.л. чубрица",
+        "сол",
+        "черен пипер",
+        "3–4 с.л. олио",
+        "2 яйца",
+        "200 г кисело мляко",
+        "2 с.л. брашно",
+        "щипка сода за хляб",
+        "ситно нарязан магданоз"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/rulo-stefani/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Руло Стефани — рецепта с яйца и кисели краставички",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 кг кайма",
+        "1 яйце за каймата",
+        "30 г галета",
+        "5 г чубрица",
+        "½ връзка магданоз",
+        "1 глава кромид лук",
+        "1 с.л. (10 г) сол",
+        "1 с.л. (10 мл) олио",
+        "вода за тавата",
+        "2 кисели краставички",
+        "2 моркова",
+        "2 яйца за плънката",
+        "галета за поръсване",
+        "50 г кашкавал"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/vinen-kebap/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Винен кебап със свинско",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 кг свинско месо от плешка или бут, нарязано на парчета около 3 см",
+        "50 мл олио",
+        "4–5 малки глави кромид лук (около 250 г)",
+        "1 морков (около 50 г)",
+        "30 г корен целина",
+        "1 с.л. доматено пюре (около 20 г)",
+        "1 с.л. брашно (около 10 г)",
+        "1 ч.л. сладък червен пипер",
+        "200 мл сухо червено вино",
+        "350–400 мл гореща вода или неподсолен бульон",
+        "1–2 дафинови листа",
+        "5–6 зърна черен пипер",
+        "сол на вкус",
+        "½ връзка пресен магданоз"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/palneni-chushki-bob/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Пълнени чушки с боб – постна рецепта",
+      "source_section_bg": "Рецепти за основни ястия без месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "500 г зрял боб",
+        "Около 12 сухи чушки",
+        "2 глави лук",
+        "1 стрък праз",
+        "Олио за готвене",
+        "1 ч. л. джоджен",
+        "1 ч. л. чубрица",
+        "1 дафинов лист",
+        "1 ч. л. червен пипер",
+        "Сол и черен пипер на вкус"
+      ],
+      "operational_tags": [
+        "bulgarian"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/bob-yahniya/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Боб яхния",
+      "source_section_bg": "Рецепти за основни ястия без месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "300–500 г сух зрял боб",
+        "1–2 моркова",
+        "1–2 глави лук",
+        "1–2 червени чушки",
+        "50–70 г пшенично брашно",
+        "1 скилидка чесън",
+        "1–2 зрели домата или 100 мл доматен сок/пюре",
+        "1 кубче зеленчуков бульон по желание",
+        "1 ч. л. червен пипер",
+        "1 ч. л. ронена чубрица",
+        "1 ч. л. джоджен",
+        "½ ч. л. босилек",
+        "сол на вкус",
+        "олио за готвене",
+        "пресен магданоз за поръсване"
+      ],
+      "operational_tags": [
+        "bulgarian"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/svinski-parjoli-furna/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/3/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Свински пържоли на фурна",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "4–5 свински пържоли",
+        "1/3 ч. ч. олио или зехтин",
+        "1 с. л. мед",
+        "1–2 с. л. лимонов сок или 1 с. л. оцет",
+        "1 с. л. горчица",
+        "1–2 с. л. тъмен соев сос",
+        "1/2 ч. ч. вино или бира",
+        "черен пипер на вкус",
+        "чубрица на вкус"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/gabena-supa/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Гъбена супа",
+      "source_section_bg": "Рецепти за супи",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "400 г пресни гъби",
+        "1 морков",
+        "1–2 глави (около 100 г) кромид лук",
+        "1 връзка магданоз",
+        "2 с. л. (20 г) брашно",
+        "5 с. л. (50 мл) растително масло",
+        "1 ч. л. (5 г) червен пипер",
+        "Лимонов сок или оцет на вкус",
+        "Сол на вкус"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "soup"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/luchena-yahniya-pile/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Лучена яхния с пиле",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 кг пилешко месо",
+        "⅓ ч. ч. олио или друга подходяща за готвене мазнина",
+        "800 г кромид лук или праз лук",
+        "1 ч. л. брашно",
+        "2 с. л. доматено пюре",
+        "500 г стерилизирани или пресни домати",
+        "1 ч. л. червен пипер",
+        "1 клонче чубрица (или 1 ч. л. суха)",
+        "½ ч. ч. бяло вино",
+        "10 г масло",
+        "2 дафинови листа",
+        "Сол и черен пипер на вкус",
+        "Пресен магданоз за поръсване",
+        "Гореща вода – колкото да стигне приблизително до нивото на продуктите"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/pileshka-kavarma/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Пилешка кавърма – сочна рецепта",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "500 г пилешко филе, нарязано на парчета около 3 см",
+        "4 стръка праз лук",
+        "250 г гъби печурки",
+        "1 червена чушка",
+        "1 морков",
+        "2 средни домата, настъргани",
+        "3 с.л. олио",
+        "1 ч.л. брашно",
+        "1 ч.л. сладък червен пипер",
+        "½ ч.л. смлян черен пипер",
+        "1 ч.л. чубрица",
+        "1 дафинов лист",
+        "6 скилидки чесън, нарязани ситно",
+        "100 мл гореща вода или неподсолен пилешки бульон",
+        "сол на вкус"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/sodena-pitka-badni-vecher/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Содена питка за Бъдни вечер – постна рецепта",
+      "source_section_bg": "Рецепти за тестени закуски и хляб",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "2 и ½ ч. ч. брашно",
+        "1 ч. л. сол",
+        "1 ч. л. сода за хляб",
+        "1 с. л. оцет",
+        "3 с. л. олио за тестото, плюс малко за тавата и отгоре",
+        "1 ч. ч. хладка вода"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "pastry"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/banska-kapama/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Банска капама",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "700 г свинско месо",
+        "700 г телешко месо",
+        "600 г пилешко месо",
+        "150 г сланина",
+        "400 г кървавица",
+        "2 бр. кисели зелки",
+        "1 ч. ч. червено вино",
+        "Червен пипер за поръсване между пластовете",
+        "Вода – колкото да достигне до средата на гювеча",
+        "Тесто за замазване (брашно и вода, колкото да се получи гъсто тесто)"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/tikvenik-tocheni-kori/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Тиквеник с точени кори – домашна рецепта",
+      "source_section_bg": "Рецепти за тестени закуски и хляб",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 яйце",
+        "50 мл олио",
+        "1 с. л. оцет",
+        "1 ч. л. сол",
+        "300 мл вода",
+        "600 г брашно за тестото",
+        "100 г брашно за доизмесване и точене",
+        "200 г меко масло",
+        "500 г настъргана тиква",
+        "½ ч. ч. захар",
+        "½ ч. ч. счукани орехи",
+        "2 с. л. овесени ядки",
+        "1 ч. л. канела",
+        "1 щипка карамфил",
+        "1 ч. л. настъргана портокалова кора",
+        "Пудра захар с канела за поръсване"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "pastry"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/teleshko-vareno/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Телешко варено",
+      "source_section_bg": "Рецепти за супи",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "700 г телешки джолан или гърди",
+        "около 2 л студена вода",
+        "1 малка глава кромид лук (около 50 г)",
+        "2 моркова (около 100 г)",
+        "50 г корен целина",
+        "1–2 корена магданоз",
+        "2 средни картофа (около 300 г)",
+        "2–3 малки домата (около 150 г)",
+        "60 г масло",
+        "½ връзка магданоз",
+        "сол и прясно смлян черен пипер",
+        "2–3 с.л. настърган хрян за сервиране",
+        "1–2 с.л. оцет за хряна"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "soup"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/kozunak/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Козунак",
+      "source_section_bg": "Рецепти за тестени закуски и хляб",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "40 г прясна мая",
+        "250 мл прясно мляко, от които 50 мл за маята",
+        "1 ч. ч. захар, от която 1 с. л. за маята",
+        "6 яйца",
+        "1 ч. л. настъргана лимонова кора",
+        "1 ч. л. ванилена есенция",
+        "900 г бяло фино брашно, от които 2 с. л. за маята",
+        "до 200 г брашно за доизмесване",
+        "½ ч. л. сол",
+        "125 г меко масло за основното тесто",
+        "50 г меко масло за премесване",
+        "1 яйце за намазване",
+        "2 с. л. прясно мляко за намазване",
+        "4 с. л. захар на едри кристали за поръсване"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "pastry"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/banitza-praz-sirene/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Баница с праз и сирене",
+      "source_section_bg": "Рецепти за тестени закуски и хляб",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "2 с. л. булгур (по желание)",
+        "1 ч. ч. вряща вода за булгура (само ако го използвате)",
+        "4 стръка праз, почистени и нарязани на ситно",
+        "2 с. л. масло",
+        "2 с. л. олио",
+        "1 ч. л. чубрица",
+        "300 г натрошено сирене",
+        "4 яйца",
+        "2 ч. ч. брашно",
+        "1 ч. ч. кисело мляко",
+        "1 ч. л. сода за хляб",
+        "1 яйце",
+        "½ ч. л. сол",
+        "2 с. л. нарязани маслини",
+        "1 с. л. масло за намазване на тавата"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "pastry"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/keks-konfityur-orehi/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/4/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Кекс с конфитюр и орехи",
+      "source_section_bg": "Рецепти за десерти",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "3 яйца",
+        "180 г фина кристална захар",
+        "125 мл олио от гроздови семки или слънчогледово",
+        "250 г кисело мляко",
+        "1 ч. л. сода бикарбонат",
+        "1 пакетче ванилена захар",
+        "200 г отцедени вишни, череши или смокини от конфитюр",
+        "220 г брашно",
+        "100 г орехи, едро смлени",
+        "1 ч. л. масло за формата",
+        "2 с. л. смляна галета за формата",
+        "пудра захар за поръсване (по желание)"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "dessert"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/agneshko-butche-rozmarin-chesan/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Агнешко бутче с розмарин и чесън",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "2–2,5 кг агнешко бутче с кост или около 2 кг обезкостено",
+        "5–6 скилидки чесън, пресовани",
+        "1 с. л. едро смляна морска сол",
+        "1–2 клонки пресен розмарин",
+        "1 с. л. сух розмарин",
+        "¼ чаша студено пресован зехтин",
+        "1 ч. л. едро смлян пипер меланж или черен пипер",
+        "2–2½ чаши вода",
+        "1 кг пресни картофи",
+        "½ ч. л. едро смляна морска сол",
+        "¼ ч. л. едро смлян пипер меланж или черен пипер",
+        "1–2 с. л. студено пресован зехтин",
+        "½ лимон, нарязан на резени",
+        "листа зелена салата за поднасяне",
+        "клонка чери домати за поднасяне"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/pile-pryasno-zele/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Пиле с прясно зеле на фурна",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 пиле, нарязано на порции",
+        "80 мл олио, плюс още малко за соса по желание",
+        "1 глава лук, ситно нарязана",
+        "1 морков, нарязан на кубчета",
+        "1 резен целина, ситно нарязан",
+        "1 с. л. червен пипер",
+        "1 малка глава прясно зеле, ситно нарязано",
+        "1 ч. ч. гореща вода",
+        "2 едри домата, нарязани на кубчета",
+        "1 ч. л. доматено пюре",
+        "4 с. л. магданоз, ситно нарязан",
+        "1 стрък пресен чесън (по желание)",
+        "2 с. л. лимонов сок (по желание)",
+        "сол на вкус"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/mlechna-banitza/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Млечна баница – сладка рецепта с готови кори",
+      "source_section_bg": "Рецепти за тестени закуски и хляб",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "400 г кори за баница",
+        "150 г краве масло",
+        "1 л прясно мляко",
+        "250 г захар",
+        "5 яйца",
+        "2 ванилии"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "pastry"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/patatnik-kori/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Пататник с кори",
+      "source_section_bg": "Рецепти за основни ястия без месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 кг картофи",
+        "20 г сушени челядинки (или други сушени гъби – тръбенки, смръчкули)",
+        "150 г червен лук, нарязан на ситно",
+        "1 връзка копър, нарязан",
+        "200 г зряло краве сирене, настъргано",
+        "1 пакет ръчно точени кори",
+        "100 г краве масло",
+        "50 мл зехтин, разделен за лука и корите",
+        "1 яйце, разбито",
+        "сол и черен пипер на вкус"
+      ],
+      "operational_tags": [
+        "bulgarian"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/pileshka-yahniya-kartofi/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Пилешка яхния с картофи",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "2 с. л. краве масло (по желание пречистено)",
+        "1 пиле, нарязано на порции",
+        "2 с. л. зехтин",
+        "400 г лук, нарязан на полумесеци",
+        "1 морков, нарязан на кръгчета",
+        "1 резен целина или 1 пащърнак, нарязан на кубчета",
+        "1 с. л. червен пипер",
+        "1 с. л. доматено пюре",
+        "1 дафинов лист",
+        "500 мл горещ пилешки, зеленчуков бульон или вода",
+        "800 г картофи, обелени и нарязани на едри кубчета",
+        "1 зелена чушка, нарязана на кубчета",
+        "2 средни домата, обелени и нарязани на малки кубчета",
+        "1 ч. л. чубрица",
+        "3 с. л. магданоз, ситно нарязан",
+        "Сол на вкус"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/gyuvecheta/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Гювечета с наденица и яйце",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 с. л. масло",
+        "1 с. л. вода",
+        "2 глави лук, нарязани на полумесеци",
+        "200 г гъби, нарязани на четвъртини",
+        "4 сварени картофа, нарязани на кубчета",
+        "2 с. л. магданоз, ситно нарязан",
+        "4 парчета сурова наденица",
+        "200 г пушено топено сирене, нарязано на филийки",
+        "1 червена чушка, нарязана на тънки кръгчета",
+        "4 яйца",
+        "4 малки люти чушки",
+        "сол и черен пипер на вкус"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/svinska-kavarma/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Свинска кавърма с праз и бяло вино",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 кг свинско месо, нарязано на приблизително еднакви кубчета",
+        "4 с.л. олио, добавяно според нуждата",
+        "1 кг праз, нарязан на парчета с дължина около 2 см",
+        "2 люти пиперки",
+        "2 с.л. доматено пюре",
+        "1 ч.л. червен пипер",
+        "1 ч.л. черен пипер на зърна",
+        "1 дафинов лист",
+        "50 мл бяло вино",
+        "сол на вкус",
+        "гореща вода само при нужда",
+        "туршия по избор за сервиране"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/sharena-bob-chorba/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Шарена боб чорба без брашно",
+      "source_section_bg": "Рецепти за супи",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 ч.ч. сух шарен зрял фасул; провери на опаковката дали сместа съдържа червен бъбрековиден боб",
+        "1 с.л. олио",
+        "2 глави кромид лук, нарязани ситно",
+        "2 скилидки чесън, нарязани ситно",
+        "2 моркова, нарязани на равни кръгчета",
+        "1 резен целина, нарязан ситно",
+        "1 картоф, нарязан на равни кубчета",
+        "2 домата, обелени по желание и нарязани ситно",
+        "6 ч.ч. прясна вода за варенето, плюс достатъчно студена вода за накисването",
+        "сол, добавяна по малко",
+        "2 с.л. нарязан джоджен",
+        "смлян черен пипер, добавян по малко"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "soup"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/kurban-chorba/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Агнешка курбан чорба",
+      "source_section_bg": "Рецепти за супи",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 кг агнешко месо на парчета с кости, чисто нарязани от месар",
+        "3 л студена вода",
+        "1 глава лук, обелена и оставена цяла",
+        "1 дафинов лист",
+        "до 2 с.л. морска сол, добавяна постепенно и според вкуса",
+        "1 ч.л. черен пипер на зърна",
+        "по желание за сервиране: хляб и самардала"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "soup"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/supa-topcheta-2/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/5/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Супа топчета със застройка",
+      "source_section_bg": "Рецепти за супи",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 глава кромид лук, нарязана ситно",
+        "1 морков, нарязан на малки кубчета",
+        "1 резен целина, нарязан на малки кубчета",
+        "1 клонче чубрица",
+        "2,5 л студена вода и 2 ч.л. сол; още сол само при нужда",
+        "400 г смесена телешко-свинска кайма",
+        "2 с.л. бял ориз и 120 мл вода за частичното му сваряване",
+        "½ ч.л. чубрица",
+        "½ ч.л. смлян черен пипер",
+        "1 щипка кимион",
+        "2 с.л. пшенично брашно за леко овалване",
+        "1 домат, нарязан ситно",
+        "1 шепа натрошено сухо фиде, с време за варене според опаковката",
+        "1 яйце",
+        "1 ч.ч. кисело мляко",
+        "4 с.л. пресен магданоз, нарязан ситно"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "soup"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/zelevi-sarmi-meso/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Зелеви сарми с месо без ориз",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "10 листа от кисело зеле",
+        "до 1 ч.ч. зелев сок, според солеността",
+        "около 1 ч.ч. вода, плюс гореща вода при нужда",
+        "1 сушена червена чушка, натрошена",
+        "1 дафинов лист",
+        "3 зърна бахар",
+        "600 г свински врат, едро смлян или ситно скълцан",
+        "1 стрък праз, ситно нарязан",
+        "1 ч.л. червен пипер, едро смлян",
+        "½ ч.л. чубрица",
+        "2 щипки кимион",
+        "2 с.л. олио",
+        "1 с.л. брашно",
+        "смлян шарен пипер на вкус",
+        "до ½ ч.л. морска сол, според солеността на зелето"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/musaka-praz-bulgur-kashkaval/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Мусака с праз, булгур и кашкавал",
+      "source_section_bg": "Рецепти за основни ястия без месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "3 с. л. олио",
+        "2 стръка праз, нарязани на кръгчета",
+        "200 г домати, обелени и ситно нарязани",
+        "1 с. л. доматено пюре",
+        "1 ч. ч. едър булгур",
+        "2 ч. ч. гореща вода или зеленчуков бульон",
+        "1 с. л. масло",
+        "2 с. л. брашно",
+        "400 мл прясно мляко",
+        "3 яйца",
+        "200 г кашкавал, настърган",
+        "1 връзка магданоз, ситно нарязан",
+        "½ ч. л. счукани семена от копър (по желание)",
+        "сол и черен пипер на вкус"
+      ],
+      "operational_tags": [
+        "bulgarian"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/supa-lapad/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Супа от лапад с булгур",
+      "source_section_bg": "Рецепти за супи",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "500 г лапад и киселец общо",
+        "1 морков, нарязан на ситно",
+        "1 глава лук, нарязана на ситно",
+        "2 с.л. олио",
+        "2 л вода",
+        "½ ч.ч. булгур",
+        "1–2 с.л. лимонов сок",
+        "2 с.л. нарязан пресен джоджен",
+        "4 с.л. цедено кисело мляко",
+        "1 твърдо сварено яйце",
+        "100 г овче сирене, нарязано на кубчета",
+        "шарен или черен пипер на вкус"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "soup"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/zimna-salata/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Зимна салата с боб и кисело зеле: рецепта",
+      "source_section_bg": "Рецепти за салати",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 ч. ч. сварен и отцеден боб",
+        "2–3 кисели краставички, отцедени",
+        "½ кисела зелка, отцедена",
+        "2–3 сварени и охладени картофа",
+        "1–2 глави лук",
+        "3–4 с. л. олио",
+        "2–3 с. л. оцет"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "salad"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/salata-pecheni-chushki-vareni-qica/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Салата с печени чушки и варени яйца: рецепта",
+      "source_section_bg": "Рецепти за салати",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "6–7 бр. печени чушки",
+        "400 г кисело мляко (по-гъсто)",
+        "150 г сирене (намачкано)",
+        "2–3 скилидки чесън (пресовани)",
+        "2 бр. твърдо сварени яйца",
+        "3–4 с. л. олио",
+        "червен пипер",
+        "магданоз (по желание)"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "salad"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/shkembe-chorba/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Шкембе чорба",
+      "source_section_bg": "Рецепти за супи",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "500–600 г шкембе; проверете вида и предварителната обработка на етикета",
+        "студена вода, колкото да покрие шкембето при варенето, плюс още при нужда",
+        "100 мл растително масло",
+        "200 мл прясно мляко",
+        "1 ч.л. червен пипер",
+        "черен пипер на вкус",
+        "сол на вкус",
+        "чесън и оцет за сервиране"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "soup"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/pileshka-supa-fide/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Пилешка супа с фиде и застройка",
+      "source_section_bg": "Рецепти за супи",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "½ пиле с кост",
+        "студена вода, колкото да покрие пилето, и още гореща вода при нужда",
+        "1 зелена и 1 червена чушка, нарязани ситно",
+        "1 домат, настърган",
+        "2 моркова, настъргани или нарязани ситно",
+        "1 глава кромид лук, нарязана ситно",
+        "1 картоф, нарязан на малки кубчета",
+        "1 с.л. доматено пюре",
+        "сухо фиде – количество и време за варене според опаковката",
+        "пилешки бульон на кубче по желание, използван според разреждането на етикета",
+        "2 жълтъка",
+        "2 с.л. кисело мляко",
+        "1 връзка магданоз, нарязан ситно",
+        "сол и смлян черен пипер на вкус"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "soup"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/svinsko-meso-kartofi-gyuvech/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Свинско с картофи в гювеч",
+      "source_section_bg": "Рецепти за основни ястия за обяд и вечеря",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 кг свинско месо",
+        "1 кг картофи",
+        "2 глави лук",
+        "4 настъргани домата (или домати от консерва)",
+        "4 кисели краставички",
+        "1 с. л. брашно",
+        "2 ч. л. червен пипер",
+        "3 дафинови листа",
+        "около 10 зърна черен пипер",
+        "целина и магданоз на вкус",
+        "сол на вкус",
+        "олио на вкус",
+        "1½ ч. ч. бульон от варенето на месото",
+        "вода за сваряване на месото и за размиване на брашното"
+      ],
+      "operational_tags": [
+        "bulgarian"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/agneshko-meso-praz/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Агнешко с праз",
+      "source_section_bg": "Рецепти за основни ястия за обяд и вечеря",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 кг агнешко или овнешко месо",
+        "1 дафинов лист",
+        "1 кг праз лук",
+        "100 г краве масло",
+        "1 ч. л. червен пипер",
+        "4 яйца",
+        "4 с. л. настърган кашкавал (по желание)",
+        "вода – колкото да покрие месото, плюс 3–4 с. л. за праза",
+        "сол на вкус",
+        "черен пипер на вкус"
+      ],
+      "operational_tags": [
+        "bulgarian"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/rachel-tikva/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/6/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Рачел от тиква с варна вода",
+      "source_section_bg": "Рецепти за зимнина",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "2 кг тиква",
+        "2 кг захар",
+        "1 л вода",
+        "2 ч. л. лимонена киселина",
+        "2 ванилии",
+        "индрише по желание",
+        "орехови ядки по желание",
+        "3 препълнени с. л. вар за консервиране и 4 л вода (или 150 г гасена вар в 5 л вода)"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "preserves"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/domashno-file-elena/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/7/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Домашно филе Елена",
+      "source_section_bg": "Рецепти за зимнина",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "Свински или телешки рибици (бонфиле)",
+        "1 кг морска сол",
+        "Чесън",
+        "Черен пипер, червен пипер, чубрица, риган (по желание)",
+        "20–50 мл оцет",
+        "Вода (колкото да покрие месото)"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "preserves"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/lyutenitza-na-furna/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/7/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Лютеница на фурна – домашна рецепта",
+      "source_section_bg": "Рецепти за зимнина",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1,5–2 кг чушки",
+        "1 кг патладжани, по желание",
+        "около 3 кг домати",
+        "2–3 глави лук",
+        "1 глава чесън",
+        "моркови, количество според наличността",
+        "1 ч.ч. захар, с корекция според вкуса",
+        "2–3 с.л. сол, с корекция според вкуса",
+        "1 или повече люти чушлета",
+        "1/3 ч.ч. вино",
+        "1/3 ч.ч. оцет",
+        "1 ч.ч. олио",
+        "подправки по избор; видът и количеството не са уточнени"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "preserves"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/hrupkava-turshiya/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/7/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Хрупкава туршия без варене",
+      "source_section_bg": "Рецепти за зимнина",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "зелени и червени месести камби, почистени и нарязани на парчета",
+        "моркови, нарязани на колелца",
+        "карфиол, разделен на розички",
+        "оцет 6% – до долния ръб на 1-литровия буркан",
+        "1 с. л. морска сол",
+        "3 с. л. захар",
+        "целина на вкус",
+        "чесън на вкус",
+        "черен пипер на зърна на вкус",
+        "бахар на зърна на вкус",
+        "изсушен копър на вкус",
+        "студена вода – колкото да покрие зеленчуците"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "preserves"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/puhkava-sochna-banitza/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/7/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Баница с яйца и сирене – пухкава рецепта",
+      "source_section_bg": "Рецепти за тестени закуски и хляб",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "500 г кори за баница",
+        "400 г кисело мляко",
+        "4 яйца",
+        "350–400 г сирене",
+        "½ ч. ч. олио",
+        "10 г бакпулвер",
+        "1 ч. л. сол",
+        "75 г масло",
+        "2 яйца",
+        "1 ч. ч. прясно мляко"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "pastry"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/chushki-domaten-sos/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/7/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Чушки с доматен сос: рецепта с печени чушки",
+      "source_section_bg": "Рецепти за основни ястия за обяд и вечеря",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "12 чушки",
+        "1 ч. ч. царевично брашно за овалване",
+        "½ ч. ч. олио",
+        "4 скилидки чесън, нарязани на ситно",
+        "600 г домати, обелени и нарязани на кубчета",
+        "1 ч. л. доматено пюре",
+        "2 с. л. нарязан магданоз",
+        "2 с. л. нарязан босилек",
+        "сол и черен пипер на вкус"
+      ],
+      "operational_tags": [
+        "bulgarian"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/patladzhan-byurek/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/7/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Патладжан бюрек – хрупкава рецепта",
+      "source_section_bg": "Рецепти за основни ястия без месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "3 средни патладжана",
+        "150 мл олио",
+        "200 г сирене",
+        "100 г пушен кашкавал, настърган",
+        "4 яйца",
+        "100 г брашно",
+        "50 г галета"
+      ],
+      "operational_tags": [
+        "bulgarian"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     },
     {
       "source_url": "https://menumag.bg/palneni-gabi-topeno-sirene/",
-      "source_page": "https://menumag.bg/tag/balgarska-kuhnya/page/7/",
-      "status": "source_discovery",
-      "attribution_required": true,
-      "title_bg": null,
-      "needs_title_verification": true
+      "title_bg": "Пълнени гъби с топено сирене – лесна рецепта",
+      "source_section_bg": "Рецепти за предястия",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "7–8 бр. гъби печурки",
+        "200–250 г топено сирене (натурално)",
+        "1 с. л. настърган шпек или ситно нарязана шунка, готови за директна консумация",
+        "пресен магданоз на вкус",
+        "2 с. л. маргарин или масло",
+        "4–5 с. л. олио"
+      ],
+      "operational_tags": [
+        "bulgarian"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
+    },
+    {
+      "source_url": "https://menumag.bg/krem-karamel/",
+      "title_bg": "Крем карамел – класическа рецепта",
+      "source_section_bg": "Рецепти за десерти",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "200 г захар за карамела",
+        "300 г захар за крема",
+        "6 охладени яйца с непукнати черупки",
+        "1 л пастьоризирано пълномаслено прясно мляко",
+        "2 пакетчета ванилия"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "dessert"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
+    },
+    {
+      "source_url": "https://menumag.bg/parjeni-kyufteta/",
+      "title_bg": "Пържени кюфтета – класическа рецепта",
+      "source_section_bg": "Рецепти за основни ястия с месо",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 кг смесена кайма",
+        "2 яйца",
+        "1 глава лук",
+        "4 с.л. кисело мляко",
+        "3 с.л. галета",
+        "1 ч.л. сода за хляб",
+        "черен пипер",
+        "чубрица",
+        "сол",
+        "брашно за овалване",
+        "олио за пържене"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "meat"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
+    },
+    {
+      "source_url": "https://menumag.bg/tarator/",
+      "title_bg": "Таратор – класическа рецепта с кисело мляко",
+      "source_section_bg": "Рецепти за супи",
+      "cuisine_tags_bg": [
+        "Българска кухня"
+      ],
+      "servings_source": null,
+      "ingredient_lines_for_review": [
+        "1 краставица (около 300 г)",
+        "500 г кисело мляко",
+        "7–8 скилидки чесън",
+        "10–12 орехови ядки",
+        "1 с. л. растително масло",
+        "1 връзка копър",
+        "1 ч. л. сол",
+        "2 ч. ч. студена вода"
+      ],
+      "operational_tags": [
+        "bulgarian",
+        "soup"
+      ],
+      "review_status": "needs_ingredient_normalization",
+      "published": false,
+      "source_attribution_required": true
     }
-  ],
-  "note": "Recipe URLs found in Bulgarian cuisine archive; titles deliberately withheld until each URL is independently verified, preventing incorrect title-to-link mappings. No ingredients or steps imported."
+  ]
 }
