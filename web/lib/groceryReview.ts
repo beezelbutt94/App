@@ -19,6 +19,16 @@ export function quantityReview(item: GroceryQuantity): string | null {
   const unit = String(item.unit ?? "").trim().toLowerCase().replace(/\.$/, "");
   const massInKg = ["кг", "kg", "kilogram", "kilograms"].includes(unit)
     ? n : ["г", "g", "гр", "gram", "grams"].includes(unit) ? n / 1000 : null;
+  // Historical catalogue rows may describe fixed wholesale sacks. Warn instead of silently
+  // rewriting a saved purchase; approximate (~10KG) weighted goods are not fixed sacks.
+  const fixedPack = /^\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:кг|kg)(?=[^a-zа-я]|$)/iu
+    .exec(String(item.display_name ?? ""));
+  if (massInKg !== null && fixedPack && packs >= 1) {
+    const packKg = Number(fixedPack[1]!.replace(",", "."));
+    if (packKg >= 5 && packKg * packs > Math.max(massInKg, 0) * 3) {
+      return "Непропорционално голяма разфасовка спрямо необходимото количество — провери продукта.";
+    }
+  }
   if (massInKg !== null && massInKg > 10) {
     return "Над 10 кг от един продукт — провери нуждите на домакинството.";
   }
