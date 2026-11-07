@@ -16,8 +16,9 @@ export async function savePersonalRecipeDraft(form: FormData) {
     .select("id",{count:"exact",head:true}).eq("owner_id",user.id);
   if(countError) redirect("/app/recipes?notice=unavailable");
   if((count??0)>=200) redirect("/app/recipes?notice=limit");
+  const fields=process.env.RECIPE_BOOK_V2==="enabled" ? {...draft,...extras} : draft;
   const {error}=await db.from("personal_recipe_drafts").insert({
-    ...draft,...extras,owner_id:user.id,status:"needs_review",allergy_verification:"unverified"
+    ...fields,owner_id:user.id,status:"needs_review",allergy_verification:"unverified"
   });
   if(error) redirect("/app/recipes?notice=error");
   revalidatePath("/app/recipes");
@@ -25,6 +26,7 @@ export async function savePersonalRecipeDraft(form: FormData) {
 }
 
 export async function toggleRecipePin(form: FormData) {
+  if (process.env.RECIPE_BOOK_V2 !== "enabled") redirect("/app/recipes?notice=unavailable");
   const id=form.get("recipe_id"), mode=form.get("mode");
   if(typeof id!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||
      (mode!=="pin"&&mode!=="unpin")) redirect("/app/recipes?notice=invalid");
