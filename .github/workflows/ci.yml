@@ -133,7 +133,9 @@ jobs:
         run: |
           set -euo pipefail
           PGDATABASE=postgres createdb -h localhost -U postgres -T template0 koshiyam_catalog_gap_test
-          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f supabase/tests/auth_stub.sql
+          # PostgreSQL roles are cluster-wide and were created by the first disposable DB setup.
+          # Reuse those roles; initialize only the database-local auth schema and privileges.
+          sed '/^create role /d' supabase/tests/auth_stub.sql | PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q
           # Emulate issue #182: newer migrations are already present, but catalog versions were omitted.
           for f in supabase/migrations/*.sql; do
             case "$f" in
