@@ -52,19 +52,19 @@ export default async function PreferencesPage({searchParams}:P) {
   const pantryNames=new Map((stable.data??[]).map(i=>[i.id,i.name_bg]));
 
   return <SiteShell lang="bg"><div className="wrap ks-app-page">
-    <p><Link href="/app">← Моите менюта</Link></p>
+    <p id="profile"><Link href="/app">← Моите менюта</Link></p>
     <p className="ks-eyebrow">НАСТРОЙКИ НА ДОМАШНОТО ПЛАНИРАНЕ</p><h1>Домакинство и наличности</h1><p className="note">Профилът и списъците се използват и от Android след успешна синхронизация. Промените се записват само през проверени действия.</p>
     {notice && notices[notice]&&<p role={notice==="saved"?"status":"alert"}>{notices[notice]}</p>}
     {prefsError&&<p role="alert">Неуспешно зареждане на настройките.</p>}
     {!prefs && <p>Нямаш записани предпочитания. Попълни ги в Android приложението.</p>}
     {prefs && <>
       <section className="block"><h2>Твоите настройки</h2>
-        <div className="ks-guide-grid"><div className="ks-guide-card"><h3>Седмично планиране</h3><p>Режим: {prefs.diet}</p><p>Бюджет: {prefs.budget_eur} €</p><p>Период: {prefs.timeframe_days} дни</p></div><div className="ks-guide-card"><h3>Членове на домакинството</h3><p>{prefs.household_adults} възрастни и {prefs.household_children} деца</p></div><div className="ks-guide-card"><h3>Алергени и безопасност</h3><p className="note">Проверявай оригиналните етикети и риска от кръстосано замърсяване.</p></div></div>
+        <div className="ks-guide-grid"><div className="ks-guide-card" id="budget"><h3>Седмично планиране</h3><p>Режим: {prefs.diet}</p><p>Бюджет: {prefs.budget_eur} €</p><p>Период: {prefs.timeframe_days} дни</p></div><div className="ks-guide-card" id="household"><h3>Членове на домакинството</h3><p>{prefs.household_adults} възрастни и {prefs.household_children} деца</p></div><div className="ks-guide-card" id="allergies"><h3>Алергени и безопасност</h3><p className="note">Проверявай оригиналните етикети и риска от кръстосано замърсяване.</p></div></div>
         
         <p>Алергени: {(prefs.allergies??[]).join(", ")||"Няма въведени"}</p>
         <p className="note">Промяната на диета, бюджет и алергии засега се прави в Android; няма да ги променяме без пълна валидация.</p>
       </section>
-      <section className="block"><h2>Налични продукти вкъщи</h2>
+      <section className="block" id="pantry"><h2>Налични продукти вкъщи</h2>
         {stable.error&&<p role="alert">Каталогът със съставки не е достъпен.</p>}
         <ul className="ks-guide-grid">{pantry.map(id=><li key={id} className="ks-guide-card">
           <span>{pantryNames.get(id)??id}</span>{" "}
