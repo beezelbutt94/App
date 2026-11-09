@@ -118,7 +118,17 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
             )
             Link(stringResource(if (sub != null && Billing.isActive(sub.status)) R.string.manage_subscription else R.string.go_premium), onClick = onOpenPremium)
         }
-        // Admin navigation is based exclusively on the authenticated am_i_admin() RPC.\n        // The website verifies authorization again; opening the link grants no privileges.\n        if (admin) {\n            SectionCard {\n                Text(stringResource(R.string.admin_dashboard), style = MaterialTheme.typography.titleMedium)\n                Link(stringResource(R.string.open_admin_dashboard)) {\n                    openInBrowser(context, "https://admin.koshiyam.app/admin")\n                }\n            }\n        }\n        SectionCard {
+        // Admin navigation is based exclusively on the authenticated am_i_admin() RPC.
+        // The website verifies authorization again; opening the link grants no privileges.
+        if (admin) {
+            SectionCard {
+                Text(stringResource(R.string.admin_dashboard), style = MaterialTheme.typography.titleMedium)
+                Link(stringResource(R.string.open_admin_dashboard)) {
+                    openInBrowser(context, "https://admin.koshiyam.app/admin")
+                }
+            }
+        }
+        SectionCard {
             Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = locale == "bg", onClick = { setLanguage("bg") }, label = { Text(stringResource(R.string.language_bg)) })
