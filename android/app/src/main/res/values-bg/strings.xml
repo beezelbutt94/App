@@ -340,6 +340,11 @@
     <string name="online_note">Цени от сайтовете на магазините; важи цената на рафта. Докоснете, за да отворите.</string>
     <string name="full_week">Цяла седмица (7 дни)</string>
     <string name="menu_day_count">Меню за %1$d дни</string>
+    <string name="offline_promo_title">Запазени актуални промоции (%1$d)</string>
+    <string name="offline_promo_show">Покажи</string>
+    <string name="offline_promo_hide">Скрий</string>
+    <string name="offline_promo_disclaimer">Промоции от избрани магазини. Цените са наблюдавани наскоро и може да се променят. Не са включени в сметката за менюто.</string>
+    <string name="offline_promo_valid_until">Валидна до %1$s</string>
     <string name="admin_dashboard">Администрация</string>
     <string name="open_admin_dashboard">Отвори административния панел</string>
 </resources>

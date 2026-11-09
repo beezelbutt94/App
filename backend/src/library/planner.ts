@@ -194,7 +194,7 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
       if (!available.has(trip)) {
         const date = addDays(inp.startDate, trip * 7);
         available.set(trip, used.every((i) => prices.get(i.id)?.atHome ||
-          chooseOffer(1, offersForShoppingDate(inp.offersByIngredient.get(i.id) ?? [], date), prefs.avoidLowQuality) !== null));
+          chooseOffer(1, offersForShoppingDate(inp.offersByIngredient.get(i.id) ?? [], date), prefs.avoidLowQuality, i.baseUnit) !== null));
       }
       return available.get(trip)!;
     } });

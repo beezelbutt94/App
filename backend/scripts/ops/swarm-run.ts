@@ -97,6 +97,27 @@ async function collect(): Promise<{ checks: Check[]; retryAllowed: boolean; stal
     return { status: res.status === 200 && body.includes("КоШиЯм") ? "pass" : "fail", detail: "Homepage HTTP " + res.status };
   }, "agent", true);
   push(landing);
+  // Public routes are independently checked: a healthy homepage cannot mask 404 product pages.
+  // None of these probes sends user credentials or requests account creation.
+  const routes = [
+    { id: "public_login", path: "/app/login", phrase: "КоШиЯм", remedy: "Restore the public login route and test email/Google login separately" },
+    { id: "forum", path: "/forum", phrase: "Форум", remedy: "Restore the public forum route without exposing private posts" },
+    { id: "media", path: "/media", phrase: "Видеа", remedy: "Restore the moderated media route" },
+    { id: "blog", path: "/blog", phrase: "blog", remedy: "Publish the reviewed public blog or remove it from announced navigation" },
+  ] as const;
+  for (const route of routes) {
+    push(await guard("website", route.id, SITE + route.path, route.remedy,
+      "GET " + route.path + " must return HTTP 200 with HTML, not a 404 or redirect", async () => {
+        const res = await fetchUrl(SITE + route.path);
+        const type = res.headers.get("content-type") ?? "";
+        // HTTP status and HTML are observable without relying on translated copy.
+        // No script execution; do not fetch beyond the fixed origin.
+        return {
+          status: res.status === 200 && type.includes("text/html") ? "pass" : "fail",
+          detail: "Public " + route.path + " HTTP " + res.status + "; HTML: " + type.includes("text/html"),
+        };
+      }, "agent", true));
+  }
   push(await guard("website", "legal", SITE + "/terms", "Replace legal placeholders and obtain approval",
     "Review published BG/EN legal documents and dates", async () => {
       const res = await fetchUrl(SITE + "/terms");

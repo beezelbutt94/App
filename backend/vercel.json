@@ -5,16 +5,35 @@
   ],
   "outputDirectory": "public",
   "rewrites": [
-    { "source": "/api/stores/match", "destination": "/api/health?operation=store-match" }
+    {
+      "source": "/api/stores/match",
+      "destination": "/api/health?operation=store_match"
+    },
+    {
+      "source": "/api/version",
+      "destination": "/api/health?version=1"
+    },
+    {
+      "source": "/api/catalog/manifest",
+      "destination": "/api/health?operation=catalog_manifest"
+    },
+    {
+      "source": "/api/catalog/changes",
+      "destination": "/api/health?operation=catalog_changes"
+    },
+    {
+      "source": "/api/catalog/version",
+      "destination": "/api/health?operation=catalog_version"
+    }
   ],
   "crons": [
     {
       "path": "/api/cron/normalize?job=board",
-      "schedule": "30 4 * * *"
+      "schedule": "30 8 * * 1"
     },
     {
       "path": "/api/cron/normalize",
-      "schedule": "15 3 * * *"
+      "schedule": "15 7 * * *"
     }
   ],
   "headers": [
@@ -51,16 +70,6 @@
           "value": "default-src 'none'; frame-ancestors 'none'"
         }
       ]
-    }
-  ],
-  "rewrites": [
-    {
-      "source": "/api/stores/match",
-      "destination": "/api/health?operation=store_match"
-    },
-    {
-      "source": "/api/version",
-      "destination": "/api/health?version=1"
     }
   ]
 }

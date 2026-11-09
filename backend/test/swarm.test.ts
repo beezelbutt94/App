@@ -10,6 +10,21 @@ const complete = () => Object.entries(REQUIRED).flatMap(([role, ids]) =>
   ids.map((id) => known(role as Role, id)));
 
 describe("orchestrator reward policy", () => {
+  it("requires all independent public routes, even when homepage passes", () => {
+    const withoutBlog = complete().filter(x => !(x.role === "website" && x.id === "blog"));
+    const report = assess(withoutBlog, "a".repeat(40));
+    expect(report.launchReady).toBe(false);
+    expect(report.problems).toEqual(expect.arrayContaining([
+      expect.objectContaining({ role: "website", id: "blog", status: "unknown" }),
+    ]));
+  });
+  it("never counts a public blog 404 as release ready", () => {
+    const checks = complete();
+    checks.find(x => x.role === "website" && x.id === "blog")!.status = "fail";
+    const report = assess(checks, "b".repeat(40));
+    expect(report.status).toBe("critical");
+    expect(report.launchReady).toBe(false);
+  });
   it("awards 100 only when every fixed probe has evidence", () => {
     const all = complete();
     const result = assess(all, "a".repeat(40));

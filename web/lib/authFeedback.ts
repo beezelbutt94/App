@@ -14,7 +14,16 @@ export function classifyAuthFailure(message: string, fallback: LoginIssue = "log
   return fallback;
 }
 
-export function authIssueMessage(issue: LoginIssue): string {
+export function authIssueMessage(issue: LoginIssue, lang: "bg" | "en" = "bg"): string {
+  if (lang === "en") {
+    switch (issue) {
+      case "provider_disabled": return "Google sign-in is not currently available. Use email and password or contact support.";
+      case "expired_link": return "The link has expired or has already been used. Request a new link or log in with a password.";
+      case "rate_limited": return "Email requests are temporarily limited. Please try again later or log in with your password.";
+      case "invalid_credentials": return "Invalid email or password. Check your details and try again.";
+      default: return "Sign-in failed. Try again or use email and password.";
+    }
+  }
   switch (issue) {
     case "provider_disabled": return "Входът с Google все още не е активиран за КоШиЯм. Използвай имейл и парола или се свържи с администратора.";
     case "expired_link": return "Линкът е изтекъл или вече е използван. Поискай нов линк или влез с парола.";

@@ -43,7 +43,7 @@ We may disclose data to authorities when required by law.
 
 You have the right to access, rectify and erase your data, to restrict or object to processing, to data portability, and to withdraw consent at any time (without affecting earlier processing). Most actions are available in the app (*Settings*: edit preferences, export data, delete account). Otherwise write to **[PRIVACY E-MAIL]**; we reply within one month.
 
-You may lodge a complaint with the **Commission for Personal Data Protection (КЗЛД)**, 1592 Sofia, 2 Prof. Tsvetan Lazarov Blvd., www.cpdp.bg, or with the authority of your EU country of residence.
+You may lodge a complaint with the **Commission for Personal Data Protection (КЗЛД)**, 1592 Sofia, 2 Prof. Tsvetan Lazarov Blvd., [cpdp.bg](https://cpdp.bg/), or with the authority of your EU country of residence.
 
 ## 5. Security
 

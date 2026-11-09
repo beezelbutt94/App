@@ -118,8 +118,7 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
             )
             Link(stringResource(if (sub != null && Billing.isActive(sub.status)) R.string.manage_subscription else R.string.go_premium), onClick = onOpenPremium)
         }
-        // Admin navigation is based exclusively on the authenticated am_i_admin() RPC.
-        // The website verifies authorization again; opening the link grants no privileges.
+        // Authorization is verified again by the admin website.
         if (admin) {
             SectionCard {
                 Text(stringResource(R.string.admin_dashboard), style = MaterialTheme.typography.titleMedium)

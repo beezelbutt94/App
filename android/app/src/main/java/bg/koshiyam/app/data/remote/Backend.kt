@@ -9,6 +9,7 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.realtime.Realtime
+import io.ktor.client.call.body
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -45,6 +46,9 @@ fun createSupabase(context: Context): SupabaseClient = createSupabaseClient(Buil
 /** A structured error from the КоШиЯм API, e.g. code = "budget_too_low" with details. */
 class ApiException(val status: Int, val code: String, override val message: String, val details: JsonElement?) : Exception(message)
 
+/** Raw, independently verifiable bytes and the digest sent in the HTTP header. */
+data class CatalogVersionBody(val bytes: ByteArray, val sha256: String)
+
 /** Calls the Vercel backend with the user's Supabase access token. */
 class BackendApi(private val supabase: SupabaseClient) {
     private val http = HttpClient(OkHttp) {
@@ -76,6 +80,36 @@ class BackendApi(private val supabase: SupabaseClient) {
             setBody(body.toString())
         }
         return parse(response)
+    }
+
+    /** Authenticated, read-only recipe API. Does not enable catalog sync by itself. */
+    suspend fun getCatalogJson(path: String): JsonObject {
+        require(path.startsWith("/api/catalog/") && !path.contains("..") && !path.contains("//")) {
+            "Only recipe catalog endpoints are allowed"
+        }
+        val token = supabase.auth.currentSessionOrNull()?.accessToken
+            ?: throw ApiException(401, "unauthenticated", "Sign in first", null)
+        return parse(http.get("${BuildConfig.API_BASE_URL}$path") { bearerAuth(token) })
+    }
+
+    /** Keep the exact response bytes for SHA-256 verification before JSON parsing. */
+    suspend fun getCatalogVersion(versionId: String): CatalogVersionBody {
+        require(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+            .matches(versionId)) { "Invalid recipe version identifier" }
+        val token = supabase.auth.currentSessionOrNull()?.accessToken
+            ?: throw ApiException(401, "unauthenticated", "Sign in first", null)
+        val response = http.get("${BuildConfig.API_BASE_URL}/api/catalog/version?version_id=$versionId") {
+            bearerAuth(token)
+        }
+        if (!response.status.isSuccess()) {
+            parse(response) // Throws structured ApiException; never cache the error body.
+            error("Unexpected catalog response")
+        }
+        val advertised = response.headers["x-koshiyam-content-sha256"]
+            ?: throw ApiException(502, "missing_digest", "Catalog version digest is missing", null)
+        val bytes = response.body<ByteArray>()
+        require(bytes.size in 2..1_048_576) { "Catalog version response is too large or empty" }
+        return CatalogVersionBody(bytes, advertised)
     }
 
     private suspend fun parse(response: HttpResponse): JsonObject {

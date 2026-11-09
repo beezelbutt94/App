@@ -1,49 +1,32 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { LEGAL_DOCS, type Lang, type LegalSlug } from "@/lib/legal";
-
-export const legalHref = (lang: Lang, slug: LegalSlug) => (lang === "en" ? `/en/${slug}` : `/${slug}`);
-
-const T = {
-  bg: { how: "Как работи", pricing: "Цени", account: "Уеб приложение", login: "Вход", android: "Android", other: "English", otherHref: "/en", home: "/" },
-  en: { how: "How it works", pricing: "Pricing", account: "Web app", login: "Log in", android: "Android", other: "Български", otherHref: "/", home: "/en" },
-};
-
-export function SiteShell({ lang, children, alternate }: { lang: Lang; children: ReactNode; alternate?: string }) {
-  const t = T[lang];
-  return (
-    <>
-      <a className="skip-link" href="#main-content">{lang === "en" ? "Skip to content" : "Към съдържанието"}</a>
-      <header className="site">
-        <div className="wrap">
-          <Link className="logo" href={t.home}>КоШиЯм</Link>
-          <nav className="site" aria-label="main">
-            <a href={`${t.home}#how`}>{t.how}</a>
-            <a href={`${t.home}#pricing`}>{t.pricing}</a>
-            <a href={`${t.home}#faq`}>{lang === "en" ? "Help" : "Помощ"}</a>
-            <Link className="platform-nav" href="/app">{t.account}</Link>
-            <Link className="login-nav" href="/app/login">{t.login}</Link>
-            <a className="android-nav" href={`${t.home}#download`}>{t.android}</a>
-            <Link className="lang" href={alternate ?? t.otherHref} hrefLang={lang === "bg" ? "en" : "bg"}>{t.other}</Link>
-          </nav>
-        </div>
-      </header>
-      <main id="main-content">{children}</main>
-      <footer className="site">
-        <div className="wrap">
-          <div className="links">
-            {(Object.keys(LEGAL_DOCS) as LegalSlug[]).map((slug) => (
-              <Link key={slug} href={legalHref(lang, slug)}>{LEGAL_DOCS[slug][lang]}</Link>
-            ))}
-          </div>
-          <p>
-            {lang === "bg"
-              ? "КоШиЯм не е свързан с, одобрен или спонсориран от Kaufland, Lidl, BILLA или METRO. Цените са ориентировъчни; винаги проверявайте етикетите за алергени."
-              : "КоШиЯм is not affiliated with, endorsed or sponsored by Kaufland, Lidl, BILLA or METRO. Prices are estimates; always check labels for allergens."}
-          </p>
-          <p>© {new Date().getFullYear()} Peshets LTD · koshiyam.app</p>
-        </div>
-      </footer>
-    </>
-  );
+import type {ReactNode} from "react";
+import {LEGAL_DOCS,type Lang,type LegalSlug} from "@/lib/legal";
+import {AuthNav} from "./AuthNav";
+import {KoIcon} from "./KoIcon";
+export const legalHref=(lang:Lang,slug:LegalSlug)=>lang==="en"?"/en/"+slug:"/"+slug;
+const NAV={
+ bg:{home:"/",how:"Как работи",features:"Възможности",guides:"Идеи и съвети",news:"Блог и промени",community:"Общност",language:"English",langUrl:"/en"},
+ en:{home:"/en",how:"How it works",features:"Features",guides:"Ideas & guides",news:"News & updates",community:"Community",language:"Български",langUrl:"/"}
+} as const;
+export function SiteShell({lang,children,alternate}:{lang:Lang;children:ReactNode;alternate?:string}){
+ const n=NAV[lang],en=lang==="en";
+ return <>
+ <a className="skip-link" href="#main-content">{en?"Skip to content":"Към съдържанието"}</a>
+ <header className="site ks-topbar"><div className="ks-header-inner">
+ <Link className="ks-brand" href={n.home} aria-label={en?"KoShiYam home":"Ко Ши Ям — начало"}><span className="ks-brand-icon"><KoIcon name="brand" size={27}/></span><span>Ко Ши Ям<span className="ks-brand-q">?</span></span></Link>
+ <nav className="ks-desktop-links" aria-label={en?"Main navigation":"Основна навигация"}>
+ <Link href={n.home+"#how"}>{n.how}</Link><Link href={n.home+"#features"}>{n.features}</Link><Link href="/guides">{n.guides}</Link><Link href="/blog">{n.news}</Link><Link href="/forum">{n.community}</Link>
+ </nav>
+ <div className="ks-header-actions"><Link className="ks-lang" href={alternate??n.langUrl} hrefLang={en?"bg":"en"}><KoIcon name="globe" size={17}/><span>{n.language}</span></Link><AuthNav lang={lang}/></div>
+ <details className="ks-mobile-nav"><summary aria-label={en?"Open menu":"Отвори менюто"}><KoIcon name="menu" size={23}/></summary><nav aria-label={en?"Mobile navigation":"Мобилно меню"}>
+ <Link href={n.home+"#how"}>{n.how}</Link><Link href={n.home+"#features"}>{n.features}</Link><Link href="/guides">{n.guides}</Link><Link href="/blog">{n.news}</Link><Link href="/forum">{n.community}</Link><Link href={n.home+"#download"}>Android</Link><div className="ks-mobile-account"><AuthNav lang={lang}/></div></nav></details>
+ </div></header>
+ <main id="main-content">{children}</main>
+ <footer className="site ks-footer"><div className="ks-footer-inner">
+ <div className="ks-footer-intro"><div className="ks-footer-brand"><span className="ks-brand-icon"><KoIcon name="brand" size={24}/></span><strong>Ко Ши Ям?</strong></div><p>{en?"Less guessing. More good food. Meals and shopping for everyday life.":"По-малко чудене. Повече вкус. Меню и покупки, съобразени с ежедневието."}</p></div>
+ <div><strong>{en?"Platform":"Платформа"}</strong><Link href="/app">{en?"Dashboard":"Моето табло"}</Link><Link href="/app/recipes">{en?"Recipe book":"Книга с рецепти"}</Link><Link href="/media">{en?"Brochures & videos":"Брошури и видеа"}</Link><Link href="/forum">{en?"Community":"Форум"}</Link></div>
+ <div><strong>{en?"Discover":"Полезно"}</strong><Link href="/blog">{en?"News & maintenance":"Новини и поддръжка"}</Link><Link href="/guides">{en?"Guides":"Идеи и техники"}</Link><Link href={n.home+"#pricing"}>{en?"Plans":"Планове"}</Link><Link href={n.home+"#faq"}>{en?"Help":"Помощ"}</Link></div>
+ <div><strong>{en?"Legal":"Правна информация"}</strong>{(Object.keys(LEGAL_DOCS) as LegalSlug[]).map(slug=><Link key={slug} href={legalHref(lang,slug)}>{LEGAL_DOCS[slug][lang]}</Link>)}</div>
+ </div><div className="ks-footer-bottom"><span>© {new Date().getFullYear()} Peshets LTD · koshiyam.app</span><span>{en?"Not affiliated with supermarkets. Check actual prices and allergen labels.":"Не сме свързани с търговските вериги. Цените може да са приблизителни; проверявай етикетите и алергените."}</span></div></footer>
+ </>;
 }

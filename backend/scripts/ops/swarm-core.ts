@@ -10,7 +10,7 @@ export type Status = "pass" | "warn" | "fail" | "unknown";
 export type Owner = "agent" | "owner";
 
 export const REQUIRED: Record<Role, readonly string[]> = {
-  website: ["landing", "legal", "admin_login"],
+  website: ["landing", "public_login", "forum", "media", "blog", "legal", "admin_login"],
   api: ["health", "planner", "ai_gateway"],
   data: ["price_freshness", "recipe_coverage"],
   scraper: ["scheduled_ingestion"],
