@@ -48,6 +48,11 @@ jobs:
       - run: npm ci
       - run: npm audit --audit-level=moderate
       - run: npm run typecheck
+      - name: Verify recipe importer dry-run without credentials
+        run: |
+          set -euo pipefail
+          npx tsx scripts/stage-recipe-catalog.ts > /tmp/koshiyam-recipe-dryrun.json
+          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("/tmp/koshiyam-recipe-dryrun.json","utf8")); if(p.mode !== "seed-based-dry-run" || p.published !== 0 || p.rejected.length || p.validRecipes !== p.totalRecipes) process.exit(1); console.log("recipe catalog dry-run: ok ("+p.validRecipes+" drafts)");'
       - run: npm test
 
   web:
@@ -96,6 +101,10 @@ jobs:
       - name: Shield checks (client privileges and hostile coordinates)
         run: |
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/shield.sql | grep -q "shield: ok"
+      - name: Personal recipe draft quota and ownership safety
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/personal_recipe_quota.sql | grep -F "personal recipe draft quota: ok" >/dev/null
       - name: Expert board isolation, arithmetic, replay, spending cap and price tripwire
         run: |
           set -euo pipefail
@@ -108,6 +117,14 @@ jobs:
         run: |
           set -euo pipefail
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/pr001_ingestion.sql | grep -F "pr001 ingestion: ok" >/dev/null
+      - name: Recipe catalog v1 RLS, publication immutability and conversions
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog.sql | grep -F "recipe catalog: ok" >/dev/null
+      - name: Reviewed recipe publisher, atomic epochs and tombstones
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_publisher.sql | grep -F "recipe publisher: ok" >/dev/null
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with: { python-version: "3.12" }
       - name: Scraper writes against the migrated schema
@@ -251,9 +268,11 @@ jobs:
           import json
           from pathlib import Path
           metadata = json.loads(Path('web/public/download/koshiyam.json').read_text())
-          print('Replace the public download with the verified signed release built from `' + metadata['sourceCommit'] + '`.')
+          print('DRAFT RELEASE CANDIDATE (NOT APPROVED OR PUBLISHED): signed APK built from `' + metadata['sourceCommit'] + '`.')
           print('\nSignature, package, increasing versionCode, supported SDKs, and static metadata passed verification.')
           print('\n```json\n' + json.dumps(metadata, indent=2) + '\n```')
-          print('\nReview CI and the Vercel preview. After merge, verify production download hashes using docs/APK_PUBLICATION.md. This PR does not enable auto-merge.')
+          print('\nDo not mark this PR ready or merge while `apk-download` is red. This is the expected release-acceptance gate, not a build failure.')
+          print('\nRun real install/upgrade and Google authentication tests; document all 13 gates with accountable testers, dated evidence and owner approval in `docs/release/acceptance.json` in this PR.')
+          print('\nFollow `docs/APK_PUBLICATION.md` for acceptance requirements; after approval, rerun CI and verify website download hashes after merge. Never disable the acceptance gate.')
           PY
-          gh pr create --base main --head "$branch" --title "Publish signed KoShiYam APK for ${GITHUB_SHA:0:7}" --body-file "$RUNNER_TEMP/apk-pr.md"
+          gh pr create --draft --base main --head "$branch" --title "Release candidate: signed KoShiYam APK for ${GITHUB_SHA:0:7}" --body-file "$RUNNER_TEMP/apk-pr.md"

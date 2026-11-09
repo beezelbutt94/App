@@ -1,132 +1,105 @@
-import type { Lang } from "@/lib/legal";
-import { SavingsCalculator } from "./SavingsCalculator";
-import { legalHref } from "./SiteShell";
+import type {Lang} from "@/lib/legal";
+import {SavingsCalculator} from "./SavingsCalculator";
+import {GettingStarted} from "./GettingStarted";
+import {legalHref} from "./SiteShell";
+import {AuthNav} from "./AuthNav";
+import {KoIcon,type IconName} from "./KoIcon";
 
-import { GettingStarted } from "./GettingStarted";
-
-const COPY = {
-  bg: {
-    title: "Седмично меню от промоциите в твоя магазин",
-    lead: "КоШиЯм събира актуалните цени на Lidl, Kaufland, BILLA, T Market, Fantastico, CBA, METRO и други вериги близо до теб и съставя меню и списък за пазаруване за твоя бюджет, семейство и алергии.",
-    cta: "Изтегли за Android",
-    web: "Отвори уеб приложението",
-    login: "Вход в профила",
-    webNote: "Уеб версията позволява вход, преглед на менюта и списъци за покупки. Създаването на нови менюта засега е в Android приложението.",
-    secondary: "Как работи",
-    receipt: "Примерна сметка · 2 възрастни + 1 дете · 7 дни",
-    lines: [["Пилешко филе · Lidl Варна", "2 × 5,29 €", "promo"], ["Кромид лук 2 кг · Kaufland", "1,49 €", ""], ["Бяло сирене БДС 400 г", "4,49 €", ""], ["Брашно + мая (домашен хляб)", "1,72 €", ""], ["… още 23 продукта", "34,12 €", ""]],
-    total: "Общо за седмицата", totalValue: "52,40 €", saved: "Спестено от промоции", savedValue: "−11,85 €",
-    cook: "Сготви днес: пилешко филе",
-    howTitle: "Как работи",
-    steps: [
-      ["Избери магазини", "Посочи до 3 магазина около теб — цените са точни за конкретния обект."],
-      ["Задай бюджет и алергии", "Колко души сте, какво не ядете и колко искате да похарчите за колко дни."],
-      ["Готви и пазарувай", "Получаваш меню по дни, рецепти и списък по магазини, който работи и офлайн."],
-    ],
-    whyTitle: "Защо да ни се довериш",
-    why: [
-      ["Безопасност при алергии", "Всяко меню се проверява автоматично за декларираните алергени — в продуктите и в текста на рецептите."],
-      ["Прозрачна сметка", "Виждаш точно: брой пакети × цена = сума, и колко спестяваш от всяка промоция."],
-      ["Качество, когато бюджетът позволява", "Избягваме имитиращи продукти и предпочитаме БДС и по-малко добавки, когато има място в бюджета."],
-    ],
-    pricingTitle: "Цени",
-    free: "Първото меню (до 3 дни) е безплатно.",
-    plans: [["Седмичен", "8 €", "/ седмица"], ["Месечен", "20 €", "/ месец"], ["Годишен", "200 €", "/ година"]],
-    refund: "Пълно възстановяване при прекратяване до 48 часа след първата покупка.",
-    refundLink: "Политика за прекратяване",
-  },
-  en: {
-    title: "A weekly menu from the offers in your store",
-    lead: "КоШиЯм collects current prices from Lidl, Kaufland, BILLA, T Market, Fantastico, CBA, METRO and more chains near you and builds a menu and shopping list for your budget, family and allergies.",
-    cta: "Get it on Android",
-    web: "Open web app",
-    login: "Log in",
-    webNote: "The web version lets you sign in and view saved menus and shopping lists. New menu generation is currently available in the Android app.",
-    secondary: "How it works",
-    receipt: "Example bill · 2 adults + 1 child · 7 days",
-    lines: [["Chicken breast · Lidl Varna", "2 × €5.29", "promo"], ["Onions 2 kg · Kaufland", "€1.49", ""], ["БДС white cheese 400 g", "€4.49", ""], ["Flour + yeast (home-made bread)", "€1.72", ""], ["… 23 more items", "€34.12", ""]],
-    total: "Total for the week", totalValue: "€52.40", saved: "Saved with offers", savedValue: "−€11.85",
-    cook: "Cook today: chicken breast",
-    howTitle: "How it works",
-    steps: [
-      ["Pick your stores", "Choose up to 3 stores near you — prices are exact for that branch."],
-      ["Set budget and allergies", "How many of you, what you don't eat, and how much to spend for how many days."],
-      ["Cook and shop", "Get a day-by-day menu, recipes and a shopping list per store that works offline."],
-    ],
-    whyTitle: "Why you can trust it",
-    why: [
-      ["Allergy safety net", "Every menu is checked automatically for your declared allergens — in the products and in the recipe text."],
-      ["Transparent maths", "See exactly: packs × price = cost, and how much each offer saves you."],
-      ["Quality when the budget allows", "We avoid imitation products and prefer БДС and fewer additives when there is room in the budget."],
-    ],
-    pricingTitle: "Pricing",
-    free: "Your first menu (up to 3 days) is free.",
-    plans: [["Weekly", "€8", "/ week"], ["Monthly", "€20", "/ month"], ["Yearly", "€200", "/ year"]],
-    refund: "Full refund if you cancel within 48 hours of your first purchase.",
-    refundLink: "Refund policy",
-  },
+const WORDS={
+ bg:{
+  eyebrow:"ТВОЯТ ПОМОЩНИК ЗА МЕНЮ И ПОКУПКИ",
+  title:"Ко ши ям",titleHighlight:"тази седмица?",
+  lead:"Подреди храненето на семейството, открий подходящите предложения и пазарувай с ясен списък. Без безкрайното чудене какво да готвиш.",
+  under:"Един профил за уеб и Android. Изборът ти на магазини, домакинство и хранителни ограничения остава свързан.",
+  demo:"Илюстративен преглед · не е реално меню",week:"Твоята седмица",today:"ДНЕС",meal:"Пилешко с ориз и зеленчуци",mealNote:"Примерна идея · не е генерирана рецепта",
+  shopping:"Моят списък",shoppingSub:"Всичко за готвене на едно място",budget:"Моят бюджет",budgetSub:"Виж разходите и ориентировъчните цени",
+  featureTitle:"Всичко за седмицата — на едно място",featureLead:"От идеята за вечеря до списъка в магазина. Избираш според домакинството си, вместо да започваш от нулата всеки ден.",
+  features:[
+   ["calendar","План за седмицата","Прегледай закуска, обяд, вечеря и рецептите за всеки ден.","/app"],
+   ["basket","Списък за пазаруване","Проверявай количества, разфасовки и източник на цената преди магазина.","/app#shopping-list"],
+   ["book","Моята книга с рецепти","Запази любимите си идеи и лични чернови за по-късно.","/app/recipes"],
+   ["store","Магазини и наличности","Избери предпочитани магазини и отбележи какво вече имаш вкъщи.","/app/preferences"],
+   ["lightbulb","Идеи, трикове и техники","Практични насоки за готвене, съхранение и по-разумно пазаруване.","/guides"],
+   ["news","Новини и обновления","Потвърдени версии, промени и предварително обявена поддръжка.","/blog"]
+  ] as const,
+  howTitle:"Три лесни стъпки",howLead:"Без сложни настройки преди първата рецепта.",
+  steps:[
+   ["Настрой домакинството","Въведи възрастни, деца, бюджет, предпочитания и алергии."],
+   ["Избери и прегледай","Виж менюто за седмицата и провери подходящи ли са рецептите за теб."],
+   ["Пазарувай и готви","Използвай общия списък, провери количествата и отвори инструкциите за готвене."]
+  ] as const,
+  helpTitle:"Планирай с повече спокойствие",helpBody:"Актуалността на офертите, мерните единици и алергените са важни. Затова отбелязваме, когато данните са приблизителни или непотвърдени, вместо да ги представяме като гарантирани.",
+  helpLink:"Виж съветите за безопасно пазаруване",plansTitle:"Планове, подходящи за твоето ежедневие",free:"Първо меню до 3 дни — безплатно. Абонаментите се управляват в Android приложението.",
+  pricing:[["Седмичен","8 €","/ седмица"],["Месечен","20 €","/ месец"],["Годишен","200 €","/ година"]] as const,refund:"Условия за прекратяване и възстановяване",discover:"Разгледай идеите",learn:"Как работи",android:"Изтегли за Android",built:"Създадено за реалния ти ден"
+ },
+ en:{
+  eyebrow:"YOUR EVERYDAY FOOD & SHOPPING COMPANION",title:"What should we eat",titleHighlight:"this week?",
+  lead:"Make family meals easier, find suitable offers and shop with a clear list. Less time wondering what to cook.",
+  under:"One account for web and Android. Your stores, household and dietary preferences stay connected.",
+  demo:"Illustrative preview · not an actual generated menu",week:"Your week",today:"TODAY",meal:"Chicken with rice and vegetables",mealNote:"Example idea · not a generated recipe",
+  shopping:"My shopping list",shoppingSub:"Everything you need in one place",budget:"My budget",budgetSub:"Review estimated costs and price sources",
+  featureTitle:"Everything for the week in one place",featureLead:"From dinner inspiration to your supermarket list, planned around your household.",
+  features:[
+   ["calendar","Weekly meal plan","Review breakfasts, lunches, dinners and daily recipes.","/app"],
+   ["basket","Shopping list","Review quantities, package sizes and price sources.","/app#shopping-list"],
+   ["book","Personal recipe book","Save favourite ideas as private recipe drafts.","/app/recipes"],
+   ["store","Stores and pantry","Set stores and what you already have at home.","/app/preferences"],
+   ["lightbulb","Ideas, tips and techniques","Everyday ideas for cooking, storage and smarter shopping.","/guides"],
+   ["news","News and updates","Verified releases and scheduled maintenance notices.","/blog"]
+  ] as const,
+  howTitle:"Three simple steps",howLead:"Less setup, more useful planning.",
+  steps:[["Set up your household","Choose adults, children, budget, preferences and allergens."],["Review your plan","See the week and check if the recipes suit you."],["Shop and cook","Use one list, verify quantities and follow the cooking steps."]] as const,
+  helpTitle:"Plan with more confidence",helpBody:"Store prices, units and allergens matter. We flag estimated or unverified information rather than presenting it as guaranteed.",
+  helpLink:"Browse safe shopping tips",plansTitle:"Plans for everyday life",free:"Your first plan, up to 3 days, is free. Subscriptions are managed in the Android app.",
+  pricing:[["Weekly","€8","/ week"],["Monthly","€20","/ month"],["Yearly","€200","/ year"]] as const,
+  refund:"Cancellation and refund policy",discover:"Explore guides",learn:"How it works",android:"Download for Android",built:"Built for your everyday life"
+ }
 } as const;
 
-export function Landing({ lang }: { lang: Lang }) {
-  const c = COPY[lang];
-  return (
-    <div className="wrap">
-      <section className="hero">
-        <div>
-          <h1>{c.title}</h1>
-          <p className="lead">{c.lead}</p>
-          <div className="platform-actions">
-            <a className="btn" href="/app">{c.web}</a>{" "}
-            <a className="btn secondary" href="/app/login">{c.login}</a>{" "}
-            <a className="btn secondary" href="#download">{c.cta}</a>
-          </div>
-          <p className="note">{c.webNote}</p>
-          <a href="#how">{c.secondary}</a>
-
-        </div>
-        <div className="card receipt" aria-label={c.receipt}>
-          <div className="note">{c.receipt}</div>
-          {c.lines.map(([name, price, tag]) => (
-            <div className="row" key={name}>
-              <span>{name} {tag === "promo" && <span className="badge promo">%</span>}</span>
-              <span className="num">{price}</span>
-            </div>
-          ))}
-          <div className="row total"><span>{c.total}</span><span className="num">{c.totalValue}</span></div>
-          <div className="row"><span>{c.saved}</span><span className="num" style={{ color: "var(--brand)" }}>{c.savedValue}</span></div>
-          <div style={{ marginTop: 10 }}><span className="badge cook">{c.cook}</span></div>
-        </div>
-      </section>
-
-      <SavingsCalculator lang={lang} />
-
-      <section className="block" id="how">
-        <h2>{c.howTitle}</h2>
-        <div className="grid3">
-          {c.steps.map(([title, text], i) => (
-            <div className="card" key={title}><div className="step">{i + 1}</div><h3>{title}</h3><p>{text}</p></div>
-          ))}
-        </div>
-      </section>
-
-      <section className="block">
-        <h2>{c.whyTitle}</h2>
-        <div className="grid3">
-          {c.why.map(([title, text]) => <div className="card" key={title}><h3>{title}</h3><p>{text}</p></div>)}
-        </div>
-      </section>
-
-      <section className="block" id="pricing">
-        <h2>{c.pricingTitle}</h2>
-        <p className="note">{c.free}</p>
-        <div className="grid3">
-          {c.plans.map(([name, price, per]) => (
-            <div className="card plan" key={name}><h3>{name}</h3><div className="price num">{price} <small>{per}</small></div><p className="note">{lang === "en" ? "Renews automatically until cancelled. Subscribe in the app." : "Подновява се автоматично до прекратяване. Абонирай се в приложението."}</p><a className="btn secondary" href="#download">{lang === "en" ? "Start in the app" : "Започни в приложението"}</a></div>
-          ))}
-        </div>
-        <p className="note">{c.refund} <a href={legalHref(lang, "refund")}>{c.refundLink}</a></p>
-      </section>
-      <GettingStarted lang={lang} />
-    </div>
-  );
+export function Landing({lang}:{lang:Lang}){
+ const t=WORDS[lang];
+ return <div className="ks-landing">
+ <section className="ks-hero" aria-labelledby="ks-hero-title"><div className="ks-hero-inner">
+   <div className="ks-hero-copy"><span className="ks-overline"><KoIcon name="leaf" size={17}/>{t.eyebrow}</span>
+     <h1 id="ks-hero-title">{t.title} <em>{t.titleHighlight}</em></h1>
+     <p className="ks-hero-lead">{t.lead}</p>
+     <div className="ks-hero-actions"><AuthNav lang={lang}/><a className="ks-hero-download" href="#download"><KoIcon name="mobile" size={18}/>{t.android}</a></div>
+     <p className="ks-hero-caption"><KoIcon name="check" size={16}/>{t.under}</p>
+   </div>
+   <div className="ks-hero-art" aria-label={t.demo}>
+     <div className="ks-orbit ks-orbit-one"/><div className="ks-orbit ks-orbit-two"/>
+     <div className="ks-preview">
+       <div className="ks-preview-top"><span className="ks-preview-logo"><KoIcon name="brand" size={18}/> Ко Ши Ям?</span><span className="ks-preview-dots">•••</span></div>
+       <div className="ks-preview-main"><span className="ks-preview-kicker">{t.today}</span><h2>{t.week}</h2>
+         <div className="ks-illustration-meal"><div className="ks-foodplate"><span className="ks-foodplate-center"/></div>
+           <div><strong>{t.meal}</strong><p>{t.mealNote}</p></div></div>
+         <div className="ks-preview-days" aria-hidden="true">{["П","В","С","Ч","П","С","Н"].map((day,i)=><span key={i} className={i===2?"selected":""}>{day}<b>{i+9}</b></span>)}</div>
+         <div className="ks-preview-grid"><div><KoIcon name="basket" size={19}/><strong>{t.shopping}</strong><small>{t.shoppingSub}</small></div><div><KoIcon name="wallet" size={19}/><strong>{t.budget}</strong><small>{t.budgetSub}</small></div></div>
+       </div>
+     </div>
+     <span className="ks-demo-label">{t.demo}</span>
+   </div>
+ </div></section>
+ <div className="ks-purpose-line"><div className="ks-content-width"><KoIcon name="check" size={19}/>{t.built}<span/><KoIcon name="shield" size={19}/>{lang==="bg"?"Ясни предупреждения за цени и алергени":"Clear price and allergen notices"}</div></div>
+ <section className="ks-section ks-feature-section" id="features"><div className="ks-content-width">
+   <div className="ks-section-head"><div><span className="ks-eyebrow">{lang==="bg"?"ТВОЯТ РИТЪМ":"YOUR ROUTINE"}</span><h2>{t.featureTitle}</h2><p>{t.featureLead}</p></div><a className="ks-text-link" href="/app">{lang==="bg"?"Към таблото":"Go to dashboard"}<KoIcon name="arrow" size={18}/></a></div>
+   <div className="ks-feature-grid">{t.features.map(([icon,title,text,href],i)=><a className="ks-feature-card" href={href} key={title}>
+     <span className={"ks-feature-icon ks-tone-"+i}><KoIcon name={icon as IconName} size={24}/></span><h3>{title}</h3><p>{text}</p><span className="ks-card-arrow"><KoIcon name="arrow" size={18}/></span>
+   </a>)}</div>
+ </div></section>
+ <section className="ks-section ks-how-section" id="how"><div className="ks-content-width">
+  <div className="ks-section-head"><div><span className="ks-eyebrow">{lang==="bg"?"ЛЕСНО ЗА НАЧАЛО":"GET STARTED"}</span><h2>{t.howTitle}</h2><p>{t.howLead}</p></div></div>
+  <div className="ks-steps">{t.steps.map(([title,body],i)=><div className="ks-step-card" key={title}><span className="ks-step-no">0{i+1}</span><h3>{title}</h3><p>{body}</p></div>)}</div>
+ </div></section>
+ <section className="ks-section"><div className="ks-content-width"><div className="ks-confidence">
+   <div className="ks-confidence-icon"><KoIcon name="shield" size={32}/></div><div><span className="ks-eyebrow">{lang==="bg"?"ПРОЗРАЧНОСТ":"TRANSPARENCY"}</span><h2>{t.helpTitle}</h2><p>{t.helpBody}</p><a href="/guides">{t.helpLink}<KoIcon name="arrow" size={17}/></a></div>
+ </div></div></section>
+ <div className="ks-content-width"><SavingsCalculator lang={lang}/></div>
+ <section className="ks-section" id="pricing"><div className="ks-content-width">
+  <div className="ks-section-head"><div><span className="ks-eyebrow">{lang==="bg"?"ЦЕНИ":"PRICING"}</span><h2>{t.plansTitle}</h2><p>{t.free}</p></div></div>
+  <div className="ks-pricing-grid">{t.pricing.map(([title,amount,period],i)=><article className={"ks-price-card "+(i===1?"ks-price-featured":"")} key={title}><span className="ks-price-label">{title}</span><div className="ks-price-value">{amount}<small>{period}</small></div><p>{lang==="bg"?"Подновяване до прекратяване · покупка през Android":"Renews until cancelled · purchase in Android"}</p><a href="#download">{lang==="bg"?"Разгледай приложението":"Explore the app"}<KoIcon name="arrow" size={17}/></a></article>)}</div>
+  <p className="ks-pricing-note"><a href={legalHref(lang,"refund")}>{t.refund}</a></p>
+ </div></section>
+ <div className="ks-content-width ks-getting-started"><GettingStarted lang={lang}/></div>
+ </div>;
 }

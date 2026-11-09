@@ -1,10 +1,55 @@
 /** A read-only projection of the persisted planner output. Unknown legacy data is never trusted as UI markup. */
-export type MealView = { kind: string; title: string; steps: string[]; minutes: number | null };
+export type IngredientView = { name: string; amount: string; approximate: boolean };
+export type RecipeAddonView = { diet: string; note: string; ingredients: IngredientView[] };
+export type MealView = { kind: string; title: string; steps: string[]; minutes: number | null;
+  ingredients?: IngredientView[]; addOns?: RecipeAddonView[] };
 export type DayView = { day: number; meals: MealView[] };
 type Obj = Record<string, unknown>;
 const record = (v: unknown): Obj => v !== null && typeof v === "object" && !Array.isArray(v) ? v as Obj : {};
 const text = (v: unknown) => typeof v === "string" ? v : "";
 const bounded = (v: unknown) => text(v).slice(0, 500);
+/** Only a visual approximation for legacy piece-count vegetables, NEVER shopping or nutrition math.
+ * Eggs and any unknown ingredient remain as pieces.
+ */
+const gramsPerPiece: Record<string, number> = Object.freeze({
+  potatoes: 180, carrots: 80, onions: 120, tomatoes: 130, peppers: 140,
+  cucumbers: 250, zucchini: 200, eggplant: 300,
+  apples: 170, pears: 180, lemons: 120, oranges: 180, bananas: 120,
+});
+const numberBg = (n: number) => new Intl.NumberFormat("bg-BG", { maximumFractionDigits: 2 }).format(n);
+function ingredientViews(raw: unknown): IngredientView[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 50).map(item => {
+    const row = record(item);
+    const name = bounded(row.name) || "Неизвестна съставка";
+    const id = text(row.ingredient_id);
+    const unit = text(row.unit);
+    const quantity = row.quantity_household;
+    if (typeof quantity !== "number" || !Number.isFinite(quantity) || quantity <= 0) {
+      return { name, amount: "количество не е налично", approximate: false };
+    }
+    const amount = numberBg(quantity);
+    if (unit === "pc" && gramsPerPiece[id]) {
+      const approximateGrams = Math.round(quantity * gramsPerPiece[id]! / 10) * 10;
+      return { name, amount: amount + " бр. (≈ " + numberBg(approximateGrams) + " г)", approximate: true };
+    }
+    if (unit === "pc") return { name, amount: amount + " бр.", approximate: false };
+    if (unit === "g") return { name, amount: amount + " г", approximate: false };
+    if (unit === "ml") return { name, amount: amount + " мл", approximate: false };
+    return { name, amount: amount + (unit ? " " + bounded(unit) : ""), approximate: false };
+  });
+}
+function recipeAddons(raw: unknown): RecipeAddonView[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 10).map(value => {
+    const addon = record(value);
+    return {
+      diet: bounded(addon.diet) || "Отделна диета",
+      note: bounded(addon.note),
+      ingredients: ingredientViews(addon.ingredients),
+    };
+  });
+}
 export function projectWeek(plan: unknown): DayView[] {
   const source = record(plan);
   if (!Array.isArray(source.days) || !Array.isArray(source.recipes)) return [];
@@ -27,6 +72,8 @@ export function projectWeek(plan: unknown): DayView[] {
           title: bounded(recipe?.name) || "Рецептата не е налична",
           steps: Array.isArray(recipe?.steps) ? recipe.steps.filter((s): s is string => typeof s === "string").slice(0, 30).map(s => s.slice(0, 1000)) : [],
           minutes: Number.isFinite(recipe?.prep_minutes ?? recipe?.prepMinutes) && Number(recipe?.prep_minutes ?? recipe?.prepMinutes) >= 0 ? Number(recipe?.prep_minutes ?? recipe?.prepMinutes) : null,
+          ...(Array.isArray(recipe?.ingredients) ? { ingredients: ingredientViews(recipe.ingredients) } : {}),
+          ...(Array.isArray(recipe?.add_ons) ? { addOns: recipeAddons(recipe.add_ons) } : {}),
         };
       }),
     }];

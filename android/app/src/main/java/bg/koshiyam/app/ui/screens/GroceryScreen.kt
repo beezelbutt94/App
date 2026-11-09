@@ -58,6 +58,7 @@ import bg.koshiyam.app.data.AuthRepository
 import bg.koshiyam.app.data.MenuRepository
 import bg.koshiyam.app.data.PantryRepository
 import bg.koshiyam.app.data.local.GroceryItemEntity
+import bg.koshiyam.app.data.local.AppDatabase
 import bg.koshiyam.app.domain.CookBadge
 import bg.koshiyam.app.domain.Freshness
 import bg.koshiyam.app.domain.Money
@@ -97,7 +98,22 @@ class GroceryViewModel(
     private val menus: MenuRepository,
     private val pantry: PantryRepository,
     private val auth: AuthRepository,
+    database: AppDatabase,
 ) : ViewModel() {
+    // Re-evaluate valid dates after Bulgarian midnight even when the view stays open.
+    // Room does not delete the saved shopping list when a flyer becomes expired.
+    val promotions = kotlinx.coroutines.flow.flow {
+        val zone = java.time.ZoneId.of("Europe/Sofia")
+        while (true) {
+            val now = java.time.ZonedDateTime.now(zone)
+            emit(now.toLocalDate().toString())
+            val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay(zone)
+            val remainingMs = java.time.Duration.between(now, nextMidnight).toMillis()
+            kotlinx.coroutines.delay(remainingMs.coerceAtLeast(1_000L) + 1_000L)
+        }
+    }.flatMapLatest { date: String -> database.promotions().active(date) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val items = menus.latestMenu
         .flatMapLatest { m -> if (m == null || m.status != "ready") flowOf(emptyList()) else menus.groceryFor(m.id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -166,15 +182,25 @@ fun categoryLabel(code: String) = stringResource(
     },
 )
 
+/** Stable store-agnostic shopping sections. Per-store walk order overrides require verified store_aisle_order data. */
+internal val GROCERY_AISLE_ORDER = listOf(
+    "produce", "bakery", "meat", "fish", "dairy", "eggs", "frozen",
+    "grains", "legumes", "plant_protein", "pantry", "other",
+)
+internal fun aisleRank(category: String): Int =
+    GROCERY_AISLE_ORDER.indexOf(category).let { if (it < 0) Int.MAX_VALUE else it }
+
 private val shortDate: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
 
 @Composable
 fun GroceryScreen() {
-    val vm: GroceryViewModel = viewModel(factory = containerFactory { GroceryViewModel(it.menus, it.pantry, it.auth) })
+    val vm: GroceryViewModel = viewModel(factory = containerFactory { GroceryViewModel(it.menus, it.pantry, it.auth, it.database) })
     val items by vm.items.collectAsStateWithLifecycle()
+    val promotions by vm.promotions.collectAsStateWithLifecycle()
     val today = remember { LocalDate.now() }
     val bought = items.count { it.checked }
-    var byAisle by rememberSaveable { mutableStateOf(false) }
+    var byAisle by rememberSaveable { mutableStateOf(true) }
+    var showPromotions by rememberSaveable { mutableStateOf(false) }
     var pantryChecked by rememberSaveable(items.firstOrNull()?.menuId) { mutableStateOf(false) }
     val staples = Pantry.candidates(items)
     val online by vm.online.collectAsStateWithLifecycle()
@@ -205,13 +231,50 @@ fun GroceryScreen() {
         if (!pantryChecked && staples.isNotEmpty()) {
             item { PantryCheckCard(staples, onHave = vm::haveAtHome, onDone = { pantryChecked = true }) }
         }
+        if (promotions.isNotEmpty()) {
+            item {
+                SectionCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.offline_promo_title, promotions.size),
+                            style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { showPromotions = !showPromotions }) {
+                            Text(stringResource(if (showPromotions) R.string.offline_promo_hide else R.string.offline_promo_show))
+                        }
+                    }
+                    Text(stringResource(R.string.offline_promo_disclaimer),
+                        style = MaterialTheme.typography.bodySmall)
+                    if (showPromotions) {
+                        promotions.take(8).forEach { promo ->
+                            Text(promo.title, style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(top = 8.dp))
+                            Text(promo.storeName + " · " + stringResource(R.string.eur_amount, Money.format(promo.promoPriceEur)) +
+                                " ( " + stringResource(R.string.eur_amount, Money.format(promo.regularPriceEur)) + " )",
+                                style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.offline_promo_valid_until, promo.validUntil),
+                                style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+        }
         if (byAisle) {
-            // One card per aisle across every trip, for a single big shop.
-            items.groupBy { it.category }.toSortedMap().forEach { (category, catItems) ->
+            // Visit each store once, then follow its department order. Never bounce
+            // between Kaufland and METRO for every category in the same shopping trip.
+            items.groupBy { it.storeName ?: "" }.toSortedMap().forEach { (store, storeItems) ->
                 item {
                     SectionCard {
-                        Text(categoryLabel(category), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                        catItems.sortedBy { it.trip }.forEach { GroceryRow(it, today, showStore = true, onCheckOnline = { vm.checkOnline(it) }) { vm.toggle(it) } }
+                        if (store.isNotEmpty()) {
+                            Text(store, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                        storeItems.groupBy { it.category }.toList()
+                            .sortedWith(compareBy({ aisleRank(it.first) }, { it.first }))
+                            .forEach { (category, catItems) ->
+                                Text(categoryLabel(category), style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(top = 8.dp))
+                                catItems.sortedWith(compareBy({ it.trip }, { it.displayName })).forEach {
+                                    GroceryRow(it, today, onCheckOnline = { vm.checkOnline(it) }) { vm.toggle(it) }
+                                }
+                            }
                     }
                 }
             }
@@ -231,7 +294,7 @@ fun GroceryScreen() {
                 item {
                     SectionCard {
                         if (store.isNotEmpty()) Text(store, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                        storeItems.groupBy { it.category }.forEach { (category, catItems) ->
+                        storeItems.groupBy { it.category }.toList().sortedWith(compareBy({ aisleRank(it.first) }, { it.first })).forEach { (category, catItems) ->
                             Text(categoryLabel(category), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
                             catItems.forEach { GroceryRow(it, today, onCheckOnline = { vm.checkOnline(it) }) { vm.toggle(it) } }
                         }
