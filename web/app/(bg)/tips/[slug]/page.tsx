@@ -1,8 +1,8 @@
 import "../../../editorial.css";
 import {notFound} from "next/navigation";
 import Link from "next/link";
-import {AppShell} from "../../../components/AppShell";
-import {articles,filterPublishedArticles} from "../../../lib/editorial";
+import {AppShell} from "../../../../components/AppShell";
+import {articles,filterPublishedArticles} from "../../../../lib/editorial";
 export default async function ArticlePage({params}:{params:Promise<{slug:string}>}){
  const {slug}=await params;
  const article=filterPublishedArticles(articles).find(a=>a.slug===slug);
