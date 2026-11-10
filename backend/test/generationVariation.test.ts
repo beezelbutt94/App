@@ -62,4 +62,5 @@ it("generates a varied six-day menu for two adults and two children with 300 EUR
   expect(result.plan.days).toHaveLength(6);
   expect(menuVarietyProblems(result.plan)).toEqual([]);
   expect(result.grocery.total).toBeLessThanOrEqual(300);
+  expect(result.plan.recipes.flatMap(recipe => recipe.ingredients).some(item => item.ingredientId === "tofu")).toBe(false);
 });

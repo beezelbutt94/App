@@ -7,6 +7,7 @@ import WeekAtGlance from "@/components/WeekAtGlance";
 import { todayInSofia } from "@/lib/todayOverview";
 import { dateForDay, projectWeek } from "@/lib/mealPlanView";
 import { sessionClient } from "@/lib/supabase";
+import { priceCoverage } from "@/lib/groceryPriceCoverage";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Седмично меню | КоШиЯм" };
@@ -43,15 +44,17 @@ export default async function MenuDetails({ params }: Props) {
 
   const days = menu.status === "ready" ? projectWeek(menu.plan) : [];
   const { data: items, error: groceryError } = await db.from("grocery_items")
-    .select("id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source")
+    .select("id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source,category")
     .eq("menu_id", menu.id).order("display_name").limit(501);
   if (groceryError) throw new Error("Unable to load grocery list");
+  const coverage = priceCoverage(items ?? []);
 
   return <AppShell lang="bg">
     <div className="wrap printable-menu" style={{ paddingTop: 32, paddingBottom: 64 }}>
       <div className="no-print"><Link href="/app">← Всички менюта</Link></div>
       <h1>Меню от {menu.start_date}</h1>
-      <p>Период: {menu.days} дни · Бюджет: {eur(menu.budget_eur)} · Сметната количка: {eur(menu.total_cost_eur)}</p>
+      <p>Период: {menu.days} дни · Бюджет: {eur(menu.budget_eur)} · {coverage.hasUnverified ? "Прогнозна кошница" : "Изчислена кошница"}: {eur(menu.total_cost_eur)}</p>
+      {coverage.hasUnverified && <p className="alert" role="status">Кошницата включва {coverage.estimatedCount} прогнозни и {coverage.unknownCount} непотвърдени цени. Общата стойност не е гарантирана цена на касата.</p>}
       {(!menu.safety_check_passed || menu.price_data_stale) &&
         <p className="alert" role="status">Провери актуалните цени и всички алергени. Менюто няма потвърдена безопасност или съдържа остарели цени.</p>}
       <nav className="no-print" aria-label="Експорт на меню">
@@ -62,11 +65,12 @@ export default async function MenuDetails({ params }: Props) {
         {days.length > 0 && <WeekAtGlance days={days} startDate={menu.start_date} today={todayInSofia()} />}
         <h2>Рецепти и стъпки за готвене</h2>
         {days.length === 0 ? <p>Няма готови детайли за преглед. Провери отново след генерирането.</p>
-          : <div className="grid3">
-            {days.map(day => <section className="card" id={`day-${day.day}`} key={day.day}>
+          : <div className="recipe-days">
+            {days.map(day => <section className="card recipe-day" id={`day-${day.day}`} key={day.day}>
               <h3>Ден {day.day + 1} · {dateForDay(menu.start_date, day.day)}</h3>
-              {day.meals.map((meal, i) => <div key={i}>
-                <h4>{mealName[meal.kind] ?? meal.kind}: {meal.title}</h4>
+              {day.meals.map((meal, i) => <details className="recipe-meal" key={i}>
+                <summary><span className="recipe-meal-kind">{mealName[meal.kind] ?? meal.kind}</span><strong>{meal.title}</strong>{meal.minutes !== null && <span className="recipe-meal-duration">{meal.minutes} мин</span>}</summary>
+                <div className="recipe-meal-body">
                 {meal.minutes !== null && <p className="note">Приготвяне: {meal.minutes} мин.</p>}
                 {meal.ingredients && <div>
                   <p><strong>Необходими продукти за домакинството</strong></p>
@@ -81,7 +85,8 @@ export default async function MenuDetails({ params }: Props) {
                     <li key={k}>{ingredient.name} — {ingredient.amount}</li>)}</ul>
                 </div>)}
                 {meal.steps.length > 0 && <ol>{meal.steps.map((s, j) => <li key={j}>{s}</li>)}</ol>}
-              </div>)}
+                </div>
+              </details>)}
             </section>)}
           </div>}
       </section>
