@@ -59,3 +59,15 @@ describe("diet and child-safety exclusions", () => {
     expect(exclusionReason(ING.potatoes!, prefs({ excludedIngredients: ["картоф"] }))).toBe("excluded_by_user");
   });
 });
+
+describe("default Bulgarian omnivore dishes do not include tofu", () => {
+  const tofu = { ...ING.potatoes!, id: "tofu", nameBg: "Тофу", nameEn: "Tofu" };
+  it("excludes tofu by default for omnivore households while keeping it available in vegan menus", () => {
+    expect(exclusionReason(tofu, prefs({ diet: "omnivore" }))).toBe("excluded_by_default");
+    expect(exclusionReason(tofu, prefs({ diet: "vegan" }))).toBeNull();
+    expect(exclusionReason(tofu, prefs({ diet: "vegetarian" }))).toBeNull();
+  });
+  it("honors explicit tofu exclusion in vegan preferences", () => {
+    expect(exclusionReason(tofu, prefs({ diet: "vegan", excludedIngredients: ["тофу"] }))).toBe("excluded_by_user");
+  });
+});

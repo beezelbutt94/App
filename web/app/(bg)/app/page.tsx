@@ -8,6 +8,7 @@ import TodayOverview from "@/components/TodayOverview";
 import AppOverviewNav from "@/components/AppOverviewNav";
 import { todayInSofia, chooseRelevantMenu } from "@/lib/todayOverview";
 import { sessionClient } from "@/lib/supabase";
+import { priceCoverage } from "@/lib/groceryPriceCoverage";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Моят ден · КоШиЯм" };
@@ -70,6 +71,7 @@ export default async function MyMenus() {
         .eq("menu_id", latestReady.id).order("display_name").limit(100)
     : null;
   const groceries = (grocery?.data ?? []) as GroceryItem[];
+  const coverage = priceCoverage(groceries);
 
   return <AppShell lang="bg">
     <div className="wrap" style={{ paddingTop: 32, paddingBottom: 64 }}>
@@ -88,7 +90,7 @@ export default async function MyMenus() {
         : <TodayOverview menuId={latestReady.id} startDate={latestReady.start_date}
             plan={planRecord.data.plan} today={today} budgetEur={latestReady.budget_eur}
             totalCostEur={latestReady.total_cost_eur} priceDataStale={latestReady.price_data_stale}
-            safetyCheckPassed={latestReady.safety_check_passed} />)}
+            safetyCheckPassed={latestReady.safety_check_passed} hasEstimatedPrices={coverage.hasUnverified} />)}
       {latestReady && <section className="block" id="shopping-list">
         <h2>Списък за покупки · {latestReady.start_date}</h2>
         {grocery?.error ? <p className="alert" role="alert">Неуспешно зареждане на покупките.</p>
@@ -106,8 +108,9 @@ export default async function MyMenus() {
               {menu.status === "ready" && <p><Link href={`/app/menus/${menu.id}`}>Цялата седмица · печат · CSV</Link></p>}
               <p><strong>{statusLabel(menu.status)}</strong></p>
               <p>Бюджет: {euro(menu.budget_eur)}</p>
-              <p>Изчислена цена: {euro(menu.total_cost_eur)}</p>
-              <p>Спестени: {euro(menu.savings_eur)}</p>
+              <p>Прогнозна цена на кошницата: {euro(menu.total_cost_eur)}</p>
+              <p>Ориентировъчни спестявания: {euro(menu.savings_eur)}</p>
+              {menu.status === "ready" && <p className="note">Възможни са прогнозни цени. Виж източниците на отделните продукти в менюто.</p>}
               {menu.status === "ready" && (!menu.safety_check_passed || menu.price_data_stale) &&
                 <p className="note" role="status">Провери отново алергените и актуалността на цените преди покупка.</p>}
             </article>)}

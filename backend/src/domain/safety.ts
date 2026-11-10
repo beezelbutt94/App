@@ -58,6 +58,8 @@ export function exclusionReason(ing: Ingredient, prefs: Preferences): string | n
   const lowered = [ing.nameBg.toLowerCase(), ing.nameEn.toLowerCase(), ing.id];
   const excluded = prefs.excludedIngredients.map((x) => x.trim().toLowerCase()).filter(Boolean);
   if (excluded.some((x) => lowered.some((n) => n.includes(x)))) return "excluded_by_user";
+  // Standard Bulgarian omnivore menus must not insert tofu by default. Keep it usable for plant-based diets.
+  if (ing.id === "tofu" && !["vegan", "vegetarian"].includes(prefs.diet)) return "excluded_by_default";
   const youngest = youngestChildAge(prefs);
   if (youngest !== null && youngest < 1 && ing.id === "honey") return "child_safety:honey_under_1";
   if (youngest !== null && youngest < 5 && ing.id === "walnuts") return "child_safety:whole_nuts_under_5";
