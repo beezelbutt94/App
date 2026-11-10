@@ -25,8 +25,9 @@ create table public.loyalty_cards (
 );
 create index loyalty_cards_owner on public.loyalty_cards(owner_id);
 alter table public.loyalty_cards enable row level security;
-revoke all on public.loyalty_cards from public,anon;
-grant select,insert,update,delete on public.loyalty_cards to authenticated;
+revoke all on public.loyalty_cards from public,anon,authenticated;
+grant select,insert,delete on public.loyalty_cards to authenticated;
+grant update(label,chain_code,barcode_value,barcode_format,updated_at) on public.loyalty_cards to authenticated;
 create policy loyalty_cards_own on public.loyalty_cards for all to authenticated using(owner_id=auth.uid()) with check(owner_id=auth.uid());
 create function public.limit_loyalty_cards() returns trigger language plpgsql set search_path='' as $$
 begin
