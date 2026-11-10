@@ -564,7 +564,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   }
   const safety = validatePlanSafety(plan, ingredients, inp.allowedIds, prefs);
   if (safety.length) return { ok: false, reason: "unsafe", problems: safety.map((v) => `${v.recipeId}: ${v.detail}`) };
-  const eggProblems = [...eggQuantityProblems(plan, portions), ...menuVarietyProblems(plan)];
+  const eggProblems = [...eggQuantityProblems(plan, portions), ...(prefs.budgetEur >= 200 && prefs.budgetEur / (prefs.days * portions) >= 7 ? menuVarietyProblems(plan) : [])];
   if (eggProblems.length) return { ok: false, reason: "unsafe", problems: eggProblems, retryable: true };
   const grocery = buildGroceryList(plan, ingredients, offersByIngredient, portions, startDate, prefs.avoidLowQuality, home);
   const problems = [
