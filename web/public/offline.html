@@ -1,0 +1,28 @@
+<!doctype html><html lang="bg"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#165a38"><title>КоШиЯм — офлайн меню</title><style>body{font:16px system-ui;background:#f7faf7;color:#18291f;max-width:780px;margin:auto;padding:22px}header{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #165a38}section{background:white;border:1px solid #dce8dd;border-radius:14px;padding:16px;margin:16px 0}li{margin:10px 0}.warn{color:#8d4316}small{color:#526255}button{background:#165a38;color:white;border:0;border-radius:8px;padding:11px}</style></head><body><header><h1>КоШиЯм</h1><strong>Офлайн</strong></header><p>Показваме последното меню, запазено на това устройство. Цените и промоциите може да са остарели.</p><main id="content"><p>Зареждане на локалното меню…</p></main><script>
+const el=document.getElementById("content");
+const node=(tag,text,parent)=>{const e=document.createElement(tag);e.textContent=String(text);parent.append(e);return e};
+const load=(db,store,id)=>new Promise((resolve,reject)=>{const t=db.transaction(store,"readonly");const r=t.objectStore(store).get(id);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+(async()=>{if(!indexedDB)throw Error("No IndexedDB");const db=await new Promise((resolve,reject)=>{const r=indexedDB.open("koshiyam-offline-v1",1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+const current=await load(db,"meta","current");if(!current||current.expiresAt<Date.now())throw Error("No current snapshot");
+const id=current.payload?.menuId;
+const rec=await load(db,"menus",id),basket=await load(db,"groceries",id);
+if(!rec||rec.userId!==current.userId||rec.expiresAt<Date.now())throw Error("Cached menu expired");
+el.replaceChildren();
+const menu=rec.payload;
+node("h2","Меню от "+menu.start_date,el);
+node("p","Бюджет: "+menu.budget_eur+" € · Кошница: "+(menu.total_cost_eur??"—")+" €",el);
+if(!menu.safety_check_passed||menu.price_data_stale)node("p","ВНИМАНИЕ: ограниченията или цените изискват повторна проверка.",el).className="warn";
+const byRecipe=new Map((menu.plan?.recipes??[]).map(r=>[r.id,r]));
+const section=node("section","",el);node("h2","Хранене по дни",section);
+for(const day of menu.plan?.days??[]){node("h3","Ден "+(day.day+1),section);
+const ul=node("ul","",section);
+for(const meal of day.meals??[]){const r=byRecipe.get(meal.recipe_id);node("li",(meal.meal_type??"Хранене")+": "+(r?.name??"Рецепта"),ul)}}
+const sec=node("section","",el);node("h2","Списък за покупки",sec);
+const list=node("ul","",sec);
+if(basket?.userId===current.userId)for(const item of basket.payload??[]){
+ node("li",(item.checked?"✓ ":"□ ")+item.display_name+" — "+item.quantity_needed+" "+item.unit+" ("+item.packs+" оп.)",list);
+}
+node("small","Информацията е записана локално. Не използвай остарели промоции като потвърдени цени.",el);
+db.close();
+})().catch(()=>{el.replaceChildren();node("p","Няма запазено офлайн меню на това устройство. Отвори готово меню веднъж с интернет, за да го запазиш.",el)});
+</script></body></html>
