@@ -1,45 +1,37 @@
-## Vercel Web Analytics Implementation
+# Vercel Speed Insights Installation
 
-Successfully implemented Vercel Web Analytics for the koshiyam-api backend project.
+Successfully installed and configured Vercel Speed Insights for the КоШиЯм backend project.
 
-### Context
-This is a backend API project using Vercel serverless functions. While primarily serving JSON API endpoints, there is one user-facing HTML page used for Stripe payment redirects (`/api/billing/return`). This page was the appropriate place to add Web Analytics tracking.
+## What was implemented
 
-### Changes Made
-
-**1. Package Installation**
-- Installed `@vercel/analytics@^2.0.1` as a production dependency
+### 1. Package Installation
+- Installed `@vercel/speed-insights` version 2.1.0 using npm
 - Updated `package.json` with the new dependency
-- Generated updated `package-lock.json` with all transitive dependencies
+- Generated updated `package-lock.json` for dependency resolution
 
-**2. Analytics Integration**
-- Modified `/api/billing/return.ts` to include Vercel Web Analytics
-- Added the analytics inline script: `window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments);};`
-- Added the deferred analytics loader: `<script defer src="/_vercel/insights/script.js"></script>`
-- Both scripts are placed in the `<head>` section following Vercel's official documentation for vanilla JS/HTML implementations
+### 2. Integration
+Since this is a Vercel serverless functions backend (not a Next.js or React app), Speed Insights was integrated into the only HTML-serving endpoint in the project:
 
-### Implementation Details
+**Modified: `/api/billing/return.ts`**
+- Added Speed Insights initialization script: `window.si=window.si||function(){(window.siq=window.siq||[]).push(arguments);}`
+- Added Speed Insights loader script: `<script defer src="/_vercel/speed-insights/script.js"></script>`
+- This follows the vanilla JavaScript integration pattern from the official Vercel documentation
 
-The analytics were added to the only HTML page in this backend project - the billing return page that users see after completing Stripe checkout. This page:
-- Displays payment status messages (success/cancelled/portal)
-- Redirects users back to the mobile app via deep link
-- Now tracks page views and user interactions with Web Analytics
+The billing return page is the only endpoint that serves HTML to users (it's shown briefly after Stripe checkout before deep-linking back to the mobile app), making it the appropriate place for Speed Insights integration.
 
-Following the official Vercel documentation (fetched from https://vercel.com/docs/analytics/quickstart), I used the vanilla JavaScript/HTML implementation pattern since this is a simple HTML page, not a React/Next.js/Vue component.
+### 3. Verification
+- ✅ TypeScript typecheck passed with no errors
+- ✅ All 355 tests passed successfully
+- ✅ Existing Content Security Policy already permits the Speed Insights scripts (`script-src 'self'`)
+- ✅ No build artifacts or unintended files modified
 
-### Verification
+## Implementation Notes
 
-✅ **Type checking passed**: `npm run typecheck` completed without errors
-✅ **All tests passed**: 33 tests across 5 test files passed successfully
-✅ **Build verified**: No TypeScript compilation errors
-✅ **Lock file updated**: package-lock.json properly reflects the new dependency
+The existing CSP in the return page already allows `script-src 'self'`, which permits the Speed Insights script from `/_vercel/speed-insights/script.js`. No CSP modifications were needed.
 
-### Next Steps
+The Speed Insights integration follows the official Vercel documentation for vanilla JavaScript/HTML integration, as this backend serves serverless API functions rather than a framework-based application.
 
-To enable Web Analytics in production:
-1. Navigate to your project in the Vercel dashboard
-2. Go to the Analytics tab
-3. Click "Enable Web Analytics"
-4. Deploy this code to production
-
-Once deployed and enabled, the analytics dashboard will show page views and user interactions for the billing return page.
+## Files Modified
+- `backend/package.json` - Added @vercel/speed-insights dependency
+- `backend/package-lock.json` - Updated lock file with new dependency tree
+- `backend/api/billing/return.ts` - Added Speed Insights scripts to the HTML response

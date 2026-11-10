@@ -2,7 +2,7 @@
   "name": "koshiyam-backend",
   "version": "1.0.0",
   "private": true,
-  "description": "\u041a\u043e\u0428\u0438\u042f\u043c API: AI meal planning, Stripe billing and store lookup (Vercel serverless functions)",
+  "description": "КоШиЯм API: AI meal planning, Stripe billing and store lookup (Vercel serverless functions)",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -21,6 +21,7 @@
     "@vercel/analytics": "^2.0.1",
     "@vercel/functions": "^3.10.4",
     "@vercel/oidc": "^4.0.4",
+    "@vercel/speed-insights": "^2.1.0",
     "marked": "^18.1.2",
     "stripe": "^23.0.1",
     "zod": "^4.6.7"
