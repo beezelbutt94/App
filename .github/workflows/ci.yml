@@ -155,16 +155,19 @@ jobs:
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_security.sql | grep -Fx "recipe catalog security: ok"
           echo "Deferred catalog migration simulation passed on clean-replayed source schema (not actual production clone)."
       - name: Back up and restore synthetic database into a third disposable PostgreSQL 17 database
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
           # Only CI-generated fixture data; NEVER dump production or upload this backup as a CI artifact.
           umask 077
           backup="$RUNNER_TEMP/koshiyam-synthetic-ci.dump"
           trap 'rm -f "$backup"' EXIT
-          pg_dump -h localhost -U postgres -Fc --no-owner --file="$backup" koshiyam_test
+          # Use the service image clients so pg_dump/pg_restore match PostgreSQL 17.
+          docker exec -e PGPASSWORD=postgres "$POSTGRES_CONTAINER_ID" pg_dump -U postgres -Fc --no-owner koshiyam_test > "$backup"
           test -s "$backup"
           PGDATABASE=postgres createdb -h localhost -U postgres -T template0 koshiyam_restored_ci
-          pg_restore -h localhost -U postgres -d koshiyam_restored_ci --no-owner --exit-on-error "$backup"
+          docker exec -i -e PGPASSWORD=postgres "$POSTGRES_CONTAINER_ID" pg_restore -U postgres -d koshiyam_restored_ci --no-owner --exit-on-error < "$backup"
           PGDATABASE=koshiyam_restored_ci psql -h localhost -U postgres -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM public.ingredients" | grep -Fx 68
           PGDATABASE=koshiyam_restored_ci psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog.sql | grep -Fx "recipe catalog: ok"
           PGDATABASE=koshiyam_restored_ci psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_publisher.sql | grep -Fx "recipe publisher: ok"
