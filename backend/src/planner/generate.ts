@@ -129,7 +129,7 @@ export async function generatePlan(
       offersByIngredient: inputs.offers.byIngredient, prices, allowedIds: new Set(codeAllowed.map((i) => i.id)) },
       owner.menuId ?? randomUUID());
     if (library.ok) {
-      const problems = [...structureFeedback(library.plan, prefs), ...excessiveProduceProblems(library.plan, householdPortions(prefs)), ...(prefs.budgetEur >= 200 && prefs.budgetEur / (prefs.days * householdPortions(prefs)) >= 7 ? menuVarietyProblems(library.plan) : [])];
+      const problems = [...structureFeedback(library.plan, prefs), ...excessiveProduceProblems(library.plan, householdPortions(prefs)), ...(prefs.children > 0 && prefs.budgetEur >= 200 && prefs.budgetEur / (prefs.days * householdPortions(prefs)) >= 7 ? menuVarietyProblems(library.plan) : [])];
       if (problems.length) throw new PlanningError("ai_failed", "Generated menu has an incomplete timeframe", { problems });
       return { plan: library.plan, grocery: finalList(library.plan, inputs), attempts: 1, guidance: [], feasibility, source: "library" };
     }
@@ -197,7 +197,7 @@ export async function generatePlan(
     const plan = frontLoadPerishables(recalculatePlanCalories(draft, inputs.ingredients), inputs.ingredients);
     const grocery = buildGroceryList(plan, inputs.ingredients, inputs.offers.byIngredient, portions, inputs.startDate,
       prefs.avoidLowQuality, atHome(prefs, inputs.ingredients));
-    const problems: string[] = [...nutritionFeedback(plan, prefs, inputs.ingredients), ...eggQuantityProblems(plan, portions), ...excessiveProduceProblems(plan, portions), ...(prefs.budgetEur >= 200 && prefs.budgetEur / (prefs.days * portions) >= 7 ? menuVarietyProblems(plan) : [])];
+    const problems: string[] = [...nutritionFeedback(plan, prefs, inputs.ingredients), ...eggQuantityProblems(plan, portions), ...excessiveProduceProblems(plan, portions), ...(prefs.children > 0 && prefs.budgetEur >= 200 && prefs.budgetEur / (prefs.days * portions) >= 7 ? menuVarietyProblems(plan) : [])];
     if (grocery.missing.length) problems.push(`These ingredients cannot be bought in the chosen stores: ${grocery.missing.join(", ")}.`);
     for (const l of grocery.late) {
       problems.push(`${l.ingredientId} is used on day ${l.day} but spoils by ${l.cookBy}; use it earlier in the week or drop it.`);
