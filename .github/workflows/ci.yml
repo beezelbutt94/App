@@ -94,6 +94,10 @@ jobs:
     env: { PGPASSWORD: postgres, PGDATABASE: koshiyam_test }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Check migration versions and catalog schema contract (no database access)
+        run: |
+          python3 -m unittest discover -s .github/scripts -p 'test_recipe_catalog_migrations.py' -v
+          python3 .github/scripts/check_recipe_catalog_migrations.py
       - name: Apply migrations on a clean database (with a minimal Supabase auth stub)
         run: |
           PGDATABASE=postgres createdb -h localhost -U postgres -T template0 koshiyam_test
@@ -130,6 +134,50 @@ jobs:
         run: |
           set -euo pipefail
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_publisher.sql | grep -F "recipe publisher: ok" >/dev/null
+      - name: Recipe catalog complete RLS and invoker-only publisher security matrix
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_security.sql | grep -Fx "recipe catalog security: ok"
+      - name: Simulate deferred catalog recovery after newer migrations in a second disposable database
+        run: |
+          set -euo pipefail
+          PGDATABASE=postgres createdb -h localhost -U postgres -T template0 koshiyam_catalog_gap_test
+          # PostgreSQL roles are cluster-wide and were created by the first disposable DB setup.
+          # Reuse those roles; initialize only the database-local auth schema and privileges.
+          sed '/^create role /d' supabase/tests/auth_stub.sql | PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q
+          # Emulate issue #182: newer migrations are already present, but catalog versions were omitted.
+          for f in supabase/migrations/*.sql; do
+            case "$f" in
+              */20261105090000_recipe_catalog_v1.sql|*/20261105091000_recipe_catalog_publisher.sql) continue ;;
+            esac
+            PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -Atc "SELECT to_regclass('public.recipes') IS NULL AND to_regclass('public.recipe_versions') IS NULL AND to_regclass('public.recipe_catalog_changes') IS NULL AND to_regclass('public.recipe_version_approvals') IS NULL" | grep -Fx t
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261105090000_recipe_catalog_v1.sql
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261105091000_recipe_catalog_publisher.sql
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog.sql | grep -Fx "recipe catalog: ok"
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_publisher.sql | grep -Fx "recipe publisher: ok"
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_security.sql | grep -Fx "recipe catalog security: ok"
+          echo "Deferred catalog migration simulation passed on clean-replayed source schema (not actual production clone)."
+      - name: Back up and restore synthetic database into a third disposable PostgreSQL 17 database
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          # Only CI-generated fixture data; NEVER dump production or upload this backup as a CI artifact.
+          umask 077
+          backup="$RUNNER_TEMP/koshiyam-synthetic-ci.dump"
+          trap 'rm -f "$backup"' EXIT
+          # Use the service image clients so pg_dump/pg_restore match PostgreSQL 17.
+          docker exec -e PGPASSWORD=postgres "$POSTGRES_CONTAINER_ID" pg_dump -U postgres -Fc --no-owner koshiyam_test > "$backup"
+          test -s "$backup"
+          PGDATABASE=postgres createdb -h localhost -U postgres -T template0 koshiyam_restored_ci
+          docker exec -i -e PGPASSWORD=postgres "$POSTGRES_CONTAINER_ID" pg_restore -U postgres -d koshiyam_restored_ci --no-owner --exit-on-error < "$backup"
+          PGDATABASE=koshiyam_restored_ci psql -h localhost -U postgres -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM public.ingredients" | grep -Fx 68
+          PGDATABASE=koshiyam_restored_ci psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog.sql | grep -Fx "recipe catalog: ok"
+          PGDATABASE=koshiyam_restored_ci psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_publisher.sql | grep -Fx "recipe publisher: ok"
+          PGDATABASE=koshiyam_restored_ci psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_security.sql | grep -Fx "recipe catalog security: ok"
+          echo "Synthetic CI backup/restore drill passed; NOT a production backup."
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with: { python-version: "3.12" }
       - name: Scraper writes against the migrated schema
@@ -281,3 +329,4 @@ jobs:
           print('\nFollow `docs/APK_PUBLICATION.md` for acceptance requirements; after approval, rerun CI and verify website download hashes after merge. Never disable the acceptance gate.')
           PY
           gh pr create --draft --base main --head "$branch" --title "Release candidate: signed KoShiYam APK for ${GITHUB_SHA:0:7}" --body-file "$RUNNER_TEMP/apk-pr.md"
+
