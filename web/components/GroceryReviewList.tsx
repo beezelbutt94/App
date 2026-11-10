@@ -72,7 +72,8 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
         disabled={!query && !remainingOnly && !reviewOnly}>Изчисти</button>
     </div>
     <p className="note" role="status" aria-live="polite">Показани {visible.length} от {items.length} продукта.</p>
-    {visible.length ? <div className="table-wrap grocery-table-wrap">
+    {visible.length ? <>
+    <div className="table-wrap grocery-table-wrap">
       <table className="data grocery-table">
         <caption>{title}</caption>
         <thead><tr><th scope="col">Продукт</th><th scope="col">Количество</th>
@@ -111,7 +112,8 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
           </li>;
         })}</ul>
       </section>)}
-    </div> : <div className="card grocery-empty">
+    </div>
+    </> : <div className="card grocery-empty">
       Няма продукти, които отговарят на филтрите. <button type="button" onClick={clear}>Покажи всички</button>
     </div>}
     {/* Printing must include every item, even when the on-screen list is filtered. */}
