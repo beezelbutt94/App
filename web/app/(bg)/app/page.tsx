@@ -9,6 +9,7 @@ import AppOverviewNav from "@/components/AppOverviewNav";
 import { todayInSofia, chooseRelevantMenu } from "@/lib/todayOverview";
 import { sessionClient } from "@/lib/supabase";
 import { priceCoverage } from "@/lib/groceryPriceCoverage";
+import { canShowFirstFreePlan } from "@/lib/menuUi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Моят ден · КоШиЯм" };
@@ -34,6 +35,7 @@ type GroceryItem = {
   packs: number;
   cost_eur: number;
   price_source: string;
+  category: string | null;
   checked: boolean;
 };
 
@@ -67,7 +69,7 @@ export default async function MyMenus() {
     : null;
   const grocery = latestReady
     ? await client.from("grocery_items")
-        .select("id,menu_id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source")
+        .select("id,menu_id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source,category")
         .eq("menu_id", latestReady.id).order("display_name").limit(100)
     : null;
   const groceries = (grocery?.data ?? []) as GroceryItem[];
@@ -83,7 +85,7 @@ export default async function MyMenus() {
         </div>
 
       </div>
-      {prefsError?<p role="alert">Настройките не могат да се заредят. Опитай отново.</p>:<GenerateMenu freeAvailable={profile?.free_plans_used===0} pendingId={list.find(m=>m.status==="generating"&&Date.parse(m.created_at)>Date.now()-600000)?.id??null}/>}
+      {prefsError?<p role="alert">Настройките не могат да се заредят. Опитай отново.</p>:<GenerateMenu freeAvailable={canShowFirstFreePlan(profile?.free_plans_used,list)} pendingId={list.find(m=>m.status==="generating"&&Date.parse(m.created_at)>Date.now()-600000)?.id??null}/>}
       <AppOverviewNav hasToday={Boolean(latestReady && planRecord?.data && !planRecord.error)} hasShopping={Boolean(latestReady)} />
       {latestReady && (planRecord?.error || !planRecord?.data
         ? <p className="alert" role="status">Не успяхме да заредим подробностите за дневното меню. Записаните менюта остават достъпни по-долу.</p>
