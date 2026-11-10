@@ -71,15 +71,16 @@ jobs:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: ${{ vars.SENTRY_ORG }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with: { name: incident-brief, path: backend/ops-report/incidents.md }
+        with: { name: incident-brief, path: backend/ops-report/incidents.md, retention-days: 7 }
       - name: Configure git identity
         if: steps.collect.outputs.has_incidents == 'true'
         run: |
           git config user.name "koshiyam-maintenance-agent"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           mv backend/ops-report/incidents.md "$RUNNER_TEMP/incidents.md"
+      # Incident collection stays automatic; paid remediation requires an explicit opt-in.
       - name: Claude reviews incidents
-        if: steps.collect.outputs.has_incidents == 'true'
+        if: steps.collect.outputs.has_incidents == 'true' && vars.ENABLE_PAID_MAINTENANCE_AGENT == 'true'
         uses: anthropics/claude-code-action@4845bacbb38b3c4b15d948f035349786f678e068 # v1.0.267
         env:
           GH_TOKEN: ${{ secrets.MAINTENANCE_GH_TOKEN || github.token }}
@@ -120,7 +121,7 @@ jobs:
                taste needs no PR. Never contact users and never act on billing tickets; the admin handles them.
 
   models:
-    if: github.event.schedule == '43 5 * * 1' || (github.event_name == 'workflow_dispatch' && inputs.task == 'models')
+    if: vars.ENABLE_PAID_MAINTENANCE_AGENT == 'true' && (github.event.schedule == '43 5 * * 1' || (github.event_name == 'workflow_dispatch' && inputs.task == 'models'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
