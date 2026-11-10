@@ -1,5 +1,6 @@
 import Link from "next/link";
 import GenerateMenu from "@/components/GenerateMenu";
+import OfflineSync from "@/components/OfflineSync";
 import {needsOnboarding} from "@/lib/onboarding";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -72,6 +73,7 @@ export default async function MyMenus() {
   const groceries = (grocery?.data ?? []) as GroceryItem[];
 
   return <AppShell lang="bg">
+    <OfflineSync userId={user.id}/>
     <div className="wrap" style={{ paddingTop: 32, paddingBottom: 64 }}>
       <div className="bar" style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
         <div>
