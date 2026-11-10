@@ -1,3 +1,4 @@
+import "../editorial.css";
 import Link from "next/link";
 import {AppShell} from "../../components/AppShell";
 import {articles,filterPublishedArticles} from "../../lib/editorial";
