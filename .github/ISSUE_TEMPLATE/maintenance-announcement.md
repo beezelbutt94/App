@@ -1,8 +1,8 @@
 ---
 name: KoShiYam - Public maintenance notice
-about: Publish a time-bounded maintenance notice in the website News section
+about: Request owner review of a time-bounded maintenance notice
 title: "[maintenance] "
-labels: maintenance-announcement
+labels: ''
 assignees: ''
 ---
 
@@ -15,4 +15,5 @@ END: 2026-11-12T23:00:00+02:00
 
 **Status:** planned
 
-<!-- Replace the sample START / END times before publishing. START/END must be valid ISO 8601 times with offsets. The public website uses only explicitly labeled issues with valid time windows; an invalid or unlabeled issue does not appear. -->
+<!-- This template does NOT approve publication. An authorized maintainer must review the request and apply maintenance-announcement manually.
+Replace the sample START / END times before publishing. START/END must be valid ISO 8601 times with offsets. The public website uses only explicitly labeled issues with valid time windows; an invalid or unlabeled issue does not appear. -->
