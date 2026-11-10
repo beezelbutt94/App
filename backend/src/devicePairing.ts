@@ -55,7 +55,7 @@ export const pairDevice=handle(async(request)=>{
  const row=must(await admin.from("device_pairings").select("id,claim_hash,device_name,approved_at,consumed_at,expires_at").eq("id",body.id).eq("owner_id",user.id).maybeSingle(),"own pairing");
  if(!row||row.consumed_at||row.expires_at<=now)throw new HttpError(410,"pairing_expired","Generate a new QR code.");
  if(body.action==="cancel"){
-  must(await admin.from("device_pairings").update({expires_at:now}).eq("id",body.id).eq("owner_id",user.id),"cancel pairing");return json({cancelled:true});
+  must(await admin.from("device_pairings").update({expires_at:now,consumed_at:now}).eq("id",body.id).eq("owner_id",user.id),"cancel pairing");return json({cancelled:true});
  }
  if(body.action==="approve"){
   if(!row.claim_hash||pairingCode(row.claim_hash)!==body.code)throw new HttpError(409,"pairing_code_mismatch","Codes do not match. Cancel and scan again.");
