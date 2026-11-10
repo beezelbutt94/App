@@ -11,6 +11,7 @@ type Props = {
   totalCostEur: number | null;
   priceDataStale: boolean;
   safetyCheckPassed: boolean;
+  hasEstimatedPrices: boolean;
 };
 
 const mealNames: Record<string, string> = {
@@ -46,7 +47,7 @@ function MealContent({ focus }: { focus: Extract<FocusDay, { kind: "today" | "up
 
 /** Server-rendered summary of the signed-in user's persisted, RLS-authorized plan. */
 export default function TodayOverview({
-  menuId, startDate, plan, today, budgetEur, totalCostEur, priceDataStale, safetyCheckPassed,
+  menuId, startDate, plan, today, budgetEur, totalCostEur, priceDataStale, safetyCheckPassed, hasEstimatedPrices,
 }: Props) {
   const focus = focusDay(plan, startDate, today);
   const active = focus.kind === "today" || focus.kind === "upcoming";
@@ -73,12 +74,13 @@ export default function TodayOverview({
 
     <dl className={styles.budget}>
       <div><dt>Бюджет</dt><dd>{euro(budgetEur)}</dd></div>
-      <div><dt>Изчислена кошница</dt><dd>{euro(totalCostEur)}</dd></div>
+      <div><dt>{hasEstimatedPrices ? "Прогнозна кошница" : "Изчислена кошница"}</dt><dd>{euro(totalCostEur)}</dd></div>
     </dl>
     {totalCostEur !== null && Number.isFinite(totalCostEur) && totalCostEur > budgetEur &&
       <p role="alert" className={styles.warning}>Изчислената кошница надхвърля зададения бюджет. Провери пълния план.</p>}
     {!safetyCheckPassed &&
       <p role="status" className={styles.warning}>Автоматичната проверка на хранителните ограничения не е потвърдена за това меню.</p>}
+    {hasEstimatedPrices && <p role="status" className={styles.warning}>Част от цените в тази кошница са ориентировъчни или непотвърдени. Показаната сума не е гарантирана цена на касата.</p>}
     {priceDataStale &&
       <p role="status" className={styles.warning}>Някои цени са ориентировъчни или остарели. Провери ги преди покупка.</p>}
     <p className={styles.disclaimer}>Преди готвене и пазаруване винаги проверявай етикетите за алергени и действителните магазинни цени.</p>

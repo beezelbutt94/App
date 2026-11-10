@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { quantityReview, filterGroceryItems, type GroceryQuantity } from "@/lib/groceryReview";
 import priceStyles from "./GroceryPrice.module.css";
+import { priceCoverage } from "@/lib/groceryPriceCoverage";
 
 export type GroceryReviewItem = GroceryQuantity & {
   id: string;
@@ -34,7 +35,8 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
   const [remainingOnly, setRemainingOnly] = useState(false);
   const [reviewOnly, setReviewOnly] = useState(false);
   const purchased = items.filter(item => item.checked).length;
-  const unconfirmedPrices = items.filter(item => shownPrice(item) === "—").length;
+  const coverage = useMemo(() => priceCoverage(items), [items]);
+  const unconfirmedPrices = coverage.estimatedCount + coverage.unknownCount;
   const warnings = useMemo(() => items.filter(item => quantityReview(item) !== null).length, [items]);
   const visible = useMemo(() => filterGroceryItems(items, { query, remainingOnly, reviewOnly }),
     [items, query, remainingOnly, reviewOnly]);
@@ -50,7 +52,7 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
         {warnings} {warnings === 1 ? "продукт изисква" : "продукта изискват"} проверка на количеството.
       </p>}
       {unconfirmedPrices > 0 && <p className={priceStyles.notice} role="status">
-        За {unconfirmedPrices} {unconfirmedPrices === 1 ? "продукт" : "продукта"} няма потвърдена записана каталожна цена. Ориентировъчната оценка не се представя като точна цена.
+        За {unconfirmedPrices} {unconfirmedPrices === 1 ? "продукт" : "продукта"} няма потвърдена записана каталожна цена ({coverage.estimatedCount} с прогнозна цена, {coverage.unknownCount} без надеждна стойност). Общата изчислена кошница съдържа ориентировъчни стойности и не е гарантирана цена на касата. Показаните спестявания също са само прогноза.
       </p>}
     </div>
     <div className="grocery-controls">
