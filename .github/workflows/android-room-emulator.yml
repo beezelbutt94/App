@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Superseded PR checks may stop; main, scheduled and manual runs stay independent.
+concurrency:
+  group: finops-android-room-emulator-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   room-upgrade:
     runs-on: ubuntu-latest
@@ -46,6 +51,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: room-upgrade-instrumentation
+          retention-days: 7
           path: |
             android/app/build/reports/androidTests/**
             android/app/build/outputs/androidTest-results/**
