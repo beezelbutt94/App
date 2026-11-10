@@ -1,19 +1,23 @@
-/* Offline app-shell caching: no authenticated API responses, credentials or prices. */
-const CACHE="koshiyam-shell-v1";
-const SHELL=["/offline"];
+/* Offline document is static and contains no personalised HTML. Private data stays in IndexedDB. */
+const CACHE="koshiyam-offline-shell-v2";
+const STATIC="koshiyam-static-v2";
 self.addEventListener("install",event=>event.waitUntil(
- caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting())));
+ caches.open(CACHE).then(cache=>cache.add("/offline.html")).then(()=>self.skipWaiting())));
 self.addEventListener("activate",event=>event.waitUntil(
- caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k))))
-  .then(()=>self.clients.claim())));
+ caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("koshiyam-")&&![CACHE,STATIC].includes(k)).map(k=>caches.delete(k))))
+ .then(()=>self.clients.claim())));
 self.addEventListener("fetch",event=>{
- const req=event.request;
- if(req.method!=="GET"||new URL(req.url).origin!==self.location.origin)return;
- // Network-first navigation, offline fallback. NEVER cache personalised HTML.
- if(req.mode==="navigate"){
-  event.respondWith(fetch(req).catch(()=>caches.match("/offline")));
+ const r=event.request,u=new URL(r.url);
+ if(r.method!=="GET"||u.origin!==self.location.origin)return;
+ // Do not cache authenticated HTML, personalised APIs, auth redirects or session endpoints.
+ if(r.mode==="navigate"){
+  event.respondWith(fetch(r).catch(()=>caches.match("/offline.html")));
+  return;
  }
-});
-self.addEventListener("message",event=>{
- if(event.data?.type==="SKIP_WAITING")self.skipWaiting();
+ if(u.pathname.startsWith("/_next/static/")){
+  event.respondWith(caches.open(STATIC).then(async cache=>{
+   const hit=await cache.match(r);if(hit)return hit;
+   const res=await fetch(r);if(res.ok)await cache.put(r,res.clone());return res;
+  }));
+ }
 });
