@@ -44,7 +44,7 @@ export default async function MenuDetails({ params }: Props) {
 
   const days = menu.status === "ready" ? projectWeek(menu.plan) : [];
   const { data: items, error: groceryError } = await db.from("grocery_items")
-    .select("id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source")
+    .select("id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source,category")
     .eq("menu_id", menu.id).order("display_name").limit(501);
   if (groceryError) throw new Error("Unable to load grocery list");
   const coverage = priceCoverage(items ?? []);
@@ -65,11 +65,12 @@ export default async function MenuDetails({ params }: Props) {
         {days.length > 0 && <WeekAtGlance days={days} startDate={menu.start_date} today={todayInSofia()} />}
         <h2>Рецепти и стъпки за готвене</h2>
         {days.length === 0 ? <p>Няма готови детайли за преглед. Провери отново след генерирането.</p>
-          : <div className="grid3">
-            {days.map(day => <section className="card" id={`day-${day.day}`} key={day.day}>
+          : <div className="recipe-days">
+            {days.map(day => <section className="card recipe-day" id={`day-${day.day}`} key={day.day}>
               <h3>Ден {day.day + 1} · {dateForDay(menu.start_date, day.day)}</h3>
-              {day.meals.map((meal, i) => <div key={i}>
-                <h4>{mealName[meal.kind] ?? meal.kind}: {meal.title}</h4>
+              {day.meals.map((meal, i) => <details className="recipe-meal" key={i}>
+                <summary><span className="recipe-meal-kind">{mealName[meal.kind] ?? meal.kind}</span><strong>{meal.title}</strong>{meal.minutes !== null && <span className="recipe-meal-duration">{meal.minutes} мин</span>}</summary>
+                <div className="recipe-meal-body">
                 {meal.minutes !== null && <p className="note">Приготвяне: {meal.minutes} мин.</p>}
                 {meal.ingredients && <div>
                   <p><strong>Необходими продукти за домакинството</strong></p>
@@ -84,7 +85,8 @@ export default async function MenuDetails({ params }: Props) {
                     <li key={k}>{ingredient.name} — {ingredient.amount}</li>)}</ul>
                 </div>)}
                 {meal.steps.length > 0 && <ol>{meal.steps.map((s, j) => <li key={j}>{s}</li>)}</ol>}
-              </div>)}
+                </div>
+              </details>)}
             </section>)}
           </div>}
       </section>
