@@ -1,3 +1,4 @@
+import "../editorial.css";
 import {AppShell} from "../../components/AppShell";
 import {releases,verifiedReleaseNotes} from "../../lib/editorial";
 export const metadata={title:"Промени и поправки | КоШиЯм",description:"Проверени нови функции, поправки и подобрения в КоШиЯм."};
