@@ -100,11 +100,16 @@ export function assess(checks: Check[], commit: string, generatedAt = new Date()
 export type PublicWebSurface = "user_login" | "user_session_gate" | "community" | "media";
 export function evaluatePublicWebSurface(
   surface: PublicWebSurface, status: number, body: string, location: string | null,
-): { status: "pass" | "fail"; detail: string } {
+): { status: "pass" | "fail" | "unknown"; detail: string } {
   let ok = false;
   if (surface === "user_login") {
     ok = status === 200 && body.includes("Вход в КоШиЯм") &&
       body.includes("Продължи с Google") && body.includes('id="web-email"');
+    // Static HTML may omit the hydrated login form. Keep launch blocked without
+    // falsely reporting an outage; a browser must verify the interactive controls.
+    if (!ok && status === 200 && body.includes("Вход в КоШиЯм")) {
+      return { status: "unknown", detail: "user_login HTTP shell loaded; browser verification of the hydrated form is required" };
+    }
   } else if (surface === "user_session_gate") {
     // A signed-out visitor must never see a private menu or a generic 200 page.
     try {
