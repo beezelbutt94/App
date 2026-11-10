@@ -1,7 +1,7 @@
 import "../../editorial.css";
 import Link from "next/link";
-import {AppShell} from "../../components/AppShell";
-import {articles,filterPublishedArticles} from "../../lib/editorial";
+import {AppShell} from "../../../components/AppShell";
+import {articles,filterPublishedArticles} from "../../../lib/editorial";
 
 export const metadata={title:"Хитрини и техники | КоШиЯм",description:"Практични съвети за планиране, пазаруване и готвене."};
 const categories=["Бюджет и спестяване","Техники за готвене","Съхранение и безопасност","Планиране","Сезонни продукти","Умни покупки","Семейно хранене"];
