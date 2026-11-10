@@ -11,7 +11,7 @@ export default async function BlogPage({searchParams}:{searchParams:Promise<{cat
  return <AppShell><section className="wrap editorial-page">
  <p className="note">КоШиЯм / Полезно</p><h1>Хитрини и техники</h1>
  <p>Практични статии за хранене, разумно пазаруване и по-малко разхищение.</p>
- <form action="/blog" className="editorial-filters" role="search">
+ <form action="/tips" className="editorial-filters" role="search">
  <label>Търси статии <input name="q" type="search" defaultValue={p.q??""} placeholder="Тема или ключова дума"/></label>
  <label>Категория <select name="category" defaultValue={p.category??""}><option value="">Всички категории</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
  <button type="submit" className="btn">Търси</button>
