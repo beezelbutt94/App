@@ -57,3 +57,13 @@ export async function refreshOfflineCache(userId:string,fetchPage:(store:Offline
   }
  }
 }
+
+/** Purge all personal cached data in a single IndexedDB transaction on logout. */
+export async function purgeOfflineCache():Promise<void>{
+ const db=await openOfflineDb();
+ try{await new Promise<void>((resolve,reject)=>{
+  const tx=db.transaction(STORES,"readwrite");
+  for(const name of STORES)tx.objectStore(name).clear();
+  tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);
+ });}finally{db.close();}
+}
