@@ -35,6 +35,11 @@ jobs:
         working-directory: android
         run: |
           ./gradlew :app:kspDebugKotlin --no-daemon --stacktrace
+          # A cached KSP task may omit the schema exported outside build/.
+          # Regenerate only when the instrumentation asset is missing.
+          if [ ! -s app/schemas/bg.koshiyam.app.data.local.AppDatabase/6.json ]; then
+            ./gradlew :app:kspDebugKotlin --no-daemon --stacktrace --rerun-tasks --no-build-cache
+          fi
           test -s app/schemas/bg.koshiyam.app.data.local.AppDatabase/6.json
       - name: Real Room v3 / v5 to v6 SQLite migration and rollback tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
