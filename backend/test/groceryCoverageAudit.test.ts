@@ -50,4 +50,24 @@ describe("saved family menu pack coverage", () => {
       ingredients: [{ ingredientId: "not-in-catalog", quantityPerPortion: 30, unit: "g" }] }] };
     expect(auditSavedGroceryCoverage(missingIngredient, catalogItems, 3.4, grocery).join(" ")).toContain("not-in-catalog");
   });
+  it("includes separately portioned diet-group add-ons in the shopping audit", () => {
+    const catalogItems = catalog();
+    const mixedPlan: PlanDraft = { ...plan, recipes: [{
+      ...plan.recipes[0]!,
+      addOns: [{ diet: "vegetarian", portions: 0.6, note: "Side portion",
+        ingredients: [{ ingredientId: "rice", quantityPerPortion: 100, unit: "g" }] }],
+    }] };
+    const grocery = buildGroceryList(mixedPlan, catalogItems, catalogOffers(), 2.6, "2026-11-11", true);
+    expect(auditSavedGroceryCoverage(mixedPlan, catalogItems, 2.6, grocery)).toEqual([]);
+    const short = { ...grocery, lines: grocery.lines.filter(l => l.ingredientId !== "rice") };
+    expect(auditSavedGroceryCoverage(mixedPlan, catalogItems, 2.6, short).join(" ")).toContain("rice");
+  });
+
+  it("does not require buying ingredients explicitly declared in pantry", () => {
+    const catalogItems = catalog();
+    const pantry = new Set(["potatoes"]);
+    const grocery = buildGroceryList(plan, catalogItems, catalogOffers(), 3.4, "2026-11-11", true, pantry);
+    expect(auditSavedGroceryCoverage(plan, catalogItems, 3.4, grocery, pantry)).toEqual([]);
+  });
+
 });
