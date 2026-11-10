@@ -13,11 +13,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import bg.koshiyam.app.KoShiYamApp
+import bg.koshiyam.app.ui.components.openInBrowser
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +49,11 @@ fun recipeMatchesSearch(name: String, query: String): Boolean =
  */
 @Composable
 fun RecipesScreen() {
+    val context=LocalContext.current
+    val book=(context.applicationContext as KoShiYamApp).container.personalRecipes
+    var personal by remember { mutableStateOf(book.cached()) }
+    var personalError by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit){try{personal=book.refresh()}catch(cancelled:kotlinx.coroutines.CancellationException){throw cancelled}catch(_:Exception){personalError=true}}
     val vm: DashboardViewModel = viewModel(factory = containerFactory { DashboardViewModel(it.menus) })
     val menu by vm.menu.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
@@ -75,6 +85,7 @@ fun RecipesScreen() {
                 )
             }
         }
+        item { Text("Рецепти от менюто",style=MaterialTheme.typography.titleLarge) }
         if (recipes.isEmpty()) {
             item {
                 Text(
@@ -104,6 +115,12 @@ fun RecipesScreen() {
                 }
             }
         }
+        item { Text("Мои добавени рецепти",style=MaterialTheme.typography.titleLarge);Text("Лични чернови — алергените и количествата не са проверени.",style=MaterialTheme.typography.bodySmall);TextButton(onClick={openInBrowser(context,"https://koshiyam.app/app/recipes")}){Text("Добави своя рецепта в сайта")};if(personalError)Text("Няма връзка. Показваме последно запазените лични рецепти.") }
+        val personalMatches=personal.filter{recipeMatchesSearch(it.title,query)}
+        if(personalMatches.isEmpty())item{Text("Няма запазени лични рецепти за този избор.")}
+        items(personalMatches,key={"personal-${it.id}"}){draft->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text(draft.title,style=MaterialTheme.typography.titleMedium);Text(draft.ingredients);Text(draft.instructions)}}}
+
     }
     selected?.let { RecipeDialog(it, onClose = { selected = null }) }
 }
+

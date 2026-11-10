@@ -24,6 +24,10 @@
     {
       "source": "/api/catalog/version",
       "destination": "/api/health?operation=catalog_version"
+    },
+    {
+      "source": "/api/auth/pair",
+      "destination": "/api/health?operation=device_pair"
     }
   ],
   "crons": [
