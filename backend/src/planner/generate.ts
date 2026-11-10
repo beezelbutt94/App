@@ -6,6 +6,7 @@ import {
   addDays, bestUnitPrices, buildGroceryList, consolidateStores, frontLoadPerishables, upgradeQuality, type GroceryResult,
 } from "../domain/grocery.js";
 import { adultCalorieTarget, householdPortions } from "../domain/household.js";
+import { auditSavedGroceryCoverage } from "../domain/groceryCoverageAudit.js";
 import { macrosPerPortion } from "../domain/nutrition.js";
 import { eggQuantityProblems, menuVarietyProblems, hasCompleteNutrition, nutritionFeedback, planningAdvice, recalculatePlanCalories } from "../domain/planningQuality.js";
 import { atHome, withPantry } from "../domain/pantry.js";
@@ -297,14 +298,15 @@ export function allergyNotes(prefs: Preferences): string[] {
 export async function savePlan(menuId: string, userId: string, inputs: PlanInputs, result: PlanResult): Promise<void> {
   const { prefs, startDate, stores, ingredients } = inputs;
   const { plan, grocery } = result;
-  const problems = [...structureFeedback(plan, prefs), ...eggQuantityProblems(plan, householdPortions(prefs))];
+  const portions = householdPortions(prefs);
+  const problems = [...structureFeedback(plan, prefs), ...eggQuantityProblems(plan, portions),
+    ...auditSavedGroceryCoverage(plan, ingredients, portions, grocery, atHome(prefs, ingredients))];
   if (problems.length) throw new PlanningError("ai_failed", "Cannot save an incomplete menu", { problems });
   const name = (id: string) => {
     const i = ingredients.get(id);
     return i ? (prefs.locale === "bg" ? i.nameBg : i.nameEn) : id;
   };
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
-  const portions = householdPortions(prefs);
 
   const perStore = new Map<string, number>();
   for (const l of grocery.lines) {
