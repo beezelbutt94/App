@@ -1,6 +1,6 @@
 import "../../editorial.css";
-import {AppShell} from "../../components/AppShell";
-import {releases,verifiedReleaseNotes} from "../../lib/editorial";
+import {AppShell} from "../../../components/AppShell";
+import {releases,verifiedReleaseNotes} from "../../../lib/editorial";
 export const metadata={title:"Промени и поправки | КоШиЯм",description:"Проверени нови функции, поправки и подобрения в КоШиЯм."};
 const labels={"feature":"Нова функция","fix":"Поправка","improvement":"Подобрение","known-issue":"Известен проблем"};
 export default function ChangelogPage(){
