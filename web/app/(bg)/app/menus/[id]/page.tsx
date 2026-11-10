@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { SiteShell } from "@/components/SiteShell";
+import { AppShell } from "@/components/AppShell";
 import PrintMenuButton from "@/components/PrintMenuButton";
 import GroceryReviewList from "@/components/GroceryReviewList";
 import WeekAtGlance from "@/components/WeekAtGlance";
@@ -47,7 +47,7 @@ export default async function MenuDetails({ params }: Props) {
     .eq("menu_id", menu.id).order("display_name").limit(501);
   if (groceryError) throw new Error("Unable to load grocery list");
 
-  return <SiteShell lang="bg">
+  return <AppShell lang="bg">
     <div className="wrap printable-menu" style={{ paddingTop: 32, paddingBottom: 64 }}>
       <div className="no-print"><Link href="/app">← Всички менюта</Link></div>
       <h1>Меню от {menu.start_date}</h1>
@@ -94,5 +94,6 @@ export default async function MenuDetails({ params }: Props) {
         <p className="note">Ориентировъчните цени не са гарантирани. Провери разфасовките и количествата преди покупка.</p>
       </section>
     </div>
-  </SiteShell>;
+  </AppShell>;
 }
+

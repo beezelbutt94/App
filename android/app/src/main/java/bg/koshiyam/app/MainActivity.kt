@@ -37,7 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import bg.koshiyam.app.ui.screens.AuthScreen
+import bg.koshiyam.app.ui.screens.PairingScreen
+import bg.koshiyam.app.ui.screens.CardWalletScreen
 import bg.koshiyam.app.ui.screens.DashboardScreen
 import bg.koshiyam.app.ui.screens.ForceUpdateScreen
 import bg.koshiyam.app.ui.screens.GroceryScreen
@@ -80,7 +81,7 @@ class MainActivity : AppCompatActivity() {
         val data = intent?.data ?: return
         if (data.scheme != "koshiyam") return
         when (data.host) {
-            "auth" -> (application as KoShiYamApp).container.supabase.handleDeeplinks(intent)
+            "auth" -> return // Android account access uses approved QR pairing only.
             "billing" -> billingReturn.value = data.getQueryParameter("status") ?: "cancelled"
         }
     }
@@ -135,13 +136,18 @@ private fun Root(pendingBilling: String?, onBillingHandled: () -> Unit) {
             is SessionStatus.Authenticated -> {
                 val prefs = runCatching { container.preferences.load(s.session.user?.id ?: "") }
                 when {
-                    prefs.isFailure -> if (container.database.menus().latestOnce() != null) Route.Main else Route.Onboarding
+                    prefs.isFailure -> if (container.database.menus().latestOnce() != null || container.wallet.cached().isNotEmpty()) Route.Main else Route.Onboarding
                     prefs.getOrNull() == null -> Route.Onboarding
                     prefs.getOrNull()!!.storeIds.isEmpty() -> Route.Stores
                     else -> Route.Main
                 }
             }
-            is SessionStatus.NotAuthenticated, is SessionStatus.RefreshFailure -> Route.Auth
+            is SessionStatus.RefreshFailure -> {
+                val connectivity=appContext.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                val online=connectivity.getNetworkCapabilities(connectivity.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)==true
+                if(!online&&(container.database.menus().latestOnce()!=null||container.wallet.cached().isNotEmpty()))Route.Main else Route.Auth
+            }
+            is SessionStatus.NotAuthenticated -> Route.Auth
             else -> Route.Loading
         }
     }
@@ -149,7 +155,7 @@ private fun Root(pendingBilling: String?, onBillingHandled: () -> Unit) {
     when {
         update != null -> ForceUpdateScreen(update!!)
         route == Route.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        route == Route.Auth -> Scaffold { p -> Box(Modifier.padding(p)) { AuthScreen(locale) } }
+        route == Route.Auth -> Scaffold { p -> Box(Modifier.padding(p)) { PairingScreen(locale) } }
         route == Route.Onboarding || editing == "prefs" -> Scaffold { p ->
             Box(Modifier.padding(p)) {
                 OnboardingScreen(onFinished = {
@@ -172,9 +178,11 @@ private fun Root(pendingBilling: String?, onBillingHandled: () -> Unit) {
 @Composable
 private fun MainTabs(locale: String, pendingBilling: String?, onBillingHandled: () -> Unit, onEdit: (String) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Dashboard) }
+    var walletOpen by rememberSaveable { mutableStateOf(false) }
     var premium by rememberSaveable { mutableStateOf(false) } // Premium opens inside the Profile tab
     val openPremium = { tab = Tab.Profile; premium = true }
     LaunchedEffect(pendingBilling) { if (pendingBilling != null) openPremium() }
+    BackHandler(enabled = walletOpen) { walletOpen = false }
     BackHandler(enabled = premium && tab == Tab.Profile) { premium = false }
     val context = androidx.compose.ui.platform.LocalContext.current
     var askConsent by remember { mutableStateOf(PrivacyConsent(context).crashReports == null) }
@@ -207,8 +215,9 @@ private fun MainTabs(locale: String, pendingBilling: String?, onBillingHandled: 
                 Tab.Grocery -> GroceryScreen()
                 Tab.Recipes -> RecipesScreen()
                 Tab.Profile -> if (premium) PremiumScreen(locale, pendingBilling, onBillingHandled)
+                else if(walletOpen) CardWalletScreen(onBack={walletOpen=false})
                 else SettingsScreen(
-                    locale, onEditPreferences = { onEdit("prefs") }, onChangeStores = { onEdit("stores") }, onOpenPremium = openPremium,
+                    locale, onOpenCards = { walletOpen = true }, onEditPreferences = { onEdit("prefs") }, onChangeStores = { onEdit("stores") }, onOpenPremium = openPremium,
                 )
             }
         }
@@ -233,3 +242,4 @@ private fun ConsentDialog(onAnswer: (Boolean) -> Unit) {
         dismissButton = { androidx.compose.material3.TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.consent_no)) } },
     )
 }
+

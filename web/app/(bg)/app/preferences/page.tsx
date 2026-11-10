@@ -1,6 +1,7 @@
 import Link from "next/link";
+import DevicePairing from "@/components/DevicePairing";
 import { redirect } from "next/navigation";
-import { SiteShell } from "@/components/SiteShell";
+import { AppShell } from "@/components/AppShell";
 import { sessionClient } from "@/lib/supabase";
 import { changeHouseholdStock } from "./actions";
 
@@ -10,7 +11,7 @@ type P = {searchParams:Promise<{city?:string;notice?:string}>};
 const notices:Record<string,string>={
   saved:"Промяната е запазена и ще бъде видима и в Android след синхронизация.",
   invalid:"Избраната стойност е невалидна или не е налична.",
-  unavailable:"Настройките не са достъпни. Създай профил чрез приложението.",
+  unavailable:"Настройките не са достъпни. Презареди страницата и опитай отново.",
   conflict:"Данните са променени от друго устройство. Презареди и повтори.",
   error:"Неуспешно записване. Опитай отново.",
   limit:"Избран е максималният брой продукти или магазини.",
@@ -51,18 +52,20 @@ export default async function PreferencesPage({searchParams}:P) {
   const available=(stable.data??[]).filter(i=>!pantry.includes(i.id));
   const pantryNames=new Map((stable.data??[]).map(i=>[i.id,i.name_bg]));
 
-  return <SiteShell lang="bg"><div className="wrap" style={{paddingTop:32,paddingBottom:64}}>
+  return <AppShell lang="bg"><div className="wrap" style={{paddingTop:32,paddingBottom:64}}>
     <p><Link href="/app">← Моите менюта</Link></p>
     <h1>Домакинство и наличности</h1>
+    <DevicePairing/>
+    <p><Link href="/app/cards">Моите клиентски карти</Link></p>
     {notice && notices[notice]&&<p role={notice==="saved"?"status":"alert"}>{notices[notice]}</p>}
     {prefsError&&<p role="alert">Неуспешно зареждане на настройките.</p>}
-    {!prefs && <p>Нямаш записани предпочитания. Попълни ги в Android приложението.</p>}
+    {!prefs && <p>Нямаш записани предпочитания. <Link href="/app/onboarding">Настрой първото меню</Link>.</p>}
     {prefs && <>
       <section className="block"><h2>Твоите настройки</h2>
         <p>Режим: {prefs.diet} · Бюджет: {prefs.budget_eur} € · Период: {prefs.timeframe_days} дни</p>
         <p>Домакинство: {prefs.household_adults} възрастни и {prefs.household_children} деца</p>
         <p>Алергени: {(prefs.allergies??[]).join(", ")||"Няма въведени"}</p>
-        <p className="note">Промяната на диета, бюджет и алергии засега се прави в Android; няма да ги променяме без пълна валидация.</p>
+        <p className="note"><Link href="/app/onboarding">Промени режима, бюджета, домакинството и алергиите</Link></p>
       </section>
       <section className="block"><h2>Налични продукти вкъщи</h2>
         {stable.error&&<p role="alert">Каталогът със съставки не е достъпен.</p>}
@@ -95,5 +98,6 @@ export default async function PreferencesPage({searchParams}:P) {
         <p className="note">Показани са избраните магазини и до 50 резултата от търсенето. Промените влизат в сила за следващите менюта.</p>
       </section>
     </>}
-  </div></SiteShell>;
+  </div></AppShell>;
 }
+

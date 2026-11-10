@@ -16,7 +16,7 @@ export function redactContext(value: unknown, depth = 0): unknown {
   if (typeof value === "string") return redactSecrets(value);
   if (Array.isArray(value)) return value.slice(0, 100).map((v) => redactContext(v, depth + 1));
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).slice(0, 100)
-    .map(([key, v]) => [key, /api.?key|authorization|password|secret|access.?token|refresh.?token|id.?token|session.?token|client.?secret|cookie|set.cookie|sentry.?dsn/i.test(key)
+    .map(([key, v]) => [key, /api.?key|authorization|password|secret|access.?token|refresh.?token|id.?token|session.?token|client.?secret|cookie|set.cookie|sentry.?dsn|^claim$|^token$|barcode.?value/i.test(key)
       ? "[REDACTED]" : redactContext(v, depth + 1)]));
   return value;
 }

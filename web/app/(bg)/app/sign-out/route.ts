@@ -13,6 +13,7 @@ export async function POST(request: NextRequest) {
       },
     },
   });
-  await client.auth.signOut();
+  await client.auth.signOut({scope:"local"});
   return response;
 }
+

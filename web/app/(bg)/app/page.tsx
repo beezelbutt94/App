@@ -1,6 +1,8 @@
 import Link from "next/link";
+import GenerateMenu from "@/components/GenerateMenu";
+import {needsOnboarding} from "@/lib/onboarding";
 import { redirect } from "next/navigation";
-import { SiteShell } from "@/components/SiteShell";
+import { AppShell } from "@/components/AppShell";
 import GroceryReviewList from "@/components/GroceryReviewList";
 import TodayOverview from "@/components/TodayOverview";
 import AppOverviewNav from "@/components/AppOverviewNav";
@@ -46,6 +48,9 @@ export default async function MyMenus() {
   const { data: { user }, error: authError } = await client.auth.getUser();
   if (authError || !user) redirect("/app/login");
 
+  const {data:prefs,error:prefsError}=await client.from("preferences").select("preferred_store_ids").eq("user_id",user.id).maybeSingle();
+  if(!prefsError&&needsOnboarding(prefs))redirect("/app/onboarding");
+  const {data:profile}=await client.from("profiles").select("free_plans_used").eq("id",user.id).maybeSingle();
   // Include all OWN and SHARED menus granted by the existing Supabase RLS policies.
   // Filtering by a single household owner silently hid other permitted menus.
   // Never use the service role or trust a caller-supplied owner ID.
@@ -66,17 +71,17 @@ export default async function MyMenus() {
     : null;
   const groceries = (grocery?.data ?? []) as GroceryItem[];
 
-  return <SiteShell lang="bg">
+  return <AppShell lang="bg">
     <div className="wrap" style={{ paddingTop: 32, paddingBottom: 64 }}>
       <div className="bar" style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
         <div>
           <h1>Моят ден</h1>
-          <p className="note">Влязъл акаунт: {user.email ?? "КоШиЯм потребител"}</p>
+
           <p><Link href="/app/preferences">Домакинство, наличности и магазини</Link></p>
         </div>
-        <form action="/app/sign-out" method="post"><button className="btn secondary" type="submit">Изход</button></form>
+
       </div>
-      <p>Тук виждаш своите и споделените с теб менюта и покупки от същата база като Android. Ново меню се създава през приложението, докато уеб редакторът се разработва.</p>
+      {prefsError?<p role="alert">Настройките не могат да се заредят. Опитай отново.</p>:<GenerateMenu freeAvailable={profile?.free_plans_used===0} pendingId={list.find(m=>m.status==="generating"&&Date.parse(m.created_at)>Date.now()-600000)?.id??null}/>}
       <AppOverviewNav hasToday={Boolean(latestReady && planRecord?.data && !planRecord.error)} hasShopping={Boolean(latestReady)} />
       {latestReady && (planRecord?.error || !planRecord?.data
         ? <p className="alert" role="status">Не успяхме да заредим подробностите за дневното меню. Записаните менюта остават достъпни по-долу.</p>
@@ -94,7 +99,7 @@ export default async function MyMenus() {
       <section className="block" id="menu-history">
         <h2>История на менюта</h2>
         {menusError ? <p className="alert" role="alert">Менютата не могат да се заредят. Опитай отново по-късно.</p>
-          : list.length === 0 ? <div className="card">Все още нямаш меню. <Link href="/#download">Изтегли Android приложението</Link>, за да създадеш първото.</div>
+          : list.length === 0 ? <div className="card">Все още нямаш меню. Използвай бутона „Генерирай меню“ по-горе.</div>
           : <div className="grid3">
             {list.map((menu) => <article className="card" key={menu.id}>
               <h3>{menu.start_date} · {menu.days} дни</h3>
@@ -109,5 +114,6 @@ export default async function MyMenus() {
           </div>}
       </section>
     </div>
-  </SiteShell>;
+  </AppShell>;
 }
+

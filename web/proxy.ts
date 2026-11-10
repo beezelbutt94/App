@@ -14,7 +14,7 @@ export async function proxy(request: NextRequest) {
   let response = decision.kind === "rewrite" ? NextResponse.rewrite(url) : NextResponse.next({ request });
 
   // Refresh sessions for the admin and user web app; protect admin routes separately.
-  if (url.pathname.startsWith("/admin") || url.pathname === "/app" || url.pathname.startsWith("/app/")) {
+  if (url.pathname.startsWith("/admin") || url.pathname === "/app" || url.pathname.startsWith("/app/") || url.pathname.startsWith("/en/app") || url.pathname === "/" || url.pathname === "/en") {
     const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       cookies: {
         getAll: () => request.cookies.getAll(),
@@ -39,3 +39,4 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|svg|ico|webp|txt|xml)$).*)"],
 };
+

@@ -114,6 +114,10 @@ jobs:
         run: |
           set -euo pipefail
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/personal_recipe_quota.sql | grep -F "personal recipe draft quota: ok" >/dev/null
+      - name: Device pairing replay, private card ownership and quota
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/device_pairing_cards.sql | grep -Fx "device pairing and cards: ok"
       - name: Expert board isolation, arithmetic, replay, spending cap and price tripwire
         run: |
           set -euo pipefail
