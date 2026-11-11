@@ -54,7 +54,16 @@ function accept(name: string, p: Preferences, offers?: ReturnType<typeof catalog
   // Nothing the household already has at home is bought again.
   for (const id of p.pantry ?? []) expect(grocery.lines.map((l) => l.ingredientId)).not.toContain(id);
   if (p.days >= 5) expect(menuVarietyProblems(plan)).toEqual([]);
+  // Counted food is bought in whole pieces: nobody can buy 5.4 eggs.
+  for (const line of grocery.lines) if (CATALOG.get(line.ingredientId)!.baseUnit === "pc") {
+    expect(Number.isInteger(line.quantityNeeded), `${line.ingredientId}: ${line.quantityNeeded}`).toBe(true);
+  }
+  // Only food on a food list (the detergent-as-lemon case, #251): every line is a catalogue ingredient.
+  for (const line of grocery.lines) expect(CATALOG.has(line.ingredientId), line.ingredientId).toBe(true);
 
+  const used0 = plan.recipes.flatMap((r) => r.ingredients.map((x) => x.ingredientId));
+  // Tofu is opt-in: a household that did not choose a plant-based diet is never served it by default (#245).
+  if (p.diet === "omnivore" && !p.dietGroups?.length) expect(used0, "tofu in an omnivore menu").not.toContain("tofu");
   const used = new Set(plan.recipes.flatMap((r) => [...r.ingredients, ...(r.addOns ?? []).flatMap((a) => a.ingredients)].map((x) => x.ingredientId)));
   const mains = plan.days.flatMap((d) => d.meals.filter((m) => m.mealType === "lunch" || m.mealType === "dinner"));
   const meat = mains.filter((m) => MEAT_FISH.has(libraryOf(m.recipeId)?.protein ?? "")).length;
@@ -78,8 +87,11 @@ describe("ten-household acceptance matrix", () => {
   it("1. single adult", () => {
     accept("1 Single adult", prefs({ adults: 1, budgetEur: 45 }));
   });
-  it("2. two adults", () => {
-    accept("2 Two adults", prefs({ budgetEur: 90 }));
+  it("2. two adults with a stocked pantry: what is at home is not bought again", () => {
+    const pantry = ["sunflower_oil", "salt", "rice", "flour"];
+    const { grocery, used } = accept("2 Two adults, pantry", prefs({ budgetEur: 90, pantry }));
+    expect(pantry.some((id) => used.has(id)), "the menu uses something from the pantry").toBe(true);
+    expect(grocery.lines.map((l) => l.ingredientId).filter((id) => pantry.includes(id))).toEqual([]);
   });
   it("3. two adults and children aged 5 and 9 on 300 EUR (issue #243)", () => {
     const { used } = accept("3 Family, children 5 and 9", prefs({ children: 2, childrenAges: [5, 9], days: 6, budgetEur: 300 }));

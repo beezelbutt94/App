@@ -43,7 +43,7 @@ a week) gets meat or fish in at least a quarter of its mains. Cases 3, 4 and 6 f
 | Case | Household · diet · days · budget | Result | Basket (share of budget) | Distinct dishes | Meat or fish mains | List lines |
 | --- | --- | --- | --- | ---: | ---: | ---: |
 | 1 Single adult | 1+0 · omnivore · 7 d · 45 EUR | PASS | 44.62 EUR (99%) | 15 | 0/14 | 23 (0 estimated) |
-| 2 Two adults | 2+0 · omnivore · 7 d · 90 EUR | PASS | 82.21 EUR (91%) | 20 | 0/14 | 33 (0 estimated) |
+| 2 Two adults, pantry | 2+0 · omnivore · 7 d · 90 EUR | PASS | 71.40 EUR (79%) | 20 | 1/14 | 26 (0 estimated) |
 | 3 Family, children 5 and 9 | 2+2 (5, 9) · omnivore · 6 d · 300 EUR | PASS | 149.48 EUR (50%) | 17 | 4/12 | 40 (0 estimated) |
 | 4 Family, children 1 and 5 | 2+2 (1, 5) · omnivore · 6 d · 200 EUR | PASS | 133.07 EUR (67%) | 16 | 5/12 | 38 (0 estimated) |
 | 5 Family, teens 14 and 16 | 2+2 (14, 16) · omnivore · 6 d · 250 EUR | PASS | 165.58 EUR (66%) | 17 | 4/12 | 39 (0 estimated) |
@@ -52,6 +52,10 @@ a week) gets meat or fish in at least a quarter of its mains. Cases 3, 4 and 6 f
 | 8 Milk allergy, no mushrooms or onions | 2+0 · omnivore · 7 d · 110 EUR | PASS | 109.30 EUR (99%) | 16 | 9/14 | 28 (0 estimated) |
 | 9 Impossible budget | 2+2 (5, 9) · omnivore · 7 d · 15 EUR | PASS (refused: budget_too_low, minimum 70.00 EUR, covers 1 d) | — | — | — | — |
 | 10 Stale prices (6 real, rest estimated) | 2+0 · omnivore · 7 d · 120 EUR | PASS | 86.68 EUR (72%) | 20 | 5/14 | 43 (39 estimated) |
+
+Case 2 on this branch also stocks a pantry (oil, salt, rice, flour), so its basket is not comparable with the
+main table above. Added after the main run, from the owner's build brief (section 9, item 1): counted food in whole
+pieces, only catalogue food on the list, no tofu for omnivores in any case, pantry items never bought again.
 
 ## Still open
 
