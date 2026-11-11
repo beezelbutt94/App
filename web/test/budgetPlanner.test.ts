@@ -12,13 +12,19 @@ describe("web budget planner",()=>{
  it("300 EUR for a family selects quality premium and never survival filler",()=>{
   const p=optimizeWeeklyMenu(base,catalog);
   expect(p.tier).toBe("premium");
-  expect(p.selections.every(s=>s.recipe.id==="salmon")).toBe(true);
+  // Premium leads, but the planner prefers variation over the same dish seven dinners running.
+  const ids=p.selections.map(s=>s.recipe.id);
+  expect(ids.filter(id=>id==="salmon").length).toBeGreaterThan(ids.length/2);
+  expect(ids.every(id=>id==="salmon"||id==="chicken")).toBe(true);
   expect(p.totalCents).toBeLessThanOrEqual(30000);
  });
  it("50 EUR selects affordable nutritious meals, not filler",()=>{
   const p=optimizeWeeklyMenu({...base,weekly_budget:50},catalog);
   expect(p.tier).toBe("value");
-  expect(p.selections.every(s=>s.recipe.id==="lentils")).toBe(true);
+  const ids=p.selections.map(s=>s.recipe.id);
+  expect(ids.filter(id=>id==="lentils").length).toBeGreaterThan(ids.length/2);
+  expect(ids).not.toContain("filler");
+  expect(ids).not.toContain("salmon");
   expect(p.totalCents).toBeLessThanOrEqual(5000);
  });
  it("never overrides allergy/ingredient exclusions for premium",()=>{

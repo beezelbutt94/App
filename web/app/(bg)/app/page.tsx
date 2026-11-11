@@ -76,7 +76,7 @@ export default async function MyMenus() {
   const groceries = (grocery?.data ?? []) as GroceryItem[];
   const coverage = priceCoverage(groceries);
 
-  return <AppShell lang="bg">
+  return <AppShell lang="bg" userId={user.id}>
     <OfflineSync userId={user.id}/>
     <div className="wrap" style={{ paddingTop: 32, paddingBottom: 64 }}>
       <div className="bar" style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
@@ -120,7 +120,6 @@ export default async function MyMenus() {
             </article>)}
           </div>}
       </section>
-      </div></div>
     </div>
   </AppShell>;
 }

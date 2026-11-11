@@ -53,9 +53,10 @@ export default async function PreferencesPage({searchParams}:P) {
   const available=(stable.data??[]).filter(i=>!pantry.includes(i.id));
   const pantryNames=new Map((stable.data??[]).map(i=>[i.id,i]));
 
-  return <AppShell lang="bg"><div className="wrap" style={{paddingTop:32,paddingBottom:64}}>
+  return <AppShell lang="bg"><div className="wrap ks-app-page">
     <p id="profile"><Link href="/app">← Моите менюта</Link></p>
     <h1>Домакинство и наличности</h1>
+    <p className="note">Профилът и списъците се използват и от Android след успешна синхронизация. Промените се записват само през проверени действия.</p>
     <DevicePairing/>
     <p><Link href="/app/cards">Моите клиентски карти</Link></p>
     {notice && notices[notice]&&<p role={notice==="saved"?"status":"alert"}>{notices[notice]}</p>}

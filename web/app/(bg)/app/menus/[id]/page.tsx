@@ -50,7 +50,7 @@ export default async function MenuDetails({ params }: Props) {
   if (groceryError) throw new Error("Unable to load grocery list");
   const coverage = priceCoverage(items ?? []);
 
-  return <AppShell lang="bg">
+  return <AppShell lang="bg" userId={user.id}>
     <div className="wrap printable-menu" style={{ paddingTop: 32, paddingBottom: 64 }}>
       <div className="no-print"><Link href="/app">← Всички менюта</Link></div>
       <h1>Меню от {menu.start_date}</h1>
