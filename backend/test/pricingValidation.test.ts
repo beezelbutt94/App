@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assembleOffers, type StoreInfo } from "../src/planner/data.js";
+import { assembleOffers, staleChainsOf, type StoreInfo } from "../src/planner/data.js";
 
 const stores: StoreInfo[] = [{ id: "s1", chain: "kaufland", name: "Kaufland test", city: "Sofia" }];
 const offer = (price: unknown, promo: unknown = null) => ({
@@ -10,6 +10,18 @@ const offer = (price: unknown, promo: unknown = null) => ({
 });
 
 describe("price ingestion validation", () => {
+  it("excludes dish detergent mislabelled as lemons from offers and chain freshness", () => {
+    const detergents = [
+      "БИО 750МЛ ПР.СЪД.FROSCH ЛИМОН",
+      "Препарат за миене на съдове лимон",
+    ].map((raw_name) => ({ ...offer(1), ingredient_id: "lemon", raw_name }));
+    const lemons = { ...offer(2), product_id: "p2", ingredient_id: "lemon", raw_name: "БИО ЛИМОН 500 Г" };
+
+    expect(staleChainsOf(["kaufland"], [true], detergents)).toEqual(["kaufland"]);
+    const result = assembleOffers(stores, [...detergents, lemons], [], []);
+    expect(result.byIngredient.get("lemon")?.map((item) => item.productId)).toEqual(["p2"]);
+  });
+
   it("rejects zero, negative, missing and non-finite offer prices", () => {
     const rows = [offer(0), offer(-1), offer(null), offer("NaN")];
     const result = assembleOffers(stores, rows, ["kaufland"], []);

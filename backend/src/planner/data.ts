@@ -177,9 +177,16 @@ export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<O
 
 export type OfferRow = Record<string, unknown>;
 
+// Retailer feeds can misclassify lemon-scented dish detergent as fresh lemons.
+const dishDetergentLabel = /(?:^|[^\p{L}])(?:пр\s*\.\s*съд\s*\.|препарат\s+за\s+(?:миене\s+на\s+)?съдове(?!\p{L}))/iu;
+
+function isDishDetergent(row: OfferRow): boolean {
+  return typeof row.raw_name === "string" && dishDetergentLabel.test(row.raw_name);
+}
+
 /** Chains to treat as stale: no successful scrape within the window, or no price valid on the planning day. */
 export function staleChainsOf(chains: string[], scrapedRecently: boolean[], rows: OfferRow[]): string[] {
-  const current = new Set(rows.map((r) => r.chain_code as string));
+  const current = new Set(rows.filter((r) => !isDishDetergent(r)).map((r) => r.chain_code as string));
   return chains.filter((c, i) => !scrapedRecently[i] || !current.has(c));
 }
 export interface BaselineRow { ingredient_id: string; chain_code: string; avg_price_per_unit: number }
@@ -215,6 +222,7 @@ export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChain
   const push = (o: Offer) => byIngredient.set(o.ingredientId, [...(byIngredient.get(o.ingredientId) ?? []), o]);
   const covered = new Set<string>(); // "chain:ingredient" with a real offer
   for (const r of rows) {
+    if (isDishDetergent(r)) continue;
     // Reject invalid price and pack data before it can affect grocery totals or suppress a baseline.
     const packSize = Number(r.pack_size);
     const price = Number(r.price_eur);
