@@ -645,3 +645,11 @@ h1,h2,.display{font-family:var(--display);font-weight:500;letter-spacing:-.03em}
 .brochure-next{font-size:14px;color:var(--muted)}
 /* Serif display needs looser tracking than the earlier sans titles. */
 .ks-hero h1,.ks-hero-copy h1,.ks-app-page h1,.ks-section h2{letter-spacing:-.025em}
+/* Changelog storyline: a vertical line of days, one card per change. */
+.story{list-style:none;margin:24px 0;padding:0 0 0 18px;border-left:2px solid var(--line);display:grid;gap:26px}
+.story-day{position:relative}
+.story-day::before{content:"";position:absolute;left:-26px;top:10px;width:14px;height:14px;border-radius:50%;background:var(--lime);border:2px solid var(--brand)}
+.story-day h2{font-size:22px;margin:0 0 12px}
+.story-day ul,.story-waiting{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.story-post{display:grid;gap:6px}
+.story-post h3{margin:0;font-size:17px}
