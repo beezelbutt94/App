@@ -23,6 +23,11 @@ def _norm(text: str) -> str:
     return f" {' '.join(text.split())} "
 
 
+def _matches_exclusion(name: str, term: str) -> bool:
+    # Juice is a whole word; other configured exclusions intentionally include stems.
+    return (f" {term} " if term == "сок" else f" {term}") in name
+
+
 @dataclass(frozen=True)
 class Match:
     ingredient: Ingredient
@@ -49,16 +54,17 @@ class IngredientMatcher:
         """Pick the alias that appears earliest in the name (Bulgarian product names lead with the
         head noun: "Кашкавал от краве мляко" is cheese, not milk); ties go to the longest alias."""
         name = _norm(raw_name)
-        if any(f" {w}" in name for w in self._global_exclude):
+        if any(_matches_exclusion(name, w) for w in self._global_exclude):
             return None
         best: tuple[int, int, Match] | None = None
         for alias, ing in self._entries:
             pos = name.find(f"{alias} ")  # whole words only: "лук" must not match "луканка"
             if pos < 0:
                 continue
-            if any(f" {_norm(x).strip()}" in name for x in ing.exclude):
+            if any(_matches_exclusion(name, _norm(x).strip()) for x in ing.exclude):
                 continue
             key = (pos, -len(alias))
             if best is None or key < best[:2]:
                 best = (*key, Match(ing, alias.strip()))
         return best[2] if best else None
+

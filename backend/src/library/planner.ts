@@ -14,7 +14,7 @@ import { mealTypesFor } from "../ai/agents.js";
 import { addDays, buildGroceryList, chooseOffer, offersForShoppingDate, toBaseQuantity, type GroceryResult, type UnitPrice } from "../domain/grocery.js";
 import { adultCalorieTarget, dietPortions, householdPortions } from "../domain/household.js";
 import { atHome } from "../domain/pantry.js";
-import { ADULT_PRODUCE_GOAL_G, adultCarbCeiling, adultFatCeiling, eggQuantityProblems, maxEggsForDays, nutritionFeedback, nutritionShortfallNote, planningAdvice, recipeEggsPerPortion, recipeProfile } from "../domain/planningQuality.js";
+import { ADULT_PRODUCE_GOAL_G, adultCarbCeiling, adultFatCeiling, eggQuantityProblems, menuVarietyProblems, maxEggsForDays, nutritionFeedback, nutritionShortfallNote, planningAdvice, recipeEggsPerPortion, recipeProfile } from "../domain/planningQuality.js";
 import { addOnExclusionReason, effectiveAllergies, exclusionReason, findAllergenWords, validatePlanSafety } from "../domain/safety.js";
 import { cartQuantityProblems, scrapsProblems } from "../board/guards.js";
 import { applySwap, freshRecipeId, reasonProblems, reconcileGrocery, type ExistingLine, type Reconciled, type SwapReason } from "../domain/swap.js";
@@ -564,7 +564,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   }
   const safety = validatePlanSafety(plan, ingredients, inp.allowedIds, prefs);
   if (safety.length) return { ok: false, reason: "unsafe", problems: safety.map((v) => `${v.recipeId}: ${v.detail}`) };
-  const eggProblems = eggQuantityProblems(plan, portions);
+  const eggProblems = [...eggQuantityProblems(plan, portions), ...(prefs.children > 0 && prefs.budgetEur >= 200 && prefs.budgetEur / (prefs.days * portions) >= 7 ? menuVarietyProblems(plan) : [])];
   if (eggProblems.length) return { ok: false, reason: "unsafe", problems: eggProblems, retryable: true };
   const grocery = buildGroceryList(plan, ingredients, offersByIngredient, portions, startDate, prefs.avoidLowQuality, home);
   const problems = [

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { SiteShell } from "@/components/SiteShell";
+import { AppShell } from "@/components/AppShell";
 import { sessionClient } from "@/lib/supabase";
 import { toggleRecipePin } from "./actions";
 import { AddRecipeDialog } from "./AddRecipeDialog";
@@ -48,7 +48,7 @@ export default async function RecipeBook({searchParams}:Props) {
   const published=latestById(catalogRes.data??[]);
   const pinned=latestById(pinnedRes?.data??[]).filter(row=>pins.has(row.recipe_id));
   const errors=Boolean(mineRes.error||pinsRes.error||catalogRes.error||pinnedRes?.error);
-  return <SiteShell lang="bg"><div className="wrap ks-app-page">
+  return <AppShell lang="bg"><div className="wrap ks-app-page">
     <p><Link href="/app">← Моят ден</Link></p>
     <h1>Моята книга с рецепти</h1>
     <p className="note">Твоите запазени рецепти и собствените ти рецепти са отделни. Личните чернови не се включват автоматично в генерираните менюта.</p>
@@ -87,5 +87,5 @@ export default async function RecipeBook({searchParams}:Props) {
         </article>)}</div>
       </section>
     </>}
-  </div></SiteShell>;
+  </div></AppShell>;
 }

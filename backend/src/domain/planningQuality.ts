@@ -157,3 +157,29 @@ export function planningAdvice(prefs: Preferences, estimatedPrices = false): str
     : "Some prices are estimates. After a quote expires, future trips use its last regular price without the discount. Confirm availability and shelf prices before shopping.");
   return notes;
 }
+
+/**
+ * Detect repetitive full-week plans regardless of meal slot. The same library dish may
+ * carry a breakfast/lunch/dinner prefix, but that must not bypass rotation.
+ * Short plans are intentionally exempt: they do not represent a varied week.
+ */
+export function menuVarietyProblems(plan: Pick<PlanDraft, "days" | "recipes">): string[] {
+  if (plan.days.length < 5) return [];
+  const byDay = [...plan.days].sort((a, b) => a.day - b.day);
+  const occurrences = new Map<string, number>();
+  const problems: string[] = [];
+  const normalized = (id: string) => id.replace(/^(breakfast|lunch|dinner|snack):/, "");
+  let previous = new Set<string>();
+  for (const day of byDay) {
+    const today = new Set(day.meals.map((meal) => normalized(meal.recipeId)));
+    for (const id of today) {
+      occurrences.set(id, (occurrences.get(id) ?? 0) + 1);
+      if (previous.has(id)) problems.push(`Dish ${id} repeats on adjacent days; choose a different dish.`);
+    }
+    previous = today;
+  }
+  for (const [id, count] of occurrences) {
+    if (count > 2) problems.push(`Dish ${id} appears ${count} times; use no more than twice in this menu.`);
+  }
+  return problems;
+}

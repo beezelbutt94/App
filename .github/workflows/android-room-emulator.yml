@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Superseded PR checks may stop; main, scheduled and manual runs stay independent.
+concurrency:
+  group: finops-android-room-emulator-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   room-upgrade:
     runs-on: ubuntu-latest
@@ -30,6 +35,11 @@ jobs:
         working-directory: android
         run: |
           ./gradlew :app:kspDebugKotlin --no-daemon --stacktrace
+          # A cached KSP task may omit the schema exported outside build/.
+          # Regenerate only when the instrumentation asset is missing.
+          if [ ! -s app/schemas/bg.koshiyam.app.data.local.AppDatabase/6.json ]; then
+            ./gradlew :app:kspDebugKotlin --no-daemon --stacktrace --rerun-tasks --no-build-cache
+          fi
           test -s app/schemas/bg.koshiyam.app.data.local.AppDatabase/6.json
       - name: Real Room v3 / v5 to v6 SQLite migration and rollback tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -46,6 +56,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: room-upgrade-instrumentation
+          retention-days: 7
           path: |
             android/app/build/reports/androidTests/**
             android/app/build/outputs/androidTest-results/**

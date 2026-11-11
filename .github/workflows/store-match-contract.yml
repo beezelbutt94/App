@@ -16,6 +16,11 @@ on:
       - 'backend/package*.json'
       - '.github/workflows/store-match-contract.yml'
   workflow_dispatch:
+# Superseded PR checks may stop; main, scheduled and manual runs stay independent.
+concurrency:
+  group: finops-store-match-contract-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   contract:
     runs-on: ubuntu-latest

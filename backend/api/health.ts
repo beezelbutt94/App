@@ -1,4 +1,5 @@
 /** GET /api/health — liveness, data freshness per chain and whether the AI can answer (used by uptime monitoring). */
+import {pairDevice} from "../src/devicePairing.js";
 import { gatewayStatus, providers } from "../src/ai/client.js";
 import { env } from "../src/env.js";
 import { json } from "../src/http.js";
@@ -33,6 +34,7 @@ function catalogRoute(request: Request): Promise<Response> | null {
 }
 
 export async function GET(request: Request): Promise<Response> {
+  if (new URL(request.url).pathname === "/api/auth/pair" || new URL(request.url).searchParams.get("operation") === "device_pair") return json({error:{code:"method_not_allowed"}},405,{allow:"POST"});
   if (isStoreMatch(request)) return json({ error: { code: "method_not_allowed" } }, 405, { allow: "POST" });
   const catalog = catalogRoute(request);
   if (catalog) return catalog;
@@ -60,6 +62,8 @@ export async function GET(request: Request): Promise<Response> {
 
 /** Shared entrypoint preserves user authentication for store matching and admin auth for dashboard actions. */
 export function POST(request: Request): Promise<Response> {
+  if (new URL(request.url).pathname === "/api/auth/pair" || new URL(request.url).searchParams.get("operation") === "device_pair") return pairDevice(request);
   if (isStoreMatch(request)) return matchStore(request);
   return new URL(request.url).searchParams.get("admin") === "board" ? boardAdmin(request) : adminAction(request);
 }
+
