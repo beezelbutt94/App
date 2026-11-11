@@ -37,7 +37,7 @@ export async function toggleRecipePin(form: FormData) {
     const {data:published, error:pubError}=await db.from("recipe_versions")
       .select("id").eq("recipe_id",id).not("published_at","is",null).limit(1);
     if(pubError||!published?.length) redirect("/app/recipes?notice=unavailable");
-    const {error:insertError}=await db.from("recipe_pins").upsert({owner_id:user.id,recipe_id:id},{onConflict:"owner_id,recipe_id"});
+    const {error:insertError}=await db.from("recipe_pins").upsert({owner_id:user.id,recipe_id:id},{onConflict:"owner_id,recipe_id",ignoreDuplicates:true});
     if(insertError)redirect("/app/recipes?notice=error");
   }else{
     const {error:deleteError}=await db.from("recipe_pins").delete().eq("owner_id",user.id).eq("recipe_id",id);
