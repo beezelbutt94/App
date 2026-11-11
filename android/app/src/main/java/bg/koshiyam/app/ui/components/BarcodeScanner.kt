@@ -52,7 +52,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * with ML Kit (model from Google Play services); no image is uploaded. Asks for the camera permission when opened.
  */
 @Composable
-fun BarcodeScannerDialog(onBarcode: (String) -> Unit, onDismiss: () -> Unit) {
+fun BarcodeScannerDialog(onBarcode: (String) -> Unit, onDismiss: () -> Unit, formats: IntArray = intArrayOf(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E)) {
     val context = LocalContext.current
     var granted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
@@ -67,7 +67,7 @@ fun BarcodeScannerDialog(onBarcode: (String) -> Unit, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = Color.Black) {
             Box {
-                if (granted) CameraBarcodeView(onBarcode)
+                if (granted) CameraBarcodeView(onBarcode,formats)
                 Text(
                     stringResource(if (granted || !asked) R.string.scan_hint else R.string.scan_needs_camera),
                     color = Color.White,
@@ -85,12 +85,12 @@ fun BarcodeScannerDialog(onBarcode: (String) -> Unit, onDismiss: () -> Unit) {
 
 @androidx.annotation.OptIn(ExperimentalGetImage::class)
 @Composable
-private fun CameraBarcodeView(onBarcode: (String) -> Unit) {
+private fun CameraBarcodeView(onBarcode: (String) -> Unit, formats: IntArray) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val scanner = remember {
         BarcodeScanning.getClient(
             BarcodeScannerOptions.Builder()
-                .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E)
+                .setBarcodeFormats(formats.first(), *formats.drop(1).toIntArray())
                 .build(),
         )
     }
@@ -134,3 +134,4 @@ private fun CameraBarcodeView(onBarcode: (String) -> Unit) {
         },
     )
 }
+

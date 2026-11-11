@@ -97,3 +97,21 @@ def test_retailer_price_unit_overrides_bulk_title():
     no_hint = parse_pack_size("10КГ КАРТОФИ 50/70")
     assert no_hint is not None and not no_hint.loose and no_hint.quantity == 10.0
 
+
+
+@pytest.mark.parametrize(
+    ("name", "hint", "quantity", "unit", "loose"),
+    [
+        ("6 х 125 г кисело мляко", None, 0.75, "kg", False),
+        ("2 x 1,5 л минерална вода", None, 3.0, "l", False),
+        ("12 бр яйца размер M", None, 12.0, "pc", False),
+        ("Картофи на кг", None, 1.0, "kg", True),
+        ("Пилешко филе ок. 1,2 кг", None, 1.0, "kg", True),
+        ("Картофи до 20 кг на клиент", "кг", 1.0, "kg", True),
+    ],
+)
+def test_bulgarian_pack_size_regression_matrix(name, hint, quantity, unit, loose):
+    size = parse_pack_size(name, hint)
+    assert size is not None, name
+    assert (size.quantity, size.unit, size.loose) == (quantity, unit, loose)
+

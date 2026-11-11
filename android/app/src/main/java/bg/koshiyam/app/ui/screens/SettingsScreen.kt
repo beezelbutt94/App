@@ -61,7 +61,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 @Composable
-fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores: () -> Unit, onOpenPremium: () -> Unit) {
+fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores: () -> Unit, onOpenPremium: () -> Unit, onOpenCards: () -> Unit = {}) {
     val context = LocalContext.current
     val container = (context.applicationContext as KoShiYamApp).container
     val scope = rememberCoroutineScope()
@@ -92,6 +92,8 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
     }
 
     fun signOutLocally() = scope.launch {
+        container.personalRecipes.clear()
+        container.wallet.clear()
         container.menus.clearLocal()
         WorkScheduler.cancelAll(context)
         runCatching { container.auth.signOut() }
@@ -220,6 +222,7 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
             }
             Link(stringResource(R.string.report_problem)) { reporting = true }
             HorizontalDivider()
+            Link(if(locale=="en") "My discount cards" else "Моите карти за отстъпки") { onOpenCards() }
             Link(stringResource(R.string.sign_out)) { signOutLocally() }
             Link(stringResource(R.string.delete_account), danger = true) { confirmDelete = true }
             if (error) Text(stringResource(R.string.error_generic), color = MaterialTheme.colorScheme.error)
@@ -293,3 +296,4 @@ private fun PantryPickDialog(product: ScannedProduct, locale: String, onDismiss:
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
+

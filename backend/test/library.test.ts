@@ -297,7 +297,10 @@ describe("shopping coverage for the whole library", () => {
   it("buys enough whole packs for every recipe, including repeated servings", () => {
     const inp = inputsFor(prefs({ budgetEur: 200 }));
     for (const lib of LIBRARY) {
-      const c = candidates(inp, lib.meals[0]!).find((x) => x.lib.id === lib.id);
+      const recipeInputs = lib.ingredients.some(([id]) => id === "tofu")
+        ? inputsFor(prefs({ budgetEur: 200, diet: "vegan" }))
+        : inp;
+      const c = candidates(recipeInputs, lib.meals[0]!).find((x) => x.lib.id === lib.id);
       expect(c, lib.id).toBeDefined();
       const recipe = c!.recipe;
       // The same recipe is served twice on shopping day, to two adults each time.

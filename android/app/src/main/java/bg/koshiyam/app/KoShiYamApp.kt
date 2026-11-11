@@ -33,6 +33,9 @@ class AppContainer(private val app: Application) {
     val supabase = createSupabase(app)
     val database = AppDatabase.create(app)
     private val api = BackendApi(supabase)
+    val pairingApi get() = api
+    val personalRecipes = bg.koshiyam.app.data.PersonalRecipeBook(app, supabase)
+    val wallet = bg.koshiyam.app.data.CardWallet(app, supabase)
     val auth = AuthRepository(supabase, api)
     val preferences = PreferencesRepository(supabase)
     val pantry = PantryRepository(supabase)
@@ -124,3 +127,4 @@ class KoShiYamApp : Application() {
         const val CHANNEL_REMINDERS = "cooking_reminders"
     }
 }
+
