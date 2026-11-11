@@ -28,8 +28,9 @@ class RecoveryGateTests(unittest.TestCase):
             p = path / filename
             p.write_text("create table test_fixture(id int);\n", encoding="utf-8")
             checksums[filename] = sha256(p.read_bytes()).hexdigest()
-        self.backup = self.root / "private" / "archive.dump"
-        self.backup.parent.mkdir()
+        private_tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(private_tmp.cleanup)
+        self.backup = Path(private_tmp.name) / "archive.dump"
         self.backup.write_bytes(b"postgres-backup-synthetic-only" * 100)
         self.now = datetime(2026, 11, 11, 10, 0, tzinfo=timezone.utc)
         self.base = {
@@ -77,6 +78,13 @@ class RecoveryGateTests(unittest.TestCase):
         data = deepcopy(self.base)
         data["backup"]["path"] = str(self.root / "missing.dump")
         self.assertTrue(any("Backup" in error for error in self.check(data)))
+
+    def test_repository_backup_is_rejected(self):
+        data = deepcopy(self.base)
+        target = self.root / "sensitive.dump"
+        target.write_bytes(self.backup.read_bytes())
+        data["backup"]["path"] = str(target)
+        self.assertTrue(any("repository" in error for error in self.check(data)))
 
     def test_modified_backup_fails_hash(self):
         self.backup.write_bytes(b"changed" * 600)
