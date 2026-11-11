@@ -152,13 +152,15 @@ jobs:
           # Emulate issue #182: newer migrations are already present, but catalog versions were omitted.
           for f in supabase/migrations/*.sql; do
             case "$f" in
-              */20261105090000_recipe_catalog_v1.sql|*/20261105091000_recipe_catalog_publisher.sql) continue ;;
+              */20261105090000_recipe_catalog_v1.sql|*/20261105091000_recipe_catalog_publisher.sql|*/20261107102000_recipe_book_pins_tags.sql) continue ;;
             esac
             PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f "$f"
           done
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -Atc "SELECT to_regclass('public.recipes') IS NULL AND to_regclass('public.recipe_versions') IS NULL AND to_regclass('public.recipe_catalog_changes') IS NULL AND to_regclass('public.recipe_version_approvals') IS NULL" | grep -Fx t
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261105090000_recipe_catalog_v1.sql
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261105091000_recipe_catalog_publisher.sql
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261107102000_recipe_book_pins_tags.sql
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/shield.sql | grep -Fx "shield: ok"
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog.sql | grep -Fx "recipe catalog: ok"
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_publisher.sql | grep -Fx "recipe publisher: ok"
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_security.sql | grep -Fx "recipe catalog security: ok"
