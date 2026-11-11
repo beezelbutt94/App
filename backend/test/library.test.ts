@@ -395,3 +395,13 @@ describe("variety with real-world thin coverage (METRO's open data)", () => {
     expect(jaccard(weeks[1]!, weeks[2]!)).toBeLessThan(0.5);
   });
 });
+
+describe("a comfortable budget never breaks a diet", () => {
+  // The preference for better proteins (budgetPolicy.ts) once pushed a keto week over its carbohydrate cap.
+  it.each(["keto", "low_carb", "vegan", "gluten_free", "high_protein"] as const)("plans %s at 400 EUR", (diet) => {
+    const p = prefs({ diet, budgetEur: 400 });
+    const { inp, plan, grocery } = planned(p);
+    expect(validatePlanSafety(plan, CATALOG, inp.allowedIds, p)).toEqual([]);
+    expect(grocery.total).toBeLessThanOrEqual(p.budgetEur);
+  });
+});
