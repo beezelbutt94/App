@@ -1,8 +1,15 @@
 from dataclasses import replace
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from koshiyam_scrapers.brochure_schedule import (
-    SOURCES, Brochure, BrochureSource, due_today, next_check, plan, state, today_in_sofia,
+    SOURCES,
+    Brochure,
+    BrochureSource,
+    due_today,
+    next_check,
+    plan,
+    state,
+    today_in_sofia,
 )
 
 TODAY = date(2026, 11, 11)
@@ -57,5 +64,5 @@ def test_a_daily_run_refreshes_only_what_is_due():
 
 
 def test_today_is_the_sofia_calendar_day():
-    assert today_in_sofia(datetime(2026, 11, 10, 22, 30, tzinfo=timezone.utc)) == date(2026, 11, 11)
-    assert today_in_sofia(datetime(2026, 7, 10, 20, 59, tzinfo=timezone.utc)) == date(2026, 7, 10)
+    assert today_in_sofia(datetime(2026, 11, 10, 22, 30, tzinfo=UTC)) == date(2026, 11, 11)
+    assert today_in_sofia(datetime(2026, 7, 10, 20, 59, tzinfo=UTC)) == date(2026, 7, 10)
