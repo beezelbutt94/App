@@ -30,11 +30,11 @@ class BrochureSource:
 
 # Entry pages from the owner's source discovery (11 November 2026). Discovery is a starting point, not permission.
 SOURCES: tuple[BrochureSource, ...] = (
-    BrochureSource("kaufland", "https://www.kaufland.bg/"),
-    BrochureSource("lidl", "https://www.lidl.bg/"),
-    BrochureSource("billa", "https://www.billa.bg/"),
-    BrochureSource("metro", "https://www.metro.bg/"),
-    BrochureSource("tmarket", "https://tmarket.bg/"),
+    BrochureSource("kaufland", "https://www.kaufland.bg/broshuri.html"),
+    BrochureSource("lidl", "https://www.lidl.bg/c/broshura/s10020060"),
+    BrochureSource("billa", "https://www.billa.bg/promocii/sedmichna-broshura"),
+    BrochureSource("metro", "https://www.metro.bg/oferti/broshuri"),
+    BrochureSource("tmarket", "https://tmarket.bg/page/broshuri"),
     BrochureSource("fantastico", "https://www.fantastico.bg/"),
 )
 
