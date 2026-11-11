@@ -15,8 +15,8 @@ export default async function ForumHome({ searchParams }: {
     .select("id,title,body,created_at").eq("status", "published")
     .order("created_at", { ascending: false }).limit(40);
   const notice = (await searchParams).notice;
-  return <SiteShell lang="bg"><div className="wrap" style={{paddingTop:32,paddingBottom:64}}>
-    <h1>Форум на КоШиЯм</h1>
+  return <SiteShell lang="bg"><div className="wrap ks-app-page">
+    <p className="ks-eyebrow">ОБЩНОСТ · БЪЛГАРСКА КУХНЯ</p><h1>Форум на КоШиЯм</h1>
     <p>Обсъждане на менюта, пазаруване и рецепти. Публикациите и отговорите се преглеждат от модератор преди публикуване.</p>
     {notice === "pending" && <p role="status">Получено. Съдържанието очаква одобрение.</p>}
     {notice === "error" && <p role="alert">Неуспешно изпращане. Опитай по-късно или провери честотата на публикациите.</p>}
@@ -24,8 +24,8 @@ export default async function ForumHome({ searchParams }: {
     <section className="block"><h2>Последни теми</h2>
       {error && <p role="alert">Форумът временно не е достъпен.</p>}
       {!error && posts?.length === 0 && <p>Все още няма одобрени теми.</p>}
-      <ul>{(posts ?? []).map(post => <li key={post.id}>
-        <article className="card"><h3><Link href={`/forum/${post.id}`}>{post.title}</Link></h3>
+      <ul className="ks-guide-grid">{(posts ?? []).map(post => <li key={post.id}>
+        <article className="ks-guide-card"><h3><Link href={`/forum/${post.id}`}>{post.title}</Link></h3>
           <p>{post.body.slice(0,400)}{post.body.length>400 ? "…" : ""}</p>
           <small>{new Date(post.created_at).toLocaleDateString("bg-BG")}</small>
         </article>

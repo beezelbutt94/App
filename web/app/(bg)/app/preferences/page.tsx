@@ -54,7 +54,7 @@ export default async function PreferencesPage({searchParams}:P) {
   const pantryNames=new Map((stable.data??[]).map(i=>[i.id,i]));
 
   return <AppShell lang="bg"><div className="wrap" style={{paddingTop:32,paddingBottom:64}}>
-    <p><Link href="/app">← Моите менюта</Link></p>
+    <p id="profile"><Link href="/app">← Моите менюта</Link></p>
     <h1>Домакинство и наличности</h1>
     <DevicePairing/>
     <p><Link href="/app/cards">Моите клиентски карти</Link></p>
@@ -63,12 +63,12 @@ export default async function PreferencesPage({searchParams}:P) {
     {!prefs && <p>Нямаш записани предпочитания. <Link href="/app/onboarding">Настрой първото меню</Link>.</p>}
     {prefs && <>
       <section className="block"><h2>Твоите настройки</h2>
-        <p>Режим: {prefs.diet} · Бюджет: {prefs.budget_eur} € · Период: {prefs.timeframe_days} дни</p>
-        <p>Домакинство: {prefs.household_adults} възрастни и {prefs.household_children} деца</p>
+        <div className="ks-guide-grid"><div className="ks-guide-card" id="budget"><h3>Седмично планиране</h3><p>Режим: {prefs.diet}</p><p>Бюджет: {prefs.budget_eur} €</p><p>Период: {prefs.timeframe_days} дни</p></div><div className="ks-guide-card" id="household"><h3>Членове на домакинството</h3><p>{prefs.household_adults} възрастни и {prefs.household_children} деца</p></div><div className="ks-guide-card" id="allergies"><h3>Алергени и безопасност</h3><p className="note">Проверявай оригиналните етикети и риска от кръстосано замърсяване.</p></div></div>
+        
         <p>Алергени: {(prefs.allergies??[]).join(", ")||"Няма въведени"}</p>
         <p className="note"><Link href="/app/onboarding">Промени режима, бюджета, домакинството и алергиите</Link></p>
       </section>
-      <section className="block"><h2>Налични продукти вкъщи</h2>
+      <section className="block" id="pantry"><h2>Налични продукти вкъщи</h2>
         {stable.error?<p role="alert">Каталогът със съставки не е достъпен.</p>:
          <PantryPicker
            selected={pantry.map(id=>pantryNames.get(id)??{id,name_bg:id,category:null})}
@@ -81,7 +81,7 @@ export default async function PreferencesPage({searchParams}:P) {
           <button type="submit">Покажи магазини</button>
         </form>
         {(selectedStores.error||cityStores.error)&&<p role="alert">Неуспешно зареждане на магазини.</p>}
-        <ul>{storeOptions.map(s=><li key={s.id} className="card">
+        <ul className="ks-guide-grid">{storeOptions.map(s=><li key={s.id} className="ks-guide-card">
           {s.chain_code} — {s.name} ({s.city??"без град"}){" "}
           <StockAction kind="store" operation={chosen.includes(s.id)?"remove":"add"} id={s.id}
             label={chosen.includes(s.id)?"Премахни":"Избери"}/>
