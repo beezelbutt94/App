@@ -97,6 +97,7 @@ jobs:
       - name: Check migration versions and catalog schema contract (no database access)
         run: |
           python3 -m unittest discover -s .github/scripts -p 'test_recipe_catalog_migrations.py' -v
+          python3 -m unittest discover -s .github/scripts -p 'test_recipe_catalog_recovery_gate.py' -v
           python3 .github/scripts/check_recipe_catalog_migrations.py
       - name: Apply migrations on a clean database (with a minimal Supabase auth stub)
         run: |
