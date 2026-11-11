@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import PwaRegister from "@/components/PwaRegister";
 import "../globals.css";
 
 export const metadata: Metadata = {
@@ -15,6 +16,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     <html lang="bg">
       <body>
         {children}
+        <PwaRegister />
         <SpeedInsights />
       </body>
     </html>

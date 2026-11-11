@@ -20,6 +20,7 @@ import { cartQuantityProblems, scrapsProblems } from "../board/guards.js";
 import { applySwap, freshRecipeId, reasonProblems, reconcileGrocery, type ExistingLine, type Reconciled, type SwapReason } from "../domain/swap.js";
 import type { AddOn, Diet, Ingredient, MealType, Offer, PlanDraft, PlanDay, Preferences, Recipe } from "../domain/types.js";
 import { LIBRARY, OPTIONAL, SUBSTITUTES, type LibraryRecipe, type Protein } from "./recipes.js";
+import { premiumPreferenceBonus, shouldMinimizeBasketCost } from "./budgetPolicy.js";
 
 export interface LibraryInputs {
   prefs: Preferences;
@@ -320,7 +321,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
       const target = proteinTarget * kcalTarget(prefs, s.mealType) / adultCalorieTarget(prefs);
       cost += 1.5 * perSlot * Math.max(0, 1 - c.protein / target);
     }
-    return cost + jitter(c, s);
+    return cost + jitter(c, s) - premiumPreferenceBonus(prefs, s.mealType, protein, perSlot);
   };
 
   /**
@@ -485,7 +486,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   const selectedFamilyCount = () => new Set(days.flatMap((d) => d.meals.filter((m) => isMain(m.mealType))
     .map((m) => profile.get(m.recipeId)!.family))).size;
   const keepFamilies = Math.min(4, selectedFamilyCount());
-  if (current <= prefs.budgetEur) for (let round = 0; round < 3; round++) {
+  if (current <= prefs.budgetEur && shouldMinimizeBasketCost(prefs, current)) for (let round = 0; round < 3; round++) {
     let best: { s: Slot; c: Candidate; total: number; score: number } | null = null;
     for (const s of slots) {
       const was = days[s.day]!.meals[s.index]!.recipeId;
