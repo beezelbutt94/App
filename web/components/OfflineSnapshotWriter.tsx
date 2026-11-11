@@ -10,5 +10,5 @@ export default function OfflineSnapshotWriter({userId,menu,groceries}:{userId:st
   // Unsent grocery ticks stay on top of the server list (saveSnapshot), so opening a menu never undoes them.
   void saveSnapshot(userId,menu,groceries).catch(()=>{ /* private mode/quota may disable offline storage */ });
  },[menu,userId,groceries]);
- return <p className="note no-print" data-testid="offline-info">При успешно локално запазване менюто и покупките могат да се преглеждат без интернет. На споделено устройство използвай „Изход“.</p>;
+ return <p className="note no-print" data-testid="offline-info">Менюто и покупките се пазят криптирани на това устройство, за да ги виждаш и без интернет. „Изход“ ги изтрива заедно с ключа.</p>;
 }

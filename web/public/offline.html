@@ -49,14 +49,31 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
  const db=await wait(open);
  const get=(store,id)=>wait(db.transaction(store,"readonly").objectStore(store).get(id));
  const current=await get("meta","current");
- if(!current||current.expiresAt<Date.now())throw Error("No current snapshot");
- const menuId=current.payload&&current.payload.menuId,userId=current.userId;
- const stores=(current.payload&&current.payload.stores)||{};
- const rec=await get("menus",menuId),basket=await get("groceries",menuId);
- if(!rec||rec.userId!==userId||rec.expiresAt<Date.now())throw Error("Cached menu expired");
+ if(!current||current.expiresAt<Date.now()||!current.enc)throw Error("No current snapshot");
+ const userId=current.userId;
+ // Records are encrypted with this account's device key (lib/offlineCrypto.ts). The key cannot be exported;
+ // each record is bound to its store, id and account, so a swapped or altered record fails to open.
+ if(!db.objectStoreNames.contains("keys")||!(window.crypto&&crypto.subtle))throw Error("No key store");
+ const keyRow=await get("keys",userId);
+ if(!keyRow||!keyRow.key)throw Error("No key");
+ const aad=(store,id)=>new TextEncoder().encode(store+"|"+id+"|"+userId);
+ const unseal=async(store,rec)=>{
+  if(!rec||rec.userId!==userId||rec.expiresAt<Date.now()||!rec.enc)throw Error("Missing record");
+  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:rec.enc.iv,additionalData:aad(store,rec.id)},keyRow.key,rec.enc.data);
+  return JSON.parse(new TextDecoder().decode(plain));
+ };
+ const sealed=async(store,id,value)=>{
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const data=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:aad(store,id)},keyRow.key,new TextEncoder().encode(JSON.stringify(value)));
+  return {iv,data};
+ };
+ const pointer=await unseal("meta",current);
+ const menuId=pointer.menuId,stores=pointer.stores||{};
+ const menu=await unseal("menus",await get("menus",menuId));
+ const basketRecord=await get("groceries",menuId);
+ const basket=await unseal("groceries",basketRecord);
  const canQueue=db.objectStoreNames.contains("outbox");
- const items=basket&&basket.userId===userId&&Array.isArray(basket.payload)?basket.payload:[];
- const menu=rec.payload;
+ const items=Array.isArray(basket)?basket:[];
  el.replaceChildren();
 
  const bar=node("div",undefined,el);bar.className="bar";
@@ -70,14 +87,12 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
   waiting.textContent=queued?queued+" отметки чакат запис в профила":"няма чакащи отметки";
  }
  async function toggle(item,checked){
-  // One transaction: the cached list and the queue can never disagree.
+  // Encrypt the updated list first (it cannot be done inside a transaction), then write the list and the
+  // queued tick in one transaction: they can never disagree.
+  const next=items.map(x=>x&&x.id===item.id?Object.assign({},x,{checked}):x);
+  const enc=await sealed("groceries",menuId,next);
   const tx=db.transaction(["groceries","outbox"],"readwrite");
-  const groceries=tx.objectStore("groceries");
-  const fresh=await wait(groceries.get(menuId));
-  if(fresh&&Array.isArray(fresh.payload)){
-   fresh.payload=fresh.payload.map(x=>x&&x.id===item.id?Object.assign({},x,{checked}):x);
-   groceries.put(fresh);
-  }
+  tx.objectStore("groceries").put(Object.assign({},basketRecord,{enc}));
   tx.objectStore("outbox").put({id:item.id,menuId,userId,checked,at:Date.now()});
   await done(tx);
   item.checked=checked;

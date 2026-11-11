@@ -21,6 +21,14 @@ describe("offline shopping shell", () => {
     expect(offline).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write|eval\(/);
     expect(offline).toContain('db.transaction(["groceries","outbox"],"readwrite")');
   });
+  it("offline page decrypts with the account's device key and the same record binding as the app", () => {
+    expect(offline).toContain('store+"|"+id+"|"+userId');
+    expect(offline).toContain('name:"AES-GCM"');
+    expect(offline).not.toMatch(/exportKey|localStorage|sessionStorage/);
+    const db = read("lib/offlineDb.ts");
+    expect(db).not.toMatch(/payload:\s*record\.payload|put\(record\)/); // nothing personal is stored unsealed
+    expect(read("lib/offlineCrypto.ts")).toContain("generateKey(KEY_ALGORITHM, false,"); // non-extractable
+  });
   it("service worker never caches signed-in pages or API responses", () => {
     expect(worker).toContain('caches.match("/offline.html")');
     expect(worker).toContain('u.pathname.startsWith("/_next/static/")');
