@@ -28,6 +28,14 @@ REQUIRED_TABLES = (
 )
 HASH = re.compile(r"^[0-9a-f]{64}$")
 
+def file_sha256(path: Path) -> str:
+    digest = sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 
 def parse_utc(value: object) -> datetime | None:
     if not isinstance(value, str):
@@ -66,7 +74,7 @@ def verify(evidence: dict, root: Path, now: datetime) -> list[str]:
         if not target.is_file():
             errors.append("Source migration is absent: " + filename)
             continue
-        actual = sha256(target.read_bytes()).hexdigest()
+        actual = file_sha256(target)
         pinned = src.get(filename)
         if not isinstance(pinned, str) or not HASH.fullmatch(pinned) or pinned != actual:
             errors.append("Migration SHA-256 not independently pinned or differs: " + filename)
@@ -83,13 +91,15 @@ def verify(evidence: dict, root: Path, now: datetime) -> list[str]:
         # Do not accept a repository-relative path or uploaded CI artifact.
         if not path.is_absolute() or not path.is_file():
             errors.append("Backup must exist at an absolute private operator path.")
+        elif path.resolve().is_relative_to(root.resolve()):
+            errors.append("Backup may not be stored inside the repository.")
         elif path.stat().st_size < 1024:
             errors.append("Backup too small to be considered a usable database dump.")
         else:
             expected = backup.get("sha256")
             if not isinstance(expected, str) or not HASH.fullmatch(expected):
                 errors.append("Backup SHA-256 evidence missing.")
-            elif sha256(path.read_bytes()).hexdigest() != expected:
+            elif file_sha256(path) != expected:
                 errors.append("Backup checksum mismatch.")
             if backup.get("bytes") != path.stat().st_size:
                 errors.append("Backup size mismatch.")
