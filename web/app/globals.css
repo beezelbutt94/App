@@ -1,30 +1,36 @@
 :root {
-  --bg: #f7f8f4;
-  --surface: #ffffff;
-  --surface-2: #eef1ea;
-  --text: #1d2b1f;
-  --muted: #56645a;
-  --line: #dfe4db;
-  --brand: #2e7d32;
+  /* MagicPath design tokens (docs/DESIGN_SYSTEM.md): warm paper canvas, deep green actions, lime selection. */
+  --bg: #f7f4eb;
+  --surface: #fffcf6;
+  --surface-2: #e8eee0;
+  --text: #222e24;
+  --muted: #526052;
+  --line: #deded1;
+  --brand: #233d2c;
   --brand-ink: #ffffff;
-  --brand-soft: #e3f1e3;
-  --promo: #c2410c;
+  --brand-soft: #e8eee0;
+  --lime: #ddeb9d;
+  --amber: #f4e0b6;
+  --focus: #9f531f;
+  --promo: #9f531f;
   --danger: #b42318;
-  --radius: 14px;
+  --radius: 20px;
+  --radius-control: 12px;
   --max: 1080px;
+  --display: Georgia, "PT Serif", serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #111512; --surface: #1a1f1b; --surface-2: #232a24; --text: #e7ece6; --muted: #a3b0a6;
     --line: #2f3831; --brand: #8bd48f; --brand-ink: #0b2a0e; --brand-soft: #1f3a22; --promo: #fb923c;
-    --danger: #f19999; color-scheme: dark;
+    --danger: #f19999; --lime: #3d4a22; --amber: #4a3a1c; --focus: #f0a367; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #111512; --surface: #1a1f1b; --surface-2: #232a24; --text: #e7ece6; --muted: #a3b0a6;
   --line: #2f3831; --brand: #8bd48f; --brand-ink: #0b2a0e; --brand-soft: #1f3a22; --promo: #fb923c;
-  --danger: #f19999; color-scheme: dark;
+  --danger: #f19999; --lime: #3d4a22; --amber: #4a3a1c; --focus: #f0a367; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -120,7 +126,7 @@ button.link { background: none; border: 0; padding: 0; color: var(--brand); curs
 .alert { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); font-size: 14px; }
 
 /* Download and support paths */
-:focus-visible { outline: 3px solid var(--brand); outline-offset: 4px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 section[id], main[id] { scroll-margin-top: 20px; }
 .skip-link { position: absolute; top: -100px; left: 16px; z-index: 10; background: var(--surface); padding: 12px 18px; border: 2px solid var(--brand); }
 .skip-link:focus { top: 8px; }
@@ -619,3 +625,23 @@ button,a,summary { -webkit-tap-highlight-color:transparent; }
  .app-mobile-more-links a:active{background:var(--brand-soft)}
 }
 @media print{.app-mobile-more{display:none!important}}
+
+/* MagicPath sync: editorial serif for titles, 44px controls, lime for the selected state, amber for cost warnings. */
+h1,h2,.display{font-family:var(--display);font-weight:500;letter-spacing:-.03em}
+.btn,button.btn{min-height:44px;border-radius:var(--radius-control)}
+.card{border-radius:var(--radius)}
+.app-nav a[aria-current="page"],.app-bottom-nav a[aria-current="page"]{background:var(--lime);color:#223b2c}
+.note-warn,.grocery-warning-summary{background:var(--amber);color:#3d2c0c;border-radius:12px;padding:10px 12px}
+.pill{display:inline-block;background:var(--surface-2);color:var(--text);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600}
+.pill[data-state="active"]{background:var(--lime);color:#223b2c}
+.pill[data-state="soon"]{background:var(--amber);color:#3d2c0c}
+.shop-item:focus-within{outline-color:var(--focus)}
+/* Brochures: one card per shop, validity and the next expected change. */
+.brochure-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));margin:20px 0}
+.brochure-card{display:grid;gap:10px;align-content:start}
+.brochure-card h2{font-size:22px;margin:0}
+.brochure-card ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.brochure-card li{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:4px}
+.brochure-next{font-size:14px;color:var(--muted)}
+/* Serif display needs looser tracking than the earlier sans titles. */
+.ks-hero h1,.ks-hero-copy h1,.ks-app-page h1,.ks-section h2{letter-spacing:-.025em}
