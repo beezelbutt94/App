@@ -607,3 +607,15 @@ button,a,summary { -webkit-tap-highlight-color:transparent; }
 .shop-review summary{cursor:pointer;font-weight:650;min-height:44px;display:flex;align-items:center}
 @media (max-width:760px){.shop-bar{top:0;border-radius:0 0 var(--radius) var(--radius);margin:0 -4px}}
 @media print{.shop{display:none}}
+
+/* Mobile overflow menu: all desktop sections remain accessible with touch and keyboard. */
+@media(max-width:760px){
+ .app-mobile-more{position:relative;min-width:0}
+ .app-mobile-more summary{display:grid;justify-items:center;align-content:center;gap:3px;min-height:48px;color:var(--muted);font-size:11px;font-weight:600;border-radius:10px;cursor:pointer;list-style:none}
+ .app-mobile-more summary::-webkit-details-marker{display:none}
+ .app-mobile-more summary:focus-visible,.app-mobile-more-links a:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+ .app-mobile-more-links{position:absolute;bottom:calc(100% + 12px);right:0;display:grid;gap:2px;width:min(240px,90vw);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 4px 24px #0003;z-index:60}
+ .app-mobile-more-links a{display:flex;align-items:center;justify-content:flex-start;min-height:48px;padding:10px 12px;font-size:14px;color:var(--text);background:transparent;text-decoration:none}
+ .app-mobile-more-links a:active{background:var(--brand-soft)}
+}
+@media print{.app-mobile-more{display:none!important}}
