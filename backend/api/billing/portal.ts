@@ -10,7 +10,8 @@ export const POST = handle(async (request) => {
   const customer = await ensureCustomer(user.id, user.email);
   const session = await stripe().billingPortal.sessions.create({
     customer,
-    return_url: `${env().PUBLIC_BASE_URL}/api/billing/return?status=portal`,
+    // ?client=web: opened from the website's account page, so that is where the customer returns.
+    return_url: `${env().PUBLIC_BASE_URL}/api/billing/return?status=portal${new URL(request.url).searchParams.get("client") === "web" ? "&client=web" : ""}`,
   });
   return json({ url: session.url });
 });
