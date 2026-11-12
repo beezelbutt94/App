@@ -5,7 +5,7 @@ import PrintMenuButton from "@/components/PrintMenuButton";
 import GroceryReviewList from "@/components/GroceryReviewList";
 import WeekAtGlance from "@/components/WeekAtGlance";
 import { todayInSofia } from "@/lib/todayOverview";
-import { dateForDay, projectWeek } from "@/lib/mealPlanView";
+import { dateForDay, planNotes, projectLittleOnes, projectWeek } from "@/lib/mealPlanView";
 import { sessionClient } from "@/lib/supabase";
 import { priceCoverage } from "@/lib/groceryPriceCoverage";
 
@@ -43,6 +43,8 @@ export default async function MenuDetails({ params }: Props) {
   if (!menu) notFound();
 
   const days = menu.status === "ready" ? projectWeek(menu.plan) : [];
+  const little = menu.status === "ready" ? projectLittleOnes(menu.plan) : [];
+  const notes = menu.status === "ready" ? planNotes(menu.plan) : [];
   const { data: items, error: groceryError } = await db.from("grocery_items")
     .select("id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source,category")
     .eq("menu_id", menu.id).order("display_name").limit(501);
@@ -90,6 +92,31 @@ export default async function MenuDetails({ params }: Props) {
             </section>)}
           </div>}
       </section>
+      {little.map((group) => <section className="block" id={`little-${group.stage}`} key={group.stage}>
+        <h2>{group.stage === "baby" ? "Бебешко меню (6–11 месеца)" : "Меню за малки деца (1–2 години)"}</h2>
+        <p>Отделни рецепти за {group.children === 1 ? "едно дете" : `${group.children} деца`}. Продуктите са включени в списъка за пазаруване по-долу.</p>
+        {group.notes.map((note, i) => <p className="alert" role="note" key={i}>{note}</p>)}
+        <div className="recipe-days">
+          {group.days.map(day => <section className="card recipe-day" key={day.day}>
+            <h3>Ден {day.day + 1} · {dateForDay(menu.start_date, day.day)}</h3>
+            {day.meals.length === 0 && <p className="note">Няма подходяща рецепта за този ден при избраните магазини и ограничения.</p>}
+            {day.meals.map((meal, i) => <details className="recipe-meal" key={i}>
+              <summary><span className="recipe-meal-kind">{mealName[meal.kind] ?? meal.kind}</span><strong>{meal.title}</strong>{meal.minutes !== null && <span className="recipe-meal-duration">{meal.minutes} мин</span>}</summary>
+              <div className="recipe-meal-body">
+                {meal.ingredients && meal.ingredients.length > 0 && <div>
+                  <p><strong>Продукти за {group.children === 1 ? "едно дете" : `${group.children} деца`}</strong></p>
+                  <ul>{meal.ingredients.map((ingredient, j) => <li key={j}>{ingredient.name} — {ingredient.amount}</li>)}</ul>
+                </div>}
+                {meal.steps.length > 0 && <ol>{meal.steps.map((s, j) => <li key={j}>{s}</li>)}</ol>}
+              </div>
+            </details>)}
+          </section>)}
+        </div>
+      </section>)}
+      {notes.length > 0 && <section className="block" id="menu-notes">
+        <h2>Бележки към менюто</h2>
+        <ul>{notes.map((note, i) => <li key={i}>{note}</li>)}</ul>
+      </section>}
       <p className="note">Когато стара рецепта съдържа картофи или други поддържани плодове и зеленчуци на брой, екранът показва приблизително тегло със знака ≈. Яйцата остават на брой. Това е само помощ за готвене: не променя запазените количества, цените или списъка за покупки.</p>
       <section className="block">
         <h2>Списък за пазаруване</h2>

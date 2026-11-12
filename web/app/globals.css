@@ -578,3 +578,23 @@ button,a,summary { -webkit-tap-highlight-color:transparent; }
  .recipe-meal-body{display:block!important}
  .recipe-meal:not([open])>.recipe-meal-body{display:block!important}
 }
+
+/* Onboarding: goal and style cards, child rows, the notice for small children's menus and the store list. */
+.onboarding input[type=radio]{width:auto;padding:0;flex:none;inline-size:20px;block-size:20px;accent-color:var(--brand)}
+.onboarding input[type=checkbox]{flex:none;inline-size:20px;block-size:20px;accent-color:var(--brand)}
+.onboarding .choice-grid label{min-height:44px;align-items:flex-start}
+.onboarding .choice-grid small,.store-list small{display:block;margin-top:2px;font-size:.85rem;opacity:.85}
+.onboarding h2{margin-top:28px;font-size:1.15rem}
+.onboarding .child-row{margin-top:16px}
+.onboarding .child-row .note{margin:6px 0 0}
+.onboarding .notice-box{margin-top:20px;padding:16px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2)}
+.onboarding .notice-box h2{margin-top:0}
+.onboarding .notice-box label{display:flex;gap:10px;align-items:flex-start;font-weight:600}
+.onboarding .actions-inline{display:flex;flex-wrap:wrap;gap:12px;margin-block:8px}
+.store-list{list-style:none;padding:0;display:grid;gap:10px}
+.store-list li{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px}
+.store-list label{display:flex;gap:10px;align-items:flex-start;flex:1 1 220px;min-height:44px}
+.store-list .btn{min-height:44px;display:inline-flex;align-items:center}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.onboarding .choice-grid.compact{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.onboarding .choice-grid.compact label{align-items:center;padding:10px}

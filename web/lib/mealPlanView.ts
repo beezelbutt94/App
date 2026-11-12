@@ -50,6 +50,29 @@ function recipeAddons(raw: unknown): RecipeAddonView[] {
     };
   });
 }
+export type LittleMenuView = { stage: "baby" | "toddler"; children: number; notes: string[]; days: DayView[] };
+
+/** The separate menus of the household's babies and toddlers, when the plan has them. Quantities are for those children. */
+export function projectLittleOnes(plan: unknown): LittleMenuView[] {
+  const list = record(plan).little_ones;
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, 2).flatMap((raw) => {
+    const menu = record(raw);
+    const stage = menu.stage === "baby" || menu.stage === "toddler" ? menu.stage : null;
+    const children = Number(menu.children);
+    if (!stage || !Number.isInteger(children) || children < 1 || children > 12) return [];
+    const days = projectWeek(menu);
+    return days.length ? [{ stage, children, notes: planNotes(menu), days }] : [];
+  });
+}
+
+/** What the planner wants the household to know about this menu (goal, promotions used, estimates, label checks). */
+export function planNotes(plan: unknown): string[] {
+  const notes = record(plan).notes;
+  if (!Array.isArray(notes)) return [];
+  return [...new Set(notes.filter((n): n is string => typeof n === "string" && n.trim().length > 0).map((n) => n.slice(0, 700)))].slice(0, 20);
+}
+
 export function projectWeek(plan: unknown): DayView[] {
   const source = record(plan);
   if (!Array.isArray(source.days) || !Array.isArray(source.recipes)) return [];
