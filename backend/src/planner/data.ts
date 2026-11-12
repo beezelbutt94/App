@@ -68,6 +68,26 @@ export async function loadPreferences(userId: string): Promise<Preferences | nul
     locale: profile?.locale ?? "bg",
     pantry: (p.pantry as string[] | undefined) ?? [],
     dietGroups: parseDietGroups(p.diet_groups),
+    ...personalisation(p),
+  };
+}
+
+const GOALS = ["balanced", "lose_weight", "gain_weight", "save_money"] as const;
+const STYLES = ["balanced", "low_sugar", "high_vitamin"] as const;
+
+/**
+ * The newer preference columns. A database that does not have them yet, or a malformed value, reads as the
+ * defaults: a balanced menu, no tofu, no child exclusions, and unknown months (a baby then counts as under six
+ * months, so nothing solid is planned for it by guesswork).
+ */
+export function personalisation(p: Record<string, unknown>): Pick<Preferences, "menuGoal" | "menuStyle" | "allowTofu" | "childrenMonths" | "childDislikes"> {
+  const months = Array.isArray(p.children_months) ? p.children_months.map((m) => (typeof m === "number" && Number.isInteger(m) && m >= 0 && m <= 11 ? m : -1)) : [];
+  return {
+    menuGoal: GOALS.find((g) => g === p.menu_goal) ?? "balanced",
+    menuStyle: STYLES.find((g) => g === p.menu_style) ?? "balanced",
+    allowTofu: p.allow_tofu === true,
+    childrenMonths: months,
+    childDislikes: Array.isArray(p.child_dislikes) ? p.child_dislikes.filter((x): x is string => typeof x === "string" && /^[a-z0-9_]{1,80}$/.test(x)) : [],
   };
 }
 
