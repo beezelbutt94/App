@@ -80,7 +80,7 @@ export function groupErrors(rows: { id: number; created_at: string; source: stri
 /** Backend owns the service-role key. The website forwards only the user's existing session.
  * The backend validates the JWT, confirmed email, dashboard allowlist AND app_admins membership.
  */
-async function adminApi(path: string, body?: Record<string, unknown>): Promise<unknown> {
+export async function adminApi(path: string, body?: Record<string, unknown>): Promise<unknown> {
   const client = await sessionClient();
   const { data, error } = await client.auth.getSession();
   if (error || !data.session?.access_token) throw new Error("Your administrator session expired. Please sign in again.");

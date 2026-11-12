@@ -618,3 +618,8 @@ button,a,summary { -webkit-tap-highlight-color:transparent; }
 .account{grid-template-columns:minmax(0,1fr)}
 .account-card p,.account-card label{overflow-wrap:anywhere}
 .account-card .form input{width:100%;min-width:0;box-sizing:border-box}
+.admin-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.admin-actions form{display:inline-flex;gap:6px;align-items:center}
+.admin-form{max-width:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end}
+.admin-form label{display:grid;gap:4px}
+.admin .link.bad{color:var(--danger)}
