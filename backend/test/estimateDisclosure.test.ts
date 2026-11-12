@@ -15,7 +15,7 @@ vi.mock("../src/supabase.js", () => ({
 }));
 
 const selected = (source: Offer["source"], ingredientId = "rice"): GroceryLine => ({
-  ingredientId, trip: 1, shopOn: "2026-11-04", offer: offer({ ingredientId, packSize: 1,
+  ingredientId, trip: 0, shopOn: "2026-11-04", offer: offer({ ingredientId, packSize: 1,
     price: 2, source, productId: source === "baseline" ? null : "real-product" }),
   packs: 1, quantityNeeded: 1, unitPrice: 2, cost: 2, regularCost: 2,
   isPromo: false, risk: "stable", cookBy: null, leftover: 0, priceSource: source,

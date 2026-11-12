@@ -6,8 +6,9 @@ import {
   addDays, bestUnitPrices, buildGroceryList, consolidateStores, frontLoadPerishables, upgradeQuality, type GroceryResult,
 } from "../domain/grocery.js";
 import { adultCalorieTarget, householdPortions } from "../domain/household.js";
+import { auditSavedGroceryCoverage } from "../domain/groceryCoverageAudit.js";
 import { macrosPerPortion } from "../domain/nutrition.js";
-import { eggQuantityProblems, hasCompleteNutrition, nutritionFeedback, planningAdvice, recalculatePlanCalories } from "../domain/planningQuality.js";
+import { eggQuantityProblems, menuVarietyProblems, hasCompleteNutrition, nutritionFeedback, planningAdvice, recalculatePlanCalories } from "../domain/planningQuality.js";
 import { atHome, withPantry } from "../domain/pantry.js";
 import { excessiveProduceProblems } from "../domain/produceQuantity.js";
 import { dietsAllowing, effectiveAllergies, validatePlanSafety } from "../domain/safety.js";
@@ -129,7 +130,7 @@ export async function generatePlan(
       offersByIngredient: inputs.offers.byIngredient, prices, allowedIds: new Set(codeAllowed.map((i) => i.id)) },
       owner.menuId ?? randomUUID());
     if (library.ok) {
-      const problems = [...structureFeedback(library.plan, prefs), ...excessiveProduceProblems(library.plan, householdPortions(prefs))];
+      const problems = [...structureFeedback(library.plan, prefs), ...excessiveProduceProblems(library.plan, householdPortions(prefs)), ...(prefs.children > 0 && prefs.budgetEur >= 200 && prefs.budgetEur / (prefs.days * householdPortions(prefs)) >= 7 ? menuVarietyProblems(library.plan) : [])];
       if (problems.length) throw new PlanningError("ai_failed", "Generated menu has an incomplete timeframe", { problems });
       return { plan: library.plan, grocery: finalList(library.plan, inputs), attempts: 1, guidance: [], feasibility, source: "library" };
     }
@@ -197,7 +198,7 @@ export async function generatePlan(
     const plan = frontLoadPerishables(recalculatePlanCalories(draft, inputs.ingredients), inputs.ingredients);
     const grocery = buildGroceryList(plan, inputs.ingredients, inputs.offers.byIngredient, portions, inputs.startDate,
       prefs.avoidLowQuality, atHome(prefs, inputs.ingredients));
-    const problems: string[] = [...nutritionFeedback(plan, prefs, inputs.ingredients), ...eggQuantityProblems(plan, portions), ...excessiveProduceProblems(plan, portions)];
+    const problems: string[] = [...nutritionFeedback(plan, prefs, inputs.ingredients), ...eggQuantityProblems(plan, portions), ...excessiveProduceProblems(plan, portions), ...(prefs.children > 0 && prefs.budgetEur >= 200 && prefs.budgetEur / (prefs.days * portions) >= 7 ? menuVarietyProblems(plan) : [])];
     if (grocery.missing.length) problems.push(`These ingredients cannot be bought in the chosen stores: ${grocery.missing.join(", ")}.`);
     for (const l of grocery.late) {
       problems.push(`${l.ingredientId} is used on day ${l.day} but spoils by ${l.cookBy}; use it earlier in the week or drop it.`);
@@ -297,14 +298,15 @@ export function allergyNotes(prefs: Preferences): string[] {
 export async function savePlan(menuId: string, userId: string, inputs: PlanInputs, result: PlanResult): Promise<void> {
   const { prefs, startDate, stores, ingredients } = inputs;
   const { plan, grocery } = result;
-  const problems = [...structureFeedback(plan, prefs), ...eggQuantityProblems(plan, householdPortions(prefs))];
+  const portions = householdPortions(prefs);
+  const problems = [...structureFeedback(plan, prefs), ...eggQuantityProblems(plan, portions),
+    ...auditSavedGroceryCoverage(plan, ingredients, portions, grocery, atHome(prefs, ingredients))];
   if (problems.length) throw new PlanningError("ai_failed", "Cannot save an incomplete menu", { problems });
   const name = (id: string) => {
     const i = ingredients.get(id);
     return i ? (prefs.locale === "bg" ? i.nameBg : i.nameEn) : id;
   };
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
-  const portions = householdPortions(prefs);
 
   const perStore = new Map<string, number>();
   for (const l of grocery.lines) {

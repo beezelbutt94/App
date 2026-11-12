@@ -514,3 +514,67 @@ button,a,summary { -webkit-tap-highlight-color:transparent; }
 .app-header{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}.app-header-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding-block:12px}.app-nav{display:flex;gap:8px;overflow-x:auto;padding-bottom:12px}.app-nav a{display:flex;align-items:center;gap:8px;white-space:nowrap;border-radius:12px;padding:10px 14px;background:var(--brand-soft);color:var(--brand);text-decoration:none;font-weight:600}.app-footer{display:flex;flex-wrap:wrap;gap:20px;padding-block:28px;border-top:1px solid var(--line);font-size:.85rem}.generate-card{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-block:24px;background:var(--brand-soft)}.generate-card h2{margin-top:0}.generate-card p{max-width:65ch}.onboarding{max-width:860px;margin:32px auto;padding:24px}.onboarding fieldset{border:0;padding:0;margin:20px 0}.choice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.choice-grid label{display:flex;gap:10px;align-items:center;padding:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px}.onboarding input:not([type=checkbox]),.onboarding select,.onboarding textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit}.onboarding .form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px}.onboarding .form-row label{display:grid;gap:8px}.stepper{display:flex;gap:8px;padding:0;list-style:none;flex-wrap:wrap}.stepper li{padding:8px 14px;border-radius:30px;background:var(--surface-2)}.stepper [aria-current=step]{background:var(--brand);color:var(--brand-ink)}.onboarding .actions{display:flex;justify-content:space-between;gap:12px;margin-top:24px}.btn:disabled{opacity:.6;cursor:wait}.onboarding progress{width:100%;accent-color:var(--brand)} @media(max-width:600px){.app-nav a{flex-direction:column;gap:4px;padding:8px 12px;font-size:12px}.onboarding{padding:18px;margin:16px}.app-header-row{padding-block:8px}}
 
 .app-header .logo{display:inline-flex;align-items:center;gap:10px}.onboarding input:not([type=checkbox]),.onboarding select,.onboarding textarea{background:var(--surface);color:var(--text)}
+
+
+/* Phone-first authenticated workspace: scoped to app components, does not affect landing/admin. */
+.recipe-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.recipe-day{min-width:0;scroll-margin-top:96px}
+.recipe-day h3{margin:0 0 16px;font-size:19px}
+.recipe-meal{border-top:1px solid var(--line)}
+.recipe-meal summary{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;cursor:pointer;padding:16px 0;list-style:none;min-height:56px}
+.recipe-meal summary::-webkit-details-marker{display:none}
+.recipe-meal summary::after{content:"+";font-size:23px;color:var(--brand);margin-left:auto;font-weight:500}
+.recipe-meal[open] summary::after{content:"−"}
+.recipe-meal-kind{color:var(--muted);font-size:12px;flex-basis:100%}
+.recipe-meal summary strong{flex:1;min-width:0;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+.recipe-meal-duration{font-size:12px;color:var(--muted)}
+.recipe-meal-body{padding:4px 0 20px;overflow-wrap:anywhere}
+.recipe-meal-body li{padding:3px 0;line-height:1.6}
+.recipe-meal summary:focus-visible,.app-bottom-nav a:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
+.grocery-mobile-list{display:none}
+.grocery-mobile-section{margin:18px 0}
+.grocery-mobile-section h3{font-size:18px;margin:0 0 10px}
+.grocery-mobile-section h3 small{color:var(--muted);font-size:13px}
+.grocery-mobile-section ul,.pantry-chips,.pantry-categories ul{list-style:none;padding:0;margin:0}
+.grocery-mobile-section ul{display:grid;gap:10px}
+.grocery-mobile-card{background:var(--surface);border:1px solid var(--line);padding:15px;border-radius:14px;min-width:0}
+.grocery-mobile-heading{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.grocery-mobile-heading strong{font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.grocery-mobile-card dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 0}
+.grocery-mobile-card dl div{display:grid;gap:3px;min-width:0}
+.grocery-mobile-card dt{font-size:11px;color:var(--muted)}
+.grocery-mobile-card dd{margin:0;font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.grocery-mobile-card .note{margin:8px 0 0}
+.pantry-editor{max-width:860px}
+.pantry-search{display:grid;gap:8px;margin:20px 0 6px;font-weight:650}
+.pantry-search input{font:inherit;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:12px;min-height:48px;padding:10px 14px}
+.pantry-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.pantry-chips button{border:1px solid var(--brand);border-radius:999px;background:var(--brand-soft);color:var(--brand);padding:9px 13px;font:inherit;cursor:pointer}
+.pantry-categories{display:grid;gap:10px;margin-top:14px}
+.pantry-categories details{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+.pantry-categories summary{padding:14px 16px;cursor:pointer;font-weight:700;min-height:48px}
+.pantry-categories summary span{color:var(--muted);font-weight:400}
+.pantry-categories li{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 14px;min-height:56px}
+.pantry-categories li span{overflow-wrap:anywhere}
+.pantry-categories .btn{font-size:13px;white-space:nowrap}
+.app-bottom-nav{display:none}
+@media(max-width:760px){
+ .recipe-days{grid-template-columns:1fr}
+ .recipe-day{padding:16px}
+ .grocery-workspace .grocery-table-wrap{display:none}
+ .grocery-mobile-list{display:block}
+ .app-header .app-nav{display:none}
+ .app-bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:50;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;background:var(--surface);border-top:1px solid var(--line);padding:7px max(6px,env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));box-shadow:0 -8px 24px #0000000b}
+ .app-bottom-nav a{color:var(--muted);text-decoration:none;display:grid;justify-items:center;align-content:center;gap:3px;min-height:48px;font-size:11px;font-weight:600;border-radius:10px}
+ .app-bottom-nav a:active{background:var(--brand-soft);color:var(--brand)}
+ #app-content{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+ .app-footer{padding-bottom:calc(105px + env(safe-area-inset-bottom))}
+ .grocery-mobile-card dl{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .app-header-row .logo{font-size:18px}
+}
+@media(max-width:365px){.grocery-mobile-card dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{
+ .grocery-mobile-list,.app-bottom-nav{display:none!important}
+ .recipe-meal-body{display:block!important}
+ .recipe-meal:not([open])>.recipe-meal-body{display:block!important}
+}
