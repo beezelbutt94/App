@@ -60,7 +60,7 @@ An agent drafts short tips in its own words with a link to the source; a person 
 ## Design sync (running alongside)
 
 - [x] MagicPath tokens, serif titles, focus, 44px buttons, 20px cards — `docs/DESIGN_SYSTEM.md`
-- [ ] Green side navigation for the signed-in desktop shell
+- [x] Green side navigation for the signed-in desktop shell (1100px and wider; current page marked)
 - [ ] Landing page palette and hero
 - [ ] Cost card (confirmed / estimated / unknown), day strip, swap dialog
 - [ ] Phone check of every signed-in screen with a real account

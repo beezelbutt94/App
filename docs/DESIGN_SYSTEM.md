@@ -22,7 +22,7 @@ that uses the shared variables. The Brochures page is built with them from the s
 
 ## Not yet applied
 
-- The signed-in shell still uses a top bar; the prototype uses a green side navigation on desktop.
+- The signed-in shell uses the green side navigation from 1100px; below that it keeps the top bar and the phone bottom bar.
 - The landing page keeps its own teal and orange palette and hero.
 - Cost card (confirmed / estimated / unknown bar), day strip and swap dialog from the prototype are not built.
 - Dark mode keeps its previous palette; the handoff defines no dark tokens.

@@ -653,3 +653,27 @@ h1,h2,.display{font-family:var(--display);font-weight:500;letter-spacing:-.03em}
 .story-day ul,.story-waiting{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .story-post{display:grid;gap:6px}
 .story-post h3{margin:0;font-size:17px}
+/* Signed-in desktop shell: the MagicPath green side navigation. Below 1100px the top bar and the phone bottom bar stay. */
+:root{--nav-bg:#233d2c;--nav-ink:#f7f4eb;--nav-hover:#2f5139;--nav-w:248px}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--nav-bg:#16241a;--nav-ink:#e7ece6;--nav-hover:#1f3a22}}
+:root[data-theme="dark"]{--nav-bg:#16241a;--nav-ink:#e7ece6;--nav-hover:#1f3a22}
+@media(min-width:1100px){
+ .app-header{position:fixed;inset:0 auto 0 0;width:var(--nav-w);background:var(--nav-bg);color:var(--nav-ink);border-bottom:0;display:flex;flex-direction:column;gap:18px;padding:22px 14px;overflow-y:auto}
+ .app-header .wrap{max-width:none;margin:0;padding:0}
+ .app-header-row{flex-direction:column;align-items:stretch;gap:14px;padding-block:0}
+ .app-header .logo{color:var(--nav-ink);font-family:var(--display);font-size:22px}
+ .app-header .app-nav{flex-direction:column;gap:4px;overflow:visible;padding-bottom:0}
+ .app-header .app-nav a{background:transparent;color:var(--nav-ink);min-height:44px;white-space:normal}
+ .app-header .app-nav a:hover{background:var(--nav-hover)}
+ .app-header .app-nav a[aria-current="page"]{background:#ddeb9d;color:#223b2c}
+ .app-header a:focus-visible,.app-header button:focus-visible{outline:3px solid #ddeb9d;outline-offset:2px}
+ .app-header~#app-content,.app-header~.app-footer{margin-left:var(--nav-w)}
+}
+@media print{.app-header{position:static;width:auto;background:none;color:inherit}.app-header~#app-content,.app-header~.app-footer{margin-left:0}}
+@media(min-width:1100px){
+ .app-header-row{display:contents}
+ .app-header .app-nav{order:2}
+ .app-header form{order:3;margin-top:auto}
+ .app-header form .btn{width:100%;background:transparent;color:var(--nav-ink);border:1px solid #f7f4eb66}
+ .app-header form .btn:hover{background:var(--nav-hover)}
+}
