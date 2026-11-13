@@ -229,9 +229,32 @@ the web copy in `web/lib/billingPlans.ts` is test-locked to it). **Pricing is no
 `/admin/people` (search, block/unblock, tester with days, moderator), `/admin/finance` (ledger; period / year to date /
 all time; income, refunds, VAT in income, income after tax, expenses, income after expenses, income tax, net result;
 expenses by category and vendor; tax settings; audit). Tax figures stay hidden until rates are entered.
-Also existing: `/admin/catalog`, `/admin/board`, `/admin/community` (moderation), `/admin/media`.
+Also existing: `/admin/catalog`, `/admin/board`, `/admin/community` (moderation), `/admin/media`, `/admin/blog`
+(articles waiting for review with the reasons, publish / withdraw both languages, research queue and food coverage).
+The site header and the dashboard show an **Admin** button only when `am_i_founder()` returns true for the session.
 
-### 3.6 Android
+### 3.6 Blog and its agents
+
+`koshiyam.app/blog` and `/en/blog`, three sections: **Поддръжка и промени** (maintenance notes, plus GitHub releases
+and maintenance windows), **Трикове** (light kitchen and app tricks) and **Познай храната** (food encyclopedia, 20
+categories from vegetables to baby food). Article pages `/blog/<slug>`, RSS `/blog/feed.xml`, sitemap entries.
+
+- Data: `blog_posts` (bg and en rows share `translation_key`; public reads `status='published'` only; service role
+  writes; founder changes status with `founder_set_blog_status`, audited) and `blog_topics` (research queue).
+  Migration `20261113090000_blog_posts.sql`, test `supabase/tests/blog_posts.sql`.
+- Website: `web/lib/blog.ts` validates every row and renders plain text only. If the database cannot be reached,
+  the articles shipped in `web/content/blog/seed.ts` are shown.
+- Agents: `backend/scripts/blog/run.ts` via `.github/workflows/blog-agent.yml`. `maintenance` after each push to
+  main and daily (one post per user-facing merged PR, last 14 days); `food` Mon/Wed/Fri and `tricks` Tue, one
+  article per run; `seed` after each push (insert-if-missing). Research: TinyFish Search restricted to trusted
+  sites (`backend/src/blog/sources.ts`); writing: one structured call for both languages (`writer.ts`); checks:
+  `checks.ts` (no medical/detox/immunity/weight-loss claims, no links in text, right language, cited links must be
+  pages read, ≥2 sites for food, no 12-word copied run; baby food, raw milk, pregnancy and allergy promises always
+  go to the founder). Text is never copied; sources are linked.
+- Topics: `backend/src/blog/topics.ts`, ranked by worldwide search interest; categories take turns; each article
+  queues the questions readers search next. Add topics there (the seed step inserts new ones).
+
+### 3.7 Android
 
 Kotlin/Compose, Room v6 offline cache, WorkManager, five tabs (Today, Menu, Shopping, Recipes, More), QR pairing
 from web settings (`DevicePairing`, `backend/src/devicePairing.ts`), offline loyalty wallet. It **does not yet read
@@ -374,6 +397,7 @@ Android onboarding stays QR-first per the build prompt; settings mirror the web 
 | AI | 0 (broken cron) | Library planner needs no AI. Use AI only for recipe parsing drafts and unmapped products, cached by content hash, with a monthly cap. |
 | GitHub Actions | free minutes | Concurrency cancels superseded PR runs (already); Android jobs only when `android/` changes. |
 | CircleCI | duplicate of GitHub CI | Decide one CI. Recommended: keep GitHub Actions, delete the CircleCI project hook (#216). *Owner.* |
+| Blog agents | ≈ 1–2 $/month | One article per scheduled run (4/week) on Sonnet 5.5 with a 9 000-token cap; maintenance notes on low effort; a run stops without spending topic attempts when AI has no credit. TinyFish Search is free. |
 | TinyFish / Firecrawl | 9 $ wallet / 862 credits | KZP open data covers prices; use these only for approved flyer pages, with per-run caps. No auto-reload. |
 
 ---
@@ -430,6 +454,12 @@ admin `web/app/(admin)/admin/*`; shared web logic `web/lib/*` (pure, tested in `
 6. Android ignores the new personalisation and little-ones menus until P1.7; release gates 0/13.
 7. 599 stores lack coordinates, so "near me" misses them; geocode them from addresses (OSM, licensed) in P1.
 8. Legal pages need the company details and a lawyer's review (#205/#155) before charging money.
-9. MagicPath designs were not accessible from the build environment; visual parity is unverified.
+9. MagicPath designs were not accessible from the build environment (the project link redirects to MagicPath's
+   sign-in; there is no MagicPath API or connector here), so visual parity is unverified. The live site uses its own
+   green `#15594e` rather than the handoff palette (green `#233D2C`, lime `#DDEB9D`, paper `#F7F4EB`); new pages follow
+   the live site so it stays consistent. To finish P2.3 the owner exports each MagicPath screen (PNG or HTML) into
+   `docs/design/magicpath/` or shares the project; an agent then compares page by page and changes the tokens once.
+11. The blog migration is not in production yet; until it is, the blog shows the shipped articles and the agents
+    exit with a notice. The agents also need AI credit (`ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY` secret).
 10. Not verified in this session: authenticated production runs, real e-mail delivery, Google consent screen,
     physical Android devices.

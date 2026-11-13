@@ -642,7 +642,7 @@ button,a,summary { -webkit-tap-highlight-color:transparent; }
 .ks-blog-section-head h2 {font-size:clamp(24px,3vw,30px);letter-spacing:-.04em;color:#17483a;margin:0 0 8px;}
 .ks-blog-section-head p {color:#5d7568;line-height:1.7;font-size:15px;max-width:720px;margin:0;}
 .ks-chip-row {display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px;}
-.ks-chip-row a {display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;border:1px solid #dce8d9;background:#fff;color:#345e50;text-decoration:none;font-size:13px;font-weight:700;}
+.ks-chip-row a {display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #dce8d9;background:#fff;color:#345e50;text-decoration:none;font-size:13px;font-weight:700;}
 .ks-chip-row a:hover {border-color:#15594e;}
 .ks-chip-row a[aria-current="page"] {background:#e3f1e3;border-color:#15594e;color:#15594e;}
 .ks-chip-row small {background:#15594e;color:#fff;border-radius:999px;padding:1px 7px;font-size:11px;}
@@ -722,7 +722,7 @@ button,a,summary { -webkit-tap-highlight-color:transparent; }
 .catalog-tabs a[aria-current="page"] {background:var(--brand);color:var(--brand-ink);}
 
 /* ---------------------------------------------------------------- header: download and founder admin buttons */
-.ks-header-download {display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border-radius:12px;border:1px solid #cfe1cb;background:#f1f7ee;color:#15594e;text-decoration:none;font-size:13px;font-weight:800;white-space:nowrap;}
+.ks-header-download {display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:9px 13px;border-radius:12px;border:1px solid #cfe1cb;background:#f1f7ee;color:#15594e;text-decoration:none;font-size:13px;font-weight:800;white-space:nowrap;}
 .ks-header-download:hover {background:#e3f1e3;border-color:#15594e;}
 .ks-admin-link {display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:#a14a00;text-decoration:none;white-space:nowrap;}
 .app-header-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;}
