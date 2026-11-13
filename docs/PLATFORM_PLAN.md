@@ -259,7 +259,8 @@ Proof: `list_tables` shows `user_roles`, `user_blocks`, `finance_entries`, `fina
 `supabase/tests/founder_roles_finance.sql` passes against a branch copy. *Owner approves the apply.*
 Order matters: migrations first, then deploy. (The code tolerates missing columns, but the admin pages need the tables.)
 
-**P0.3 Stop the failing paid AI cron.** The normalize cron fails daily on a free-tier gateway. Do one of:
+**P0.3 Stop the failing paid AI cron.** *Code part done in PR #259: the cron now records one warning and returns
+"skipped" when no provider is available. Still the owner's choice: add AI credit or leave AI off.* The normalize cron fails daily on a free-tier gateway. Do one of:
 (a) owner adds gateway credit / an `ANTHROPIC_API_KEY` with a budget cap; or (b) set `PLANNER=library` and make
 `/api/cron/normalize` skip the AI step when no provider is available (record a single warning, not an error per day).
 Recommended: (b) now, (a) when revenue exists. Proof: no new `app_errors` rows for `cron/normalize` for 3 days.
@@ -368,7 +369,7 @@ Android onboarding stays QR-first per the build prompt; settings mirror the web 
 
 | Item | Now | Keep it low by |
 |---|---|---|
-| Vercel Pro (team shared with other projects) | 20 $ + usage; Agent + build CPU were 96 % of usage in Nov | Turn off Vercel Agent automatic reviews on this repo; keep `scrapers` deployments off; build only changed apps (Vercel "Ignored Build Step": `git diff --quiet HEAD^ HEAD -- web/` for web, `backend/ supabase/` for API). Set spend alerts, not auto-pause on production. |
+| Vercel Pro (team shared with other projects; `ignoreCommand` in both `vercel.json` now skips unchanged builds) | 20 $ + usage; Agent + build CPU were 96 % of usage in Nov | Turn off Vercel Agent automatic reviews on this repo; keep `scrapers` deployments off; build only changed apps (Vercel "Ignored Build Step": `git diff --quiet HEAD^ HEAD -- web/` for web, `backend/ supabase/` for API). Set spend alerts, not auto-pause on production. |
 | Supabase | Free | Enough for pilot. Watch DB size (1.55 M price rows): add a retention job keeping daily rows 90 days and weekly aggregates after (P1). Upgrade to Pro (25 $) only before public launch for backups/PITR. |
 | AI | 0 (broken cron) | Library planner needs no AI. Use AI only for recipe parsing drafts and unmapped products, cached by content hash, with a monthly cap. |
 | GitHub Actions | free minutes | Concurrency cancels superseded PR runs (already); Android jobs only when `android/` changes. |
