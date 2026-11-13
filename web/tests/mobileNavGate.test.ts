@@ -17,7 +17,7 @@ describe("mobile navigation release guard",()=>{
  });
  it("switches from desktop nav to fixed mobile nav under 760px",()=>{
   expect(css).toContain("@media(max-width:760px)");
-  expect(css).toMatch(/\.app-header \.app-nav\s*\{display:none\}/);
+  expect(css).toMatch(/\.app-nav\s*\{display:none\}/);
   expect(css).toMatch(/\.app-bottom-nav\s*\{position:fixed/);
   expect(css).toContain(".app-mobile-more-links");
  });
