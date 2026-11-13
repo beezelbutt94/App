@@ -50,7 +50,6 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
     setToast("Филтрите са изчистени.");
   };
   const sections=useMemo(()=>groupByShoppingSection(visible),[visible]);
-  const clear = () => { setQuery(""); setRemainingOnly(false); setReviewOnly(false); };
   return <div className="grocery-workspace">
     <div className="grocery-summary">
       <div>
