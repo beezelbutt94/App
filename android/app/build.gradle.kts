@@ -123,7 +123,7 @@ dependencies {
   implementation(libs.camera.camera2)
   implementation(libs.camera.lifecycle)
   implementation(libs.camera.view)
-  implementation("com.google.zxing:core:3.5.3") // Offline barcode rendering; no network or SaaS.
+  implementation("com.google.zxing:core:3.5.4") // Offline barcode rendering; no network or SaaS.
   implementation(libs.mlkit.barcode)
   implementation(libs.sentry.android)
 

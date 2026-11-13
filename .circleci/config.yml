@@ -228,7 +228,7 @@ jobs:
             printf '%s' "$KOSHIYAM_KEYSTORE_BASE64" | base64 --decode > "$keystore"
             unset KOSHIYAM_KEYSTORE_BASE64
             export KOSHIYAM_KEYSTORE="$keystore"
-            export KOSHIYAM_VERSION_CODE="$(python3 - <<'PY'
+            export KOSHIYAM_VERSION_CODE="$(python3 - \<<'PY'
             import json
             import os
             from pathlib import Path

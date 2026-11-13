@@ -36,6 +36,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -82,6 +84,10 @@ class AuthViewModel(private val auth: AuthRepository) : ViewModel() {
                 block()
             } catch (e: GetCredentialCancellationException) {
                 // user closed the Google sheet
+            } catch (e: NoCredentialException) {
+                _state.update { it.copy(message = R.string.google_no_credential) }
+            } catch (e: GetCredentialException) {
+                _state.update { it.copy(message = R.string.google_credential_failed) }
             } catch (e: AuthWeakPasswordException) {
                 _state.update { it.copy(message = R.string.password_too_weak) }
             } catch (e: ApiException) {
@@ -106,7 +112,13 @@ class AuthViewModel(private val auth: AuthRepository) : ViewModel() {
 
     fun signIn(email: String, password: String, locale: String) = run {
         auth.signIn(email.trim(), password)
-        auth.recordConsents(locale)
+        try {
+            auth.recordConsents(locale)
+        } catch (e: Exception) {
+            // Authentication has already succeeded. A consent-sync failure must not
+            // be reported as incorrect credentials or a failed login.
+            _state.update { it.copy(message = R.string.auth_consent_sync_failed) }
+        }
     }
 
     fun signUp(email: String, password: String, locale: String) = run {
@@ -119,8 +131,20 @@ class AuthViewModel(private val auth: AuthRepository) : ViewModel() {
             _state.update { it.copy(message = R.string.google_not_configured) }
             return@run
         }
-        auth.signInWithGoogle(activity)
-        auth.recordConsents(locale)
+        try {
+            auth.signInWithGoogle(activity)
+        } catch (e: AuthRestException) {
+            // Google account selection succeeded, but Supabase rejected the ID token.
+            // Do not misreport a provider/configuration error as bad email/password.
+            _state.update { it.copy(message = R.string.google_token_rejected) }
+            return@run
+        }
+        try {
+            auth.recordConsents(locale)
+        } catch (e: Exception) {
+            // Sign-in succeeded; consent recording is a separate operation.
+            _state.update { it.copy(message = R.string.auth_consent_sync_failed) }
+        }
     }
 
     fun resetPassword(email: String) = run {

@@ -362,4 +362,12 @@
     <string name="offline_promo_hide">Hide</string>
     <string name="offline_promo_disclaimer">Offers from selected stores. Prices were observed recently and may change in-store. Not included in your planned grocery total.</string>
     <string name="offline_promo_valid_until">Valid through %1$s</string>
+    <string name="admin_dashboard">Administration</string>
+    <string name="open_admin_dashboard">Open Admin Dashboard</string>
+    <string name="google_no_credential">Google could not find an eligible account. Check Google Play Services and try again.</string>
+    <string name="google_credential_failed">Could not connect to Google on this device. Check Google sign-in settings and try again.</string>
+    <string name="google_token_rejected">Google account selected, but the server rejected the sign-in. Try again later.</string>
+    <string name="auth_consent_sync_failed">Signed in, but consent settings could not be saved. Retry after checking your connection.</string>
+    <string name="dashboard_shopping_progress">Shopping progress</string>
+    <string name="dashboard_shopping_count">%1$d of %2$d items checked</string>
 </resources>

@@ -5,15 +5,23 @@ import PrintMenuButton from "@/components/PrintMenuButton";
 import GroceryReviewList from "@/components/GroceryReviewList";
 import WeekAtGlance from "@/components/WeekAtGlance";
 import OfflineSnapshotWriter from "@/components/OfflineSnapshotWriter";
+import MealSwap, { type BookOption } from "@/components/MealSwap";
+import { pinMealToBook } from "../../recipes/actions";
 import { todayInSofia } from "@/lib/todayOverview";
-import { dateForDay, projectWeek } from "@/lib/mealPlanView";
+import { dateForDay, planNotes, projectLittleOnes, projectWeek } from "@/lib/mealPlanView";
 import { sessionClient } from "@/lib/supabase";
 import { priceCoverage } from "@/lib/groceryPriceCoverage";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Седмично меню | КоШиЯм" };
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string }> };
+const NOTICES: Record<string, string> = {
+  pinned: "Ястието е запазено в твоята книга с рецепти.",
+  pin_error: "Ястието не може да бъде запазено. Опитай отново.",
+  book_full: "Книгата е пълна (200 рецепти). Изтрий някоя, за да добавиш нова.",
+  invalid: "Невалидна заявка.",
+};
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const eur = (v: unknown) => Number.isFinite(Number(v))
   ? new Intl.NumberFormat("bg-BG", { style: "currency", currency: "EUR" }).format(Number(v)) : "—";
@@ -29,8 +37,9 @@ const dietName: Record<string, string> = {
   halal: "халал хранене",
 };
 
-export default async function MenuDetails({ params }: Props) {
+export default async function MenuDetails({ params, searchParams }: Props) {
   const { id } = await params;
+  const { notice } = await searchParams;
   if (!uuid.test(id)) notFound();
   const db = await sessionClient();
   const { data: { user }, error: authError } = await db.auth.getUser();
@@ -44,11 +53,18 @@ export default async function MenuDetails({ params }: Props) {
   if (!menu) notFound();
 
   const days = menu.status === "ready" ? projectWeek(menu.plan) : [];
+  const little = menu.status === "ready" ? projectLittleOnes(menu.plan) : [];
+  const notes = menu.status === "ready" ? planNotes(menu.plan) : [];
   const { data: items, error: groceryError } = await db.from("grocery_items")
     .select("id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source,category")
     .eq("menu_id", menu.id).order("display_name").limit(501);
   if (groceryError) throw new Error("Unable to load grocery list");
   const coverage = priceCoverage(items ?? []);
+  // Only the person who generated the menu may change it; household members see it read-only.
+  const owner = menu.user_id === user.id && menu.status === "ready";
+  const bookRows = owner ? (await db.from("personal_recipe_drafts").select("*").eq("owner_id", user.id).order("created_at", { ascending: false }).limit(200)).data ?? [] : [];
+  const book: BookOption[] = (bookRows as { id: string; title: string; ingredients_json?: unknown }[])
+    .filter((r) => Array.isArray(r.ingredients_json)).map((r) => ({ id: r.id, title: r.title }));
 
   return <AppShell lang="bg" userId={user.id}>
     <div className="wrap printable-menu" style={{ paddingTop: 32, paddingBottom: 64 }}>
@@ -59,6 +75,7 @@ export default async function MenuDetails({ params }: Props) {
           plan:menu.plan,budget_eur:menu.budget_eur,total_cost_eur:menu.total_cost_eur,
           price_data_stale:menu.price_data_stale,safety_check_passed:menu.safety_check_passed}}
           groceries={items ?? []}/> }
+      {notice && NOTICES[notice] && <p role={notice === "pinned" ? "status" : "alert"} className={notice === "pinned" ? "note" : "alert"}>{NOTICES[notice]}</p>}
       <p>Период: {menu.days} дни · Бюджет: {eur(menu.budget_eur)} · {coverage.hasUnverified ? "Прогнозна кошница" : "Изчислена кошница"}: {eur(menu.total_cost_eur)}</p>
       {coverage.hasUnverified && <p className="alert" role="status">Кошницата включва {coverage.estimatedCount} прогнозни и {coverage.unknownCount} непотвърдени цени. Общата стойност не е гарантирана цена на касата.</p>}
       {(!menu.safety_check_passed || menu.price_data_stale) &&
@@ -91,11 +108,40 @@ export default async function MenuDetails({ params }: Props) {
                     <li key={k}>{ingredient.name} — {ingredient.amount}</li>)}</ul>
                 </div>)}
                 {meal.steps.length > 0 && <ol>{meal.steps.map((s, j) => <li key={j}>{s}</li>)}</ol>}
+                {meal.recipeId && <div className="account-actions no-print">
+                  {owner && <MealSwap menuId={menu.id} day={day.day} mealIndex={i} title={meal.title} book={book} />}
+                  <form action={pinMealToBook}><input type="hidden" name="menu_id" value={menu.id} /><input type="hidden" name="recipe_id" value={meal.recipeId} /><button type="submit" className="btn secondary">Запази в книгата</button></form>
+                </div>}
                 </div>
               </details>)}
             </section>)}
           </div>}
       </section>
+      {little.map((group) => <section className="block" id={`little-${group.stage}`} key={group.stage}>
+        <h2>{group.stage === "baby" ? "Бебешко меню (6–11 месеца)" : "Меню за малки деца (1–2 години)"}</h2>
+        <p>Отделни рецепти за {group.children === 1 ? "едно дете" : `${group.children} деца`}. Продуктите са включени в списъка за пазаруване по-долу.</p>
+        {group.notes.map((note, i) => <p className="alert" role="note" key={i}>{note}</p>)}
+        <div className="recipe-days">
+          {group.days.map(day => <section className="card recipe-day" key={day.day}>
+            <h3>Ден {day.day + 1} · {dateForDay(menu.start_date, day.day)}</h3>
+            {day.meals.length === 0 && <p className="note">Няма подходяща рецепта за този ден при избраните магазини и ограничения.</p>}
+            {day.meals.map((meal, i) => <details className="recipe-meal" key={i}>
+              <summary><span className="recipe-meal-kind">{mealName[meal.kind] ?? meal.kind}</span><strong>{meal.title}</strong>{meal.minutes !== null && <span className="recipe-meal-duration">{meal.minutes} мин</span>}</summary>
+              <div className="recipe-meal-body">
+                {meal.ingredients && meal.ingredients.length > 0 && <div>
+                  <p><strong>Продукти за {group.children === 1 ? "едно дете" : `${group.children} деца`}</strong></p>
+                  <ul>{meal.ingredients.map((ingredient, j) => <li key={j}>{ingredient.name} — {ingredient.amount}</li>)}</ul>
+                </div>}
+                {meal.steps.length > 0 && <ol>{meal.steps.map((s, j) => <li key={j}>{s}</li>)}</ol>}
+              </div>
+            </details>)}
+          </section>)}
+        </div>
+      </section>)}
+      {notes.length > 0 && <section className="block" id="menu-notes">
+        <h2>Бележки към менюто</h2>
+        <ul>{notes.map((note, i) => <li key={i}>{note}</li>)}</ul>
+      </section>}
       <p className="note">Когато стара рецепта съдържа картофи или други поддържани плодове и зеленчуци на брой, екранът показва приблизително тегло със знака ≈. Яйцата остават на брой. Това е само помощ за готвене: не променя запазените количества, цените или списъка за покупки.</p>
       <section className="block">
         <h2>Списък за пазаруване</h2>

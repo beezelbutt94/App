@@ -21,6 +21,7 @@ import { applySwap, freshRecipeId, reasonProblems, reconcileGrocery, type Existi
 import type { AddOn, Diet, Ingredient, MealType, Offer, PlanDraft, PlanDay, Preferences, Recipe } from "../domain/types.js";
 import { LIBRARY, OPTIONAL, SUBSTITUTES, type LibraryRecipe, type Protein } from "./recipes.js";
 import { premiumPreferenceBonus, premiumStrength, shouldMinimizeBasketCost } from "./budgetPolicy.js";
+import { littleMenuProblems, littleMenus } from "./littlePlanner.js";
 
 export interface LibraryInputs {
   prefs: Preferences;
@@ -49,6 +50,8 @@ export interface Candidate {
   protein: number;
   /** Seasonings and aromatics the chosen stores do not sell: left out of the list, used from the household's kitchen. */
   fromHome: string[];
+  /** Ingredients of this dish that are on promotion in the chosen stores right now. */
+  onPromo: string[];
 }
 
 const MEAT_FISH: Protein[] = ["chicken", "turkey", "pork", "beef", "mince", "fish"];
@@ -80,6 +83,9 @@ export const MAX_FAT_SHARE = 0.35;
 export const MAX_EGGS_PER_WEEK = 10;
 
 const KCAL_SHARE: Record<MealType, number> = { breakfast: 0.25, lunch: 0.35, dinner: 0.3, snack: 0.1 };
+/** How strongly a promoted ingredient pulls a dish into the menu, as a share of a slot's average budget. */
+export const PROMO_BONUS = 0.12;
+export const PROMO_BONUS_CAP = 0.3;
 
 /** Portions are scaled to the calorie target within these bounds, so a dish never turns into a trough or a taste. */
 const MIN_SCALE = 0.75;
@@ -138,6 +144,16 @@ function sidesFor(lib: LibraryRecipe, inp: LibraryInputs): AddOn[] | undefined {
   return addOns.length ? addOns : undefined;
 }
 
+/**
+ * Whether an ingredient is discounted where this household shops on the first shopping day: a real promotion (lower
+ * than the same pack's shelf price) from store data, never a baseline estimate. Pantry items are not bought at all.
+ */
+export function promoted(inp: Pick<LibraryInputs, "offersByIngredient" | "startDate" | "prices">, ingredientId: string): boolean {
+  if (inp.prices.get(ingredientId)?.atHome) return false;
+  return offersForShoppingDate(inp.offersByIngredient.get(ingredientId) ?? [], inp.startDate)
+    .some((o) => o.source !== "baseline" && o.promoPrice !== null && o.promoPrice > 0 && o.promoPrice < o.price);
+}
+
 /** The library recipes this household can eat, for one meal type. */
 export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] {
   const { prefs, ingredients, allowedIds, prices } = inp;
@@ -189,7 +205,8 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
       (addOns ?? []).reduce((s, a) => s + a.ingredients.reduce((t, x) => t + toBaseQuantity(x.quantityPerPortion, x.unit) * unit(x.ingredientId) * a.portions, 0), 0);
     const protein = proteinOf(items, ingredients);
     const available = new Map<number, boolean>();
-    out.push({ recipe, lib, servingCost, protein, fromHome, fitsDay: (day) => {
+    const onPromo = items.map((x) => x.ingredientId).filter((id) => promoted(inp, id));
+    out.push({ recipe, lib, servingCost, protein, fromHome, onPromo, fitsDay: (day) => {
       if (day % 7 > keepsDays - 1) return false;
       const trip = Math.floor(day / 7);
       if (!available.has(trip)) {
@@ -264,12 +281,16 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   // Ids in the plan are "<meal type>:<library id>" internally; the same dish can be breakfast and a snack.
   const days: PlanDay[] = Array.from({ length: prefs.days }, (_, day) => ({ day, meals: types.map((mealType) => ({ mealType, recipeId: "" })) }));
   const key = (c: Candidate) => `${c.recipe.mealType}:${c.lib.id}`;
+  // Babies and toddlers get their own menu, decided first: it is small, and the family menu is fitted into what
+  // the budget has left, so every basket total below already includes it.
+  const little = littleMenus(inp, variationSeed);
   const draftOf = (d: PlanDay[]): PlanDraft => {
     const used = new Set(d.flatMap((x) => x.meals.map((m) => m.recipeId)).filter(Boolean));
     return {
       recipes: [...used].map((k) => ({ ...byId.get(k)!.recipe, id: k })),
       days: d.map((x) => ({ day: x.day, meals: x.meals.filter((m) => m.recipeId) })),
       notes: [],
+      ...(little.menus.length ? { little: little.menus } : {}),
     };
   };
   const basketCosts = new Map<string, number>();
@@ -333,6 +354,10 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
       cost += 1.5 * perSlot * Math.max(0, 1 - c.protein / target);
     }
     return cost + jitter(c, s) - (attempt.premium ? premiumPreferenceBonus(prefs, s.mealType, protein, perSlot) : 0);
+    // Discounts first: a dish built on what is on promotion this week is preferred over an equal one that is not.
+    // Capped, so one cheap staple on offer cannot crowd out variety, safety or the balance rules.
+    cost -= Math.min(PROMO_BONUS_CAP, c.onPromo.length * PROMO_BONUS) * perSlot;
+    return cost + jitter(c, s);
   };
 
   /**
@@ -340,7 +365,9 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
    * still be filled with cheap dishes within the budget (keeping 10% back); past that, every euro counts three times.
    * So the fresh meat that has to be eaten early in the week gets in, and the later days balance it.
    */
-  const SPEND_SHARE = 0.9;
+  // "Lower my grocery bill": money steers from the first euro, not only when the budget gets tight.
+  const saving = prefs.menuGoal === "save_money";
+  const SPEND_SHARE = saving ? 0.6 : 0.9;
   const cheapSlot = new Map([...pools].map(([t, pool]) => {
     const costs = pool.map((c) => c.servingCost).sort((a, b) => a - b);
     return [t, (costs[Math.floor(costs.length * 0.2)] ?? 0) * 1.2];
@@ -348,7 +375,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   const floorAfter = slots.map((_, n) => slots.slice(n + 1).reduce((sum, s) => sum + cheapSlot.get(s.mealType)!, 0));
   const moneyCost = (marginal: number, current: number, n: number): number => {
     const excess = current + marginal + floorAfter[n]! - prefs.budgetEur * SPEND_SHARE;
-    return 3 * Math.max(0, Math.min(marginal, excess)) + 0.15 * marginal;
+    return 3 * Math.max(0, Math.min(marginal, excess)) + (saving ? 0.8 : 0.15) * marginal;
   };
 
   // 1. Greedy: each slot gets the recipe with the smallest real addition to the list, plus the variety cost.
@@ -413,7 +440,10 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   const mainSlots = slots.filter((s) => isMain(s.mealType)).length;
   const families = new Set([...byId.values()].filter((c) => isMain(c.recipe.mealType)).map((c) => family(c.lib.protein)));
   const familyLimit = Math.ceil(mainSlots * Math.max(0.4, 1 / Math.max(1, families.size)));
-  const dailyVegGoal = Math.min(200, types.filter(isMain).length * 100);
+  // "High vitamin" asks for more vegetables and fruit a day than the general reference.
+  const vitamin = prefs.menuStyle === "high_vitamin";
+  const dailyVegGoal = Math.min(vitamin ? 300 : 200, types.filter(isMain).length * (vitamin ? 150 : 100));
+  const produceGoal = vitamin ? ADULT_PRODUCE_GOAL_G + 150 : ADULT_PRODUCE_GOAL_G;
   const proteinAverage = () => days.reduce((sum, d) => sum + d.meals.reduce((n, m) => n + profile.get(m.recipeId)!.protein, 0), 0) / days.length;
   const keepProtein = proteinTarget > 0 ? Math.min(proteinTarget, proteinAverage()) : 0;
   const balanceCost = (): number => {
@@ -436,7 +466,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
         }
       }
       penalty += 4 * (Math.max(0, dailyVegGoal - veg) / 100) ** 2;
-      if (prefs.mealsPerDay >= 3) penalty += 3 * (Math.max(0, ADULT_PRODUCE_GOAL_G - produce) / 100) ** 2;
+      if (prefs.mealsPerDay >= 3) penalty += 3 * (Math.max(0, produceGoal - produce) / 100) ** 2;
       penalty += 4 * (Math.max(0, adultCalorieTarget(prefs) * 0.9 - kcal) / 200) ** 2;
       penalty += 4 * (Math.max(0, kcal - adultCalorieTarget(prefs) * 1.1) / 200) ** 2;
       if (proteinTarget) penalty += 5 * (Math.max(0, proteinTarget - protein) / 20) ** 2;
@@ -498,6 +528,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
     .map((m) => profile.get(m.recipeId)!.family))).size;
   const keepFamilies = Math.min(4, selectedFamilyCount());
   if (current <= prefs.budgetEur && (!attempt.premium || shouldMinimizeBasketCost(prefs, current))) for (let round = 0; round < 3; round++) {
+  if (current <= prefs.budgetEur) for (let round = 0; round < (saving ? 12 : 3); round++) {
     let best: { s: Slot; c: Candidate; total: number; score: number } | null = null;
     for (const s of slots) {
       const was = days[s.day]!.meals[s.index]!.recipeId;
@@ -527,8 +558,17 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   const plan: PlanDraft = {
     recipes: draft.recipes.map((r) => ({ ...r, id: rename.get(r.id)! })),
     days: draft.days.map((d) => ({ day: d.day, meals: d.meals.map((m) => ({ mealType: m.mealType, recipeId: rename.get(m.recipeId)! })) })),
-    notes: [prefs.locale === "bg" ? "Менюто е съставено от рецептите на КоШиЯм." : "This menu was put together from the КоШиЯм recipe library."],
+    notes: [prefs.locale === "bg" ? "Менюто е съставено от рецептите на КоШиЯм." : "This menu was put together from the КоШиЯм recipe library.",
+      ...little.notes],
+    ...(little.menus.length ? { little: little.menus } : {}),
   };
+  const littleProblems = littleMenuProblems(plan.little, ingredients, prefs);
+  if (littleProblems.length) return { ok: false, reason: "unsafe", problems: littleProblems };
+  const promoNames = [...new Set(draft.recipes.flatMap((r) => byId.get(r.id)!.onPromo))]
+    .map((id) => { const i = ingredients.get(id)!; return (prefs.locale === "bg" ? i.nameBg : i.nameEn).toLowerCase(); });
+  if (promoNames.length) plan.notes.push(prefs.locale === "bg"
+    ? `Менюто използва продукти в промоция тази седмица: ${promoNames.join(", ")}.`
+    : `This menu uses products on promotion this week: ${promoNames.join(", ")}.`);
   const chosenGroups = new Map<string, number>();
   let lowVegDays = 0, lowProduceDays = 0, unknownNutrition = false;
   for (const day of days) {

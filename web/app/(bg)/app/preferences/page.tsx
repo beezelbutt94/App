@@ -58,6 +58,7 @@ export default async function PreferencesPage({searchParams}:P) {
     <h1>Домакинство и наличности</h1>
     <p className="note">Профилът и списъците се използват и от Android след успешна синхронизация. Промените се записват само през проверени действия.</p>
     <DevicePairing/>
+    <p><Link href="/app/account">Профил, парола и абонамент</Link></p>
     <p><Link href="/app/cards">Моите клиентски карти</Link></p>
     {notice && notices[notice]&&<p role={notice==="saved"?"status":"alert"}>{notices[notice]}</p>}
     {prefsError&&<p role="alert">Неуспешно зареждане на настройките.</p>}

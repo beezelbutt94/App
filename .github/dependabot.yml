@@ -1,5 +1,7 @@
-# Weekly security and version updates. Minor and patch bumps arrive grouped (one PR per ecosystem); majors arrive
-# one per PR. Every PR runs the full CI, so nothing reaches main without the same checks as hand-written changes.
+# Weekly security and version updates, minor and patch only, grouped into one PR per ecosystem. Major upgrades
+# (and, on Android, the Kotlin/KSP/AGP/Gradle toolchain, whose versions must move together) are done by hand in a
+# planned, tested PR: grouped toolchain bumps broke the Android build in #237. Security fixes still arrive.
+# Every PR runs the full CI, so nothing reaches main without the same checks as hand-written changes.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -8,25 +10,45 @@ updates:
     open-pull-requests-limit: 5
     groups:
       backend-minor-patch: { update-types: [minor, patch] }
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
   - package-ecosystem: npm
     directory: /web
     schedule: { interval: weekly, day: monday }
     open-pull-requests-limit: 5
     groups:
       web-minor-patch: { update-types: [minor, patch] }
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
   - package-ecosystem: pip
     directory: /scrapers
     schedule: { interval: weekly, day: monday }
     groups:
       scrapers-minor-patch: { update-types: [minor, patch] }
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
   - package-ecosystem: gradle
     directory: /android
     schedule: { interval: weekly, day: monday }
     open-pull-requests-limit: 5
     groups:
       android-minor-patch: { update-types: [minor, patch] }
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+      - dependency-name: "org.jetbrains.kotlin*"
+      - dependency-name: "com.google.devtools.ksp*"
+      - dependency-name: "com.android.*"
+      - dependency-name: "androidx.compose:compose-bom"
+        update-types: [version-update:semver-major, version-update:semver-minor]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday }
     groups:
       actions: { update-types: [minor, patch] }
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]

@@ -20,6 +20,8 @@ const Body = z.object({
   immediate_start_consent: z.literal(true),
   // SHA-256 of the per-app Android ID; lets us offer one trial per device without storing the id.
   device_hash: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  // Where Stripe sends the customer back: the Android app (deep link) or the website's account page.
+  client: z.enum(["app", "web"]).default("app"),
 });
 
 export const POST = handle(async (request) => {
@@ -48,6 +50,7 @@ export const POST = handle(async (request) => {
   const customer = await ensureCustomer(user.id, user.email);
   const price = await priceIdFor(body.plan);
   const base = env().PUBLIC_BASE_URL;
+  const back = body.client === "web" ? "&client=web" : "";
   // Same user + plan within the same 10 minutes => the same Checkout Session (double taps are harmless).
   const bucket = Math.floor(Date.now() / 600_000);
   const amount = PLANS[body.plan].amountCents / 100;
@@ -80,11 +83,11 @@ export const POST = handle(async (request) => {
       locale: body.locale,
       allow_promotion_codes: true,
       automatic_tax: { enabled: false },
-      success_url: `${base}/api/billing/return?status=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${base}/api/billing/return?status=cancelled`,
+      success_url: `${base}/api/billing/return?status=success${back}&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${base}/api/billing/return?status=cancelled${back}`,
       custom_text: { submit: { message: refundNote } },
   };
-  const key = `checkout-${user.id}-${body.plan}-${trial ? "trial" : "paid"}-${bucket}`;
+  const key = `checkout-${user.id}-${body.plan}-${trial ? "trial" : "paid"}-${body.client}-${bucket}`;
   let session: Stripe.Checkout.Session;
   try {
     session = await stripe().checkout.sessions.create(

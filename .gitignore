@@ -37,3 +37,11 @@ captures/
 next-env.d.ts
 *.tsbuildinfo
 ops-report/
+
+# Recipe-catalog recovery artifacts may contain production data or private approvals.
+*.dump
+*.backup
+*.pgdump
+*.receipt.json
+*.recovery-evidence.json
+ops/private-recovery/
