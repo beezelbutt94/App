@@ -10,16 +10,17 @@ const { HelpPage } = await import("../components/HelpPage");
 
 const css = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
 
-describe("design handoff foundations", () => {
-  it("defines the handoff colours, focus outline, radii and display type once", () => {
-    for (const token of ["--ks-paper:#f7f4eb", "--ks-surface:#fffcf6", "--ks-ink:#222e24", "--ks-muted:#526052", "--ks-green:#233d2c",
-      "--ks-lime:#ddeb9d", "--ks-soft:#e8eee0", "--ks-amber:#f4e0b6", "--ks-line:#deded1", "--ks-focus:#9f531f",
+describe("design foundations", () => {
+  it("defines the design colours, focus outline, radii and display type once", () => {
+    for (const token of ["--ks-paper:#f5f6ef", "--ks-surface:#ffffff", "--ks-ink:#17362e", "--ks-muted:#5a6e63", "--ks-green:#123b30",
+      "--ks-lime:#c8e58a", "--ks-soft:#e8efdb", "--ks-amber:#f4e0b6", "--ks-line:#dce3d9", "--ks-focus:#123b30",
       "--ks-r-control:12px", "--ks-r-surface:20px", "--ks-r-hero:26px"]) expect(css).toContain(token);
     expect(css).toContain(":focus-visible { outline:3px solid var(--ks-focus)");
     expect(css).toContain("prefers-reduced-motion: reduce");
     expect(css).toMatch(/h1,h2 \{ font-family:var\(--ks-display\)/);
+    expect(css).toContain(".ks-eyebrow::before");
     // The old sea-green palette is gone from the editorial rules.
-    expect(css.split("Design handoff 11 Nov 2026")[1]).not.toMatch(/#15594e|#17483a|#5d7568/i);
+    expect(css.split("Design foundations (KoShiYam design review")[1]).not.toMatch(/#15594e|#17483a|#5d7568/i);
   });
 });
 
