@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chainOfUrl, parseValidity, pickBrochures } from "../src/brochures.js";
+import { chainOfUrl, parseValidity, pickBrochures, weeklyBrochurePage } from "../src/brochures.js";
 
 describe("brochure validity", () => {
   it("reads the common Bulgarian date formats", () => {
@@ -42,5 +42,16 @@ describe("weekly fallback", () => {
     const page = weeklyBrochurePage([{ url: "https://www.kaufland.bg/broshuri.html", title: "Брошури | Каталози", snippet: "" }], "kaufland", "2026-11-13");
     expect(page).toMatchObject({ url: "https://www.kaufland.bg/broshuri.html", validFrom: "2026-11-09", validTo: "2026-11-15" });
     expect(weeklyBrochurePage([{ url: "https://www.kaufland.bg/recepti.html", title: "Рецепти", snippet: "" }], "kaufland", "2026-11-13")).toBeNull();
+  });
+});
+
+describe("brochure hits found in the field (13 Nov 2026)", () => {
+  it("reads BILLA's window from a home-page snippet and treats Fantastico's special-offers page as its brochure page", () => {
+    const billa = pickBrochures([{ url: "https://billa.bg", title: "BILLA | ВИНАГИ ДО ВАС",
+      snippet: "брошури и оферти Предколедно вдъхновение Валидно от 12.11.2026 г. до 18.11.2026 г." }], "billa", "2026-11-13");
+    expect(billa).toEqual([expect.objectContaining({ validFrom: "2026-11-12", validTo: "2026-11-18" })]);
+    const fantastico = weeklyBrochurePage([{ url: "https://www.fantastico.bg/special-offers", title: "Специални предложения",
+      snippet: "Всеки четвъртък търси новата ни брошура!" }], "fantastico", "2026-11-13");
+    expect(fantastico?.url).toBe("https://www.fantastico.bg/special-offers");
   });
 });

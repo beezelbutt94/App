@@ -10,7 +10,10 @@ export async function localCostingContext(today: string) {
   const rows = must(await db().from("stores").select("id, chain_code, name, city")
     .or("city.ilike.Варна,city.ilike.Varna").order("id").limit(20), "Varna pricing stores") as
     {id: string; chain_code: string; name: string; city: string}[];
-  const stores: StoreInfo[] = rows.map((r) => ({id: r.id, chain: r.chain_code, name: r.name, city: r.city}));
+  // One store per chain is enough for a local price trend; loading every Varna store timed out the offers query.
+  const perChain = new Map<string, typeof rows[number]>();
+  for (const r of rows) if (!perChain.has(r.chain_code)) perChain.set(r.chain_code, r);
+  const stores: StoreInfo[] = [...perChain.values()].map((r) => ({id: r.id, chain: r.chain_code, name: r.name, city: r.city}));
   const ingredients = await loadIngredients();
   if (!stores.length) return {stores, ingredients, offers: new Map<string, Offer[]>(), pricedIds: [] as string[]};
   const data = await loadOffers(stores, today);
