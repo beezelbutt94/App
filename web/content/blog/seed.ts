@@ -331,6 +331,31 @@ export const SEED_POSTS: Record<string, unknown>[] = [
   }),
 
   // ------------------------------------------------------------------------------------------------ maintenance
+  ...article("maintenance", "release-blog-download-page", "2026-11-13T05:00:00Z", null, ["feature", "блог", "android"], [], {
+    bg: {
+      slug: "nov-blog-stranitsa-za-izteglyane-i-oshte", title: "Нов блог с три раздела, страница за изтегляне и още",
+      summary: "Блогът вече има раздели „Поддръжка и промени“, „Трикове“ и „Познай храната“, приложението се изтегля от всяка страница, а забравената парола работи и на английски.",
+      key_points: ["Три раздела в блога, поддържани от агенти, с източници към всяка статия.", "Бутон „Изтегли“ във всяка страница и отделна страница за изтегляне с QR код.", "Възстановяване на парола и на английски, и по-полезна страница при грешен адрес."],
+      sections: [
+        { heading: "Блогът", paragraphs: ["„Поддръжка и промени“ обяснява на разбираем език всяка промяна в приложението. „Трикове“ събира забавни кухненски хитрини, а „Познай храната“ е енциклопедия за избора на качествена храна — от зеленчуци и плодове до риба, месо и млечни продукти, с филтър по 20 категории.", "Статиите се пишат от агенти по надеждни източници, които са посочени накрая. Публикува се само статия, която мине автоматичните проверки за безопасност; останалите се преглеждат от човек."] },
+        { heading: "Изтегли приложението отвсякъде", paragraphs: ["В горната лента на всяка страница вече има бутон „Изтегли“. Новата страница за изтегляне показва версията, размера, изискването за Android 8.0 или по-нов, контролната сума на файла и QR код, който можеш да сканираш от компютъра с телефона."] },
+        { heading: "Профил и навигация", paragraphs: ["Ако поискаш нова парола от английската версия на сайта, линкът от имейла вече отваря страница на английски. При грешен адрес виждаш полезна страница с връзки към началото, блога и изтеглянето."] },
+      ],
+      quick_tips: ["Абонирай се за блога чрез RSS, за да не пропуснеш новите статии.", "Отвори „Познай храната“ и избери категория, за да видиш само нея."],
+    },
+    en: {
+      slug: "new-blog-download-page-and-more", title: "A new three-section blog, a download page and more",
+      summary: "The blog now has Maintenance & changes, Tricks and Know your food; the app can be downloaded from every page; and password reset works in English too.",
+      key_points: ["Three blog sections kept up to date by agents, with sources for every article.", "A Download button on every page and a download page with a QR code.", "Password reset in English and a more helpful page for wrong addresses."],
+      sections: [
+        { heading: "The blog", paragraphs: ["Maintenance & changes explains every change to the app in plain words. Tricks collects fun kitchen tricks, and Know your food is an encyclopedia for choosing quality food, from vegetables and fruit to fish, meat and dairy, with a filter for 20 categories.", "Articles are written by agents from trusted sources, listed at the end. An article is published only if it passes the automatic safety checks; the rest are reviewed by a person."] },
+        { heading: "Download the app from anywhere", paragraphs: ["Every page now has a Download button in the top bar. The new download page shows the version, the size, the Android 8.0 or later requirement, the file's checksum and a QR code you can scan from your computer with your phone."] },
+        { heading: "Account and navigation", paragraphs: ["If you ask for a new password on the English site, the email link now opens an English page. A wrong address shows a helpful page with links to the home page, the blog and the download."] },
+      ],
+      quick_tips: ["Subscribe to the blog via RSS so you never miss a new article.", "Open Know your food and pick a category to see only that."],
+    },
+  }),
+
   ...article("maintenance", "release-menu-goals-children-recipe-book", "2026-11-13T03:05:00Z", null, ["feature", "меню", "деца"], [], {
     bg: {
       slug: "novo-menyu-tseli-detski-menyuta-kniga-s-retsepti", title: "Ново: меню по цел, детски менюта и книга с рецепти",
