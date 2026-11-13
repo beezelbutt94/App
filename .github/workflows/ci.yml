@@ -218,7 +218,7 @@ jobs:
         with: { fetch-depth: 0, persist-credentials: false }
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with: { distribution: temurin, java-version: 17 }
-      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with: { packages: 'build-tools;35.0.0', log-accepted-android-sdk-licenses: false }
       - name: Check signed website artifact and publication safety tests
         run: |
@@ -249,7 +249,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with: { distribution: temurin, java-version: 17 }
-      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with: { packages: 'platforms;android-35 build-tools;35.0.0', log-accepted-android-sdk-licenses: false }
       - name: Release unit tests, Android lint and minified build (no distributable artifact)
         run: ./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease --no-daemon
@@ -279,7 +279,7 @@ jobs:
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         if: steps.gate.outputs.needed == 'true'
         with: { distribution: temurin, java-version: 17 }
-      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         if: steps.gate.outputs.needed == 'true'
         with: { packages: 'platforms;android-35 build-tools;35.0.0', log-accepted-android-sdk-licenses: false }
       - name: Build and verify signed replacement, preserving the installed signing identity
