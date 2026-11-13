@@ -9,7 +9,7 @@ export const metadata = { title: "Editorial Media | KoShiYam" };
 export default async function AdminMedia({searchParams}: {
   searchParams:Promise<{notice?:string}>;
 }) {
-  await requireAdmin("catalog.review");
+  await requireAdmin("staff.manage");
   const db=await sessionClient();
   const {data:assets,error}=await db.from("media_library")
     .select("id,kind,title,source_label,source_url,valid_from,valid_to,status")

@@ -6,7 +6,12 @@ import { db, must } from "./supabase.js";
 
 /** Server-side dashboard API, never returns data without a verified admin JWT and DB grant. */
 export const adminDashboard = handle(async (request) => {
-  await requireDashboardAdmin(request);
+  // The combined dashboard contains user support messages and financial records.
+  // Do not grant it to billing-only staff. Split panels in a later reviewed PR.
+  await requireDashboardAdmin(request, [
+    "dashboard.read", "users.read", "tickets.manage",
+    "billing.read", "scrapers.read", "prices.read",
+  ]);
   const database = db();
   const weekAgo = new Date(Date.now() - 7 * 86400_000).toISOString();
 

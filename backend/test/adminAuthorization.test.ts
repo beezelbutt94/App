@@ -37,6 +37,34 @@ describe("staff RBAC rollout gate", () => {
     grant.mockResolvedValueOnce({ data: { role: "moderator", staff_marker: "KYM-STAFF-0123456789ABCDEF", active: true, permissions: ["dashboard.read"] }, error: null });
     await expect(requireDashboardAdmin(request(), "billing.read")).rejects.toMatchObject({ status: 403 });
   });
+  it("rejects billing-only grants for a dashboard containing private support tickets", async () => {
+    vi.stubEnv("STAFF_RBAC_ENABLED", "1");
+    requireUser.mockResolvedValue({ id: "verified-id", email: "analyst@example.test", sessionId: "verified-session", aal: "aal2" });
+    grant.mockResolvedValue({ data: {
+      role: "analyst", staff_marker: "KYM-STAFF-0123456789ABCDEF", active: true,
+      permissions: ["dashboard.read", "billing.read"],
+    }, error: null });
+    await expect(requireDashboardAdmin(request(), [
+      "dashboard.read", "users.read", "tickets.manage",
+      "billing.read", "scrapers.read", "prices.read",
+    ])).rejects.toMatchObject({ status: 403 });
+  });
+  it("requires every scoped capability for access to the combined dashboard", async () => {
+    vi.stubEnv("STAFF_RBAC_ENABLED", "1");
+    requireUser.mockResolvedValue({ id: "verified-id", email: "administrator@example.test", sessionId: "verified-session", aal: "aal2" });
+    const caps = ["dashboard.read", "users.read", "tickets.manage",
+      "billing.read", "scrapers.read", "prices.read"] as const;
+    grant.mockResolvedValue({ data: {
+      role: "administrator", staff_marker: "KYM-STAFF-0123456789ABCDEF", active: true,
+      permissions: [...caps],
+    }, error: null });
+    await expect(requireDashboardAdmin(request(), caps)).resolves.toBeUndefined();
+    grant.mockResolvedValue({ data: {
+      role: "administrator", staff_marker: "KYM-STAFF-0123456789ABCDEF", active: true,
+      permissions: caps.filter(cap => cap !== "tickets.manage"),
+    }, error: null });
+    await expect(requireDashboardAdmin(request(), caps)).rejects.toMatchObject({ status: 403 });
+  });
   it("accepts only an explicitly scoped and MFA-verified staff member", async () => {
     vi.stubEnv("STAFF_RBAC_ENABLED", "1");
     requireUser.mockResolvedValue({ id: "verified-id", email: "moderator@example.test", sessionId: "verified-session", aal: "aal2" });
