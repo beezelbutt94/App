@@ -87,3 +87,18 @@ describe("blog posts", () => {
     expect(html).toContain('href="/disclaimer"');
   });
 });
+
+describe("loading posts", () => {
+  const respond = (body: unknown, status = 200) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+  it("shows database articles when there are some", async () => {
+    const { getBlogPosts } = await import("../lib/blog");
+    const row = { ...(SEED_POSTS.find((p) => p.locale === "bg") as Record<string, unknown>), slug: "ot-bazata", translation_key: "from-db" };
+    const posts = await getBlogPosts("bg", respond([row]));
+    expect(posts.map((p) => p.slug)).toEqual(["ot-bazata"]);
+  });
+  it("falls back to the shipped articles when the database is empty or unreachable", async () => {
+    const { getBlogPosts } = await import("../lib/blog");
+    expect((await getBlogPosts("bg", respond([]))).length).toBe(seedPosts("bg").length);
+    expect((await getBlogPosts("en", respond({ message: "missing" }, 404))).length).toBe(seedPosts("en").length);
+  });
+});

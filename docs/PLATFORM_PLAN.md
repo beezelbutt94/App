@@ -459,7 +459,8 @@ admin `web/app/(admin)/admin/*`; shared web logic `web/lib/*` (pure, tested in `
    green `#15594e` rather than the handoff palette (green `#233D2C`, lime `#DDEB9D`, paper `#F7F4EB`); new pages follow
    the live site so it stays consistent. To finish P2.3 the owner exports each MagicPath screen (PNG or HTML) into
    `docs/design/magicpath/` or shares the project; an agent then compares page by page and changes the tokens once.
-11. The blog migration is not in production yet; until it is, the blog shows the shipped articles and the agents
-    exit with a notice. The agents also need AI credit (`ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY` secret).
+11. The blog migration is in production (applied 13 Nov 2026 in the SQL editor, ledger row `blog_posts`). The tables
+    stay empty until the first push to main runs the `seed` step; until then the site shows the shipped articles.
+    The agents need AI credit (`ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY` secret) to write new articles.
 10. Not verified in this session: authenticated production runs, real e-mail delivery, Google consent screen,
     physical Android devices.

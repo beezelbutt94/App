@@ -6,7 +6,8 @@
  *   food         "know your food": how to choose, check, store and use every kind of food
  *
  * Posts are read from Supabase (published rows only, via the public anon key and RLS). If the database cannot be
- * reached, the articles shipped in content/blog are shown instead, so the blog is never empty because of an outage.
+ * reached or has no published article yet, the articles shipped in content/blog are shown instead, so the blog is
+ * never empty because of an outage or before the agents' first run.
  * Everything read here is treated as untrusted: it is validated, length-limited and rendered as plain text.
  */
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./config";
@@ -167,7 +168,9 @@ export async function getBlogPosts(lang: BlogLang, fetcher: typeof fetch = fetch
     if (!res.ok) throw new Error(`blog ${res.status}`);
     const rows: unknown = await res.json();
     if (!Array.isArray(rows)) throw new Error("blog: not a list");
-    return rows.map(parsePost).filter((p): p is BlogPost => p !== null).sort(newestFirst);
+    const posts = rows.map(parsePost).filter((p): p is BlogPost => p !== null).sort(newestFirst);
+    // Before the agents' first run the table is empty: show the shipped articles rather than an empty blog.
+    return posts.length ? posts : seedPosts(lang);
   } catch {
     return seedPosts(lang);
   }
