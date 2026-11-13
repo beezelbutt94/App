@@ -715,3 +715,8 @@ button,a,summary { -webkit-tap-highlight-color:transparent; }
 .ks-article-related-card span {font-size:26px;}
 .ks-article-related-card small {color:#7a8c80;}
 @media(max-width:740px){.ks-article-hero {padding:28px 0 24px;}.ks-article-width {padding-inline:18px;}.ks-article-body p,.ks-article-body li {font-size:16px;}.ks-article-box {padding:16px 18px;}.ks-blog-tabs-3 a {flex:1 1 auto;justify-content:center;}}
+
+/* admin: blog coverage chips */
+.admin-chips {display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;}
+.admin-chips li {background:var(--surface-2);border-radius:999px;padding:4px 10px;font-size:13px;}
+.catalog-tabs a[aria-current="page"] {background:var(--brand);color:var(--brand-ink);}

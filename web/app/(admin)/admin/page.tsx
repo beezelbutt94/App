@@ -62,6 +62,7 @@ export default async function Dashboard() {
         <a href="/admin/board">Expert board</a>
         <a href="/admin/community">Forum moderation</a>
         <a href="/admin/media">Videos & brochures</a>
+        <a className="btn" href="/admin/blog">Blog</a>
         <form action="/admin/sign-out" method="post"><span className="note">{email} · </span><button className="link" type="submit">Sign out</button></form>
       </div>
 
