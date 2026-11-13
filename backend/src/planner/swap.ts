@@ -3,6 +3,7 @@
  * list is loaded from the database — never trusted from the client — so leftovers, ticked-off
  * items and the remaining budget are always the real ones.
  */
+import { bookRecipe, type BookEntry } from "../domain/bookRecipe.js";
 import { draftReplacement } from "../ai/agents.js";
 import { AiError } from "../ai/client.js";
 import { addDays, bestUnitPrices } from "../domain/grocery.js";
@@ -29,6 +30,8 @@ export interface SwapRequest {
   mealIndex: number;
   reason: SwapReason;
   today: string;
+  /** A recipe from the user's own book instead of a generated one. */
+  draftId?: string;
 }
 
 interface MenuRow {
@@ -106,6 +109,33 @@ export async function swapMeal(req: SwapRequest) {
   const free = leftovers(rest, existing, ingredients, portions);
   const others = [...new Set(rest.days.flatMap((d) => d.meals.map((m) => plan.recipes.find((r) => r.id === m.recipeId)?.name ?? "")))]
     .filter(Boolean);
+
+  if (req.draftId) {
+    const entry = must(await db().from("personal_recipe_drafts")
+      .select("id, title, servings, ingredients_json, ingredients_text, instructions_text")
+      .eq("id", req.draftId).eq("owner_id", req.userId).maybeSingle(), "load recipe book entry") as BookEntry | null;
+    if (!entry) throw new HttpError(404, "recipe_not_found", "That recipe is not in your book");
+    const built = bookRecipe(entry, slot.mealType, freshRecipeId(plan, `book-${entry.id.slice(0, 8)}`), ingredients, prefs);
+    if (!built.ok) throw new PlanningError("unsafe", "This recipe cannot be used in the menu", { problems: built.problems });
+    const recipe = built.recipe;
+    // Any ingredient the household may eat and the stores sell; extra packs may be bought within the budget.
+    const bookAllowed = new Set(allowedIngredients(inputs, prices).map((i) => i.id));
+    const next = applySwap(plan, req.day, req.mealIndex, recipe);
+    const reconciled = reconcileGrocery(next, existing, ingredients, offers.byIngredient, portions, menu.start_date,
+      prefs.avoidLowQuality, home);
+    const used = new Set(recipe.ingredients.map((x) => x.ingredientId));
+    const problems = [
+      ...validatePlanSafety({ recipes: [recipe], days: [], notes: [] }, ingredients, bookAllowed, prefs).map((v) => `${v.detail}`),
+      ...reconciled.missing.map((id) => `${id} cannot be bought in the chosen stores.`),
+      ...reconciled.late.filter((l) => used.has(l.ingredientId)).map((l) => `${l.ingredientId} would spoil before day ${l.day + 1}.`),
+      ...(reconciled.total > prefs.budgetEur ? [`The list would cost ${reconciled.total.toFixed(2)} EUR, over the ${prefs.budgetEur.toFixed(2)} EUR budget.`] : []),
+      ...(recipe.name.trim().toLowerCase() === rejected.name.trim().toLowerCase() ? ["This is the meal being replaced."] : []),
+    ];
+    if (problems.length) throw new PlanningError(reconciled.total > prefs.budgetEur ? "over_budget" : "unsafe", "This recipe cannot replace the meal", { problems });
+    await saveSwap(menu, req, prefs.locale, ingredients, recipe, rejected, next, reconciled, stores, oldTotal);
+    return { recipe: storedRecipe(recipe, nameFn(ingredients, prefs.locale), portions, ingredients),
+      extraCostEur: reconciled.extraCost, totalCostEur: reconciled.total, attempts: 1 };
+  }
 
   // The recipe library first (code only); the AI only when no library recipe passes every check.
   const mode = env().PLANNER;

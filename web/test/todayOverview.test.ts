@@ -16,7 +16,7 @@ describe("Everyday view over persisted menu", () => {
   it("reads the real current-day meal and recipe rather than inventing one", () => {
     expect(focusDay(plan, "2026-11-04", "2026-11-05")).toEqual({
       kind: "today", date: "2026-11-05",
-      meals: [{ kind: "lunch", title: "Леща", steps: ["Свари"], minutes: 30 }],
+      meals: [{ recipeId: "r2", kind: "lunch", title: "Леща", steps: ["Свари"], minutes: 30 }],
     });
   });
   it("labels a future plan as upcoming instead of today's food", () => {
