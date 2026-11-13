@@ -104,3 +104,8 @@ grant execute on function public.founder_set_blog_status(text, text) to authenti
 
 comment on table public.blog_posts is 'Blog articles (maintenance, tricks, food knowledge). Agents write via service role; public reads published.';
 comment on table public.blog_topics is 'Research queue for the tricks and food-knowledge agents. Service role writes; founder reads.';
+
+-- The blog agents' AI calls are costed like every other agent's.
+alter table public.ai_usage drop constraint if exists ai_usage_agent_check;
+alter table public.ai_usage add constraint ai_usage_agent_check
+  check (agent in ('structurer', 'nutrition', 'chef', 'dietologist', 'financist', 'logistics', 'cmo', 'ceo', 'blog'));
