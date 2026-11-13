@@ -1,8 +1,6 @@
-// Keep this version aligned with the signed APK in public/download.
-export const APK_VERSION = "1.3.9";
-export const APK_SIZE_MB = 8;
-export const APK_SHA256 = "f6ec0359a56802d9e09db8d72a763ba417e976480f67f0121ac9247b540177e0";
+// Generated from the verified signed APK; see docs/APK_PUBLICATION.md.
+export const APK_VERSION = "1.4.0+1030.dcab1df";
+export const APK_SIZE_MB = 8.1;
+export const APK_SHA256 = "f9a24e9880bff444a799132357fe97e6b7ce93bbf6d756f51a3e63e29ce75b8e";
 export const APK_URL = `/download/koshiyam.apk?v=${APK_SHA256}`;
-// Leave unset until the app has a published Google Play listing.
 export const PLAY_URL = process.env.NEXT_PUBLIC_PLAY_STORE_URL?.trim() || "";
-
