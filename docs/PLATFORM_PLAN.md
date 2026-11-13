@@ -378,6 +378,22 @@ Android onboarding stays QR-first per the build prompt; settings mirror the web 
 
 ---
 
+## 6a. Production releases are staged (website)
+
+Since 13 Nov 2026 `koshiyam-web` (koshiyam.app and admin.koshiyam.app) uses Vercel Rolling Releases with automatic
+advancement: a new production deployment serves **10 % of visitors for 30 minutes, then 50 % for 60 minutes, then
+everyone**. Enabling it also turned on Skew Protection, so a visitor stays on one version for the whole session.
+
+- Watch a rollout: Vercel dashboard → koshiyam-web → Deployments (the canary is marked) and Observability / Speed
+  Insights filtered by deployment; compare errors and Core Web Vitals of the new deployment with the current one.
+- Stop a bad rollout: abort it in the dashboard (or `vercel rolling-release abort`); traffic returns to the previous
+  deployment. Promote early only when you are sure: `vercel rolling-release complete`.
+- The team has one Rolling Release slot, used by the website. `koshiyam-api` still goes to 100 % at once, so API
+  changes must stay backwards compatible with the website version that is still serving most visitors during a
+  rollout, and database migrations must remain additive (rule 4).
+- Stage durations were entered as minutes (30, 60). Vercel's docs are inconsistent about the unit; if the dashboard
+  shows seconds, set them again there.
+
 ## 7. How to work on this repository (exact commands)
 
 ```bash
