@@ -40,3 +40,13 @@ describe("status pages and admin link", () => {
     expect(adminUrl("koshiyam.app.evil.example")).toBe("/admin");
   });
 });
+
+describe("generated APK facts", () => {
+  it("keeps lib/download.ts to the constants the APK publication script writes", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(new URL("../lib/download.ts", import.meta.url), "utf8");
+    const exported = [...src.matchAll(/export const (\w+)/g)].map((m) => m[1]).sort();
+    // .github/scripts/apk-publication.py rewrites the file with exactly these; anything else is lost on the next APK.
+    expect(exported).toEqual(["APK_SHA256", "APK_SIZE_MB", "APK_URL", "APK_VERSION", "PLAY_URL"]);
+  });
+});

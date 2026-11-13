@@ -1,6 +1,7 @@
 import Link from "next/link";
 import QRCode from "qrcode";
-import {APK_MIN_ANDROID,APK_PUBLIC_URL,APK_SHA256,APK_SIZE_MB,APK_URL,APK_VERSION,PLAY_URL} from "@/lib/download";
+import {APK_SHA256,APK_SIZE_MB,APK_URL,APK_VERSION,PLAY_URL} from "@/lib/download";
+import {APK_MIN_ANDROID,APK_PUBLIC_URL} from "@/lib/downloadPage";
 import {KoIcon} from "./KoIcon";
 import {legalHref} from "./SiteShell";
 
