@@ -1,9 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
 <title>Ко Ши Ям?</title>
-<defs><linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1e7543"/><stop offset="1" stop-color="#70aa5c"/></linearGradient></defs>
-<rect width="64" height="64" rx="16" fill="url(#leaf)"/>
-<circle cx="32" cy="32" r="23" fill="#fbfcf5"/>
-<path d="M25 24.5c1-5 5.2-8.5 10.1-8.5 5.2 0 9 3.3 9 8.2 0 4.7-2.9 7-7.2 9.5-2.6 1.6-4 3.2-4 6.1" fill="none" stroke="#257743" stroke-width="5.3" stroke-linecap="round"/>
-<circle cx="32.5" cy="47.5" r="3" fill="#257743"/>
-<path d="M11 11c6.8-1 10.3 1.1 12.5 6.9C16.9 19.4 12.3 17.5 11 11Z" fill="#a3d36a"/>
+<rect width="64" height="64" rx="16" fill="#233d2c"/>
+<circle cx="32" cy="32" r="23" fill="#fffcf6"/>
+<path d="M25 24.5c1-5 5.2-8.5 10.1-8.5 5.2 0 9 3.3 9 8.2 0 4.7-2.9 7-7.2 9.5-2.6 1.6-4 3.2-4 6.1" fill="none" stroke="#233d2c" stroke-width="5.3" stroke-linecap="round"/>
+<circle cx="32.5" cy="47.5" r="3" fill="#9f531f"/>
+<path d="M11 11c6.8-1 10.3 1.1 12.5 6.9C16.9 19.4 12.3 17.5 11 11Z" fill="#ddeb9d"/>
 </svg>
