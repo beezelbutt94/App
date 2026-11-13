@@ -3,6 +3,7 @@
  * map or size to the AI Data Structurer, in batches, and stores confident results.
  */
 import { structureProducts } from "../../src/ai/agents.js";
+import { aiUnavailable } from "../../src/ai/client.js";
 import { env } from "../../src/env.js";
 import { json } from "../../src/http.js";
 import { loadIngredients } from "../../src/planner/data.js";
@@ -31,6 +32,12 @@ export async function GET(request: Request): Promise<Response> {
     }
     return json(await normalizeBatches());
   } catch (err) {
+    // No AI credit or provider: the rule-based matcher keeps working and nothing is lost (products stay queued).
+    // Record one warning instead of a daily error, and report success so the cron is not retried in a loop.
+    if (aiUnavailable(err)) {
+      await reportError(err, { route: "cron/normalize", level: "warning", extra: { skipped: "ai_unavailable" } });
+      return json({ status: "skipped", reason: "ai_unavailable" });
+    }
     await reportError(err, { route: "cron/normalize" });
     return json({ error: "normalisation failed" }, 500);
   }

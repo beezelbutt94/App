@@ -35,6 +35,8 @@ export const ALLERGEN_KEYWORDS: Record<string, string[]> = {
 const KETO_EXCLUDED = new Set(["sugar", "bread_white", "bread_wholegrain", "pasta", "rice", "flour", "potatoes",
   "bulgur", "oats", "honey", "bananas", "dry_beans", "lentils", "chickpeas", "fresh_yeast", "dry_yeast"]);
 const LOW_CARB_EXCLUDED = STRICT_CARB_IDS;
+/** Added sugars: left out of every recipe when the household asks for a low-sugar week. */
+export const LOW_SUGAR_EXCLUDED = new Set(["sugar", "honey"]);
 
 export type ViolationKind = "unknown_ingredient" | "allergen" | "diet" | "allergen_text" | "excluded" | "unit" | "quantity";
 
@@ -58,6 +60,13 @@ export function exclusionReason(ing: Ingredient, prefs: Preferences): string | n
   const lowered = [ing.nameBg.toLowerCase(), ing.nameEn.toLowerCase(), ing.id];
   const excluded = prefs.excludedIngredients.map((x) => x.trim().toLowerCase()).filter(Boolean);
   if (excluded.some((x) => lowered.some((n) => n.includes(x)))) return "excluded_by_user";
+  // What the children (3+) do not eat stays out of the shared dishes, like any other exclusion.
+  if (prefs.childDislikes?.includes(ing.id)) return "excluded_by_child";
+  // A low-sugar week has no added sugar or honey at all; fruit and dairy keep their own.
+  if (prefs.menuStyle === "low_sugar" && LOW_SUGAR_EXCLUDED.has(ing.id)) return "style:low_sugar";
+  // Standard Bulgarian omnivore menus must not insert tofu by default: plant-based diets and households that
+  // opted in keep it.
+  if (ing.id === "tofu" && !["vegan", "vegetarian"].includes(prefs.diet) && !prefs.allowTofu) return "excluded_by_default";
   const youngest = youngestChildAge(prefs);
   if (youngest !== null && youngest < 1 && ing.id === "honey") return "child_safety:honey_under_1";
   if (youngest !== null && youngest < 5 && ing.id === "walnuts") return "child_safety:whole_nuts_under_5";

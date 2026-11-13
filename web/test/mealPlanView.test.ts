@@ -17,7 +17,7 @@ describe("Weekly planner projection", () => {
       days: [{ day: 0, meals: [{ meal_type: "dinner", recipe_id: "r2" }] }],
     });
     expect(days[0]?.meals[0]).toEqual({
-      kind: "dinner", title: "Печени зеленчуци", minutes: 18, steps: ["Измийте", "Изпечете"],
+      recipeId: "r2", kind: "dinner", title: "Печени зеленчуци", minutes: 18, steps: ["Измийте", "Изпечете"],
     });
   });
   it("does not render unrecognized or missing recipe data as unsafe HTML", () => {

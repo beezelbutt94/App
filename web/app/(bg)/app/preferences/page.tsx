@@ -1,5 +1,6 @@
 import Link from "next/link";
 import DevicePairing from "@/components/DevicePairing";
+import PantryPicker from "@/components/PantryPicker";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { sessionClient } from "@/lib/supabase";
@@ -40,7 +41,7 @@ export default async function PreferencesPage({searchParams}:P) {
   const pantry:Array<string>=Array.isArray(prefs?.pantry)?prefs.pantry:[];
   const chosen:Array<string>=Array.isArray(prefs?.preferred_store_ids)?prefs.preferred_store_ids:[];
   const [stable,selectedStores,cityStores]=await Promise.all([
-    db.from("ingredients").select("id,name_bg").eq("perishability","stable").order("name_bg").limit(150),
+    db.from("ingredients").select("id,name_bg,category").eq("perishability","stable").order("name_bg").limit(150),
     chosen.length ? db.from("stores").select("id,name,city,chain_code").in("id",chosen) : Promise.resolve({data:[],error:null}),
     city.length>=2 ? db.from("stores").select("id,name,city,chain_code")
       .ilike("city",`%${city}%`).eq("is_active",true).order("name").limit(50)
@@ -50,12 +51,13 @@ export default async function PreferencesPage({searchParams}:P) {
   const storeOptions=[...new Map(allStoreRows.map(s=>[s.id,s])).values()];
   const missingSelected=chosen.filter(id=>!storeOptions.some(store=>store.id===id));
   const available=(stable.data??[]).filter(i=>!pantry.includes(i.id));
-  const pantryNames=new Map((stable.data??[]).map(i=>[i.id,i.name_bg]));
+  const pantryNames=new Map((stable.data??[]).map(i=>[i.id,i]));
 
   return <AppShell lang="bg"><div className="wrap" style={{paddingTop:32,paddingBottom:64}}>
     <p><Link href="/app">← Моите менюта</Link></p>
     <h1>Домакинство и наличности</h1>
     <DevicePairing/>
+    <p><Link href="/app/account">Профил, парола и абонамент</Link></p>
     <p><Link href="/app/cards">Моите клиентски карти</Link></p>
     {notice && notices[notice]&&<p role={notice==="saved"?"status":"alert"}>{notices[notice]}</p>}
     {prefsError&&<p role="alert">Неуспешно зареждане на настройките.</p>}
@@ -68,16 +70,10 @@ export default async function PreferencesPage({searchParams}:P) {
         <p className="note"><Link href="/app/onboarding">Промени режима, бюджета, домакинството и алергиите</Link></p>
       </section>
       <section className="block"><h2>Налични продукти вкъщи</h2>
-        {stable.error&&<p role="alert">Каталогът със съставки не е достъпен.</p>}
-        <ul>{pantry.map(id=><li key={id} className="card">
-          <span>{pantryNames.get(id)??id}</span>{" "}
-          <StockAction kind="pantry" operation="remove" id={id} label="Премахни"/>
-        </li>)}</ul>
-        <h3>Добави траен продукт</h3>
-        <ul>{available.slice(0,50).map(i=><li key={i.id}>
-          {i.name_bg}{" "}
-          <StockAction kind="pantry" operation="add" id={i.id} label="Имам го"/>
-        </li>)}</ul>
+        {stable.error?<p role="alert">Каталогът със съставки не е достъпен.</p>:
+         <PantryPicker
+           selected={pantry.map(id=>pantryNames.get(id)??{id,name_bg:id,category:null})}
+           available={available}/>}
       </section>
       <section className="block"><h2>Предпочитани магазини (до 3)</h2>
         <form action="/app/preferences" method="GET" className="form">

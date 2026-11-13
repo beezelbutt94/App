@@ -31,24 +31,37 @@ export interface StoredPlan {
   days: { day: number; date: string; meals: { meal_type: MealType; recipe_id: string }[]; cook_first?: string[] }[];
   notes?: string[];
   guidance?: string[];
+  /** Menus of the household's babies and toddlers (see library/littlePlanner.ts); quantities are per child. */
+  little_ones?: {
+    stage: "baby" | "toddler"; children: number; from_months: number; notes?: string[];
+    recipes: StoredPlan["recipes"];
+    days: { day: number; date?: string; meals: { meal_type: MealType; recipe_id: string }[] }[];
+  }[];
 }
 
 export function planFromStored(stored: StoredPlan): PlanDraft {
+  const recipe = (r: StoredPlan["recipes"][number]): Recipe => ({
+    id: r.id, name: r.name, mealType: r.meal_type, prepMinutes: r.prep_minutes, kcalPerPortion: r.kcal_per_portion,
+    steps: r.steps, difficulty: r.difficulty ?? "moderate", cuisine: r.cuisine ?? "international",
+    ingredients: r.ingredients.map((x) => ({ ingredientId: x.ingredient_id, quantityPerPortion: x.quantity_per_portion, unit: x.unit })),
+    ...(r.add_ons?.length ? {
+      addOns: r.add_ons.map((a) => ({
+        diet: a.diet, portions: a.portions, note: a.note,
+        ingredients: a.ingredients.map((x) => ({ ingredientId: x.ingredient_id, quantityPerPortion: x.quantity_per_portion, unit: x.unit })),
+      })),
+    } : {}),
+  });
+  const days = (list: { day: number; meals: { meal_type: MealType; recipe_id: string }[] }[]) => [...list].sort((a, b) => a.day - b.day)
+    .map((d) => ({ day: d.day, meals: d.meals.map((m) => ({ mealType: m.meal_type, recipeId: m.recipe_id })) }));
   return {
-    recipes: stored.recipes.map((r) => ({
-      id: r.id, name: r.name, mealType: r.meal_type, prepMinutes: r.prep_minutes, kcalPerPortion: r.kcal_per_portion,
-      steps: r.steps, difficulty: r.difficulty ?? "moderate", cuisine: r.cuisine ?? "international",
-      ingredients: r.ingredients.map((x) => ({ ingredientId: x.ingredient_id, quantityPerPortion: x.quantity_per_portion, unit: x.unit })),
-      ...(r.add_ons?.length ? {
-        addOns: r.add_ons.map((a) => ({
-          diet: a.diet, portions: a.portions, note: a.note,
-          ingredients: a.ingredients.map((x) => ({ ingredientId: x.ingredient_id, quantityPerPortion: x.quantity_per_portion, unit: x.unit })),
-        })),
-      } : {}),
-    })),
-    days: [...stored.days].sort((a, b) => a.day - b.day)
-      .map((d) => ({ day: d.day, meals: d.meals.map((m) => ({ mealType: m.meal_type, recipeId: m.recipe_id })) })),
+    recipes: stored.recipes.map(recipe),
+    days: days(stored.days),
     notes: stored.notes ?? [],
+    // The babies' and toddlers' menu stays on the shopping list when a family dish is swapped.
+    ...(stored.little_ones?.length ? {
+      little: stored.little_ones.map((m) => ({ stage: m.stage, children: m.children, fromMonths: m.from_months,
+        recipes: m.recipes.map(recipe), days: days(m.days), notes: m.notes ?? [] })),
+    } : {}),
   };
 }
 

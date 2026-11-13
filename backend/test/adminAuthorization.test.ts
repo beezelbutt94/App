@@ -31,7 +31,7 @@ describe("backend dashboard authorization boundary", () => {
     expect(rpc).toHaveBeenCalledWith("board_dashboard_session_live", {p_user_id: "verified-id", p_session_id: "verified-session"});
   });
   it("uses the verified user ID and current confirmed account rather than a stale email claim", async () => {
-    await expect(requireDashboardAdmin(request())).resolves.toBeUndefined();
+    await expect(requireDashboardAdmin(request())).resolves.toEqual({ id: "verified-id", email: "bigar1234@gmail.com" });
     expect(getUserById).toHaveBeenCalledWith("verified-id");
     expect(from).toHaveBeenCalledWith("app_admins");
     expect(eq).toHaveBeenCalledWith("user_id", "verified-id");
@@ -50,6 +50,13 @@ describe("backend dashboard authorization boundary", () => {
       getUserById.mockResolvedValue({ data: { user }, error: null });
       await expect(requireDashboardAdmin(request())).rejects.toMatchObject({ status: 403 });
     }
+    expect(from).not.toHaveBeenCalled();
+  });
+  it("cannot be widened to a second account by a deployment setting", async () => {
+    vi.stubEnv("DASHBOARD_ADMIN_EMAILS", "bigar1234@gmail.com,second@example.com");
+    vi.stubEnv("ADMIN_EMAILS", "second@example.com");
+    getUserById.mockResolvedValue({ data: { user: { id: "verified-id", email: "second@example.com", email_confirmed_at: "2026-11-02" } }, error: null });
+    await expect(requireDashboardAdmin(request())).rejects.toMatchObject({ status: 403 });
     expect(from).not.toHaveBeenCalled();
   });
   it("denies a currently banned administrator even if its previously issued JWT is still valid", async () => {
@@ -71,6 +78,6 @@ describe("backend dashboard authorization boundary", () => {
       id: "verified-id", email: "bigar1234@gmail.com", email_confirmed_at: "2026-11-02",
       banned_until: new Date(Date.now() - 3600_000).toISOString(),
     } }, error: null });
-    await expect(requireDashboardAdmin(request())).resolves.toBeUndefined();
+    await expect(requireDashboardAdmin(request())).resolves.toEqual({ id: "verified-id", email: "bigar1234@gmail.com" });
   });
 });

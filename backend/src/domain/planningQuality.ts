@@ -146,6 +146,22 @@ export function planningAdvice(prefs: Preferences, estimatedPrices = false): str
     : "Nutrition is estimated from ingredients. Fibre, salt, vitamins and minerals are not fully tracked; this is not an individual medical diet.",
   bg ? "Бюджетът включва цели опаковки. Оставете резерв за промени в цените; остатъците вече са платени и не намаляват сумата на касата. Продуктите от килера се приемат за налични."
     : "The budget includes whole packs. Leave room for price changes; leftover contents are already paid for and do not reduce checkout spend. Pantry items are assumed to be available."];
+  const kcal = Math.round(adultCalorieTarget(prefs));
+  if (prefs.menuGoal === "lose_weight") notes.push(bg
+    ? `Целта е отслабване: порциите за възрастни са оразмерени за около ${kcal} kcal на ден. Това е общ ориентир, не медицинска препоръка; при заболяване, бременност или кърмене се консултирайте с лекар.`
+    : `Goal: weight loss. Adult portions are sized for about ${kcal} kcal a day. This is a general reference, not medical advice; with a medical condition, pregnancy or breastfeeding, ask your doctor.`);
+  if (prefs.menuGoal === "gain_weight") notes.push(bg
+    ? `Целта е покачване на тегло: порциите за възрастни са оразмерени за около ${kcal} kcal на ден. Това е общ ориентир, не медицинска препоръка.`
+    : `Goal: weight gain. Adult portions are sized for about ${kcal} kcal a day. This is a general reference, not medical advice.`);
+  if (prefs.menuGoal === "save_money") notes.push(bg
+    ? "Целта е по-ниска сметка: менюто предпочита по-евтините ястия и продуктите в промоция и не харчи остатъка от бюджета за по-скъпи продукти."
+    : "Goal: a lower grocery bill. The menu prefers cheaper dishes and promoted products and does not spend the rest of the budget on dearer products.");
+  if (prefs.menuStyle === "low_sugar") notes.push(bg
+    ? "Меню с малко захар: без добавена захар и мед в рецептите. Плодовете и млечните продукти съдържат естествени захари."
+    : "Low-sugar menu: no added sugar or honey in the recipes. Fruit and dairy contain natural sugars.");
+  if (prefs.menuStyle === "high_vitamin") notes.push(bg
+    ? "Меню с повече витамини: търсим повече зеленчуци и плодове всеки ден. Витамините не се измерват по рецепта; това е акцент върху пресните продукти."
+    : "High-vitamin menu: more vegetables and fruit every day. Vitamins are not measured per recipe; this is an emphasis on fresh produce.");
   if (prefs.mealsPerDay < 3) notes.push(bg
     ? "Избраните хранения са частичен план; не оценяват пълния дневен хранителен прием."
     : "These selected meals form a partial plan; they do not establish complete daily nutrition.");
@@ -156,4 +172,30 @@ export function planningAdvice(prefs: Preferences, estimatedPrices = false): str
     ? "Част от цените са ориентировъчни. След края на офертата бъдещите покупки ползват последната редовна цена без отстъпка. Проверете наличностите и цените преди пазаруване."
     : "Some prices are estimates. After a quote expires, future trips use its last regular price without the discount. Confirm availability and shelf prices before shopping.");
   return notes;
+}
+
+/**
+ * Detect repetitive full-week plans regardless of meal slot. The same library dish may
+ * carry a breakfast/lunch/dinner prefix, but that must not bypass rotation.
+ * Short plans are intentionally exempt: they do not represent a varied week.
+ */
+export function menuVarietyProblems(plan: Pick<PlanDraft, "days" | "recipes">): string[] {
+  if (plan.days.length < 5) return [];
+  const byDay = [...plan.days].sort((a, b) => a.day - b.day);
+  const occurrences = new Map<string, number>();
+  const problems: string[] = [];
+  const normalized = (id: string) => id.replace(/^(breakfast|lunch|dinner|snack):/, "");
+  let previous = new Set<string>();
+  for (const day of byDay) {
+    const today = new Set(day.meals.map((meal) => normalized(meal.recipeId)));
+    for (const id of today) {
+      occurrences.set(id, (occurrences.get(id) ?? 0) + 1);
+      if (previous.has(id)) problems.push(`Dish ${id} repeats on adjacent days; choose a different dish.`);
+    }
+    previous = today;
+  }
+  for (const [id, count] of occurrences) {
+    if (count > 2) problems.push(`Dish ${id} appears ${count} times; use no more than twice in this menu.`);
+  }
+  return problems;
 }

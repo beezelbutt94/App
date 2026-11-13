@@ -24,6 +24,8 @@ const EnvSchema = z.object({
   STRIPE_SECRET_KEY: z.preprocess((v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined), z.string().optional()),
   PUBLIC_BASE_URL: z.string().url(), // e.g. https://api.koshiyam.app
   APP_DEEP_LINK: z.string().default("koshiyam://billing"),
+  // Where a checkout or portal session started on the website returns to.
+  WEB_APP_URL: z.string().url().default("https://koshiyam.app"),
   CRON_SECRET: z.string().min(16),
   // Legacy 0 stays parseable so other API routes keep working; checkout rejects it before Stripe calls.
   STRIPE_REQUIRE_TOS: z.enum(["0", "1"]).default("1"),

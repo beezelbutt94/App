@@ -13,6 +13,15 @@ export type Diet =
   | "gluten_free"
   | "high_protein";
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
+/** What the household wants from the menu. "balanced" is the default: organise a sensible week for me. */
+export type MenuGoal = "balanced" | "lose_weight" | "gain_weight" | "save_money";
+/** A general emphasis for the week; never a medical diet. */
+export type MenuStyle = "balanced" | "low_sugar" | "high_vitamin";
+/**
+ * How a child eats, by age: under 6 months only milk (nothing is planned or bought), 6-11 months their own
+ * purees, 12-35 months their own soft toddler dishes, from 3 years the family dishes in a child's portion.
+ */
+export type ChildStage = "milk_only" | "baby" | "toddler" | "child";
 export type Locale = "bg" | "en";
 export type Difficulty = "novice" | "moderate" | "test_of_skill" | "master_chef";
 export type Cuisine = "bulgarian" | "mediterranean" | "asian" | "mexican" | "international";
@@ -74,6 +83,14 @@ export interface Preferences {
   pantry?: string[];
   /** Members who eat differently from `diet` (e.g. 1 vegan among meat eaters); they are part of adults/children. */
   dietGroups?: DietGroup[];
+  menuGoal?: MenuGoal;
+  menuStyle?: MenuStyle;
+  /** Tofu is left out of menus unless the household is vegetarian/vegan or opts in here. */
+  allowTofu?: boolean;
+  /** Months past the last birthday (0-11) for each entry of `childrenAges`; decides a baby's stage under 1 year. */
+  childrenMonths?: number[];
+  /** Ingredient ids the children (3+) do not eat: kept out of the shared dishes like any other exclusion. */
+  childDislikes?: string[];
 }
 
 export interface DietGroup {
@@ -118,10 +135,24 @@ export interface PlanDay {
   meals: { mealType: MealType; recipeId: string }[];
 }
 
+/** The separate menu of the household's babies or toddlers: their own recipes, sized per child. */
+export interface LittleMenu {
+  stage: "baby" | "toddler";
+  /** How many children eat this menu; every recipe quantity is for ONE child. */
+  children: number;
+  /** Youngest age in months in the group: recipes are limited to what suits that age. */
+  fromMonths: number;
+  recipes: Recipe[];
+  days: PlanDay[];
+  notes: string[];
+}
+
 export interface PlanDraft {
   recipes: Recipe[];
   days: PlanDay[];
   notes: string[];
+  /** Menus for babies (6-11 months) and toddlers (1-2 years); absent when the household has neither. */
+  little?: LittleMenu[];
 }
 
 export const effectivePrice = (o: Offer): number => o.promoPrice ?? o.price;
