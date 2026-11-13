@@ -46,5 +46,5 @@ export async function changeHouseholdStock(form: FormData) {
   if (error) redirect("/app/preferences?notice=error");
   if (!data) redirect("/app/preferences?notice=conflict");
   revalidatePath("/app/preferences");
-  redirect("/app/preferences?notice=saved");
+  redirect(`/app/preferences?notice=saved${kind==="pantry"?"#pantry":""}`);
 }
