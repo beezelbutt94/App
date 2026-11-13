@@ -5,8 +5,8 @@ import {AuthNav} from "./AuthNav";
 import {KoIcon} from "./KoIcon";
 export const legalHref=(lang:Lang,slug:LegalSlug)=>lang==="en"?"/en/"+slug:"/"+slug;
 const NAV={
- bg:{home:"/",how:"Как работи",features:"Възможности",guides:"Идеи и съвети",news:"Блог",blog:"/blog",community:"Общност",language:"English",langUrl:"/en",download:"/download",get:"Изтегли",getLong:"Изтегли приложението"},
- en:{home:"/en",how:"How it works",features:"Features",guides:"Ideas & guides",news:"Blog",blog:"/en/blog",community:"Community",language:"Български",langUrl:"/",download:"/en/download",get:"Get the app",getLong:"Download the app"}
+ bg:{home:"/",how:"Как работи",features:"Възможности",guides:"Идеи и съвети",news:"Блог",blog:"/blog",brochures:"Брошури",brochuresUrl:"/broshuri",community:"Общност",language:"English",langUrl:"/en",download:"/download",get:"Изтегли",getLong:"Изтегли приложението"},
+ en:{home:"/en",how:"How it works",features:"Features",guides:"Ideas & guides",news:"Blog",blog:"/en/blog",brochures:"Brochures",brochuresUrl:"/en/brochures",community:"Community",language:"Български",langUrl:"/",download:"/en/download",get:"Get the app",getLong:"Download the app"}
 } as const;
 export function SiteShell({lang,children,alternate}:{lang:Lang;children:ReactNode;alternate?:string}){
  const n=NAV[lang],en=lang==="en";
@@ -15,11 +15,11 @@ export function SiteShell({lang,children,alternate}:{lang:Lang;children:ReactNod
  <header className="site ks-topbar"><div className="ks-header-inner">
  <Link className="ks-brand" href={n.home} aria-label={en?"KoShiYam home":"Ко Ши Ям — начало"}><span className="ks-brand-icon"><KoIcon name="brand" size={27}/></span><span>Ко Ши Ям<span className="ks-brand-q">?</span></span></Link>
  <nav className="ks-desktop-links" aria-label={en?"Main navigation":"Основна навигация"}>
- <Link href={n.home+"#how"}>{n.how}</Link><Link href={n.home+"#features"}>{n.features}</Link><Link href="/guides">{n.guides}</Link><Link href={n.blog}>{n.news}</Link><Link href="/forum">{n.community}</Link>
+ <Link href={n.home+"#how"}>{n.how}</Link><Link href={n.home+"#features"}>{n.features}</Link><Link href={n.brochuresUrl}>{n.brochures}</Link><Link href="/guides">{n.guides}</Link><Link href={n.blog}>{n.news}</Link><Link href="/forum">{n.community}</Link>
  </nav>
  <div className="ks-header-actions"><Link className="ks-header-download" href={n.download} aria-label={n.getLong}><KoIcon name="mobile" size={18}/><span>{n.get}</span></Link><Link className="ks-lang" href={alternate??n.langUrl} hrefLang={en?"bg":"en"}><KoIcon name="globe" size={17}/><span>{n.language}</span></Link><AuthNav lang={lang}/></div>
  <details className="ks-mobile-nav"><summary aria-label={en?"Open menu":"Отвори менюто"}><KoIcon name="menu" size={23}/></summary><nav aria-label={en?"Mobile navigation":"Мобилно меню"}>
- <Link href={n.home+"#how"}>{n.how}</Link><Link href={n.home+"#features"}>{n.features}</Link><Link href="/guides">{n.guides}</Link><Link href={n.blog}>{n.news}</Link><Link href="/forum">{n.community}</Link><Link href={n.download}>{n.getLong}</Link><div className="ks-mobile-account"><AuthNav lang={lang}/></div></nav></details>
+ <Link href={n.home+"#how"}>{n.how}</Link><Link href={n.home+"#features"}>{n.features}</Link><Link href={n.brochuresUrl}>{n.brochures}</Link><Link href="/guides">{n.guides}</Link><Link href={n.blog}>{n.news}</Link><Link href="/forum">{n.community}</Link><Link href={n.download}>{n.getLong}</Link><div className="ks-mobile-account"><AuthNav lang={lang}/></div></nav></details>
  </div></header>
  <main id="main-content">{children}</main>
  <footer className="site ks-footer"><div className="ks-footer-inner">

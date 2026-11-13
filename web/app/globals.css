@@ -841,3 +841,13 @@ button,a,summary { -webkit-tap-highlight-color:transparent; }
 }
 /* On dark panels the focus outline turns lime so it stays visible. */
 .ks-footer :focus-visible,.ks-blog-aside :focus-visible,.ks-help-stuck :focus-visible,.ks-confidence :focus-visible,.ks-article-fact :focus-visible,.ks-purpose-line :focus-visible {outline-color:var(--ks-lime);}
+
+/* ---------------------------------------------------------------- brochures */
+.ks-brochure-body {padding-top:30px;padding-bottom:70px;}
+.ks-brochure-store {margin-bottom:34px;scroll-margin-top:96px;}
+.ks-brochure-store h2 {display:flex;align-items:center;gap:12px;font-size:26px;margin:0 0 14px;}
+.ks-brochure-badge {display:grid;place-items:center;width:40px;height:40px;border-radius:var(--ks-r-control);background:var(--ks-green);color:var(--ks-lime);font-size:18px;font-weight:900;}
+.ks-brochure-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;}
+.ks-brochure-card h3 {font-size:17px;margin:12px 0 6px;}
+.ks-brochure-card h3 a {color:var(--ks-ink);text-decoration:none;}
+.ks-brochure-card h3 a::after {content:"";position:absolute;inset:0;border-radius:20px;}
