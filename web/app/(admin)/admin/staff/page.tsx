@@ -9,6 +9,7 @@ const destinations: {capability: StaffCapability; href: string; title: string; d
   { capability: "billing.read", href: "/admin", title: "Оперативен dashboard", details: "Статистика, разходи и абонаменти" },
   { capability: "community.moderate", href: "/admin/community", title: "Модерация", details: "Сигнали, теми и отговори" },
   { capability: "catalog.review", href: "/admin/catalog", title: "Каталози", details: "Продукти, актуалност и проверки" },
+  { capability: "billing.grant", href: "/admin/entitlements", title: "Подарени абонаменти", details: "Само собственик: Premium достъп с краен срок" },
   { capability: "staff.manage", href: "/admin/team", title: "Екип и роли", details: "Само собственик: назначения и разрешения" },
   { capability: "staff.manage", href: "/admin/board", title: "Експертен борд", details: "Само собственик: одобряване на AI задачи" },
 ];
