@@ -1,0 +1,100 @@
+# Blog agents (koshiyam.app/blog). See backend/scripts/blog/run.ts.
+#
+#   maintenance  after every push to main and daily: one plain-language post per user-facing merged pull request
+#   food         Mon, Wed, Fri: one "know your food" article (categories take turns, most-searched questions first)
+#   tricks       Tuesday: one kitchen-tricks article
+#   seed         after every push to main: shipped articles and the topic queue into the database (insert if missing)
+#
+# Articles are researched with TinyFish Search on trusted sites only, written as original text with linked sources,
+# and published only when the automatic checks pass; anything else waits in /admin/blog for the founder.
+# Cost control: one article per scheduled run, a mid-price model (AI_MODEL below), a 9000-token cap per article, and
+# the run stops without using up topics when the AI provider is out of credit.
+#
+# Secrets: SUPABASE_SERVICE_ROLE_KEY, TINYFISH_API_KEY, ANTHROPIC_API_KEY (or AI_GATEWAY_API_KEY).
+name: Blog agents
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 6 * * *"     # daily maintenance notes, 06:23 UTC
+    - cron: "17 7 * * 1,3,5" # know your food
+    - cron: "37 7 * * 2"     # tricks
+  workflow_dispatch:
+    inputs:
+      task:
+        description: What to run
+        type: choice
+        options: [maintenance, food, tricks, seed]
+        default: food
+      count:
+        description: Articles to write (food and tricks; 1-5)
+        type: choice
+        options: ["1", "2", "3", "4", "5"]
+        default: "1"
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: blog-agent
+  cancel-in-progress: false
+
+env:
+  SUPABASE_URL: https://vrmcostsvticqtyqycky.supabase.co
+  AI_MODEL: claude-sonnet-5-5
+  AI_GATEWAY_MODEL: anthropic/claude-sonnet-5.5
+  # The backend's configuration check needs these two; the blog agents use neither.
+  PUBLIC_BASE_URL: https://api.koshiyam.app
+  CRON_SECRET: not-used-by-the-blog-agents
+
+jobs:
+  blog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22, cache: npm, cache-dependency-path: backend/package-lock.json }
+      # No install scripts: nothing from a package may run with the service-role key in its environment.
+      - run: npm ci --ignore-scripts
+        working-directory: backend
+      - name: Choose the task
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_TASK: ${{ inputs.task }}
+          INPUT_COUNT: ${{ inputs.count }}
+        run: |
+          set -euo pipefail
+          case "$EVENT:$SCHEDULE" in
+            push:*) tasks="seed maintenance" ;;
+            schedule:"23 6 * * *") tasks="maintenance" ;;
+            schedule:"17 7 * * 1,3,5") tasks="food" ;;
+            schedule:"37 7 * * 2") tasks="tricks" ;;
+            workflow_dispatch:*) tasks="$INPUT_TASK" ;;
+            *) echo "unknown trigger"; exit 1 ;;
+          esac
+          case "${INPUT_COUNT:-1}" in 1|2|3|4|5) count="${INPUT_COUNT:-1}" ;; *) count=1 ;; esac
+          echo "tasks=$tasks" >> "$GITHUB_OUTPUT"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+      - name: Run the blog agents
+        working-directory: backend
+        env:
+          TASKS: ${{ steps.pick.outputs.tasks }}
+          COUNT: ${{ steps.pick.outputs.count }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TINYFISH_API_KEY: ${{ secrets.TINYFISH_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for task in $TASKS; do
+            case "$task" in seed|maintenance|food|tricks) ;; *) echo "bad task"; exit 1 ;; esac
+            echo "::group::$task"
+            npx tsx scripts/blog/run.ts "$task" "$COUNT"
+            echo "::endgroup::"
+          done

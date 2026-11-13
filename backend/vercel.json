@@ -3,7 +3,7 @@
   "regions": [
     "fra1"
   ],
-  "ignoreCommand": "if [ -z \"$VERCEL_GIT_PREVIOUS_SHA\" ]; then exit 1; fi; git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- . || exit 1; exit 0",
+  "ignoreCommand": "B=$VERCEL_GIT_PREVIOUS_SHA; git cat-file -e \"$B^{commit}\" 2>/dev/null || B=HEAD^; git cat-file -e \"$B^{commit}\" 2>/dev/null || exit 1; git diff --quiet \"$B\" HEAD -- .",
   "outputDirectory": "public",
   "rewrites": [
     {

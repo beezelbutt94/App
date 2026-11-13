@@ -38,7 +38,10 @@ const dailyFresh = (plan: PlanDraft) => {
 };
 const uses = (plan: PlanDraft, ...ids: string[]) => plan.recipes.some((r) => r.ingredients.some((x) => ids.includes(x.ingredientId)));
 
-describe("menu goals", () => {
+// These tests plan whole weeks (up to 17 per test); a busy CI machine needs more than the 5 s default.
+const WEEK_TIMEOUT = 30_000;
+
+describe("menu goals", { timeout: WEEK_TIMEOUT }, () => {
   it("sizes adult portions by the goal unless the household set its own number", () => {
     expect(adultCalorieTarget({ calorieTargetPerAdult: null })).toBe(2200);
     expect(adultCalorieTarget({ calorieTargetPerAdult: null, menuGoal: "lose_weight" })).toBe(GOAL_ADULT_KCAL.lose_weight);
@@ -90,7 +93,7 @@ describe("menu goals", () => {
   });
 });
 
-describe("menu styles", () => {
+describe("menu styles", { timeout: WEEK_TIMEOUT }, () => {
   it("leaves added sugar and honey out of a low-sugar week", () => {
     const p = prefs({ budgetEur: 160, menuStyle: "low_sugar" });
     expect(exclusionReason(CATALOG.get("sugar")!, p)).toBe("style:low_sugar");
@@ -126,7 +129,7 @@ describe("tofu", () => {
   });
 });
 
-describe("what the children do not eat", () => {
+describe("what the children do not eat", { timeout: WEEK_TIMEOUT }, () => {
   it("stays out of every shared dish", () => {
     const p = prefs({ budgetEur: 200, children: 1, childrenAges: [5], childDislikes: ["mushrooms", "hake", "spinach", "frozen_spinach"] });
     expect(exclusionReason(CATALOG.get("mushrooms")!, p)).toBe("excluded_by_child");
@@ -134,7 +137,7 @@ describe("what the children do not eat", () => {
   });
 });
 
-describe("discounts first", () => {
+describe("discounts first", { timeout: WEEK_TIMEOUT }, () => {
   const withPromo = (id: string, factor: number) => {
     const offers = catalogOffers();
     offers.set(id, offers.get(id)!.map((o): Offer => ({ ...o, promoPrice: Math.round(o.price * factor * 100) / 100 })));
