@@ -111,7 +111,7 @@ function SignInForm({ lang }: { lang: LoginLang }) {
     setResetSent(false);
     try {
       const callback = new URL("/app/auth/callback", window.location.origin);
-      callback.searchParams.set("next", "/app/password-reset");
+      callback.searchParams.set("next", lang === "en" ? "/en/app/password-reset" : "/app/password-reset");
       const { error } = await supabase().auth.resetPasswordForEmail(address, {
         redirectTo: callback.toString(),
       });

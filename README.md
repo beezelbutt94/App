@@ -1,5 +1,7 @@
 # КоШиЯм
 
+> **Start here:** [`docs/PLATFORM_PLAN.md`](docs/PLATFORM_PLAN.md) — verified current state, end-to-end architecture, rules for agents and the ordered build plan.
+
 **Smart weekly menus and grocery lists from the current offers of Lidl, Kaufland, BILLA, METRO, T Market, Fantastico, CBA and other chains —
 for your budget, your household and your allergies.** Android app in Bulgarian and English.
 

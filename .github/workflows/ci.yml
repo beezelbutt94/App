@@ -126,6 +126,14 @@ jobs:
         run: |
           set -euo pipefail
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/community_media.sql | grep -F "community media: ok" >/dev/null
+      - name: Founder identity, roles, blocks, finance ledger and menu personalisation columns
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/founder_roles_finance.sql | grep -Fx "founder roles finance: ok"
+      - name: Blog posts and topic queue (public reads published only, founder publishes, audited)
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/blog_posts.sql | grep -Fx "blog posts: ok"
       - name: PR-001 immutable ingestion and quarantine verification
         run: |
           set -euo pipefail
@@ -200,7 +208,7 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
       - run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: koshiyam-debug-apk, path: android/app/build/outputs/apk/debug/app-debug.apk, retention-days: 7 }
 
   apk-download:
