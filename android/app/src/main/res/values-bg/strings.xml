@@ -350,4 +350,6 @@
     <string name="offline_promo_hide">Скрий</string>
     <string name="offline_promo_disclaimer">Промоции от избрани магазини. Цените са наблюдавани наскоро и може да се променят. Не са включени в сметката за менюто.</string>
     <string name="offline_promo_valid_until">Валидна до %1$s</string>
+    <string name="admin_dashboard">Администрация</string>
+    <string name="open_admin_dashboard">Отвори административния панел</string>
 </resources>

@@ -120,6 +120,15 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
             )
             Link(stringResource(if (sub != null && Billing.isActive(sub.status)) R.string.manage_subscription else R.string.go_premium), onClick = onOpenPremium)
         }
+        // Authorization is verified again by the admin website.
+        if (admin) {
+            SectionCard {
+                Text(stringResource(R.string.admin_dashboard), style = MaterialTheme.typography.titleMedium)
+                Link(stringResource(R.string.open_admin_dashboard)) {
+                    openInBrowser(context, "https://admin.koshiyam.app/admin")
+                }
+            }
+        }
         SectionCard {
             Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
