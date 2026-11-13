@@ -56,6 +56,8 @@ export default async function Dashboard() {
     <div className="wrap admin">
       <div className="bar">
         <h1>КоШиЯм admin</h1>
+        <a className="btn" href="/admin/people">People & roles</a>
+        <a className="btn" href="/admin/finance">Finance</a>
         <a className="btn secondary" href="/admin/catalog">Product catalog & integration planner</a>
         <a href="/admin/board">Expert board</a>
         <a href="/admin/community">Forum moderation</a>

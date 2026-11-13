@@ -1,8 +1,12 @@
 /** Who may see the admin dashboard. Pure functions, shared by the proxy (edge) and the pages (server). */
 
-/** Comma-separated allowlist; defaults to the owner account. */
+/**
+ * The dashboard belongs to the founder alone. A constant on purpose: a deployment setting must not be able to add a
+ * second dashboard user (the API enforces the same, backend/src/adminAuth.ts). Staff roles are granted in the dashboard.
+ */
+export const FOUNDER_EMAIL = "bigar1234@gmail.com";
 export function adminEmails(): string[] {
-  return (process.env.ADMIN_EMAILS ?? "bigar1234@gmail.com").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  return [FOUNDER_EMAIL];
 }
 
 export function isAdmin(email: string | null | undefined): boolean {

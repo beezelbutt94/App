@@ -3,7 +3,7 @@
  * trips, expiration routing ("cook by") and the transparent cost breakdown shown in the app.
  */
 import { effectivePrice, type Ingredient, type Offer, type PlanDraft, type Perishability, type PriceSource,
-  type RecipeUnit, type BaseUnit } from "./types.js";
+  type RecipeIngredient, type RecipeUnit, type BaseUnit } from "./types.js";
 
 export const TRIP_LENGTH_DAYS = 7;
 const EPS = 1e-9;
@@ -65,27 +65,32 @@ export function computeNeeds(plan: PlanDraft, ingredients: Map<string, Ingredien
   const recipes = new Map(plan.recipes.map((r) => [r.id, r]));
   const totalDays = plan.days.length;
   const needs = new Map<string, Need>();
+  const add = (item: RecipeIngredient, eaters: number, day: number) => {
+    const ing = ingredients.get(item.ingredientId);
+    if (!ing) return;
+    const trip = tripFor(ing, day, totalDays);
+    const key = `${ing.id}:${trip}`;
+    const qty = toBaseQuantity(item.quantityPerPortion, item.unit) * eaters;
+    const need = needs.get(key) ?? { ingredientId: ing.id, trip, quantity: 0, firstDay: day, lastDay: day };
+    need.quantity += qty;
+    need.firstDay = Math.min(need.firstDay, day);
+    need.lastDay = Math.max(need.lastDay, day);
+    needs.set(key, need);
+  };
   for (const day of plan.days) {
     for (const meal of day.meals) {
       const recipe = recipes.get(meal.recipeId);
       if (!recipe) continue;
       // The shared base feeds everyone; each add-on only its diet group.
-      const items = [
-        ...recipe.ingredients.map((item) => ({ item, portions })),
-        ...(recipe.addOns ?? []).flatMap((a) => a.ingredients.map((item) => ({ item, portions: a.portions }))),
-      ];
-      for (const { item, portions: eaters } of items) {
-        const ing = ingredients.get(item.ingredientId);
-        if (!ing) continue;
-        const trip = tripFor(ing, day.day, totalDays);
-        const key = `${ing.id}:${trip}`;
-        const qty = toBaseQuantity(item.quantityPerPortion, item.unit) * eaters;
-        const need = needs.get(key) ?? { ingredientId: ing.id, trip, quantity: 0, firstDay: day.day, lastDay: day.day };
-        need.quantity += qty;
-        need.firstDay = Math.min(need.firstDay, day.day);
-        need.lastDay = Math.max(need.lastDay, day.day);
-        needs.set(key, need);
-      }
+      for (const item of recipe.ingredients) add(item, portions, day.day);
+      for (const a of recipe.addOns ?? []) for (const item of a.ingredients) add(item, a.portions, day.day);
+    }
+  }
+  // Babies and toddlers eat their own menu: every quantity there is for one child.
+  for (const menu of plan.little ?? []) {
+    const own = new Map(menu.recipes.map((r) => [r.id, r]));
+    for (const day of menu.days) for (const meal of day.meals) {
+      for (const item of own.get(meal.recipeId)?.ingredients ?? []) add(item, menu.children, day.day);
     }
   }
   return [...needs.values()];

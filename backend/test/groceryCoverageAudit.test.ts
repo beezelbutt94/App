@@ -20,7 +20,9 @@ const plan: PlanDraft = {
 describe("saved family menu pack coverage", () => {
   it.each([
     { ages: [5, 9], expected: 3.4 },
-    { ages: [1, 5], expected: 3 },
+    { ages: [3, 5], expected: 3 },
+    // A one-year-old eats the separate toddler menu, not a share of the family dish (library/littlePlanner.ts).
+    { ages: [1, 5], expected: 2.6 },
     { ages: [14, 16], expected: 4 },
   ])("covers portion scaling, egg pieces, packs and costs for child ages $ages", ({ ages, expected }) => {
     const portions = householdPortions(prefs({ adults: 2, children: 2, childrenAges: ages }));
