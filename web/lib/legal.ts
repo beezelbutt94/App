@@ -15,9 +15,28 @@ export type Lang = "bg" | "en";
 
 export const isLegalSlug = (s: string): s is LegalSlug => Object.hasOwn(LEGAL_DOCS, s);
 
-export async function renderLegal(lang: Lang, slug: LegalSlug): Promise<{ title: string; html: string }> {
+/** Recognize only legal-draft placeholders, not ordinary Markdown links. */
+const DRAFT_FIELDS = [
+  "DATE OF LAUNCH", "SUPPORT E-MAIL", "PRIVACY E-MAIL", "NUMBER",
+  "ADDRESS", "PHONE", "VAT NUMBER", "DATA PROTECTION OFFICER",
+  "ДАТА НА СТАРТИРАНЕ", "ИМЕЙЛ ЗА ПОДДРЪЖКА", "ИМЕЙЛ ЗА ПОВЕРИТЕЛНОСТ",
+  "НОМЕР", "АДРЕС", "ТЕЛЕФОН", "ДДС НОМЕР", "ДЛЪЖНОСТНО ЛИЦЕ",
+];
+
+export function findLegalPlaceholders(markdown: string): string[] {
+  const found = new Set<string>();
+  for (const match of markdown.matchAll(/\[([^\]\r\n]{2,120})\]/g)) {
+    const label = match[1]?.trim().toLocaleUpperCase() ?? "";
+    if (DRAFT_FIELDS.some(field => label === field || label.startsWith(field + " ") || label.startsWith(field + ","))) {
+      found.add(match[0]);
+    }
+  }
+  return [...found];
+}
+
+export async function renderLegal(lang: Lang, slug: LegalSlug): Promise<{ title: string; html: string; unresolvedFields: string[] }> {
   const file = path.join(process.cwd(), "content", "legal", lang, `${LEGAL_DOCS[slug].file}.md`);
   const markdown = await readFile(file, "utf8");
   const title = markdown.match(/^#\s+(.+)$/m)?.[1] ?? LEGAL_DOCS[slug][lang];
-  return { title, html: await marked.parse(markdown) };
+  return { title, html: await marked.parse(markdown), unresolvedFields: findLegalPlaceholders(markdown) };
 }

@@ -2,7 +2,7 @@
 
 **Version 1.1 · effective [DATE OF LAUNCH]**
 
-This policy explains how **Peshets LTD**, UIC **[NUMBER]**, **[ADDRESS]** ("we"), as data controller, processes your personal data when you use КоШиЯм, in line with the General Data Protection Regulation (EU) 2016/679 ("GDPR") and the Bulgarian Personal Data Protection Act. Contact: **[PRIVACY E-MAIL]**. [Data protection officer, if appointed: NAME, E-MAIL.]
+This policy explains how **ПЕШЕЦ ЕООД (PESHETS LTD)**, UIC **208456762**, **9000 Varna, Vladislav Varnenchik district, Vladislav Varnenchik residential area, block 11, entrance 12, floor 9, apartment 36, Bulgaria** ("we"), as data controller, processes your personal data when you use КоШиЯм, in line with the General Data Protection Regulation (EU) 2016/679 ("GDPR") and the Bulgarian Personal Data Protection Act. Contact: **[PRIVACY E-MAIL]**. [Data protection officer, if appointed: NAME, E-MAIL.]
 
 ## 1. Data we process, why, and on what legal basis
 
