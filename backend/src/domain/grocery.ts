@@ -18,6 +18,17 @@ export const addDays = (isoDate: string, days: number): string => {
   return d.toISOString().slice(0, 10);
 };
 
+/**
+ * Fresh meat and fresh fish keep only 1-2 days in the fridge, but households freeze them on shopping day: frozen, they
+ * keep the whole weekly trip. Without this, meat could only be planned for the first two days of every week.
+ */
+export const FREEZER_DAYS = 7;
+export const freezable = (ing: Pick<Ingredient, "category" | "perishability">) =>
+  ing.perishability !== "stable" && (ing.category === "meat" || ing.category === "fish");
+/** Days an ingredient can be used after shopping, counting the freezer for meat and fish. */
+export const usableDays = (ing: Pick<Ingredient, "category" | "perishability" | "shelfLifeDays">) =>
+  freezable(ing) ? Math.max(ing.shelfLifeDays, FREEZER_DAYS) : ing.shelfLifeDays;
+
 /** Stable items are bought once on the first trip; perishables on the trip that covers the meal. */
 export function tripFor(ing: Ingredient, day: number, totalDays: number): number {
   const lastsWholePlan = ing.perishability === "stable" || ing.shelfLifeDays >= totalDays + 2;
@@ -111,6 +122,8 @@ export interface GroceryLine {
   isPromo: boolean;
   risk: Perishability;
   cookBy: string | null;
+  /** Meat or fish used after its fridge life: freeze it by this date (shopping day) and thaw it the day before. */
+  freezeBy?: string | null;
   leftover: number; // base units bought but not used
   priceSource: PriceSource;
 }
@@ -236,7 +249,9 @@ export function buildGroceryList(
       missing.push(need.ingredientId);
       continue;
     }
-    const cookByOffset = ing.perishability === "stable" ? null : tripStart + ing.shelfLifeDays - 1;
+    const freshOffset = ing.perishability === "stable" ? null : tripStart + ing.shelfLifeDays - 1;
+    const cookByOffset = ing.perishability === "stable" ? null : tripStart + usableDays(ing) - 1;
+    const freezeBy = freshOffset !== null && need.lastDay > freshOffset && freezable(ing) ? addDays(startDate, freshOffset) : null;
     if (cookByOffset !== null && need.lastDay > cookByOffset) {
       late.push({ ingredientId: ing.id, day: need.lastDay, cookBy: addDays(startDate, cookByOffset) });
     }
@@ -256,6 +271,7 @@ export function buildGroceryList(
       risk: ing.perishability,
       // Highly perishable items must be cooked by the last day they are used (never later than spoilage).
       cookBy: cookByOffset === null ? null : addDays(startDate, Math.min(cookByOffset, need.lastDay)),
+      ...(freezeBy ? { freezeBy } : {}),
       leftover: choice.packs * choice.offer.packSize - quantityNeeded,
       priceSource: choice.offer.source,
     });
@@ -381,4 +397,13 @@ export function consolidateStores(
     ({ grocery, offers } = best);
   }
   return { grocery, offers };
+}
+
+/** One note naming the meat and fish to put in the freezer on shopping day. */
+export function freezeNotes(grocery: Pick<GroceryResult, "lines">, name: (ingredientId: string) => string, locale: "bg" | "en"): string[] {
+  const items = [...new Set(grocery.lines.filter((l) => l.freezeBy).map((l) => name(l.ingredientId)))];
+  if (!items.length) return [];
+  return [locale === "bg"
+    ? `Замрази в деня на пазаруване: ${items.join(", ")}. Размрази в хладилника вечерта преди ястието.`
+    : `Freeze on shopping day: ${items.join(", ")}. Thaw it in the fridge the evening before the meal.`];
 }

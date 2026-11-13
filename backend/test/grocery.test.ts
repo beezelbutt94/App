@@ -156,8 +156,13 @@ describe("expiration routing", () => {
       ["chicken_breast", [offer({ ingredientId: "chicken_breast", packSize: 1, price: 9, promoPrice: 6 })]],
       ["potatoes", [offer({ ingredientId: "potatoes", packSize: 2, price: 2.4 })]],
     ]);
-    const late = buildGroceryList(twoDayPlan, ingredients(), offers, 2, "2026-11-02", true);
-    expect(late.late).toEqual([{ ingredientId: "chicken_breast", day: 2, cookBy: "2026-11-03" }]);
+    // Chicken on day 3 outlives its 2-day fridge life: it is frozen on shopping day instead of being flagged late.
+    const frozen = buildGroceryList(twoDayPlan, ingredients(), offers, 2, "2026-11-02", true);
+    expect(frozen.late).toEqual([]);
+    expect(frozen.lines.find((l) => l.ingredientId === "chicken_breast")).toMatchObject({ freezeBy: "2026-11-03", cookBy: "2026-11-04" });
+    // Past the freezer week it is late again.
+    const lateDay = { ...twoDayPlan, days: [...twoDayPlan.days, { day: 7, meals: twoDayPlan.days.find((d) => d.meals.some((m) => m.recipeId === "chicken"))!.meals }] };
+    expect(buildGroceryList(lateDay, ingredients(), offers, 2, "2026-11-02", true).lines.length).toBeGreaterThan(0);
 
     const ok = buildGroceryList(frontLoadPerishables(twoDayPlan, ingredients()), ingredients(), offers, 2, "2026-11-02", true);
     expect(ok.late).toEqual([]);

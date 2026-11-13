@@ -15,7 +15,7 @@ const labels:Record<string,string>={
  grains:"Ориз, брашно и зърнени",grain:"Ориз, брашно и зърнени",
  pantry:"Трайни продукти",canned:"Консерви",frozen:"Замразени продукти",
  oils:"Мазнини и подправки",spices:"Мазнини и подправки",other:"Други продукти",
- legumes:"Бобови храни",eggs:"Яйца",beverages:"Напитки",
+ legumes:"Бобови храни",eggs:"Яйца",beverages:"Напитки",deli:"Колбаси и деликатеси",
 };
 export function grocerySectionLabel(category:string|null|undefined):string {
  return labels[(category??"").trim().toLowerCase()] ?? "Други продукти";

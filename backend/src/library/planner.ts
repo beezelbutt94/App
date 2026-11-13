@@ -11,7 +11,7 @@
  * recipes until it fits; if it never fits, the caller falls back to the AI planner or reports the budget problem.
  */
 import { mealTypesFor } from "../ai/agents.js";
-import { addDays, buildGroceryList, chooseOffer, offersForShoppingDate, toBaseQuantity, type GroceryResult, type UnitPrice } from "../domain/grocery.js";
+import { addDays, buildGroceryList, usableDays, chooseOffer, offersForShoppingDate, toBaseQuantity, type GroceryResult, type UnitPrice } from "../domain/grocery.js";
 import { adultCalorieTarget, dietPortions, householdPortions } from "../domain/household.js";
 import { atHome } from "../domain/pantry.js";
 import { ADULT_PRODUCE_GOAL_G, adultCarbCeiling, adultFatCeiling, eggQuantityProblems, menuVarietyProblems, maxEggsForDays, nutritionFeedback, nutritionShortfallNote, planningAdvice, recipeEggsPerPortion, recipeProfile } from "../domain/planningQuality.js";
@@ -20,6 +20,7 @@ import { cartQuantityProblems, scrapsProblems } from "../board/guards.js";
 import { applySwap, freshRecipeId, reasonProblems, reconcileGrocery, type ExistingLine, type Reconciled, type SwapReason } from "../domain/swap.js";
 import type { AddOn, Diet, Ingredient, MealType, Offer, PlanDraft, PlanDay, Preferences, Recipe } from "../domain/types.js";
 import { LIBRARY, OPTIONAL, SUBSTITUTES, type LibraryRecipe, type Protein } from "./recipes.js";
+import { COMPOSED_MEALS } from "./composedMeals.js";
 import { littleMenuProblems, littleMenus } from "./littlePlanner.js";
 
 export interface LibraryInputs {
@@ -54,6 +55,10 @@ export interface Candidate {
 }
 
 const MEAT_FISH: Protein[] = ["chicken", "turkey", "pork", "beef", "mince", "fish"];
+const LAND_MEAT: Protein[] = ["chicken", "turkey", "pork", "beef", "mince"];
+/** A meal is a meal: one apple is not a snack plan, and two ingredients are not a lunch. */
+const MIN_INGREDIENTS: Record<MealType, number> = { breakfast: 2, lunch: 4, dinner: 4, snack: 2 };
+export const isProperMeal = (lib: Pick<LibraryRecipe, "ingredients">, mealType: MealType) => lib.ingredients.length >= MIN_INGREDIENTS[mealType];
 const PLANT_MAINS: Protein[] = ["veg", "legumes", "tofu"];
 
 /**
@@ -160,8 +165,11 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
   const totalDays = prefs.days;
   const portions = householdPortions(prefs);
   const out: Candidate[] = [];
-  for (const lib of LIBRARY) {
+  // Composed meals join only in a week when one of their key products is on promotion (composedMeals.ts).
+  const composed = COMPOSED_MEALS.filter((m) => m.promoKeys.some((id) => allowedIds.has(id) && promoted(inp, id)));
+  for (const lib of [...LIBRARY, ...composed]) {
     if (!lib.meals.includes(mealType)) continue;
+    if (!isProperMeal(lib, mealType)) continue;
     // Each ingredient as written, else a close substitute on sale, else (seasonings and aromatics only) from home.
     // Anything the household may not eat rules the recipe out; substitutes pass the same checks.
     const safe = (id: string) => { const ing = ingredients.get(id); return !!ing && exclusionReason(ing, strict) === null; };
@@ -198,7 +206,8 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
     if (findAllergenWords(text, strict.allergies).length) continue;
     const used = [...items, ...(addOns ?? []).flatMap((a) => a.ingredients)].map((x) => ingredients.get(x.ingredientId)!);
     // Same rule as the shopping list: what does not last the whole plan is bought weekly and must be eaten in time.
-    const keepsDays = Math.min(...used.map((i) => (i.perishability === "stable" || i.shelfLifeDays >= totalDays + 2 ? Infinity : i.shelfLifeDays)));
+    // Meat and fish count with the freezer (see usableDays): bought on shopping day, frozen, cooked later that week.
+    const keepsDays = Math.min(...used.map((i) => (i.perishability === "stable" || i.shelfLifeDays >= totalDays + 2 ? Infinity : usableDays(i))));
     const unit = (id: string) => prices.get(id)?.perUnit ?? 0;
     const servingCost = items.reduce((s, x) => s + toBaseQuantity(x.quantityPerPortion, x.unit) * unit(x.ingredientId) * portions, 0) +
       (addOns ?? []).reduce((s, a) => s + a.ingredients.reduce((t, x) => t + toBaseQuantity(x.quantityPerPortion, x.unit) * unit(x.ingredientId) * a.portions, 0), 0);
@@ -317,6 +326,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
 
   const isMain = (t: MealType) => t === "lunch" || t === "dinner";
   const eatsMeat = !["vegan", "vegetarian"].includes(prefs.diet);
+  const wantsDailyMeat = eatsMeat && !["pescatarian", "keto", "low_carb"].includes(prefs.diet);
   const proteinTarget = prefs.diet === "high_protein" ? proteinTargetPerDay(prefs) : 0;
   const varietyCost = (c: Candidate, s: Slot, d: PlanDay[]): number => {
     const k = key(c);
@@ -331,6 +341,10 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
     if (eatsMeat && isMain(s.mealType)) {
       if (MEAT_FISH.includes(protein)) cost -= 0.25 * perSlot;
       if (protein === "tofu") cost += 0.2 * perSlot;
+      // A meat-eating household gets meat at least once a day: a day whose other main has none pulls this one to meat.
+      if (wantsDailyMeat && !othersOn(d, s.day, s.index).some((r) => LAND_MEAT.includes(proteinOf(r)!))) {
+        cost += LAND_MEAT.includes(protein) ? -0.3 * perSlot : 0.1 * perSlot;
+      }
     }
     if (MEAT_FISH.includes(protein) || protein === "legumes") {
       if (othersOn(d, s.day, s.index).some((r) => proteinOf(r) === protein)) cost += 0.35 * perSlot;
@@ -433,6 +447,9 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   const produceGoal = vitamin ? ADULT_PRODUCE_GOAL_G + 150 : ADULT_PRODUCE_GOAL_G;
   const proteinAverage = () => days.reduce((sum, d) => sum + d.meals.reduce((n, m) => n + profile.get(m.recipeId)!.protein, 0), 0) / days.length;
   const keepProtein = proteinTarget > 0 ? Math.min(proteinTarget, proteinAverage()) : 0;
+  // Days with at least one meat main. The balance and saving passes below may not trade them for cheaper dishes.
+  const meatDays = () => days.filter((d) => d.meals.some((m) => isMain(m.mealType) && LAND_MEAT.includes(proteinOf(m.recipeId)!))).length;
+  const keepMeatDays = wantsDailyMeat ? meatDays() : 0;
   const balanceCost = (): number => {
     let penalty = 0;
     let eggs = 0;
@@ -496,7 +513,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
         const real = balanceCost();
         const score = real + balanceNoise(c, s);
         // Only a real improvement counts; the noise just picks between them.
-        if (real < balance - 0.05 && score < (best?.score ?? Infinity) && proteinAverage() >= keepProtein - 0.001) {
+        if (real < balance - 0.05 && score < (best?.score ?? Infinity) && proteinAverage() >= keepProtein - 0.001 && meatDays() >= keepMeatDays) {
           const total = totalOf(days);
           if (total <= prefs.budgetEur) best = { s, c, total, score, real };
         }
@@ -522,7 +539,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
         if (key(c) === was || !allowedIn(c, s, days, true)) continue;
         days[s.day]!.meals[s.index]!.recipeId = key(c);
         const score = balanceCost();
-        if (score <= balance + 0.001 && proteinAverage() >= keepProtein - 0.001 && selectedFamilyCount() >= keepFamilies) {
+        if (score <= balance + 0.001 && proteinAverage() >= keepProtein - 0.001 && selectedFamilyCount() >= keepFamilies && meatDays() >= keepMeatDays) {
           const total = totalOf(days);
           if (total < (best?.total ?? current) - 0.005) best = { s, c, total, score };
         }
@@ -555,6 +572,10 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   if (promoNames.length) plan.notes.push(prefs.locale === "bg"
     ? `Менюто използва продукти в промоция тази седмица: ${promoNames.join(", ")}.`
     : `This menu uses products on promotion this week: ${promoNames.join(", ")}.`);
+  const composedNames = [...new Set(draft.recipes.filter((r) => byId.get(r.id)!.lib.id.startsWith("cmp-")).map((r) => r.name))];
+  if (composedNames.length) plan.notes.push(prefs.locale === "bg"
+    ? `Сглобени ястия от промоциите тази седмица: ${composedNames.join("; ")}.`
+    : `Quick plates put together from this week's promotions: ${composedNames.join("; ")}.`);
   const chosenGroups = new Map<string, number>();
   let lowVegDays = 0, lowProduceDays = 0, unknownNutrition = false;
   for (const day of days) {

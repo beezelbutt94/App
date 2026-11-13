@@ -4,7 +4,7 @@ import { ALLERGEN_KEYWORDS, findAllergenWords, validatePlanSafety } from "../src
 import { buildGroceryList } from "../src/domain/grocery.js";
 import { leftovers, type ExistingLine } from "../src/domain/swap.js";
 import type { Preferences } from "../src/domain/types.js";
-import { candidates, librarySwap, planFromLibrary, type LibraryInputs } from "../src/library/planner.js";
+import { candidates, isProperMeal, librarySwap, planFromLibrary, type LibraryInputs } from "../src/library/planner.js";
 import { LIBRARY } from "../src/library/recipes.js";
 import { checkFeasibility, type PlanInputs } from "../src/planner/generate.js";
 import { BASELINE_COVERAGE } from "./baselines.js";
@@ -168,11 +168,11 @@ describe("menus from the library", () => {
     expect(result).toMatchObject({ ok: false, reason: "no_recipes" });
   });
 
-  it("keeps fresh meat on the first days after shopping", () => {
+  it("plans meat on any day of the shopping week (frozen on shopping day)", () => {
     const p = prefs({ budgetEur: 120, days: 7 });
     const inp = inputsFor(p);
     const chicken = candidates(inp, "dinner").find((c) => c.lib.id === "lib-chicken-veg-pan")!;
-    expect([0, 1, 2, 7, 8].map(chicken.fitsDay)).toEqual([true, true, false, true, true]);
+    expect([0, 1, 2, 3, 7, 8].map(chicken.fitsDay)).toEqual([true, true, true, true, true, true]);
     const beans = candidates(inp, "dinner").find((c) => c.lib.id === "lib-bob-chorba")!;
     expect([0, 6].map(beans.fitsDay)).toEqual([true, true]);
   });
@@ -261,9 +261,10 @@ describe("thin price data (only a chain's fallback prices)", () => {
     expect(result.plan.notes.some((n) => n.includes("от вкъщи"))).toBe(true);
   });
 
-  it("fails cleanly when the pool is too small for a varied week", () => {
+  it("plans a full week from one chain's fallback prices now that meat can be frozen", () => {
+    // Before freezing was counted, fresh meat fitted only days 1-2 and this pool could not fill a varied week.
     const inp = inputsFor(prefs({ budgetEur: 200 }), catalogOffers((id) => BASELINE_COVERAGE.kaufland!.includes(id)));
-    expect(planFromLibrary(inp)).toMatchObject({ ok: false, reason: "no_recipes" });
+    expect(planFromLibrary(inp)).toMatchObject({ ok: true });
   });
 });
 
@@ -296,7 +297,7 @@ describe("high-protein households", () => {
 describe("shopping coverage for the whole library", () => {
   it("buys enough whole packs for every recipe, including repeated servings", () => {
     const inp = inputsFor(prefs({ budgetEur: 200 }));
-    for (const lib of LIBRARY) {
+    for (const lib of LIBRARY.filter((l) => isProperMeal(l, l.meals[0]!))) {
       const recipeInputs = lib.ingredients.some(([id]) => id === "tofu")
         ? inputsFor(prefs({ budgetEur: 200, diet: "vegan" }))
         : inp;
@@ -393,5 +394,27 @@ describe("variety with real-world thin coverage (METRO's open data)", () => {
     const jaccard = (a: Set<string>, b: Set<string>) => [...a].filter((x) => b.has(x)).length / new Set([...a, ...b]).size;
     expect(jaccard(weeks[0]!, weeks[1]!)).toBeLessThan(0.5);
     expect(jaccard(weeks[1]!, weeks[2]!)).toBeLessThan(0.5);
+  });
+});
+
+describe("meat-eating households and real meals (user report, 13 Nov 2026)", () => {
+  const LAND_MEAT = new Set(["chicken", "turkey", "pork", "beef", "mince"]);
+  const proteinOf = (name: string) => LIBRARY.find((l) => l.name.bg === name)?.protein;
+  for (const [label, p] of [
+    ["two adults, 300 EUR, 6 days", prefs({ adults: 2, budgetEur: 300, days: 6 })],
+    ["family 2+2, 300 EUR, 7 days", prefs({ adults: 2, children: 2, childrenAges: [9, 6], budgetEur: 300, days: 7 })],
+  ] as const) {
+    it(`puts meat on the table every day: ${label}`, () => {
+      const { plan } = planned(p);
+      for (const day of plan.days) {
+        const mains = day.meals.filter((m) => m.mealType === "lunch" || m.mealType === "dinner")
+          .map((m) => plan.recipes.find((r) => r.id === m.recipeId)!.name);
+        expect(mains.some((n) => LAND_MEAT.has(proteinOf(n) ?? "")), `day ${day.day + 1}: ${mains.join(", ")}`).toBe(true);
+      }
+    });
+  }
+  it("never serves a single item as a meal", () => {
+    const { plan } = planned(prefs({ adults: 2, budgetEur: 300, days: 7, mealsPerDay: 4 }));
+    for (const r of plan.recipes) expect(r.ingredients.length, r.name).toBeGreaterThanOrEqual(2);
   });
 });

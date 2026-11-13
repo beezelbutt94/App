@@ -23,6 +23,13 @@ matcher = IngredientMatcher()
         ("1КГ БОБ ARO ДРЕБЕН", "dry_beans"),
         ("Прясна мая 42г", "fresh_yeast"),
         ("Брашно тип 500 1кг", "flour"),
+        # Ready-to-eat deli products have their own ingredients (composed meals), never raw meat or onions.
+        ("Смядовска луканка", "lukanka"),           # "лук" must not match "луканка"
+        ("*Салам ЕЛКО Сервилат Московски вак.кг", "salami"),
+        ("*Кренвирш Леки пак.кг", "frankfurters"),
+        ("~1,3КГ ШУНКА ТИП ЧЕШКА MCH", "ham"),
+        ("*ЛЮТЕНИЦА PHILICON ТРАКИЙСКА 600 ГР ТО БУРКАН", "lutenitsa"),
+        ("Маслини зелени без костилка 200 г", "olives"),
     ],
 )
 def test_matches(name, expected):
@@ -34,7 +41,6 @@ def test_matches(name, expected):
 @pytest.mark.parametrize(
     "name",
     [
-        "Смядовска луканка",          # "лук" must not match "луканка"
         "0.75Л МЕРЛО СОЛИТЕР",        # wine, not salt
         "Картофен чипс 150г",         # processed derivative
         "Ябълков сок 1л",
