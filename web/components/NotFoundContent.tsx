@@ -3,9 +3,9 @@ import {KoIcon} from "./KoIcon";
 
 const COPY={
  bg:{code:"404",title:"Тази страница я няма в менюто.",lead:"Може адресът да е сгрешен или страницата да е преместена. Ето откъде да продължиш:",
-  links:[["/","Начало","home"],["/blog","Блог","news"],["/blog?section=food","Познай храната","leaf"],["/download","Изтегли приложението","mobile"],["/app","Моето табло","calendar"]]},
+  links:[["/","Начало","home"],["/blog","Блог","news"],["/blog?section=food","Познай храната","leaf"],["/download","Изтегли приложението","mobile"],["/app","Моето табло","calendar"],["/help","Помощ","lightbulb"]]},
  en:{code:"404",title:"This page is not on the menu.",lead:"The address may be wrong or the page has moved. Here is where to go next:",
-  links:[["/en","Home","home"],["/en/blog","Blog","news"],["/en/blog?section=food","Know your food","leaf"],["/en/download","Download the app","mobile"],["/app","My dashboard","calendar"]]},
+  links:[["/en","Home","home"],["/en/blog","Blog","news"],["/en/blog?section=food","Know your food","leaf"],["/en/download","Download the app","mobile"],["/app","My dashboard","calendar"],["/en/help","Help","lightbulb"]]},
 } as const;
 
 /** `secondary` is the second language on the same page: no badge and a smaller heading. */

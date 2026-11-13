@@ -26,7 +26,7 @@ const COPY={
 export async function DownloadPage({lang}:{lang:"bg"|"en"}){
  const t=COPY[lang];
  const target=PLAY_URL||APK_PUBLIC_URL;
- const svg=await QRCode.toString(target,{type:"svg",margin:1,width:220,errorCorrectionLevel:"M",color:{dark:"#15594e",light:"#ffffff"}});
+ const svg=await QRCode.toString(target,{type:"svg",margin:1,width:220,errorCorrectionLevel:"M",color:{dark:"#123b30",light:"#ffffff"}});
  const qr="data:image/svg+xml;utf8,"+encodeURIComponent(svg);
  return <div className="ks-download">
   <section className="ks-blog-hero"><div className="ks-content-width ks-download-hero">
