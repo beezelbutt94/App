@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 export type IconName = "brand" | "calendar" | "basket" | "book" | "search" | "arrow" | "users" | "wallet" | "shield" | "store" | "chef" | "news" | "settings" | "check" | "mobile" | "mail" | "home" | "leaf" | "clock" | "lightbulb" | "menu" | "globe";
 const shapes: Record<IconName,ReactNode> = {
- brand:<><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4M12 16v.25"/></>,
+ brand:<><path d="M3.5 10.5h17l-1.6 8.5H5.1Z"/><path d="M5.3 10.5 7.2 6M18.7 10.5 16.8 6M7.5 15.6h9"/><path d="M11.8 6.6c-1-3.4 1.1-4.8 4.8-4.6-.6 2.9-2 4.3-4.8 4.6Z" fill="currentColor" stroke="none"/><path d="M10.8 7.4C8.1 6.2 6.4 3.9 7 1.8c3.1.8 4.4 2.7 3.8 5.6Z" fill="currentColor" stroke="none" opacity=".72"/></>,
  calendar:<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 15h3M14 15h2"/></>,
  basket:<><path d="m4 10 2 11h12l2-11H4ZM8 10l4-7 4 7M3 10h18M9 14v3m6-3v3"/></>,
  book:<><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1ZM12 6v14"/></>,

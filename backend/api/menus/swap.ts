@@ -21,7 +21,10 @@ const Body = z.object({
   day: z.number().int().min(0).max(30),
   meal_index: z.number().int().min(0).max(4),
   reason: z.enum(["too_difficult", "too_expensive", "dislike_taste"]),
-});
+  // "book": replace the meal with draft_id from the user's own recipe book.
+  source: z.enum(["generated", "book"]).default("generated"),
+  draft_id: z.string().uuid().optional(),
+}).refine((b) => b.source === "generated" || b.draft_id !== undefined, { message: "draft_id is required for a recipe from the book" });
 
 const sofiaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(new Date());
 
@@ -46,6 +49,7 @@ export const POST = handle(async (request) => {
   try {
     const result = await swapMeal({
       userId: user.id, menuId: body.menu_id, day: body.day, mealIndex: body.meal_index, reason: body.reason, today: sofiaToday(),
+      ...(body.source === "book" ? { draftId: body.draft_id } : {}),
     });
     return json({
       menu_id: body.menu_id,

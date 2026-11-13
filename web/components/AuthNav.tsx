@@ -4,6 +4,7 @@ import {createBrowserClient} from "@supabase/ssr";
 import {useEffect,useState} from "react";
 import {SUPABASE_ANON_KEY,SUPABASE_URL} from "@/lib/config";
 import {KoIcon} from "./KoIcon";
+import {FounderAdminLink} from "./FounderAdminLink";
 export function AuthNav({lang}:{lang:"bg"|"en"}){
  const [state,setState]=useState<"checking"|"guest"|"user">("checking");
  useEffect(()=>{
@@ -16,6 +17,7 @@ export function AuthNav({lang}:{lang:"bg"|"en"}){
  const en=lang==="en";
  return <div className="ks-auth" aria-label={en?"Account":"Профил"}>
  {state==="checking"?<span className="ks-auth-pending" role="status">{en?"Checking session…":"Проверка на профила…"}</span>:state==="user"?<>
+ <FounderAdminLink lang={lang}/>
  <Link className="ks-account-link" href="/app"><KoIcon name="home" size={17}/>{en?"My dashboard":"Моето табло"}</Link>
  <form action="/app/sign-out" method="post"><button className="ks-signout" type="submit">{en?"Sign out":"Изход"}</button></form>
  </>:<>

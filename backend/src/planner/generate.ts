@@ -16,6 +16,7 @@ import { recentPublicHoliday } from "../domain/season.js";
 import { loyaltyColumn, weighedColumns, type Ingredient, type PlanDraft, type Preferences, type Recipe } from "../domain/types.js";
 import { env } from "../env.js";
 import { planFromLibrary } from "../library/planner.js";
+import { littleMenuProblems, littleMenus } from "../library/littlePlanner.js";
 import { db, must } from "../supabase.js";
 import { loadIngredients, loadOffers, loadStores, loadSwapLessons, withEstimates, type StoreInfo } from "./data.js";
 import type { FinanceAudit } from "../board/controller.js";
@@ -182,7 +183,13 @@ export async function generatePlan(
       throw err;
     }
 
-    const safety = validatePlanSafety(draft, inputs.ingredients, allowedIds, prefs);
+    // The babies' and toddlers' menu never comes from the model: it is the same code-built menu as on the library path.
+    const little = littleMenus({ prefs, startDate: inputs.startDate, ingredients: inputs.ingredients,
+      offersByIngredient: inputs.offers.byIngredient, prices }, owner.menuId ?? "");
+    if (little.menus.length) draft.little = little.menus;
+    draft.notes.push(...little.notes);
+    const safety = [...validatePlanSafety(draft, inputs.ingredients, allowedIds, prefs),
+      ...littleMenuProblems(draft.little, inputs.ingredients, prefs).map((detail) => ({ kind: "excluded" as const, recipeId: "little", detail }))];
     const structure = structureFeedback(draft, prefs);
     if (safety.length || structure.length) {
       lastProblem = safety.length
@@ -225,8 +232,9 @@ export function finalList(plan: PlanDraft, inputs: Pick<PlanInputs, "prefs" | "s
   const { prefs } = inputs;
   const { grocery, offers } = consolidateStores(plan, inputs.ingredients, inputs.offers.byIngredient, householdPortions(prefs),
     inputs.startDate, prefs.avoidLowQuality, atHome(prefs, inputs.ingredients), prefs.budgetEur);
-  // Optional product upgrades must not spend the household's entire price-change reserve.
-  return prefs.avoidLowQuality ? upgradeQuality(grocery, offers, prefs.budgetEur, 0.1) : grocery;
+  // Optional product upgrades must not spend the household's entire price-change reserve, and a household that
+  // asked for a lower bill keeps the cheapest list.
+  return prefs.avoidLowQuality && prefs.menuGoal !== "save_money" ? upgradeQuality(grocery, offers, prefs.budgetEur, 0.1) : grocery;
 }
 
 /** A recipe in the shape stored in menus.plan (also used by the swap engine). */
@@ -300,6 +308,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
   const { plan, grocery } = result;
   const portions = householdPortions(prefs);
   const problems = [...structureFeedback(plan, prefs), ...eggQuantityProblems(plan, portions),
+    ...littleMenuProblems(plan.little, ingredients, prefs),
     ...auditSavedGroceryCoverage(plan, ingredients, portions, grocery, atHome(prefs, ingredients))];
   if (problems.length) throw new PlanningError("ai_failed", "Cannot save an incomplete menu", { problems });
   const name = (id: string) => {
@@ -393,7 +402,14 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
         regular_cost_eur: grocery.regularTotal,
         savings_eur: grocery.savings,
         plan: { recipes, days, notes: [...plan.notes, ...priceNotes(inputs, estimatedLines.map((l) => name(l.ingredientId))),
-        ...allergyNotes(prefs)], guidance: result.guidance, source: result.source ?? "ai" },
+        ...allergyNotes(prefs)], guidance: result.guidance, source: result.source ?? "ai",
+        ...(plan.little?.length ? { little_ones: plan.little.map((m) => ({
+          stage: m.stage, children: m.children, from_months: m.fromMonths, notes: m.notes,
+          recipes: m.recipes.map((r) => storedRecipe(r, name, m.children, ingredients)),
+          days: [...m.days].sort((a, b) => a.day - b.day).map((d) => ({ day: d.day, date: addDays(startDate, d.day),
+            meals: d.meals.map((x) => ({ meal_type: x.mealType, recipe_id: x.recipeId })) })),
+        })) } : {}),
+        personalisation: { goal: prefs.menuGoal ?? "balanced", style: prefs.menuStyle ?? "balanced" } },
         cost_breakdown: costBreakdown,
         price_data_stale: inputs.offers.staleChains.length > 0,
         safety_check_passed: true,

@@ -17,7 +17,8 @@ describe("nutrition data integrity", () => {
 
 describe("adult calorie targets and child portions", () => {
   it("does not reduce children's reference food allowance when adults select fewer calories", () => {
-    const family = prefs({ adults: 2, children: 2, childrenAges: [5, 1] });
+    // Ages from three up share the family dishes; younger children have their own menu and no family portion.
+    const family = prefs({ adults: 2, children: 2, childrenAges: [5, 3] });
     const low = { ...family, calorieTargetPerAdult: 1500 };
     const high = { ...family, calorieTargetPerAdult: 2800 };
     // Existing reference child portions: 0.6 + 0.4 of a 2200-kcal adult reference.

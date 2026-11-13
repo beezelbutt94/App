@@ -21,8 +21,12 @@ function loginFailure(request: NextRequest, issue: LoginIssue, cookies?: NextRes
   return response;
 }
 
-function destinationFor(emailType: EmailType | null, _next: string | null) {
-  return emailType === "recovery" ? "/app/password-reset" : "/app";
+/** The only pages a link may land on after a password-recovery email: fixed strings, never the caller's input. */
+const RESET_PAGES = ["/app/password-reset", "/en/app/password-reset"] as const;
+const resetPage = (next: string | null) => RESET_PAGES.find((page) => page === next) ?? null;
+
+function destinationFor(emailType: EmailType | null, next: string | null) {
+  return emailType === "recovery" ? resetPage(next) ?? "/app/password-reset" : "/app";
 }
 
 /**
@@ -98,8 +102,7 @@ export async function GET(request: NextRequest) {
     .filter(Boolean).join(" ");
   if (providerError) return loginFailure(request, classifyAuthFailure(providerError));
   const code = query.get("code");
-  if (code) return establishSession(request, { code },
-    query.get("next") === "/app/password-reset" ? "/app/password-reset" : "/app");
+  if (code) return establishSession(request, { code }, resetPage(query.get("next")) ?? "/app");
 
   const tokenHash = query.get("token_hash");
   const type = query.get("type");

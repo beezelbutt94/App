@@ -1,0 +1,45 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { structureProducts, reportError, rpc } = vi.hoisted(() => ({ structureProducts: vi.fn(), reportError: vi.fn(), rpc: vi.fn() }));
+vi.mock("../src/env.js", () => ({ env: () => ({ CRON_SECRET: "x".repeat(32) }) }));
+vi.mock("../src/ai/agents.js", () => ({ structureProducts }));
+vi.mock("../src/observability.js", () => ({ reportError }));
+vi.mock("../src/board/admin.js", () => ({ createMarketingDraft: vi.fn() }));
+vi.mock("../src/planner/data.js", () => ({ loadIngredients: async () => new Map() }));
+vi.mock("../src/supabase.js", () => ({
+  db: () => ({ rpc }),
+  must: (r: { data: unknown; error: unknown }) => { if (r.error) throw new Error("db"); return r.data; },
+}));
+import { AiError } from "../src/ai/client.js";
+import { GET } from "../api/cron/normalize.js";
+
+const call = () => GET(new Request("https://api.example.com/api/cron/normalize", { headers: { authorization: `Bearer ${"x".repeat(32)}` } }));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  rpc.mockResolvedValue({ data: [{ id: "p1", chain_code: "lidl", raw_name: "Ориз 1 кг", price_eur: 2 }], error: null });
+});
+
+describe("daily product normalisation", () => {
+  it("skips quietly with one warning when no AI provider is available", async () => {
+    structureProducts.mockRejectedValue(new AiError("unavailable", "Free tier users do not have access to this model"));
+    const response = await call();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "skipped", reason: "ai_unavailable" });
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(reportError.mock.calls[0]![1]).toMatchObject({ level: "warning" });
+  });
+
+  it("still reports a real failure as an error", async () => {
+    structureProducts.mockRejectedValue(new Error("bad response shape"));
+    const response = await call();
+    expect(response.status).toBe(500);
+    expect(reportError.mock.calls[0]![1]).toEqual({ route: "cron/normalize" });
+  });
+
+  it("refuses a caller without the cron secret", async () => {
+    const response = await GET(new Request("https://api.example.com/api/cron/normalize"));
+    expect(response.status).toBe(401);
+    expect(structureProducts).not.toHaveBeenCalled();
+  });
+});
