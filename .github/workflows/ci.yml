@@ -130,6 +130,10 @@ jobs:
         run: |
           set -euo pipefail
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/founder_roles_finance.sql | grep -Fx "founder roles finance: ok"
+      - name: Blog posts and topic queue (public reads published only, founder publishes, audited)
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/blog_posts.sql | grep -Fx "blog posts: ok"
       - name: PR-001 immutable ingestion and quarantine verification
         run: |
           set -euo pipefail
