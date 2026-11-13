@@ -42,10 +42,19 @@ describe("privileged staff pages", () => {
       : { data: false, error: null });
     await expect(requireStaff("billing.grant")).rejects.toThrow("redirect:/admin/login?denied=1");
   });
+  it("denies a revoked or expired administrator session even if the JWT is still valid", async () => {
+    rpc.mockImplementation(async (name: string) => name === "my_staff_profile"
+      ? { data: [{ role: "owner", staff_marker: "KYM-OWN-0123456789ABCDEF", permissions: [] }], error: null }
+      : { data: false, error: null });
+    await expect(requireStaff("dashboard.read")).rejects.toThrow("redirect:/admin/login?denied=1");
+    expect(rpc).toHaveBeenCalledWith("staff_session_live");
+    expect(rpc).not.toHaveBeenCalledWith("staff_can", { p_capability: "dashboard.read" });
+  });
   it("accepts allowed, freshly MFA-verified staff only", async () => {
     await expect(requireStaff("dashboard.read")).resolves.toMatchObject({
       email: "owner@example.test", role: "owner", marker: "KYM-OWN-0123456789ABCDEF",
     });
+    expect(rpc).toHaveBeenCalledWith("staff_session_live");
     expect(rpc).toHaveBeenCalledWith("staff_can", { p_capability: "dashboard.read" });
   });
 });

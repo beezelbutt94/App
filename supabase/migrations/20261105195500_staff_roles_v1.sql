@@ -65,13 +65,36 @@ DROP TRIGGER IF EXISTS staff_audit_protect ON public.staff_access_audit;
 CREATE TRIGGER staff_audit_protect BEFORE UPDATE OR DELETE ON public.staff_access_audit
 FOR EACH ROW EXECUTE FUNCTION public.staff_audit_immutable();
 
+-- Staff privileges require a still-live Supabase Auth session, not merely an
+-- unexpired signed JWT. The public staff marker is never an authentication factor.
+CREATE OR REPLACE FUNCTION public.staff_session_live()
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $staff_live$
+  SELECT EXISTS (
+    SELECT 1 FROM auth.sessions s
+    JOIN auth.users u ON u.id = s.user_id
+    WHERE s.user_id = (SELECT auth.uid())
+      AND s.id = CASE
+        WHEN (SELECT auth.jwt()->>'session_id') ~
+          '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+        THEN (SELECT auth.jwt()->>'session_id')::uuid
+        ELSE NULL::uuid END
+      AND (s.not_after IS NULL OR s.not_after > now())
+      AND u.email_confirmed_at IS NOT NULL
+      AND (u.banned_until IS NULL OR u.banned_until < now())
+      AND (SELECT auth.jwt()->>'aal') = 'aal2'
+  );
+$staff_live$;
+REVOKE ALL ON FUNCTION public.staff_session_live() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.staff_session_live() TO authenticated;
+
 -- The only safe self-discovery path; never return another person's grant.
 CREATE OR REPLACE FUNCTION public.my_staff_profile()
 RETURNS TABLE (staff_marker text, role text, permissions text[])
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT s.staff_marker, s.role, s.permissions
   FROM public.staff_access s
-  WHERE s.user_id = (SELECT auth.uid()) AND s.active AND s.revoked_at IS NULL;
+  WHERE s.user_id = (SELECT auth.uid()) AND s.active AND s.revoked_at IS NULL
+    AND (SELECT public.staff_session_live());
 $$;
 REVOKE ALL ON FUNCTION public.my_staff_profile() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.my_staff_profile() TO authenticated;
@@ -84,6 +107,7 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     FROM public.staff_access s
     WHERE s.user_id=(SELECT auth.uid())
       AND s.active AND s.revoked_at IS NULL
+      AND (SELECT public.staff_session_live())
       AND s.staff_marker ~ '^KYM-(OWN|STAFF)-[0-9A-F]{16}$'
       AND p_capability=ANY(ARRAY['dashboard.read','users.read','catalog.review','recipes.review',
        'community.moderate','tickets.manage','prices.read','scrapers.read','scrapers.manage',
@@ -108,7 +132,7 @@ DECLARE
   v_old_role text;
   v_marker text;
 BEGIN
-  IF v_actor IS NULL OR COALESCE(auth.jwt()->>'aal','') <> 'aal2' THEN
+  IF v_actor IS NULL OR (SELECT public.staff_session_live()) IS NOT TRUE THEN
     RAISE EXCEPTION 'staff authorization denied' USING ERRCODE='42501';
   END IF;
   SELECT s.staff_marker INTO v_actor_marker FROM public.staff_access s
@@ -160,7 +184,7 @@ CREATE OR REPLACE FUNCTION public.owner_list_staff()
 RETURNS TABLE(user_id uuid, email text, staff_marker text, role text, permissions text[], active boolean, granted_at timestamptz)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
-  IF (SELECT auth.uid()) IS NULL OR COALESCE((SELECT auth.jwt()->>'aal'),'') <> 'aal2'
+  IF (SELECT auth.uid()) IS NULL OR (SELECT public.staff_session_live()) IS NOT TRUE
     OR NOT EXISTS (SELECT 1 FROM public.staff_access s
       WHERE s.user_id=(SELECT auth.uid()) AND s.role='owner' AND s.active
         AND s.revoked_at IS NULL AND s.staff_marker ~ '^KYM-OWN-[0-9A-F]{16}$') THEN

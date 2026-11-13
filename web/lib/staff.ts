@@ -30,6 +30,10 @@ export async function requireStaffMember(): Promise<StaffIdentity> {
     !Array.isArray(row.permissions) || !row.permissions.every(c => CAPABILITIES.includes(c))) {
     redirect("/admin/login?denied=1");
   }
+  // Browser session JWTs can outlive sign-out/revocation. Validate the current session
+  // against auth.sessions in a narrowly scoped SECURITY DEFINER RPC before privilege checks.
+  const { data: live, error: liveError } = await client.rpc("staff_session_live");
+  if (liveError || live !== true) redirect("/admin/login?denied=1");
   return {
     email: user.email,
     role: row.role as StaffRole,
