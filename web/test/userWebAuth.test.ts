@@ -38,8 +38,14 @@ describe("public web app OAuth callback", () => {
     expect(exchange).toHaveBeenCalledWith("one-time");
     expect(res.cookies.get("sb-test-auth-token")?.value).toBe("mock-session");
   });
+  it("permits the English password reset page too", async () => {
+    const res = await GET(new NextRequest(
+      "https://koshiyam.app/app/auth/callback?code=one-time&next=%2Fen%2Fapp%2Fpassword-reset",
+    ));
+    expect(res.headers.get("location")).toBe("https://koshiyam.app/en/app/password-reset");
+  });
   it("rejects external and relative URL redirects on recovery callback", async () => {
-    for (const next of ["https://evil.example", "//evil.example", "/admin", "/app/password-reset/../../admin"]) {
+    for (const next of ["https://evil.example", "//evil.example", "/admin", "/app/password-reset/../../admin", "/en/app/password-reset/../../../admin", "/en/app/password-reset?x=1"]) {
       const request = new URL("https://koshiyam.app/app/auth/callback?code=one-time");
       request.searchParams.set("next", next);
       const res = await GET(new NextRequest(request));

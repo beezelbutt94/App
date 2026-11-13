@@ -6,7 +6,19 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 import { isStrongPassword } from "@/lib/passwordPolicy";
 
-export default function PasswordResetForm() {
+const COPY = {
+  bg: { title: "Нова парола", checking: "Проверяваме линка за възстановяване…", invalid: "Линкът е невалиден или е изтекъл.", back: "Върни се към входа",
+    backAfter: ", за да поискаш нов.", done: "Паролата е променена.", signIn: "Влез отново", signInAfter: " с новата парола.", password: "Нова парола",
+    repeat: "Повтори паролата", rule: "8–72 знака, малка и главна буква, цифра и специален символ.",
+    failed: "Неуспешна промяна. Провери изискванията за паролата и дали линкът още е валиден.", saving: "Запазване…", save: "Смени паролата", login: "/app/login" },
+  en: { title: "New password", checking: "Checking your reset link…", invalid: "This link is invalid or has expired.", back: "Go back to sign in",
+    backAfter: " to request a new one.", done: "Your password has been changed.", signIn: "Sign in again", signInAfter: " with your new password.",
+    password: "New password", repeat: "Repeat the password", rule: "8–72 characters with a lowercase and an uppercase letter, a digit and a symbol.",
+    failed: "The password was not changed. Check the password rules and that the link is still valid.", saving: "Saving…", save: "Change password", login: "/en/app/login" },
+} as const;
+
+export default function PasswordResetForm({ lang = "bg" }: { lang?: "bg" | "en" }) {
+  const t = COPY[lang];
   const supabase = useMemo(() => createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY), []);
   const [ready, setReady] = useState(false);
   const [eligible, setEligible] = useState(false);
@@ -55,27 +67,25 @@ export default function PasswordResetForm() {
   }
 
   return <div className="wrap" style={{maxWidth:530,paddingTop:48,paddingBottom:64}}>
-    <h1>Нова парола</h1>
-    {!ready && <p role="status">Проверяваме линка за възстановяване…</p>}
+    <h1>{t.title}</h1>
+    {!ready && <p role="status">{t.checking}</p>}
     {ready && !eligible && <p className="alert" role="alert">
-      Линкът е невалиден или е изтекъл. <Link href="/app/login">Върни се към входа</Link>, за да поискаш нов.
+      {t.invalid} <Link href={t.login}>{t.back}</Link>{t.backAfter}
     </p>}
     {finished && <p role="status">
-      Паролата е променена. <Link href="/app/login">Влез отново</Link> с новата парола.
+      {t.done} <Link href={t.login}>{t.signIn}</Link>{t.signInAfter}
     </p>}
     {eligible && !finished && <form className="card form" onSubmit={updatePassword}>
-      <label htmlFor="reset-password">Нова парола</label>
+      <label htmlFor="reset-password">{t.password}</label>
       <input id="reset-password" type="password" required minLength={8} maxLength={72}
         autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} />
-      <label htmlFor="reset-confirm">Повтори паролата</label>
+      <label htmlFor="reset-confirm">{t.repeat}</label>
       <input id="reset-confirm" type="password" required minLength={8} maxLength={72}
         autoComplete="new-password" value={confirmation} onChange={e => setConfirmation(e.target.value)} />
-      <p className="note">8–72 знака, малка и главна буква, цифра и специален символ.</p>
-      {error && <p role="alert" className="alert">
-        Неуспешна промяна. Провери изискванията за паролата и дали линкът още е валиден.
-      </p>}
+      <p className="note">{t.rule}</p>
+      {error && <p role="alert" className="alert">{t.failed}</p>}
       <button type="submit" disabled={saving || !isStrongPassword(password) || password !== confirmation}>
-        {saving ? "Запазване…" : "Смени паролата"}
+        {saving ? t.saving : t.save}
       </button>
     </form>}
   </div>;
