@@ -1,3 +1,4 @@
+import "./wallet.css";
 import {redirect} from "next/navigation";
 import {AppShell} from "@/components/AppShell";
 import {sessionClient} from "@/lib/supabase";
