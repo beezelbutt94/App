@@ -282,7 +282,9 @@ describe("high-protein households", () => {
     const high = averageProtein(prefs({ ...household, diet: "high_protein" }));
     const normal = averageProtein(prefs({ ...household, diet: "omnivore" }));
     expect(high.average).toBeGreaterThanOrEqual(120);
-    expect(high.average - normal.average).toBeGreaterThan(20);
+    // Since 13 Nov 2026 an ordinary meat-eating week has meat every day (about 114 g a day here), so the gap is smaller
+    // than it was; the high-protein week must still meet its own target and stay clearly above.
+    expect(high.average - normal.average).toBeGreaterThan(5);
     expect(high.plan.notes.some((n) => n.includes("g протеин на възрастен на ден"))).toBe(false);
   });
 
@@ -416,5 +418,15 @@ describe("meat-eating households and real meals (user report, 13 Nov 2026)", () 
   it("never serves a single item as a meal", () => {
     const { plan } = planned(prefs({ adults: 2, budgetEur: 300, days: 7, mealsPerDay: 4 }));
     for (const r of plan.recipes) expect(r.ingredients.length, r.name).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("a comfortable budget never breaks a diet", () => {
+  // The preference for better proteins (budgetPolicy.ts) once pushed a keto week over its carbohydrate cap.
+  it.each(["keto", "low_carb", "vegan", "gluten_free", "high_protein"] as const)("plans %s at 400 EUR", (diet) => {
+    const p = prefs({ diet, budgetEur: 400 });
+    const { inp, plan, grocery } = planned(p);
+    expect(validatePlanSafety(plan, CATALOG, inp.allowedIds, p)).toEqual([]);
+    expect(grocery.total).toBeLessThanOrEqual(p.budgetEur);
   });
 });

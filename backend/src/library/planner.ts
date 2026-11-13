@@ -21,6 +21,7 @@ import { applySwap, freshRecipeId, reasonProblems, reconcileGrocery, type Existi
 import type { AddOn, Diet, Ingredient, MealType, Offer, PlanDraft, PlanDay, Preferences, Recipe } from "../domain/types.js";
 import { LIBRARY, OPTIONAL, SUBSTITUTES, type LibraryRecipe, type Protein } from "./recipes.js";
 import { COMPOSED_MEALS } from "./composedMeals.js";
+import { premiumPreferenceBonus, premiumStrength, shouldMinimizeBasketCost } from "./budgetPolicy.js";
 import { littleMenuProblems, littleMenus } from "./littlePlanner.js";
 
 export interface LibraryInputs {
@@ -90,6 +91,7 @@ const KCAL_SHARE: Record<MealType, number> = { breakfast: 0.25, lunch: 0.35, din
 /** How strongly a promoted ingredient pulls a dish into the menu, as a share of a slot's average budget. */
 export const PROMO_BONUS = 0.12;
 export const PROMO_BONUS_CAP = 0.3;
+export const COMPOSED_BONUS = 0.15;
 
 /** Portions are scaled to the calorie target within these bounds, so a dish never turns into a trough or a taste. */
 const MIN_SCALE = 0.75;
@@ -234,25 +236,36 @@ interface Slot { day: number; index: number; mealType: MealType }
 const othersOn = (days: PlanDay[], day: number, except: number) =>
   (days[day]?.meals ?? []).filter((_, i) => i !== except).map((m) => m.recipeId).filter(Boolean);
 
-interface Attempt { jitter: number; strictNeighbours: boolean }
+interface Attempt { jitter: number; strictNeighbours: boolean; premium: boolean }
 
 /**
  * Most varied first: a strong per-generation variation and no dish on two days running (whatever meal it was).
  * A budget that cannot carry that gets the same planner with less variation and the older neighbour rule (the same
  * dish in the same meal slot), so a tight budget is never failed for the sake of variety.
  */
-const ATTEMPTS: Attempt[] = [
+const VARIETY: Omit<Attempt, "premium">[] = [
   { jitter: 0.45, strictNeighbours: true },
   { jitter: 0.15, strictNeighbours: true },
   { jitter: 0.15, strictNeighbours: false },
   { jitter: 0, strictNeighbours: false },
 ];
 
+/**
+ * A comfortable budget first plans with the preference for better proteins (budgetPolicy.ts). That preference is
+ * a wish, never a rule: when it cannot produce a menu that passes every check (a keto carbohydrate cap, say), the
+ * household is planned exactly as it would be without it. More money can therefore never turn a household the
+ * planner can serve into a failure.
+ */
 export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): LibraryPlan {
   let last: LibraryPlan | null = null;
-  for (const attempt of ATTEMPTS) {
-    last = planOnce(inp, variationSeed, attempt);
-    if (last.ok || (last.reason !== "over_budget" && !last.retryable)) return last;
+  for (const premium of premiumStrength(inp.prefs) > 0 ? [true, false] : [false]) {
+    for (const variety of VARIETY) {
+      last = planOnce(inp, variationSeed, { ...variety, premium });
+      if (last.ok) return last;
+      // Too few recipes for this household: no setting of the planner changes that.
+      if (last.reason === "no_recipes") return last;
+      if (last.reason !== "over_budget" && !last.retryable) break;
+    }
   }
   return last!;
 }
@@ -355,9 +368,12 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
       const target = proteinTarget * kcalTarget(prefs, s.mealType) / adultCalorieTarget(prefs);
       cost += 1.5 * perSlot * Math.max(0, 1 - c.protein / target);
     }
+    return cost + jitter(c, s) - (attempt.premium ? premiumPreferenceBonus(prefs, s.mealType, protein, perSlot) : 0);
     // Discounts first: a dish built on what is on promotion this week is preferred over an equal one that is not.
     // Capped, so one cheap staple on offer cannot crowd out variety, safety or the balance rules.
     cost -= Math.min(PROMO_BONUS_CAP, c.onPromo.length * PROMO_BONUS) * perSlot;
+    // A plate composed from this week's promotions (composedMeals.ts) is what the household asked for: prefer it a little.
+    if (c.lib.id.startsWith("cmp-")) cost -= COMPOSED_BONUS * perSlot;
     return cost + jitter(c, s);
   };
 
@@ -531,7 +547,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   const selectedFamilyCount = () => new Set(days.flatMap((d) => d.meals.filter((m) => isMain(m.mealType))
     .map((m) => profile.get(m.recipeId)!.family))).size;
   const keepFamilies = Math.min(4, selectedFamilyCount());
-  if (current <= prefs.budgetEur) for (let round = 0; round < (saving ? 12 : 3); round++) {
+  if (current <= prefs.budgetEur && (!attempt.premium || shouldMinimizeBasketCost(prefs, current))) for (let round = 0; round < (saving ? 12 : 3); round++) {
     let best: { s: Slot; c: Candidate; total: number; score: number } | null = null;
     for (const s of slots) {
       const was = days[s.day]!.meals[s.index]!.recipeId;
@@ -542,6 +558,58 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
         if (score <= balance + 0.001 && proteinAverage() >= keepProtein - 0.001 && selectedFamilyCount() >= keepFamilies && meatDays() >= keepMeatDays) {
           const total = totalOf(days);
           if (total < (best?.total ?? current) - 0.005) best = { s, c, total, score };
+        }
+      }
+      days[s.day]!.meals[s.index]!.recipeId = was;
+    }
+    if (!best) break;
+    days[best.s.day]!.meals[best.s.index]!.recipeId = key(best.c);
+    current = best.total; balance = best.score;
+  }
+
+  // 3b. Composed plates from this week's promotions are part of what the household asked for: when the week has some
+  // and none survived the passes above, swap in the best one wherever that keeps the budget, variety, meat days,
+  // protein and balance at least as good as they are.
+  const isComposed = (recipeId: string) => byId.get(recipeId)?.lib.id.startsWith("cmp-") ?? false;
+  if (!days.some((d) => d.meals.some((m) => isComposed(m.recipeId)))) {
+    let best: { s: Slot; c: Candidate; total: number; score: number } | null = null;
+    for (const s of slots) {
+      const was = days[s.day]!.meals[s.index]!.recipeId;
+      for (const c of pools.get(s.mealType)!) {
+        if (!c.lib.id.startsWith("cmp-") || !allowedIn(c, s, days, true)) continue;
+        days[s.day]!.meals[s.index]!.recipeId = key(c);
+        const score = balanceCost();
+        if (score <= balance + 0.25 && proteinAverage() >= keepProtein - 0.001 && meatDays() >= keepMeatDays) {
+          const total = totalOf(days);
+          if (total <= prefs.budgetEur && (!best || score < best.score - 0.001 || (Math.abs(score - best.score) <= 0.001 && total < best.total))) {
+            best = { s, c, total, score };
+          }
+        }
+      }
+      days[s.day]!.meals[s.index]!.recipeId = was;
+    }
+    if (best) {
+      days[best.s.day]!.meals[best.s.index]!.recipeId = key(best.c);
+      current = best.total; balance = best.score;
+    }
+  }
+
+  // 3c. Discounts first: up to two swaps towards dishes that use more of this week's promoted products, on the same
+  // terms (budget, variety, meat days, protein, balance no worse than a small tolerance).
+  for (let round = 0; round < 2; round++) {
+    let best: { s: Slot; c: Candidate; total: number; score: number; gain: number } | null = null;
+    for (const s of slots) {
+      const was = days[s.day]!.meals[s.index]!.recipeId;
+      if (isComposed(was)) continue;
+      const before = byId.get(was)?.onPromo.length ?? 0;
+      for (const c of pools.get(s.mealType)!) {
+        const gain = c.onPromo.length - before;
+        if (gain <= 0 || key(c) === was || !allowedIn(c, s, days, true)) continue;
+        days[s.day]!.meals[s.index]!.recipeId = key(c);
+        const score = balanceCost();
+        if (score <= balance + 0.25 && proteinAverage() >= keepProtein - 0.001 && meatDays() >= keepMeatDays) {
+          const total = totalOf(days);
+          if (total <= prefs.budgetEur && (!best || gain > best.gain || (gain === best.gain && score < best.score))) best = { s, c, total, score, gain };
         }
       }
       days[s.day]!.meals[s.index]!.recipeId = was;
