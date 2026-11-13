@@ -20,6 +20,7 @@ import { cartQuantityProblems, scrapsProblems } from "../board/guards.js";
 import { applySwap, freshRecipeId, reasonProblems, reconcileGrocery, type ExistingLine, type Reconciled, type SwapReason } from "../domain/swap.js";
 import type { AddOn, Diet, Ingredient, MealType, Offer, PlanDraft, PlanDay, Preferences, Recipe } from "../domain/types.js";
 import { LIBRARY, OPTIONAL, SUBSTITUTES, type LibraryRecipe, type Protein } from "./recipes.js";
+import { premiumPreferenceBonus, premiumStrength, shouldMinimizeBasketCost } from "./budgetPolicy.js";
 import { littleMenuProblems, littleMenus } from "./littlePlanner.js";
 
 export interface LibraryInputs {
@@ -225,25 +226,36 @@ interface Slot { day: number; index: number; mealType: MealType }
 const othersOn = (days: PlanDay[], day: number, except: number) =>
   (days[day]?.meals ?? []).filter((_, i) => i !== except).map((m) => m.recipeId).filter(Boolean);
 
-interface Attempt { jitter: number; strictNeighbours: boolean }
+interface Attempt { jitter: number; strictNeighbours: boolean; premium: boolean }
 
 /**
  * Most varied first: a strong per-generation variation and no dish on two days running (whatever meal it was).
  * A budget that cannot carry that gets the same planner with less variation and the older neighbour rule (the same
  * dish in the same meal slot), so a tight budget is never failed for the sake of variety.
  */
-const ATTEMPTS: Attempt[] = [
+const VARIETY: Omit<Attempt, "premium">[] = [
   { jitter: 0.45, strictNeighbours: true },
   { jitter: 0.15, strictNeighbours: true },
   { jitter: 0.15, strictNeighbours: false },
   { jitter: 0, strictNeighbours: false },
 ];
 
+/**
+ * A comfortable budget first plans with the preference for better proteins (budgetPolicy.ts). That preference is
+ * a wish, never a rule: when it cannot produce a menu that passes every check (a keto carbohydrate cap, say), the
+ * household is planned exactly as it would be without it. More money can therefore never turn a household the
+ * planner can serve into a failure.
+ */
 export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): LibraryPlan {
   let last: LibraryPlan | null = null;
-  for (const attempt of ATTEMPTS) {
-    last = planOnce(inp, variationSeed, attempt);
-    if (last.ok || (last.reason !== "over_budget" && !last.retryable)) return last;
+  for (const premium of premiumStrength(inp.prefs) > 0 ? [true, false] : [false]) {
+    for (const variety of VARIETY) {
+      last = planOnce(inp, variationSeed, { ...variety, premium });
+      if (last.ok) return last;
+      // Too few recipes for this household: no setting of the planner changes that.
+      if (last.reason === "no_recipes") return last;
+      if (last.reason !== "over_budget" && !last.retryable) break;
+    }
   }
   return last!;
 }
@@ -341,6 +353,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
       const target = proteinTarget * kcalTarget(prefs, s.mealType) / adultCalorieTarget(prefs);
       cost += 1.5 * perSlot * Math.max(0, 1 - c.protein / target);
     }
+    return cost + jitter(c, s) - (attempt.premium ? premiumPreferenceBonus(prefs, s.mealType, protein, perSlot) : 0);
     // Discounts first: a dish built on what is on promotion this week is preferred over an equal one that is not.
     // Capped, so one cheap staple on offer cannot crowd out variety, safety or the balance rules.
     cost -= Math.min(PROMO_BONUS_CAP, c.onPromo.length * PROMO_BONUS) * perSlot;
@@ -514,6 +527,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   const selectedFamilyCount = () => new Set(days.flatMap((d) => d.meals.filter((m) => isMain(m.mealType))
     .map((m) => profile.get(m.recipeId)!.family))).size;
   const keepFamilies = Math.min(4, selectedFamilyCount());
+  if (current <= prefs.budgetEur && (!attempt.premium || shouldMinimizeBasketCost(prefs, current))) for (let round = 0; round < 3; round++) {
   if (current <= prefs.budgetEur) for (let round = 0; round < (saving ? 12 : 3); round++) {
     let best: { s: Slot; c: Candidate; total: number; score: number } | null = null;
     for (const s of slots) {

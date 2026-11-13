@@ -4,6 +4,7 @@ import { AppShell } from "@/components/AppShell";
 import PrintMenuButton from "@/components/PrintMenuButton";
 import GroceryReviewList from "@/components/GroceryReviewList";
 import WeekAtGlance from "@/components/WeekAtGlance";
+import OfflineSnapshotWriter from "@/components/OfflineSnapshotWriter";
 import MealSwap, { type BookOption } from "@/components/MealSwap";
 import { pinMealToBook } from "../../recipes/actions";
 import { todayInSofia } from "@/lib/todayOverview";
@@ -65,10 +66,15 @@ export default async function MenuDetails({ params, searchParams }: Props) {
   const book: BookOption[] = (bookRows as { id: string; title: string; ingredients_json?: unknown }[])
     .filter((r) => Array.isArray(r.ingredients_json)).map((r) => ({ id: r.id, title: r.title }));
 
-  return <AppShell lang="bg">
+  return <AppShell lang="bg" userId={user.id}>
     <div className="wrap printable-menu" style={{ paddingTop: 32, paddingBottom: 64 }}>
       <div className="no-print"><Link href="/app">← Всички менюта</Link></div>
       <h1>Меню от {menu.start_date}</h1>
+      {menu.status === "ready" && menu.safety_check_passed && (items ?? []).length <= 500 &&
+        <OfflineSnapshotWriter userId={user.id} menu={{id:menu.id,start_date:menu.start_date,days:menu.days,
+          plan:menu.plan,budget_eur:menu.budget_eur,total_cost_eur:menu.total_cost_eur,
+          price_data_stale:menu.price_data_stale,safety_check_passed:menu.safety_check_passed}}
+          groceries={items ?? []}/> }
       {notice && NOTICES[notice] && <p role={notice === "pinned" ? "status" : "alert"} className={notice === "pinned" ? "note" : "alert"}>{NOTICES[notice]}</p>}
       <p>Период: {menu.days} дни · Бюджет: {eur(menu.budget_eur)} · {coverage.hasUnverified ? "Прогнозна кошница" : "Изчислена кошница"}: {eur(menu.total_cost_eur)}</p>
       {coverage.hasUnverified && <p className="alert" role="status">Кошницата включва {coverage.estimatedCount} прогнозни и {coverage.unknownCount} непотвърдени цени. Общата стойност не е гарантирана цена на касата.</p>}
