@@ -54,6 +54,15 @@ class LogicTest {
         assertEquals("https://koshiyam.app/en/refund", Legal.url("https://koshiyam.app", "refund", "en"))
     }
 
+    @Test fun `legal links never redirect KoShiYam users to another product's website`() {
+        assertEquals("https://koshiyam.app/privacy",
+            Legal.url("https://viraltrending.online", "privacy", "bg"))
+        assertEquals("https://koshiyam.app/en/terms",
+            Legal.url("https://viraltrending.online/", "terms", "en"))
+        assertEquals("https://koshiyam.app/eula",
+            Legal.url("http://untrusted.example/", "eula", "bg"))
+    }
+
     @Test fun `device hash is stable, hex and never the raw id`() {
         val h = Trial.deviceHash("9774d56d682e549c")
         assertEquals(64, h.length)
