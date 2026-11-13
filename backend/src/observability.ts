@@ -28,6 +28,20 @@ export function fingerprint(err: unknown, route?: string): string {
   return createHash("sha1").update(`${route ?? ""}|${e.name}|${message}|${frame.trim()}`).digest("hex").slice(0, 16);
 }
 
+/**
+ * An AI provider that refuses for lack of paid credit is an account setting, not a bug: every such error gets one
+ * short fixed message, so it is counted on a single row instead of opening a new error every day.
+ */
+export function aiBillingProblem(message: string): string | null {
+  if (/Free tier users do not have access|RestrictedModelsError|no_providers_available/i.test(message))
+    return "AI unavailable: the Vercel AI Gateway account has no paid credit for this model. Add credit (or an Anthropic API key with credit).";
+  if (/credit balance is too low/i.test(message))
+    return "AI unavailable: the Anthropic API credit balance is too low. Add credit at console.anthropic.com.";
+  if (/requires a valid credit card/i.test(message))
+    return "AI unavailable: the Vercel AI Gateway needs a credit card on file.";
+  return null;
+}
+
 /** Supabase returns plain { message, code } objects, not Error instances; keep their message. */
 export function toError(err: unknown): Error {
   if (err instanceof Error) return err;
@@ -40,14 +54,15 @@ export async function reportError(
   context: { route?: string; userId?: string | null; level?: "warning" | "error" | "fatal"; extra?: Record<string, unknown> } = {},
 ): Promise<void> {
   const original = toError(err);
-  const e = new Error(redactSecrets(original.message));
+  const billing = aiBillingProblem(original.message);
+  const e = new Error(billing ?? redactSecrets(original.message));
   e.name = original.name;
   e.stack = original.stack ? redactSecrets(original.stack) : undefined;
   console.error(context.route ?? "error", e);
   try {
     await db().from("app_errors").insert({
       source: "backend",
-      level: context.level ?? "error",
+      level: billing ? "warning" : context.level ?? "error",
       route: context.route ?? null,
       message: e.message.slice(0, 2000),
       fingerprint: fingerprint(e, context.route),

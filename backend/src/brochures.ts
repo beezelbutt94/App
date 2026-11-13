@@ -14,7 +14,7 @@ export interface BrochureHit { url: string; title: string; snippet: string }
 export interface Brochure { chain: string; url: string; title: string; validFrom: string; validTo: string }
 
 const BROCHURE_WORD = /брошур|broshur|brochure|katalog|каталог|leaflet|flyer|predlozheni|предложения|oferti|оферти|promoc|промоц/i;
-const BROCHURE_PAGE = /брошур|broshur|brochure|katalog|каталог/i;
+const BROCHURE_PAGE = /брошур|broshur|brochure|katalog|каталог|special-offers/i;
 
 /** The chain whose official site a link belongs to (main site or a subdomain of it), or null. */
 export function chainOfUrl(url: string): string | null {
@@ -59,7 +59,8 @@ export function parseValidity(text: string, today: string): { validFrom: string;
 export function pickBrochures(hits: BrochureHit[], chain: string, today: string): Brochure[] {
   const out: Brochure[] = [];
   for (const h of hits) {
-    if (chainOfUrl(h.url) !== chain || !BROCHURE_WORD.test(`${h.url} ${h.title}`)) continue;
+    // The word is often only in the snippet (a home page announcing "брошури и оферти, валидно от … до …").
+    if (chainOfUrl(h.url) !== chain || !BROCHURE_WORD.test(`${h.url} ${h.title} ${h.snippet}`)) continue;
     const window = parseValidity(`${h.title} ${h.snippet}`, today);
     if (!window || window.validTo < today) continue;
     if (out.some((b) => b.url === h.url && b.validFrom === window.validFrom)) continue;
