@@ -1,25 +1,17 @@
-import Link from "next/link";
+import type {Metadata} from "next";
 import {SiteShell} from "@/components/SiteShell";
-import {BlogFeed} from "@/components/BlogFeed";
-import {KoIcon} from "@/components/KoIcon";
+import {BlogHome} from "@/components/BlogHome";
+import {getBlogPosts,isBlogSection,isFoodCategory} from "@/lib/blog";
 import {getPublicUpdates} from "@/lib/publicUpdates";
-export const metadata={title:"Блог, промени и поддръжка | Ко Ши Ям?",description:"Проверени новини, версии, поддръжка, идеи, трикове и техники за КоШиЯм."};
-export default async function Blog({searchParams}:{searchParams:Promise<{section?:string}>}){
+export const revalidate=600;
+export const metadata:Metadata={title:"Блог: поддръжка, трикове и познай храната | Ко Ши Ям?",description:"Какво ново в КоШиЯм, забавни кухненски трикове и енциклопедия как да избираш качествена храна — от зеленчуци и плодове до риба, месо и млечни продукти.",
+ alternates:{canonical:"/blog",languages:{bg:"/blog",en:"/en/blog"},types:{"application/rss+xml":"/blog/feed.xml"}}};
+export default async function Blog({searchParams}:{searchParams:Promise<{section?:string;category?:string}>}){
  const params=await searchParams;
- const updates=await getPublicUpdates();
- return <SiteShell lang="bg">
-   <section className="ks-blog-hero"><div className="ks-content-width"><span className="ks-eyebrow"><KoIcon name="news" size={18}/>НОВИНИ ОТ КО ШИ ЯМ?</span>
-     <h1>Идеи, новини и малки големи промени.</h1>
-     <p>Следи как се развива приложението, какво предстои и кога има обявена поддръжка. Всичко на едно място.</p></div></section>
-   <div className="ks-blog-panel"><div className="ks-blog-grid"><section aria-label="Публикации">
-     <BlogFeed key={params.section==="maintenance"?"maintenance":"changes"} updates={updates} initialTab={params.section==="maintenance"?"maintenance":"changes"}/>
-   </section><aside className="ks-blog-aside">
-     <KoIcon name="mail" size={27}/><h2>Не пропускай новото</h2><p>Абонирай се за официалните обновления чрез RSS. Всяка публикация идва от проверена версия или предварително обявена поддръжка.</p>
-     <Link href="/blog/feed.xml">Абонирай се за RSS <KoIcon name="arrow" size={17}/></Link>
-     <small>Имейл бюлетинът още не е активен. Няма да събираме адреси без потвърждение и политика за поверителност.</small>
-     <hr style={{border:0,borderTop:"1px solid #ffffff36",margin:"24px 0"}}/>
-     <KoIcon name="lightbulb" size={26}/><h2>Идеи и техники</h2><p>По-лесно планиране, разумни покупки, оползотворяване на храната и идеи за седмично меню.</p>
-     <Link href="/guides">Разгледай ръководствата <KoIcon name="arrow" size={17}/></Link>
-   </aside></div></div>
+ const section=isBlogSection(params.section)?params.section:"maintenance";
+ const category=section==="food"&&isFoodCategory(params.category)?params.category:null;
+ const [posts,updates]=await Promise.all([getBlogPosts("bg"),section==="maintenance"?getPublicUpdates():Promise.resolve([])]);
+ return <SiteShell lang="bg" alternate={"/en/blog"+(section!=="maintenance"?"?section="+section:"")}>
+  <BlogHome lang="bg" section={section} category={category} posts={posts} updates={updates}/>
  </SiteShell>;
 }

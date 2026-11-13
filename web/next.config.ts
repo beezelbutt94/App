@@ -20,6 +20,8 @@ const CONTENT_SECURITY_POLICY = [
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // One branded 404 for unmatched URLs: the site has several root layouts (bg, en, admin), so no single not-found.
+  experimental: { globalNotFound: true },
   async headers() {
     return [
       {
