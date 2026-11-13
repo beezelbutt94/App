@@ -14,6 +14,11 @@ export function GET(request: Request): Response {
   const url = new URL(request.url);
   const raw = url.searchParams.get("status");
   const status: keyof typeof TEXT = raw === "success" || raw === "portal" ? raw : "cancelled";
+  // Started on the website: go straight back to its account page. The status is one of three fixed words.
+  if (url.searchParams.get("client") === "web") {
+    return new Response(null, { status: 303, headers: {
+      location: `${env().WEB_APP_URL.replace(/\/$/, "")}/app/account?billing=${status}`, "cache-control": "no-store" } });
+  }
   const deepLink = `${env().APP_DEEP_LINK}?status=${status}`;
   const [bg, en] = TEXT[status];
   const html = `<!doctype html><html lang="bg"><head><meta charset="utf-8">

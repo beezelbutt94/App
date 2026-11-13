@@ -5,7 +5,7 @@ import { env } from "../src/env.js";
 import { json } from "../src/http.js";
 import { LIBRARY } from "../src/library/recipes.js";
 import { db, must } from "../src/supabase.js";
-import { adminDashboard, adminAction } from "../src/adminApi.js";
+import { adminDashboard, adminAction, adminFinance, adminUsers } from "../src/adminApi.js";
 import { boardAdmin } from "../src/board/admin.js";
 import { currentVersionPolicy } from "../src/version.js";
 import { matchStore } from "../src/storeMatch.js";
@@ -42,6 +42,8 @@ export async function GET(request: Request): Promise<Response> {
   // Vercel Hobby\'s 12-function limit. Public health responses are unchanged.
   const params = new URL(request.url).searchParams;
   if (params.get("admin") === "dashboard") return adminDashboard(request);
+  if (params.get("admin") === "users") return adminUsers(request);
+  if (params.get("admin") === "finance") return adminFinance(request);
   if (params.get("admin") === "board") return boardAdmin(request);
   // GET /api/version is rewritten here (vercel.json) for the same function limit; installed apps keep that path.
   if (params.has("version") || new URL(request.url).pathname === "/api/version") return json(await currentVersionPolicy(), 200, { "cache-control": "public, max-age=300" });
