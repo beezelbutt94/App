@@ -623,3 +623,13 @@ button,a,summary { -webkit-tap-highlight-color:transparent; }
 .admin-form{max-width:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end}
 .admin-form label{display:grid;gap:4px}
 .admin .link.bad{color:var(--danger)}
+.recipe-form{max-width:640px}
+.recipe-form textarea,.recipe-form input{width:100%;box-sizing:border-box;min-height:44px}
+.inline-field{display:flex;flex-wrap:wrap;gap:8px}
+.inline-field input{flex:1 1 240px}
+.parse-list{margin:4px 0 0;padding-left:20px;font-size:14px}
+.meal-swap{display:grid;gap:8px}
+.swap-box{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px;margin:0}
+.swap-box label{display:grid;gap:4px}
+.swap-box label.radio{display:flex;gap:8px;align-items:center;min-height:44px}
+.swap-box select{min-height:44px;padding:8px;border-radius:10px;border:1px solid var(--line);font:inherit}

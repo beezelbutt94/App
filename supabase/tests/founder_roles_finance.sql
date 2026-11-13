@@ -107,6 +107,7 @@ do $$ begin
   if not public.am_i_founder() or not public.am_i_moderator() then raise exception 'Founder session not recognised'; end if;
 end $$;
 reset role;
+select set_config('request.jwt.claim.sub', '', true);
 
 -- Ledger and preference constraints.
 do $$
@@ -150,6 +151,18 @@ begin
   begin
     update public.preferences set children_months = array[12] where user_id = '00000000-0000-4000-8000-0000000000a2';
     raise exception 'Twelve months was accepted';
+  exception when check_violation then null;
+  end;
+  insert into public.personal_recipe_drafts (owner_id, title, servings, ingredients_json, origin)
+    values ('00000000-0000-4000-8000-0000000000a2', 'Пиле с ориз', 4, '[{"ingredient_id":"rice","quantity":300,"unit":"g"}]', 'menu');
+  begin
+    insert into public.personal_recipe_drafts (owner_id, title, ingredients_json) values ('00000000-0000-4000-8000-0000000000a2', 'Без порции', '[{"ingredient_id":"rice","quantity":1,"unit":"g"}]');
+    raise exception 'Mapped ingredients without servings were accepted';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.personal_recipe_drafts (owner_id, title, servings, origin) values ('00000000-0000-4000-8000-0000000000a2', 'Лош произход', 2, 'robot');
+    raise exception 'An unknown origin was accepted';
   exception when check_violation then null;
   end;
   insert into public.consents (user_id, document, version, accepted, locale)

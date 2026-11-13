@@ -37,3 +37,21 @@ comment on column public.preferences.child_dislikes is 'Ingredient ids the child
 alter table public.consents drop constraint if exists consents_document_check;
 alter table public.consents add constraint consents_document_check
   check (document in ('terms', 'privacy', 'eula', 'refund', 'marketing', 'child_menu_notice'));
+
+-- Recipe book entries the planner can use: how many portions the entry makes and its ingredients mapped to the
+-- catalogue ([{ingredient_id, quantity, unit}] for ALL portions; unit is the catalogue base unit's g/ml/pc).
+-- An entry with unmapped lines keeps ingredients_json null and is never offered as a menu swap.
+alter table public.personal_recipe_drafts
+  add column if not exists servings int,
+  add column if not exists ingredients_json jsonb,
+  add column if not exists origin text not null default 'manual';
+alter table public.personal_recipe_drafts
+  drop constraint if exists personal_recipe_drafts_servings_check,
+  drop constraint if exists personal_recipe_drafts_ingredients_json_check,
+  drop constraint if exists personal_recipe_drafts_origin_check;
+alter table public.personal_recipe_drafts
+  add constraint personal_recipe_drafts_servings_check check (servings is null or servings between 1 and 20),
+  add constraint personal_recipe_drafts_ingredients_json_check check (ingredients_json is null or (
+    jsonb_typeof(ingredients_json) = 'array' and jsonb_array_length(ingredients_json) between 1 and 60 and servings is not null)),
+  add constraint personal_recipe_drafts_origin_check check (origin in ('manual', 'link', 'menu'));
+grant update (servings, ingredients_json) on public.personal_recipe_drafts to authenticated;

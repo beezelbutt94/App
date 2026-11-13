@@ -1,7 +1,7 @@
 /** A read-only projection of the persisted planner output. Unknown legacy data is never trusted as UI markup. */
 export type IngredientView = { name: string; amount: string; approximate: boolean };
 export type RecipeAddonView = { diet: string; note: string; ingredients: IngredientView[] };
-export type MealView = { kind: string; title: string; steps: string[]; minutes: number | null;
+export type MealView = { kind: string; title: string; steps: string[]; minutes: number | null; recipeId?: string;
   ingredients?: IngredientView[]; addOns?: RecipeAddonView[] };
 export type DayView = { day: number; meals: MealView[] };
 type Obj = Record<string, unknown>;
@@ -90,7 +90,9 @@ export function projectWeek(plan: unknown): DayView[] {
       meals: day.meals.slice(0, 5).map((rawMeal) => {
         const meal = record(rawMeal);
         const recipe = recipes.get(text(meal.recipe_id ?? meal.recipeId));
+        const recipeId = text(meal.recipe_id ?? meal.recipeId);
         return {
+          ...(recipe && /^[\w-]{1,120}$/.test(recipeId) ? { recipeId } : {}),
           kind: bounded(meal.meal_type ?? meal.mealType) || "Хранене",
           title: bounded(recipe?.name) || "Рецептата не е налична",
           steps: Array.isArray(recipe?.steps) ? recipe.steps.filter((s): s is string => typeof s === "string").slice(0, 30).map(s => s.slice(0, 1000)) : [],

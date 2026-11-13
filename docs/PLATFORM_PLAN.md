@@ -90,6 +90,7 @@ Android companion `bg.koshiyam.app` (QR-paired from the web, offline shopping li
 | `d7d0bda` | `/app/account`: change e-mail, change/create password, subscribe, billing portal, cancel with refund disclosure, sign out, delete account. Web checkout returns to the web. |
 | `9a70e61` | Founder-only dashboard API: people, roles, blocks, finance ledger, audit. |
 | `015d6bf` | Founder dashboard pages `/admin/people`, `/admin/finance`. |
+| (next) | Recipe book: paste a link → schema.org recipe read on the server (public HTTPS only, private addresses blocked at every redirect) → editable draft; portions; strict ingredient parser (a recipe is offered for swaps only when every line maps to the catalogue); "Запази в книгата" on any menu meal; delete. Menu page: "Смени" per meal with a reason and a choice of a newly picked dish or a recipe from the book; the API re-validates the book recipe and runs the same allergy, diet, budget and freshness checks. |
 
 Test counts at `015d6bf`: backend 442, web 226, all `supabase/tests/*.sql` ok on Postgres 16 + PostGIS, `next build` ok.
 
@@ -315,14 +316,15 @@ parse → map ingredients (extend the 68-ingredient catalog first: lamb, sausage
 spices) → dedupe → nutrition from ingredients → allergen evidence → human review → publish. Targets per diet so no diet
 has fewer than 150 mains. Track counts per stage. *Owner decides budget for editorial work.*
 
-**P1.4 Recipe book completion (#173/#214/#223).** Two tabs (Saved from catalog / My recipes); add/edit modal;
+**P1.4 Recipe book completion (#173/#214/#223).** *Done in PR #259 except: editing an existing entry, two tabs with
+catalog pins (needs P1.1), and "Generate a recipe".* Original scope: Two tabs (Saved from catalog / My recipes); add/edit modal;
 **paste a link → draft**: a backend worker fetches only public HTTPS pages (SSRF guards: resolve and block private IPs,
 re-check after redirects, size/time limits), extracts schema.org `Recipe` JSON-LD first, then text; the result is a
 **private draft** the user edits; ingredients map to catalog ids or stay "unverified". A draft can be chosen as a swap
 only after every ingredient is mapped; it then passes the same safety checks. "Generate a recipe" creates a draft
 through the same validation, rate-limited by entitlement.
 
-**P1.5 Swap from the recipe book.** Extend `menus/swap` with `source: "generated" | "book"` and a recipe id; the book
+**P1.5 Swap from the recipe book.** *Done in PR #259 (web + API). Android still offers generated swaps only.* Extend `menus/swap` with `source: "generated" | "book"` and a recipe id; the book
 recipe is converted to `Recipe`, scaled to household portions, validated (allergy, diet, child dislikes), priced and
 reconciled like a generated swap. UI: on each meal, "Смени" → choose reason → "ново ястие" or "от моите рецепти".
 
