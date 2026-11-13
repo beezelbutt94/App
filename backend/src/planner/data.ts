@@ -68,6 +68,26 @@ export async function loadPreferences(userId: string): Promise<Preferences | nul
     locale: profile?.locale ?? "bg",
     pantry: (p.pantry as string[] | undefined) ?? [],
     dietGroups: parseDietGroups(p.diet_groups),
+    ...personalisation(p),
+  };
+}
+
+const GOALS = ["balanced", "lose_weight", "gain_weight", "save_money"] as const;
+const STYLES = ["balanced", "low_sugar", "high_vitamin"] as const;
+
+/**
+ * The newer preference columns. A database that does not have them yet, or a malformed value, reads as the
+ * defaults: a balanced menu, no tofu, no child exclusions, and unknown months (a baby then counts as under six
+ * months, so nothing solid is planned for it by guesswork).
+ */
+export function personalisation(p: Record<string, unknown>): Pick<Preferences, "menuGoal" | "menuStyle" | "allowTofu" | "childrenMonths" | "childDislikes"> {
+  const months = Array.isArray(p.children_months) ? p.children_months.map((m) => (typeof m === "number" && Number.isInteger(m) && m >= 0 && m <= 11 ? m : -1)) : [];
+  return {
+    menuGoal: GOALS.find((g) => g === p.menu_goal) ?? "balanced",
+    menuStyle: STYLES.find((g) => g === p.menu_style) ?? "balanced",
+    allowTofu: p.allow_tofu === true,
+    childrenMonths: months,
+    childDislikes: Array.isArray(p.child_dislikes) ? p.child_dislikes.filter((x): x is string => typeof x === "string" && /^[a-z0-9_]{1,80}$/.test(x)) : [],
   };
 }
 
@@ -177,9 +197,16 @@ export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<O
 
 export type OfferRow = Record<string, unknown>;
 
+// Retailer feeds can misclassify lemon-scented dish detergent as fresh lemons.
+const dishDetergentLabel = /(?:^|[^\p{L}])(?:пр\s*\.\s*съд\s*\.|препарат\s+за\s+(?:миене\s+на\s+)?съдове(?!\p{L}))/iu;
+
+function isDishDetergent(row: OfferRow): boolean {
+  return typeof row.raw_name === "string" && dishDetergentLabel.test(row.raw_name);
+}
+
 /** Chains to treat as stale: no successful scrape within the window, or no price valid on the planning day. */
 export function staleChainsOf(chains: string[], scrapedRecently: boolean[], rows: OfferRow[]): string[] {
-  const current = new Set(rows.map((r) => r.chain_code as string));
+  const current = new Set(rows.filter((r) => !isDishDetergent(r)).map((r) => r.chain_code as string));
   return chains.filter((c, i) => !scrapedRecently[i] || !current.has(c));
 }
 export interface BaselineRow { ingredient_id: string; chain_code: string; avg_price_per_unit: number }
@@ -215,6 +242,7 @@ export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChain
   const push = (o: Offer) => byIngredient.set(o.ingredientId, [...(byIngredient.get(o.ingredientId) ?? []), o]);
   const covered = new Set<string>(); // "chain:ingredient" with a real offer
   for (const r of rows) {
+    if (isDishDetergent(r)) continue;
     // Reject invalid price and pack data before it can affect grocery totals or suppress a baseline.
     const packSize = Number(r.pack_size);
     const price = Number(r.price_eur);

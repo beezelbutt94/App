@@ -1,5 +1,7 @@
 # КоШиЯм (working title "BudgetBite / SmartPlate") — master tracker
 
+> **Current remaining-work index (5 Nov 2026):** [docs/OPEN_WORK_2026-11-05.md](docs/OPEN_WORK_2026-11-05.md). This file includes historical status statements; use [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) and [docs/release/acceptance.json](docs/release/acceptance.json) for release decisions. Do not interpret an [x] in historical entries as current deployment or acceptance.
+
 Read this first when resuming work. One line per requirement from the owner's directives, updated as
 work lands. Status:
 
@@ -613,3 +615,4 @@ billing sandbox/device acceptance and legal details remain prerequisites in the 
   disallows AI crawlers; bulk copying would infringe copyright and EU database rights).
 - **Price pipeline:** see `docs/PRICE_PIPELINE_AUDIT.md`. Fixed: chains with no price valid today count as stale;
   optional TinyFish deals failures no longer fail the nightly job.
+

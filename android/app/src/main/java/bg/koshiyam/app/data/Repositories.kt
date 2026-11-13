@@ -127,7 +127,7 @@ class AuthRepository(private val supabase: SupabaseClient, private val api: Back
         supabase.from("profiles").update({ set("locale", locale) }) { filter { eq("id", uid) } }
     }
 
-    suspend fun signOut() = supabase.auth.signOut()
+    suspend fun signOut() = supabase.auth.signOut(io.github.jan.supabase.auth.SignOutScope.LOCAL)
 }
 
 class PreferencesRepository(private val supabase: SupabaseClient) {
@@ -434,3 +434,4 @@ class BillingRepository(
         api.post("/api/account/delete")
     }
 }
+

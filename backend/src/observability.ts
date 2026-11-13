@@ -83,7 +83,7 @@ export function costUsd(model: string, input: number, output: number, cacheRead 
 }
 
 export interface UsageContext {
-  agent: "structurer" | "nutrition" | "chef" | "dietologist" | "financist" | "logistics" | "cmo" | "ceo";
+  agent: "structurer" | "nutrition" | "chef" | "dietologist" | "financist" | "logistics" | "cmo" | "ceo" | "blog";
   userId?: string | null;
   menuId?: string | null;
 }

@@ -1,8 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "env -u npm_config_cache_dir -u NPM_CONFIG_CACHE_DIR npm ci",
+  "buildCommand": "env -u npm_config_cache_dir -u NPM_CONFIG_CACHE_DIR npm run build",
   "regions": [
     "fra1"
   ],
+  "ignoreCommand": "B=$VERCEL_GIT_PREVIOUS_SHA; git cat-file -e \"$B^{commit}\" 2>/dev/null || B=HEAD^; git cat-file -e \"$B^{commit}\" 2>/dev/null || exit 1; git diff --quiet \"$B\" HEAD -- .",
   "outputDirectory": "public",
   "rewrites": [
     {
@@ -24,16 +27,20 @@
     {
       "source": "/api/catalog/version",
       "destination": "/api/health?operation=catalog_version"
+    },
+    {
+      "source": "/api/auth/pair",
+      "destination": "/api/health?operation=device_pair"
     }
   ],
   "crons": [
     {
       "path": "/api/cron/normalize?job=board",
-      "schedule": "30 4 * * *"
+      "schedule": "30 8 * * 1"
     },
     {
       "path": "/api/cron/normalize",
-      "schedule": "15 3 * * *"
+      "schedule": "15 7 * * *"
     }
   ],
   "headers": [

@@ -11,7 +11,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-val Brand = Color(0xFF2E7D32)
+val Brand = Color(0xFF195E3F)
 val Promo = Color(0xFFE65100)
 val Danger = Color(0xFFC62828)
 val Warning = Color(0xFFF9A825)
@@ -25,13 +25,13 @@ val TierMaster = Color(0xFFC62828)
 private val Light = lightColorScheme(
     primary = Brand,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFC8E6C9),
-    onPrimaryContainer = Color(0xFF0B3D0F),
-    secondary = Color(0xFF455A64),
+    primaryContainer = Color(0xFFE1F1DF),
+    onPrimaryContainer = Color(0xFF164630),
+    secondary = Color(0xFF386B43),
     tertiary = Promo,
-    background = Color(0xFFF7F8F4),
+    background = Color(0xFFF5F8F3),
     surface = Color.White,
-    surfaceVariant = Color(0xFFEDEFE9),
+    surfaceVariant = Color(0xFFEAF4E7),
     error = Danger,
 )
 

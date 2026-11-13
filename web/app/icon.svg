@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<title>Ко Ши Ям?</title>
+<rect width="128" height="128" rx="30" fill="#123b30"/>
+<g transform="translate(0 8)"><path d="M20 45h88l-8 44H28z" fill="none" stroke="#c8e58a" stroke-width="7" stroke-linejoin="round"/><path d="M29 45 39 22M99 45 89 22M39 73h50" fill="none" stroke="#c8e58a" stroke-width="7" stroke-linecap="round"/><path d="M62 27C57 9 68 2 87 3 84 18 77 25 62 27Z" fill="#c8e58a"/><path d="M57 31C43 25 34 13 37 2c16 4 23 14 20 29Z" fill="#9fc776"/></g>
+</svg>

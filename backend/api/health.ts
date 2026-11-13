@@ -1,10 +1,11 @@
 /** GET /api/health — liveness, data freshness per chain and whether the AI can answer (used by uptime monitoring). */
+import {pairDevice} from "../src/devicePairing.js";
 import { gatewayStatus, providers } from "../src/ai/client.js";
 import { env } from "../src/env.js";
 import { json } from "../src/http.js";
 import { LIBRARY } from "../src/library/recipes.js";
 import { db, must } from "../src/supabase.js";
-import { adminDashboard, adminAction } from "../src/adminApi.js";
+import { adminDashboard, adminAction, adminFinance, adminUsers } from "../src/adminApi.js";
 import { boardAdmin } from "../src/board/admin.js";
 import { currentVersionPolicy } from "../src/version.js";
 import { matchStore } from "../src/storeMatch.js";
@@ -33,6 +34,7 @@ function catalogRoute(request: Request): Promise<Response> | null {
 }
 
 export async function GET(request: Request): Promise<Response> {
+  if (new URL(request.url).pathname === "/api/auth/pair" || new URL(request.url).searchParams.get("operation") === "device_pair") return json({error:{code:"method_not_allowed"}},405,{allow:"POST"});
   if (isStoreMatch(request)) return json({ error: { code: "method_not_allowed" } }, 405, { allow: "POST" });
   const catalog = catalogRoute(request);
   if (catalog) return catalog;
@@ -40,6 +42,8 @@ export async function GET(request: Request): Promise<Response> {
   // Vercel Hobby\'s 12-function limit. Public health responses are unchanged.
   const params = new URL(request.url).searchParams;
   if (params.get("admin") === "dashboard") return adminDashboard(request);
+  if (params.get("admin") === "users") return adminUsers(request);
+  if (params.get("admin") === "finance") return adminFinance(request);
   if (params.get("admin") === "board") return boardAdmin(request);
   // GET /api/version is rewritten here (vercel.json) for the same function limit; installed apps keep that path.
   if (params.has("version") || new URL(request.url).pathname === "/api/version") return json(await currentVersionPolicy(), 200, { "cache-control": "public, max-age=300" });
@@ -60,6 +64,8 @@ export async function GET(request: Request): Promise<Response> {
 
 /** Shared entrypoint preserves user authentication for store matching and admin auth for dashboard actions. */
 export function POST(request: Request): Promise<Response> {
+  if (new URL(request.url).pathname === "/api/auth/pair" || new URL(request.url).searchParams.get("operation") === "device_pair") return pairDevice(request);
   if (isStoreMatch(request)) return matchStore(request);
   return new URL(request.url).searchParams.get("admin") === "board" ? boardAdmin(request) : adminAction(request);
 }
+

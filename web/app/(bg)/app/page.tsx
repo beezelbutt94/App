@@ -1,11 +1,15 @@
 import Link from "next/link";
+import GenerateMenu from "@/components/GenerateMenu";
+import {needsOnboarding} from "@/lib/onboarding";
 import { redirect } from "next/navigation";
-import { SiteShell } from "@/components/SiteShell";
+import { AppShell } from "@/components/AppShell";
 import GroceryReviewList from "@/components/GroceryReviewList";
 import TodayOverview from "@/components/TodayOverview";
 import AppOverviewNav from "@/components/AppOverviewNav";
 import { todayInSofia, chooseRelevantMenu } from "@/lib/todayOverview";
 import { sessionClient } from "@/lib/supabase";
+import { priceCoverage } from "@/lib/groceryPriceCoverage";
+import { canShowFirstFreePlan } from "@/lib/menuUi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Моят ден · КоШиЯм" };
@@ -31,6 +35,7 @@ type GroceryItem = {
   packs: number;
   cost_eur: number;
   price_source: string;
+  category: string | null;
   checked: boolean;
 };
 
@@ -46,6 +51,9 @@ export default async function MyMenus() {
   const { data: { user }, error: authError } = await client.auth.getUser();
   if (authError || !user) redirect("/app/login");
 
+  const {data:prefs,error:prefsError}=await client.from("preferences").select("preferred_store_ids").eq("user_id",user.id).maybeSingle();
+  if(!prefsError&&needsOnboarding(prefs))redirect("/app/onboarding");
+  const {data:profile}=await client.from("profiles").select("free_plans_used").eq("id",user.id).maybeSingle();
   // Include all OWN and SHARED menus granted by the existing Supabase RLS policies.
   // Filtering by a single household owner silently hid other permitted menus.
   // Never use the service role or trust a caller-supplied owner ID.
@@ -61,29 +69,30 @@ export default async function MyMenus() {
     : null;
   const grocery = latestReady
     ? await client.from("grocery_items")
-        .select("id,menu_id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source")
+        .select("id,menu_id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source,category")
         .eq("menu_id", latestReady.id).order("display_name").limit(100)
     : null;
   const groceries = (grocery?.data ?? []) as GroceryItem[];
+  const coverage = priceCoverage(groceries);
 
-  return <SiteShell lang="bg">
+  return <AppShell lang="bg">
     <div className="wrap" style={{ paddingTop: 32, paddingBottom: 64 }}>
       <div className="bar" style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
         <div>
           <h1>Моят ден</h1>
-          <p className="note">Влязъл акаунт: {user.email ?? "КоШиЯм потребител"}</p>
+
           <p><Link href="/app/preferences">Домакинство, наличности и магазини</Link></p>
         </div>
-        <form action="/app/sign-out" method="post"><button className="btn secondary" type="submit">Изход</button></form>
+
       </div>
-      <p>Тук виждаш своите и споделените с теб менюта и покупки от същата база като Android. Ново меню се създава през приложението, докато уеб редакторът се разработва.</p>
+      {prefsError?<p role="alert">Настройките не могат да се заредят. Опитай отново.</p>:<GenerateMenu freeAvailable={canShowFirstFreePlan(profile?.free_plans_used,list)} pendingId={list.find(m=>m.status==="generating"&&Date.parse(m.created_at)>Date.now()-600000)?.id??null}/>}
       <AppOverviewNav hasToday={Boolean(latestReady && planRecord?.data && !planRecord.error)} hasShopping={Boolean(latestReady)} />
       {latestReady && (planRecord?.error || !planRecord?.data
         ? <p className="alert" role="status">Не успяхме да заредим подробностите за дневното меню. Записаните менюта остават достъпни по-долу.</p>
         : <TodayOverview menuId={latestReady.id} startDate={latestReady.start_date}
             plan={planRecord.data.plan} today={today} budgetEur={latestReady.budget_eur}
             totalCostEur={latestReady.total_cost_eur} priceDataStale={latestReady.price_data_stale}
-            safetyCheckPassed={latestReady.safety_check_passed} />)}
+            safetyCheckPassed={latestReady.safety_check_passed} hasEstimatedPrices={coverage.hasUnverified} />)}
       {latestReady && <section className="block" id="shopping-list">
         <h2>Списък за покупки · {latestReady.start_date}</h2>
         {grocery?.error ? <p className="alert" role="alert">Неуспешно зареждане на покупките.</p>
@@ -94,20 +103,22 @@ export default async function MyMenus() {
       <section className="block" id="menu-history">
         <h2>История на менюта</h2>
         {menusError ? <p className="alert" role="alert">Менютата не могат да се заредят. Опитай отново по-късно.</p>
-          : list.length === 0 ? <div className="card">Все още нямаш меню. <Link href="/#download">Изтегли Android приложението</Link>, за да създадеш първото.</div>
+          : list.length === 0 ? <div className="card">Все още нямаш меню. Използвай бутона „Генерирай меню“ по-горе.</div>
           : <div className="grid3">
             {list.map((menu) => <article className="card" key={menu.id}>
               <h3>{menu.start_date} · {menu.days} дни</h3>
               {menu.status === "ready" && <p><Link href={`/app/menus/${menu.id}`}>Цялата седмица · печат · CSV</Link></p>}
               <p><strong>{statusLabel(menu.status)}</strong></p>
               <p>Бюджет: {euro(menu.budget_eur)}</p>
-              <p>Изчислена цена: {euro(menu.total_cost_eur)}</p>
-              <p>Спестени: {euro(menu.savings_eur)}</p>
+              <p>Прогнозна цена на кошницата: {euro(menu.total_cost_eur)}</p>
+              <p>Ориентировъчни спестявания: {euro(menu.savings_eur)}</p>
+              {menu.status === "ready" && <p className="note">Възможни са прогнозни цени. Виж източниците на отделните продукти в менюто.</p>}
               {menu.status === "ready" && (!menu.safety_check_passed || menu.price_data_stale) &&
                 <p className="note" role="status">Провери отново алергените и актуалността на цените преди покупка.</p>}
             </article>)}
           </div>}
       </section>
     </div>
-  </SiteShell>;
+  </AppShell>;
 }
+
