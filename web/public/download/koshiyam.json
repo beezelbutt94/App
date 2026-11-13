@@ -1,12 +1,12 @@
 {
   "package": "bg.koshiyam.app",
-  "versionCode": 101020,
-  "versionName": "1.4.0+1020.325e0c3",
+  "versionCode": 101067,
+  "versionName": "1.4.0+1067.7c54b4f",
   "minSdk": 26,
   "targetSdk": 35,
   "certificateSha256": "a225c1c84a872886c0bff5a9d95343768651ffd330fa4b22e589841b88f45119",
-  "sha256": "621979437661e2fcb406d196bcd2f509a6cfc2a98b827e3d15610327699a95d3",
+  "sha256": "8a322b6ee4ddeab9db9dba1ab5bd6fcf30af75f2cfcad19e647f22f10f37fa00",
   "sizeBytes": 8053367,
-  "sourceCommit": "325e0c3d4bf63944263efe70f1b793ddfab61319",
-  "sourceRun": "https://github.com/beezelbutt94/App/actions/runs/43158290901"
+  "sourceCommit": "7c54b4f6b61efa7a79e8e37632cbc956fdf15bbb",
+  "sourceRun": "https://github.com/beezelbutt94/App/actions/runs/43421973313"
 }
