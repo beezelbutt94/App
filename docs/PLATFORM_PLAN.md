@@ -454,11 +454,12 @@ admin `web/app/(admin)/admin/*`; shared web logic `web/lib/*` (pure, tested in `
 6. Android ignores the new personalisation and little-ones menus until P1.7; release gates 0/13.
 7. 599 stores lack coordinates, so "near me" misses them; geocode them from addresses (OSM, licensed) in P1.
 8. Legal pages need the company details and a lawyer's review (#205/#155) before charging money.
-9. MagicPath designs were not accessible from the build environment (the project link redirects to MagicPath's
-   sign-in; there is no MagicPath API or connector here), so visual parity is unverified. The live site uses its own
-   green `#15594e` rather than the handoff palette (green `#233D2C`, lime `#DDEB9D`, paper `#F7F4EB`); new pages follow
-   the live site so it stays consistent. To finish P2.3 the owner exports each MagicPath screen (PNG or HTML) into
-   `docs/design/magicpath/` or shares the project; an agent then compares page by page and changes the tokens once.
+9. Design: the 11 Nov 2026 handoff (the MagicPath prototype's spec) is applied to the whole website: tokens in one
+   block at the top of the editorial section of `web/app/globals.css` (paper, surface, ink, muted, green, lime, soft,
+   amber, line, focus), Georgia display headings with a system Cyrillic body, radii 12/20/26, 3 px focus outline,
+   tabular numerals, reduced motion, side navigation in the signed-in app on wide screens, a Help page. The
+   MagicPath project itself is behind its sign-in, so a pixel comparison with the prototype screens is still open:
+   export them (PNG/HTML) into `docs/design/magicpath/` and compare page by page. Android keeps its own theme.
 11. The blog migration is in production (applied 13 Nov 2026 in the SQL editor, ledger row `blog_posts`). The tables
     stay empty until the first push to main runs the `seed` step; until then the site shows the shipped articles.
     The agents need AI credit (`ANTHROPIC_API_KEY` or `AI_GATEWAY_API_KEY` secret) to write new articles.
