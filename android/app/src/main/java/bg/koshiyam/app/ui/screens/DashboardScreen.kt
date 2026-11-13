@@ -89,6 +89,25 @@ fun DashboardScreen(onOpenMenu: () -> Unit, onOpenGrocery: () -> Unit) {
 
         m.costBreakdown?.let { c -> item { BudgetRing(spent = c.totalEur, budget = c.budgetEur, saved = c.savingsEur) } }
 
+        // Shopping is a daily task: show real local/offline progress without writing
+        // data or guessing quantities. The existing Grocery tab owns any edits.
+        if (grocery.isNotEmpty()) item {
+            val checked = grocery.count { it.checked }
+            SectionCard {
+                Text(stringResource(R.string.dashboard_shopping_progress), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.dashboard_shopping_count, checked, grocery.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                Button(onClick = onOpenGrocery, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.grocery_title))
+                }
+            }
+        }
+
         val soon = Dashboard.eatSoon(grocery, today)
         if (soon.isNotEmpty()) item {
             Card(

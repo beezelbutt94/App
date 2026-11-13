@@ -2,7 +2,7 @@
 
 **Version 1.0 · effective [DATE OF LAUNCH]**
 
-This End-User Licence Agreement ("EULA") is between you and **Peshets LTD**, UIC **[NUMBER]** ("Licensor") and governs your use of the КоШиЯм mobile application (the "App"). By installing or using the App you accept this EULA. If you obtained the App from Google Play, Google's terms for that store also apply; Google is not a party to this EULA and is not responsible for the App.
+This End-User Licence Agreement ("EULA") is between you and **ПЕШЕЦ ЕООД (PESHETS LTD)**, UIC **208456762** ("Licensor") and governs your use of the КоШиЯм mobile application (the "App"). By installing or using the App you accept this EULA. If you obtained the App from Google Play, Google's terms for that store also apply; Google is not a party to this EULA and is not responsible for the App.
 
 ## 1. Licence grant
 

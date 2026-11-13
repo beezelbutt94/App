@@ -8,15 +8,16 @@ export const generateStaticParams = () => Object.keys(LEGAL_DOCS).map((doc) => (
 
 export async function generateMetadata({ params }: { params: Promise<{ doc: string }> }): Promise<Metadata> {
   const { doc } = await params;
-  return isLegalSlug(doc) ? { title: LEGAL_DOCS[doc].bg, alternates: { languages: { en: `/en/${doc}` } } } : {};
+  return isLegalSlug(doc) ? { title: LEGAL_DOCS[doc].bg, description: `${LEGAL_DOCS[doc].bg} — информация за използването на КоШиЯм.`, alternates: { canonical: `/${doc}`, languages: { bg: `/${doc}`, en: `/en/${doc}` } } } : {};
 }
 
 export default async function LegalPage({ params }: { params: Promise<{ doc: string }> }) {
   const { doc } = await params;
   if (!isLegalSlug(doc)) notFound();
-  const { html } = await renderLegal("bg", doc);
+  const { html, unresolvedFields } = await renderLegal("bg", doc);
   return (
     <SiteShell lang="bg" alternate={`/en/${doc}`}>
+      {unresolvedFields.length > 0 && <p className="alert" role="status">Този документ все още съдържа непотвърдени данни за контакт или дата на влизане в сила и не е окончателно одобрен. Фирменото наименование, ЕИК и адресът са сверени с публични регистрационни справки.</p>}
       <article className="legal" dangerouslySetInnerHTML={{ __html: html }} />
     </SiteShell>
   );

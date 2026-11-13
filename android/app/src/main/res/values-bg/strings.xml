@@ -352,4 +352,10 @@
     <string name="offline_promo_valid_until">Валидна до %1$s</string>
     <string name="admin_dashboard">Администрация</string>
     <string name="open_admin_dashboard">Отвори административния панел</string>
+    <string name="google_no_credential">Google не намери подходящ акаунт за вход. Провери Google Play Services и опитай отново.</string>
+    <string name="google_credential_failed">Неуспешно свързване с Google на това устройство. Провери настройките на Google входа и опитай отново.</string>
+    <string name="google_token_rejected">Избран е Google акаунт, но сървърът отказа входа. Опитай отново по-късно.</string>
+    <string name="auth_consent_sync_failed">Входът е успешен, но настройките за съгласие не бяха записани. Опитай отново след проверка на връзката.</string>
+    <string name="dashboard_shopping_progress">Покупки за седмицата</string>
+    <string name="dashboard_shopping_count">Отметнати %1$d от %2$d продукта</string>
 </resources>
