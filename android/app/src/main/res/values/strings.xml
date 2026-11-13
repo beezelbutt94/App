@@ -362,4 +362,6 @@
     <string name="offline_promo_hide">Hide</string>
     <string name="offline_promo_disclaimer">Offers from selected stores. Prices were observed recently and may change in-store. Not included in your planned grocery total.</string>
     <string name="offline_promo_valid_until">Valid through %1$s</string>
+    <string name="admin_dashboard">Administration</string>
+    <string name="open_admin_dashboard">Open Admin Dashboard</string>
 </resources>
