@@ -9,7 +9,7 @@ URL = "https://trista.bg/t300/bro/2026-11-01-2b6fde7b/varna/broshura.pdf"
 
 def offer(**overrides):
     row = {
-        "city": "varna", "source_url": URL, "name": "Кисело мляко Домашенъ 2%",
+        "city": "varna", "source_url": URL, "review_status": "approved", "name": "Кисело мляко Домашенъ 2%",
         "pack": "500 г", "price_eur": "0.59", "regular_price_eur": "0.79",
         "valid_from": "2026-11-01", "valid_to": "2026-11-15", "page": 3,
     }
@@ -32,7 +32,7 @@ def test_expired_or_future_brochure_cannot_become_current():
     {"city": "sofia"}, {"price_eur": "0,59"}, {"pack": ""}, {"pack": "1 буркан"},
     {"price_eur": "2.00"}, {"regular_price_eur": "0.25"},
     {"valid_to": "2026-12-31"}, {"source_url": "https://evil.example/broshura.pdf"},
-    {"page": 0},
+    {"page": 0}, {"review_status": "ocr_pending_visual_confirmation"},
 ])
 def test_bad_or_unsubstantiated_offer_rejected(change):
     with pytest.raises(ValueError):
