@@ -51,6 +51,8 @@ def validate_rows(rows: list[Mapping[str, object]], *, today: date) -> list[Stag
     result: list[StagedTristaOffer] = []
     seen: set[str] = set()
     for row in rows:
+        if row.get("review_status") != "approved":
+            raise ValueError("brochure row awaits independent visual review")
         city = str(row.get("city", "")).lower()
         url = str(row.get("source_url", ""))
         if city not in CITIES or not url.startswith("https://trista.bg/t300/bro/"):
