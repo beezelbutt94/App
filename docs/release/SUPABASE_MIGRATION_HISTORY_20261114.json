@@ -1,0 +1,531 @@
+{
+  "captured_at": "2026-11-14",
+  "project_ref": "vrmcostsvticqtyqycky",
+  "source_branch": "main",
+  "source_tree_sha": "3483c6083b0fcb492daff2a9900707640dbe879e",
+  "warning": "READ-ONLY evidence. Do not run migration repair, apply migrations or rename files based on names alone.",
+  "migrations": [
+    {
+      "remote_version": "20261027001500",
+      "remote_name": "own_daily_counts",
+      "matching_version_file": "supabase/migrations/20261027001500_own_daily_counts.sql",
+      "possible_source_files": [
+        "supabase/migrations/20261027001500_own_daily_counts.sql"
+      ],
+      "statement_count": 0,
+      "statement_md5": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    {
+      "remote_version": "20261027072625",
+      "remote_name": "core_schema",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261027000100_core_schema.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "48fdf93d1ba61bd687006edb07233197"
+    },
+    {
+      "remote_version": "20261027072945",
+      "remote_name": "row_level_security",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261027000200_row_level_security.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "a4d1e9bd497fc4826d3145e605576a27"
+    },
+    {
+      "remote_version": "20261027072951",
+      "remote_name": "app_functions",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261027000400_app_functions.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "578cc4c38dd848d19521ae9c65211dbe"
+    },
+    {
+      "remote_version": "20261027073402",
+      "remote_name": "seed_catalog",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261027000300_seed_catalog.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "c24f99c721d9adaf54221c8e0237cd97"
+    },
+    {
+      "remote_version": "20261027073433",
+      "remote_name": "lock_down_trigger_function",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261027000500_lock_down_trigger_function.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "2f252fb9a7b2cbb409772783a23d8bb6"
+    },
+    {
+      "remote_version": "20261027113504",
+      "remote_name": "initial_payment",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261027000600_initial_payment.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "dc760730105bfdce4097cd68a9d80d27"
+    },
+    {
+      "remote_version": "20261027121705",
+      "remote_name": "observability",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261027000700_observability.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "5ca13ddad33540fcfb282b5fb29f3d9e"
+    },
+    {
+      "remote_version": "20261027180904",
+      "remote_name": "free_trial",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261027000800_free_trial.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "12db0b2c5d356b28d9a96cd4c801bd28"
+    },
+    {
+      "remote_version": "20261027182403",
+      "remote_name": "recipe_swaps",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261027000900_recipe_swaps.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "07dd994fd1d2a8f17741ed94d542a0ec"
+    },
+    {
+      "remote_version": "20261027191833",
+      "remote_name": "scraper_metrics",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261027001000_scraper_metrics.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "8a4371ba5f5bbded0179cd44409f1cf9"
+    },
+    {
+      "remote_version": "20261027192410",
+      "remote_name": "store_requests",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261027001100_store_requests.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "32de5f72be003acde300909e344c4d9c"
+    },
+    {
+      "remote_version": "20261027192419",
+      "remote_name": "admin_infra_metrics",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261027001200_admin_infra_metrics.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "0f8bd4ebe7326121721a97104da1da6c"
+    },
+    {
+      "remote_version": "20261027224206",
+      "remote_name": "support_tickets",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261027001300_support_tickets.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "ebe3e4d91483db2a3b9f7ffed3e421ba"
+    },
+    {
+      "remote_version": "20261027225136",
+      "remote_name": "more_chains",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261027001400_more_chains.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "e541f1378ee6c52a3a2772022a13df5f"
+    },
+    {
+      "remote_version": "20261028000100",
+      "remote_name": "loyalty_prices",
+      "matching_version_file": "supabase/migrations/20261028000100_loyalty_prices.sql",
+      "possible_source_files": [
+        "supabase/migrations/20261028000100_loyalty_prices.sql"
+      ],
+      "statement_count": 0,
+      "statement_md5": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    {
+      "remote_version": "20261028000200",
+      "remote_name": "pantry",
+      "matching_version_file": "supabase/migrations/20261028000200_pantry.sql",
+      "possible_source_files": [
+        "supabase/migrations/20261028000200_pantry.sql"
+      ],
+      "statement_count": 0,
+      "statement_md5": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    {
+      "remote_version": "20261028000700",
+      "remote_name": "household_sharing",
+      "matching_version_file": "supabase/migrations/20261028000700_household_sharing.sql",
+      "possible_source_files": [
+        "supabase/migrations/20261028000700_household_sharing.sql"
+      ],
+      "statement_count": 0,
+      "statement_md5": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    {
+      "remote_version": "20261028062229",
+      "remote_name": "glitch_prices",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261027001600_glitch_prices.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "46f36959419f446b6e58e9a9a1901f6e"
+    },
+    {
+      "remote_version": "20261028071952",
+      "remote_name": "direct_signup",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261028000300_direct_signup.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "2af9c2f096900354dbab066608032686"
+    },
+    {
+      "remote_version": "20261028072928",
+      "remote_name": "diet_groups",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261028000400_diet_groups.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "f55a0dd62ec44bbb0098dd0eeb5a4d5d"
+    },
+    {
+      "remote_version": "20261028111010",
+      "remote_name": "20261028000500_store_places",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261028000500_store_places.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "1b4f0b160f3140187eb39395ced97141"
+    },
+    {
+      "remote_version": "20261028113000",
+      "remote_name": "20261028000600_store_osm_source",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261028000600_store_osm_source.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "7d9031fec2928e2d9c31becdeda07b92"
+    },
+    {
+      "remote_version": "20261028115305",
+      "remote_name": "20261028000800_stores_in_city",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261028000800_stores_in_city.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "e24ba39bc75b9242aa4317e701f71db3"
+    },
+    {
+      "remote_version": "20261028160406",
+      "remote_name": "20261028000900_billing_secrets",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261028000900_billing_secrets.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "bff796f07d8cf21f3421344fd9e7879a"
+    },
+    {
+      "remote_version": "20261028162812",
+      "remote_name": "app_admins",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261028001000_app_admins.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "77d993e535ab01253f8be4b3b058235d"
+    },
+    {
+      "remote_version": "20261031134355",
+      "remote_name": "broshura_locations",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261031000100_broshura_locations.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "e8f01dfb3e5fea836b399285ef74778c"
+    },
+    {
+      "remote_version": "20261101225854",
+      "remote_name": "high_protein_diet",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261101000100_high_protein_diet.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "d344e5ad31947183556f3ed4b32b6faa"
+    },
+    {
+      "remote_version": "20261102215722",
+      "remote_name": "sold_by_weight",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261101000200_sold_by_weight.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "4be316f86a87e27783dfed6a613f3046"
+    },
+    {
+      "remote_version": "20261103161525",
+      "remote_name": "city_centroids",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261103000100_city_centroids.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "dddfb138c483628a98d68bc2bb6e8a9f"
+    },
+    {
+      "remote_version": "20261103185724",
+      "remote_name": "current_offers_v2",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261103000200_current_offers_v2.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "b3da5bff08cae84f642fcb6a9d52c078"
+    },
+    {
+      "remote_version": "20261103193426",
+      "remote_name": "shield_hardening_rpc",
+      "matching_version_file": null,
+      "possible_source_files": [],
+      "statement_count": 1,
+      "statement_md5": "61d915762cc1e2d60fdedd18fdb8d5ea"
+    },
+    {
+      "remote_version": "20261103193435",
+      "remote_name": "shield_hardening_grants",
+      "matching_version_file": null,
+      "possible_source_files": [],
+      "statement_count": 1,
+      "statement_md5": "6bd373ff27ef0c3d231ea0275bfb4ee0"
+    },
+    {
+      "remote_version": "20261103214230",
+      "remote_name": "scraper_role",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261103000400_scraper_role.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "0c2115d85991cb5776b70baf7f778e68"
+    },
+    {
+      "remote_version": "20261103231157",
+      "remote_name": "add_postgis_nearest_store_match",
+      "matching_version_file": null,
+      "possible_source_files": [],
+      "statement_count": 1,
+      "statement_md5": "6f5f23407b0993f394eb1303fb6bec3e"
+    },
+    {
+      "remote_version": "20261104101705",
+      "remote_name": "expert_board_boundaries",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261103213234_expert_board_boundaries.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "d628651847825cf92f7b5a99982c698e"
+    },
+    {
+      "remote_version": "20261104101706",
+      "remote_name": "store_match_server_permission",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261104100739_store_match_server_permission.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "d188fc1bb11a42040d34ccb676843748"
+    },
+    {
+      "remote_version": "20261104112832",
+      "remote_name": "tinyfish_ingestion_inbox",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261104000200_tinyfish_ingestion_inbox.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "69ca81103405cf154dfaf9f5495d2fa0"
+    },
+    {
+      "remote_version": "20261104152337",
+      "remote_name": "isolate_scraper_provider_credentials",
+      "matching_version_file": null,
+      "possible_source_files": [],
+      "statement_count": 1,
+      "statement_md5": "8d178161e7abb58f20c8824f06d9c528"
+    },
+    {
+      "remote_version": "20261105041002",
+      "remote_name": "community_editorial",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261105010000_community_editorial.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "aa69f4d7814d67301c10f236c38d9fb8"
+    },
+    {
+      "remote_version": "20261105041054",
+      "remote_name": "pr001_ingestion_boundary",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261105020000_pr001_ingestion_boundary.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "f063b8ebf0853cac0812f8c3e1968fb7"
+    },
+    {
+      "remote_version": "20261105043718",
+      "remote_name": "regional_reference_prices",
+      "matching_version_file": null,
+      "possible_source_files": [],
+      "statement_count": 1,
+      "statement_md5": "addbcb38f8e81adaecb77c977e54102d"
+    },
+    {
+      "remote_version": "20261105051919",
+      "remote_name": "aisle_and_measurement_registry",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261105070000_aisle_and_measurement_registry.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "8dd31d6eb560556ed2e48379a9a7ccc6"
+    },
+    {
+      "remote_version": "20261105052910",
+      "remote_name": "promotion_parse_cache",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261105071000_promotion_parse_cache.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "a65397fd8f902e53ef80c9474eb933e1"
+    },
+    {
+      "remote_version": "20261105173259",
+      "remote_name": "personal_recipe_drafts",
+      "matching_version_file": null,
+      "possible_source_files": [],
+      "statement_count": 1,
+      "statement_md5": "044a0c6507eecdbd04c8b759b28be462"
+    },
+    {
+      "remote_version": "20261105175439",
+      "remote_name": "owner_staff_audit_marker",
+      "matching_version_file": null,
+      "possible_source_files": [],
+      "statement_count": 1,
+      "statement_md5": "48df0f2c91cb5514c0546864cf9ebc7c"
+    },
+    {
+      "remote_version": "20261106202305",
+      "remote_name": "personal_recipe_drafts_quota",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261106212000_personal_recipe_drafts_quota.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "756ff5de21c97c004c9ab9ef05d706b6"
+    },
+    {
+      "remote_version": "20261106205504",
+      "remote_name": "preferred_ingredients",
+      "matching_version_file": null,
+      "possible_source_files": [],
+      "statement_count": 1,
+      "statement_md5": "2caf607053cb94fade2079258d36bde0"
+    },
+    {
+      "remote_version": "20261107090043",
+      "remote_name": "recipe_source_candidates_staging_20261107",
+      "matching_version_file": null,
+      "possible_source_files": [],
+      "statement_count": 1,
+      "statement_md5": "d455b9c43c8a659fa12018b0f5b590cd"
+    },
+    {
+      "remote_version": "20261110212530",
+      "remote_name": "device_pairing_and_loyalty_cards",
+      "matching_version_file": "supabase/migrations/20261110212530_device_pairing_and_loyalty_cards.sql",
+      "possible_source_files": [
+        "supabase/migrations/20261110212530_device_pairing_and_loyalty_cards.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "ac9319c8765a80dc4eb5670cc8f0211f"
+    },
+    {
+      "remote_version": "20261113031922",
+      "remote_name": "menu_personalisation",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261112090000_menu_personalisation.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "7441e40d221edd9104847dff8f2d8e35"
+    },
+    {
+      "remote_version": "20261113051658",
+      "remote_name": "blog_posts",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261113090000_blog_posts.sql"
+      ],
+      "statement_count": 0,
+      "statement_md5": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    {
+      "remote_version": "20261113053400",
+      "remote_name": "founder_roles_finance",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261112091000_founder_roles_finance.sql"
+      ],
+      "statement_count": 0,
+      "statement_md5": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    {
+      "remote_version": "20261113185046",
+      "remote_name": "recipe_source_candidates_staging",
+      "matching_version_file": null,
+      "possible_source_files": [
+        "supabase/migrations/20261107111000_recipe_source_candidates_staging.sql"
+      ],
+      "statement_count": 1,
+      "statement_md5": "cf14902b342bc8bbf62d83f17c82ad18"
+    }
+  ]
+}
