@@ -1,0 +1,39 @@
+from datetime import date
+
+import pytest
+
+from koshiyam_scrapers.sources.trista import validate_rows
+
+URL = "https://trista.bg/t300/bro/2026-11-01-2b6fde7b/varna/broshura.pdf"
+
+
+def offer(**overrides):
+    row = {
+        "city": "varna", "source_url": URL, "review_status": "approved", "name": "Кисело мляко Домашенъ 2%",
+        "pack": "500 г", "price_eur": "0.59", "regular_price_eur": "0.79",
+        "valid_from": "2026-11-01", "valid_to": "2026-11-15", "page": 3,
+    }
+    row.update(overrides)
+    return row
+
+
+def test_verified_offer_and_dedupe():
+    out = validate_rows([offer(), offer()], today=date(2026, 11, 14))
+    assert len(out) == 1
+    assert out[0].city == "varna" and out[0].price_eur < out[0].regular_price_eur
+
+
+def test_expired_or_future_brochure_cannot_become_current():
+    assert validate_rows([offer()], today=date(2026, 11, 16)) == []
+    assert validate_rows([offer()], today=date(2026, 10, 31)) == []
+
+
+@pytest.mark.parametrize("change", [
+    {"city": "sofia"}, {"price_eur": "0,59"}, {"pack": ""}, {"pack": "1 буркан"},
+    {"price_eur": "2.00"}, {"regular_price_eur": "0.25"},
+    {"valid_to": "2026-12-31"}, {"source_url": "https://evil.example/broshura.pdf"},
+    {"page": 0}, {"review_status": "ocr_pending_visual_confirmation"},
+])
+def test_bad_or_unsubstantiated_offer_rejected(change):
+    with pytest.raises(ValueError):
+        validate_rows([offer(**change)], today=date(2026, 11, 14))

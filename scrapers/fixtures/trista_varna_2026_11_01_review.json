@@ -1,0 +1,122 @@
+[
+  {
+    "city": "varna",
+    "name": "Кисело мляко Домашенъ 2%",
+    "pack": "500 г",
+    "price_eur": "0.59",
+    "regular_price_eur": "0.79",
+    "valid_from": "2026-11-01",
+    "valid_to": "2026-11-15",
+    "source_url": "https://trista.bg/t300/bro/2026-11-01-2b6fde7b/varna/broshura.pdf",
+    "page": 3,
+    "review_status": "ocr_pending_visual_confirmation"
+  },
+  {
+    "city": "varna",
+    "name": "Кисело мляко Домашенъ 3,6%",
+    "pack": "500 г",
+    "price_eur": "0.67",
+    "regular_price_eur": "0.89",
+    "valid_from": "2026-11-01",
+    "valid_to": "2026-11-15",
+    "source_url": "https://trista.bg/t300/bro/2026-11-01-2b6fde7b/varna/broshura.pdf",
+    "page": 3,
+    "review_status": "ocr_pending_visual_confirmation"
+  },
+  {
+    "city": "varna",
+    "name": "Точени кори Фамилия",
+    "pack": "400-500 г",
+    "price_eur": "1.79",
+    "regular_price_eur": "2.08",
+    "valid_from": "2026-11-01",
+    "valid_to": "2026-11-15",
+    "source_url": "https://trista.bg/t300/bro/2026-11-01-2b6fde7b/varna/broshura.pdf",
+    "page": 3,
+    "review_status": "ocr_pending_visual_confirmation"
+  },
+  {
+    "city": "varna",
+    "name": "Шунка Меско свинска",
+    "pack": "190 г",
+    "price_eur": "1.99",
+    "regular_price_eur": "2.29",
+    "valid_from": "2026-11-01",
+    "valid_to": "2026-11-15",
+    "source_url": "https://trista.bg/t300/bro/2026-11-01-2b6fde7b/varna/broshura.pdf",
+    "page": 3,
+    "review_status": "ocr_pending_visual_confirmation"
+  },
+  {
+    "city": "varna",
+    "name": "Луканка Еко Мес слайс",
+    "pack": "100 г",
+    "price_eur": "1.69",
+    "regular_price_eur": "1.85",
+    "valid_from": "2026-11-01",
+    "valid_to": "2026-11-15",
+    "source_url": "https://trista.bg/t300/bro/2026-11-01-2b6fde7b/varna/broshura.pdf",
+    "page": 3,
+    "review_status": "ocr_pending_visual_confirmation"
+  },
+  {
+    "city": "varna",
+    "name": "Саздърма Меско смес",
+    "pack": "190 г",
+    "price_eur": "2.39",
+    "regular_price_eur": "2.99",
+    "valid_from": "2026-11-01",
+    "valid_to": "2026-11-15",
+    "source_url": "https://trista.bg/t300/bro/2026-11-01-2b6fde7b/varna/broshura.pdf",
+    "page": 3,
+    "review_status": "ocr_pending_visual_confirmation"
+  },
+  {
+    "city": "varna",
+    "name": "Пилешки маншон Бис",
+    "pack": "1 кг",
+    "price_eur": "5.27",
+    "regular_price_eur": "6.20",
+    "valid_from": "2026-11-01",
+    "valid_to": "2026-11-15",
+    "source_url": "https://trista.bg/t300/bro/2026-11-01-2b6fde7b/varna/broshura.pdf",
+    "page": 3,
+    "review_status": "ocr_pending_visual_confirmation"
+  },
+  {
+    "city": "varna",
+    "name": "Солена сланина Меско",
+    "pack": "1 кг",
+    "price_eur": "7.19",
+    "regular_price_eur": "8.99",
+    "valid_from": "2026-11-01",
+    "valid_to": "2026-11-15",
+    "source_url": "https://trista.bg/t300/bro/2026-11-01-2b6fde7b/varna/broshura.pdf",
+    "page": 3,
+    "review_status": "ocr_pending_visual_confirmation"
+  },
+  {
+    "city": "varna",
+    "name": "Шунка Кен",
+    "pack": "300 г",
+    "price_eur": "2.69",
+    "regular_price_eur": "2.99",
+    "valid_from": "2026-11-01",
+    "valid_to": "2026-11-15",
+    "source_url": "https://trista.bg/t300/bro/2026-11-01-2b6fde7b/varna/broshura.pdf",
+    "page": 3,
+    "review_status": "ocr_pending_visual_confirmation"
+  },
+  {
+    "city": "varna",
+    "name": "Скумрия филе Диавена",
+    "pack": "180 г",
+    "price_eur": "2.29",
+    "regular_price_eur": "2.69",
+    "valid_from": "2026-11-01",
+    "valid_to": "2026-11-15",
+    "source_url": "https://trista.bg/t300/bro/2026-11-01-2b6fde7b/varna/broshura.pdf",
+    "page": 3,
+    "review_status": "ocr_pending_visual_confirmation"
+  }
+]
