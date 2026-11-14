@@ -12,7 +12,7 @@ describe("mobile navigation release guard",()=>{
   for(const label of ["Днес","Меню","Покупки","Рецепти"])expect(shell).toContain('"'+label+'"');
  });
  it("keeps all supporting pages reachable with mobile navigation links",()=>{
-  for(const route of ["/app/cards","/app/preferences","/tips","/changelog"])
+  for(const route of ["/app/cards","/app/preferences","/broshuri"])
    expect(shell).toContain('href="'+route+'"');
  });
  it("switches from desktop nav to fixed mobile nav under 760px",()=>{
