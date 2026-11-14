@@ -3,7 +3,7 @@ import { draftMenu, mealTypesFor, reviewNutrition } from "../ai/agents.js";
 import { AiError } from "../ai/client.js";
 import { assessBudget, type Feasibility } from "../domain/feasibility.js";
 import {
-  addDays, bestUnitPrices, buildGroceryList, consolidateStores, frontLoadPerishables, upgradeQuality, type GroceryResult,
+  addDays, freezeNotes, bestUnitPrices, buildGroceryList, consolidateStores, frontLoadPerishables, upgradeQuality, type GroceryResult,
 } from "../domain/grocery.js";
 import { adultCalorieTarget, householdPortions } from "../domain/household.js";
 import { auditSavedGroceryCoverage } from "../domain/groceryCoverageAudit.js";
@@ -401,7 +401,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
         total_cost_eur: grocery.total,
         regular_cost_eur: grocery.regularTotal,
         savings_eur: grocery.savings,
-        plan: { recipes, days, notes: [...plan.notes, ...priceNotes(inputs, estimatedLines.map((l) => name(l.ingredientId))),
+        plan: { recipes, days, notes: [...plan.notes, ...freezeNotes(grocery, name, prefs.locale), ...priceNotes(inputs, estimatedLines.map((l) => name(l.ingredientId))),
         ...allergyNotes(prefs)], guidance: result.guidance, source: result.source ?? "ai",
         ...(plan.little?.length ? { little_ones: plan.little.map((m) => ({
           stage: m.stage, children: m.children, from_months: m.fromMonths, notes: m.notes,

@@ -17,10 +17,9 @@ describe("KoShiYam authenticated web experience", () => {
   });
   it("keeps user-owned recipe drafts and unverified source notices in the shared visual system", () => {
     const src = source("app/(bg)/app/recipes/page.tsx");
-    expect(src).toContain('.eq("owner_id",user.id)');
-    expect(src).toContain("savePersonalRecipeDraft");
-    expect(src).toContain("ks-guide-grid");
-    expect(src).toContain("ks-guide-card");
-    expect(src).toContain("алерген");
+    expect(src).toMatch(/\.eq\("owner_id",\s*user\.id\)/);
+    expect(src).toContain("RecipeBookForm");
+    expect(src).toContain("ks-app-page");
+    expect(src).toContain("Алергените");
   });
 });

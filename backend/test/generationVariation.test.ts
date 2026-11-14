@@ -45,7 +45,7 @@ it("varies separate menu requests, reproduces the same menu id, and buys enough 
     }
   }
   expect(signatures.size).toBeGreaterThan(1);
-});
+}, 30_000); // eleven whole-week generations: give slower CI machines room, like the other whole-week tests
 
 it("generates a varied six-day menu for two adults and two children with 300 EUR", async () => {
   for (const [key, value] of Object.entries({

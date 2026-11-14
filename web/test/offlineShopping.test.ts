@@ -46,7 +46,8 @@ describe("offline shopping shell", () => {
     expect(mode.indexOf("queueCheck(")).toBeLessThan(mode.indexOf("void sync();\n    } catch"));
   });
   it("workspace navigation opens the real menus and shopping routes on desktop and mobile", () => {
-    const shell = read("components/AppShell.tsx");
+    // Mobile bottom navigation lives in AppShell, the desktop side menu in AppNav.
+    const shell = read("components/AppShell.tsx") + read("components/AppNav.tsx");
     expect(shell.match(/"\/app\/shopping"/g)).toHaveLength(2);
     expect(shell.match(/"\/app\/menus"/g)).toHaveLength(2);
   });

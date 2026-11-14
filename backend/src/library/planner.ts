@@ -11,7 +11,7 @@
  * recipes until it fits; if it never fits, the caller falls back to the AI planner or reports the budget problem.
  */
 import { mealTypesFor } from "../ai/agents.js";
-import { addDays, buildGroceryList, chooseOffer, offersForShoppingDate, toBaseQuantity, type GroceryResult, type UnitPrice } from "../domain/grocery.js";
+import { addDays, buildGroceryList, usableDays, chooseOffer, offersForShoppingDate, toBaseQuantity, type GroceryResult, type UnitPrice } from "../domain/grocery.js";
 import { adultCalorieTarget, dietPortions, householdPortions } from "../domain/household.js";
 import { atHome } from "../domain/pantry.js";
 import { ADULT_PRODUCE_GOAL_G, adultCarbCeiling, adultFatCeiling, eggQuantityProblems, menuVarietyProblems, maxEggsForDays, nutritionFeedback, nutritionShortfallNote, planningAdvice, recipeEggsPerPortion, recipeProfile } from "../domain/planningQuality.js";
@@ -20,6 +20,7 @@ import { cartQuantityProblems, scrapsProblems } from "../board/guards.js";
 import { applySwap, freshRecipeId, reasonProblems, reconcileGrocery, type ExistingLine, type Reconciled, type SwapReason } from "../domain/swap.js";
 import type { AddOn, Diet, Ingredient, MealType, Offer, PlanDraft, PlanDay, Preferences, Recipe } from "../domain/types.js";
 import { LIBRARY, OPTIONAL, SUBSTITUTES, type LibraryRecipe, type Protein } from "./recipes.js";
+import { COMPOSED_MEALS } from "./composedMeals.js";
 import { premiumPreferenceBonus, premiumStrength, shouldMinimizeBasketCost } from "./budgetPolicy.js";
 import { littleMenuProblems, littleMenus } from "./littlePlanner.js";
 
@@ -55,6 +56,10 @@ export interface Candidate {
 }
 
 const MEAT_FISH: Protein[] = ["chicken", "turkey", "pork", "beef", "mince", "fish"];
+const LAND_MEAT: Protein[] = ["chicken", "turkey", "pork", "beef", "mince"];
+/** A meal is a meal: one apple is not a snack plan, and two ingredients are not a lunch. */
+const MIN_INGREDIENTS: Record<MealType, number> = { breakfast: 2, lunch: 4, dinner: 4, snack: 2 };
+export const isProperMeal = (lib: Pick<LibraryRecipe, "ingredients">, mealType: MealType) => lib.ingredients.length >= MIN_INGREDIENTS[mealType];
 const PLANT_MAINS: Protein[] = ["veg", "legumes", "tofu"];
 
 /**
@@ -86,6 +91,7 @@ const KCAL_SHARE: Record<MealType, number> = { breakfast: 0.25, lunch: 0.35, din
 /** How strongly a promoted ingredient pulls a dish into the menu, as a share of a slot's average budget. */
 export const PROMO_BONUS = 0.12;
 export const PROMO_BONUS_CAP = 0.3;
+export const COMPOSED_BONUS = 0.15;
 
 /** Portions are scaled to the calorie target within these bounds, so a dish never turns into a trough or a taste. */
 const MIN_SCALE = 0.75;
@@ -161,8 +167,11 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
   const totalDays = prefs.days;
   const portions = householdPortions(prefs);
   const out: Candidate[] = [];
-  for (const lib of LIBRARY) {
+  // Composed meals join only in a week when one of their key products is on promotion (composedMeals.ts).
+  const composed = COMPOSED_MEALS.filter((m) => m.promoKeys.some((id) => allowedIds.has(id) && promoted(inp, id)));
+  for (const lib of [...LIBRARY, ...composed]) {
     if (!lib.meals.includes(mealType)) continue;
+    if (!isProperMeal(lib, mealType)) continue;
     // Each ingredient as written, else a close substitute on sale, else (seasonings and aromatics only) from home.
     // Anything the household may not eat rules the recipe out; substitutes pass the same checks.
     const safe = (id: string) => { const ing = ingredients.get(id); return !!ing && exclusionReason(ing, strict) === null; };
@@ -199,7 +208,8 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
     if (findAllergenWords(text, strict.allergies).length) continue;
     const used = [...items, ...(addOns ?? []).flatMap((a) => a.ingredients)].map((x) => ingredients.get(x.ingredientId)!);
     // Same rule as the shopping list: what does not last the whole plan is bought weekly and must be eaten in time.
-    const keepsDays = Math.min(...used.map((i) => (i.perishability === "stable" || i.shelfLifeDays >= totalDays + 2 ? Infinity : i.shelfLifeDays)));
+    // Meat and fish count with the freezer (see usableDays): bought on shopping day, frozen, cooked later that week.
+    const keepsDays = Math.min(...used.map((i) => (i.perishability === "stable" || i.shelfLifeDays >= totalDays + 2 ? Infinity : usableDays(i))));
     const unit = (id: string) => prices.get(id)?.perUnit ?? 0;
     const servingCost = items.reduce((s, x) => s + toBaseQuantity(x.quantityPerPortion, x.unit) * unit(x.ingredientId) * portions, 0) +
       (addOns ?? []).reduce((s, a) => s + a.ingredients.reduce((t, x) => t + toBaseQuantity(x.quantityPerPortion, x.unit) * unit(x.ingredientId) * a.portions, 0), 0);
@@ -329,6 +339,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
 
   const isMain = (t: MealType) => t === "lunch" || t === "dinner";
   const eatsMeat = !["vegan", "vegetarian"].includes(prefs.diet);
+  const wantsDailyMeat = eatsMeat && !["pescatarian", "keto", "low_carb"].includes(prefs.diet);
   const proteinTarget = prefs.diet === "high_protein" ? proteinTargetPerDay(prefs) : 0;
   const varietyCost = (c: Candidate, s: Slot, d: PlanDay[]): number => {
     const k = key(c);
@@ -343,6 +354,10 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
     if (eatsMeat && isMain(s.mealType)) {
       if (MEAT_FISH.includes(protein)) cost -= 0.25 * perSlot;
       if (protein === "tofu") cost += 0.2 * perSlot;
+      // A meat-eating household gets meat at least once a day: a day whose other main has none pulls this one to meat.
+      if (wantsDailyMeat && !othersOn(d, s.day, s.index).some((r) => LAND_MEAT.includes(proteinOf(r)!))) {
+        cost += LAND_MEAT.includes(protein) ? -0.3 * perSlot : 0.1 * perSlot;
+      }
     }
     if (MEAT_FISH.includes(protein) || protein === "legumes") {
       if (othersOn(d, s.day, s.index).some((r) => proteinOf(r) === protein)) cost += 0.35 * perSlot;
@@ -357,6 +372,8 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
     // Discounts first: a dish built on what is on promotion this week is preferred over an equal one that is not.
     // Capped, so one cheap staple on offer cannot crowd out variety, safety or the balance rules.
     cost -= Math.min(PROMO_BONUS_CAP, c.onPromo.length * PROMO_BONUS) * perSlot;
+    // A plate composed from this week's promotions (composedMeals.ts) is what the household asked for: prefer it a little.
+    if (c.lib.id.startsWith("cmp-")) cost -= COMPOSED_BONUS * perSlot;
     return cost + jitter(c, s);
   };
 
@@ -446,6 +463,9 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   const produceGoal = vitamin ? ADULT_PRODUCE_GOAL_G + 150 : ADULT_PRODUCE_GOAL_G;
   const proteinAverage = () => days.reduce((sum, d) => sum + d.meals.reduce((n, m) => n + profile.get(m.recipeId)!.protein, 0), 0) / days.length;
   const keepProtein = proteinTarget > 0 ? Math.min(proteinTarget, proteinAverage()) : 0;
+  // Days with at least one meat main. The balance and saving passes below may not trade them for cheaper dishes.
+  const meatDays = () => days.filter((d) => d.meals.some((m) => isMain(m.mealType) && LAND_MEAT.includes(proteinOf(m.recipeId)!))).length;
+  const keepMeatDays = wantsDailyMeat ? meatDays() : 0;
   const balanceCost = (): number => {
     let penalty = 0;
     let eggs = 0;
@@ -509,7 +529,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
         const real = balanceCost();
         const score = real + balanceNoise(c, s);
         // Only a real improvement counts; the noise just picks between them.
-        if (real < balance - 0.05 && score < (best?.score ?? Infinity) && proteinAverage() >= keepProtein - 0.001) {
+        if (real < balance - 0.05 && score < (best?.score ?? Infinity) && proteinAverage() >= keepProtein - 0.001 && meatDays() >= keepMeatDays) {
           const total = totalOf(days);
           if (total <= prefs.budgetEur) best = { s, c, total, score, real };
         }
@@ -527,8 +547,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   const selectedFamilyCount = () => new Set(days.flatMap((d) => d.meals.filter((m) => isMain(m.mealType))
     .map((m) => profile.get(m.recipeId)!.family))).size;
   const keepFamilies = Math.min(4, selectedFamilyCount());
-  if (current <= prefs.budgetEur && (!attempt.premium || shouldMinimizeBasketCost(prefs, current))) for (let round = 0; round < 3; round++) {
-  if (current <= prefs.budgetEur) for (let round = 0; round < (saving ? 12 : 3); round++) {
+  if (current <= prefs.budgetEur && (!attempt.premium || shouldMinimizeBasketCost(prefs, current))) for (let round = 0; round < (saving ? 12 : 3); round++) {
     let best: { s: Slot; c: Candidate; total: number; score: number } | null = null;
     for (const s of slots) {
       const was = days[s.day]!.meals[s.index]!.recipeId;
@@ -536,9 +555,61 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
         if (key(c) === was || !allowedIn(c, s, days, true)) continue;
         days[s.day]!.meals[s.index]!.recipeId = key(c);
         const score = balanceCost();
-        if (score <= balance + 0.001 && proteinAverage() >= keepProtein - 0.001 && selectedFamilyCount() >= keepFamilies) {
+        if (score <= balance + 0.001 && proteinAverage() >= keepProtein - 0.001 && selectedFamilyCount() >= keepFamilies && meatDays() >= keepMeatDays) {
           const total = totalOf(days);
           if (total < (best?.total ?? current) - 0.005) best = { s, c, total, score };
+        }
+      }
+      days[s.day]!.meals[s.index]!.recipeId = was;
+    }
+    if (!best) break;
+    days[best.s.day]!.meals[best.s.index]!.recipeId = key(best.c);
+    current = best.total; balance = best.score;
+  }
+
+  // 3b. Composed plates from this week's promotions are part of what the household asked for: when the week has some
+  // and none survived the passes above, swap in the best one wherever that keeps the budget, variety, meat days,
+  // protein and balance at least as good as they are.
+  const isComposed = (recipeId: string) => byId.get(recipeId)?.lib.id.startsWith("cmp-") ?? false;
+  if (!days.some((d) => d.meals.some((m) => isComposed(m.recipeId)))) {
+    let best: { s: Slot; c: Candidate; total: number; score: number } | null = null;
+    for (const s of slots) {
+      const was = days[s.day]!.meals[s.index]!.recipeId;
+      for (const c of pools.get(s.mealType)!) {
+        if (!c.lib.id.startsWith("cmp-") || !allowedIn(c, s, days, true)) continue;
+        days[s.day]!.meals[s.index]!.recipeId = key(c);
+        const score = balanceCost();
+        if (score <= balance + 0.25 && proteinAverage() >= keepProtein - 0.001 && meatDays() >= keepMeatDays) {
+          const total = totalOf(days);
+          if (total <= prefs.budgetEur && (!best || score < best.score - 0.001 || (Math.abs(score - best.score) <= 0.001 && total < best.total))) {
+            best = { s, c, total, score };
+          }
+        }
+      }
+      days[s.day]!.meals[s.index]!.recipeId = was;
+    }
+    if (best) {
+      days[best.s.day]!.meals[best.s.index]!.recipeId = key(best.c);
+      current = best.total; balance = best.score;
+    }
+  }
+
+  // 3c. Discounts first: up to two swaps towards dishes that use more of this week's promoted products, on the same
+  // terms (budget, variety, meat days, protein, balance no worse than a small tolerance).
+  for (let round = 0; round < 2; round++) {
+    let best: { s: Slot; c: Candidate; total: number; score: number; gain: number } | null = null;
+    for (const s of slots) {
+      const was = days[s.day]!.meals[s.index]!.recipeId;
+      if (isComposed(was)) continue;
+      const before = byId.get(was)?.onPromo.length ?? 0;
+      for (const c of pools.get(s.mealType)!) {
+        const gain = c.onPromo.length - before;
+        if (gain <= 0 || key(c) === was || !allowedIn(c, s, days, true)) continue;
+        days[s.day]!.meals[s.index]!.recipeId = key(c);
+        const score = balanceCost();
+        if (score <= balance + 0.25 && proteinAverage() >= keepProtein - 0.001 && meatDays() >= keepMeatDays) {
+          const total = totalOf(days);
+          if (total <= prefs.budgetEur && (!best || gain > best.gain || (gain === best.gain && score < best.score))) best = { s, c, total, score, gain };
         }
       }
       days[s.day]!.meals[s.index]!.recipeId = was;
@@ -569,6 +640,10 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   if (promoNames.length) plan.notes.push(prefs.locale === "bg"
     ? `Менюто използва продукти в промоция тази седмица: ${promoNames.join(", ")}.`
     : `This menu uses products on promotion this week: ${promoNames.join(", ")}.`);
+  const composedNames = [...new Set(draft.recipes.filter((r) => byId.get(r.id)!.lib.id.startsWith("cmp-")).map((r) => r.name))];
+  if (composedNames.length) plan.notes.push(prefs.locale === "bg"
+    ? `Сглобени ястия от промоциите тази седмица: ${composedNames.join("; ")}.`
+    : `Quick plates put together from this week's promotions: ${composedNames.join("; ")}.`);
   const chosenGroups = new Map<string, number>();
   let lowVegDays = 0, lowProduceDays = 0, unknownNutrition = false;
   for (const day of days) {

@@ -5,6 +5,8 @@ import type { BaseUnit, Ingredient, Offer, Perishability } from "../src/domain/t
 import { withEstimates } from "../src/planner/data.js";
 
 const SEED = fileURLToPath(new URL("../../supabase/migrations/20261027000300_seed_catalog.sql", import.meta.url));
+/** Ingredients added after the seed, in the same row format. */
+const LATER = [fileURLToPath(new URL("../../supabase/migrations/20261113200000_deli_ingredients.sql", import.meta.url))];
 
 const ROW = new RegExp(
   String.raw`^\s*\('([a-z_]+)', '((?:[^']|'')*)', '((?:[^']|'')*)', '([a-z_]+)', '(kg|l|pc)', '(high|medium|stable)'::public\.perishability, ` +
@@ -14,7 +16,7 @@ const ROW = new RegExp(
 
 export function catalog(): Map<string, Ingredient> {
   const out = new Map<string, Ingredient>();
-  for (const line of readFileSync(SEED, "utf8").split("\n")) {
+  for (const line of [SEED, ...LATER].flatMap((file) => readFileSync(file, "utf8").split("\n"))) {
     const m = ROW.exec(line);
     if (!m) continue;
     const [, id, nameEn, nameBg, category, baseUnit, perishability, shelf, allergens, animal, meat, fish, pork, kcal, protein, carbs, fat] = m;
@@ -44,6 +46,8 @@ const PRICE: Record<string, [perUnit: number, pack: number]> = {
   sunflower_oil: [2.6, 1], olive_oil: [11, 0.5], sugar: [1.4, 1], salt: [0.8, 1], tomato_passata: [2.6, 0.5],
   canned_tomatoes: [2.4, 0.4], honey: [12, 0.45], vinegar: [1.5, 0.7], paprika: [25, 0.05], black_pepper: [40, 0.02],
   walnuts: [16, 0.2], tofu: [12, 0.2],
+  salami: [11, 0.3], ham: [10, 0.2], frankfurters: [8, 0.4], lukanka: [24, 0.25], kebapcheta: [9, 0.6], lutenitsa: [4.5, 0.55],
+  olives: [9, 0.2], pickles: [4, 0.68], mayonnaise: [7, 0.3],
 };
 
 /** One offer per catalog ingredient at the prices above. */

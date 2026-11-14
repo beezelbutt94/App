@@ -9,9 +9,10 @@ export function premiumPreferenceBonus(
  if(!Number.isFinite(prefs.budgetEur)||!Number.isFinite(perSlotEur)||prefs.days<=0)return 0;
  const strength=premiumStrength(prefs);
  if(mealType!=="lunch" && mealType!=="dinner")return 0;
- // Encourage diverse protein sources without requiring an expensive cut at every meal.
+ // Encourage diverse protein sources without requiring an expensive cut at every meal. Kept below one promotion's
+ // bonus (planner PROMO_BONUS = 0.12): discounts come first, the better protein wins between otherwise equal dishes.
  const premiumProtein=["fish","turkey","beef"].includes(protein);
- return strength*perSlotEur*(premiumProtein?0.25:protein==="chicken"||protein==="pork"?0.12:0);
+ return strength*perSlotEur*(premiumProtein?0.1:protein==="chicken"||protein==="pork"?0.05:0);
 }
 /** How strongly a budget favours better proteins: 0 below 25 EUR per person a week, full from 55 EUR. */
 export function premiumStrength(prefs: Pick<Preferences,"budgetEur"|"adults"|"children"|"days">):number {
