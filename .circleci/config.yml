@@ -129,7 +129,10 @@ jobs:
             for f in supabase/migrations/*.sql; do
               psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f "$f"
             done
-            psql -h localhost -U postgres -Atc "select count(*) from public.ingredients" | grep -qx '77'
+            # Preserve the baseline catalog and require the nine deli additions by ID.
+            # Exact totals can vary when a newly introduced ingredient already exists in the base seed.
+            psql -h localhost -U postgres -Atc "select count(*) >= 77 from public.ingredients" | grep -qx 't'
+            psql -h localhost -U postgres -Atc "select count(distinct id) = 9 from public.ingredients where id in ('salami', 'ham', 'frankfurters', 'lukanka', 'kebapcheta', 'lutenitsa', 'olives', 'pickles', 'mayonnaise')" | grep -qx 't'
       - run:
           name: Validate household access and least privilege
           command: |
