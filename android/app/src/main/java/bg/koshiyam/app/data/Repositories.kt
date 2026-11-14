@@ -287,6 +287,12 @@ class MenuRepository(
     fun groceryFor(menuId: String): Flow<List<GroceryItemEntity>> = db.grocery().forMenu(menuId)
 
     /** Starts generation; throws [bg.koshiyam.app.data.remote.ApiException] with e.g. code "budget_too_low". */
+    suspend fun claimMonthlyShareReward(): Boolean {
+        val response = api.post("/api/plan/share-reward")
+        return (response["available"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull()
+            ?: error("Missing share reward availability")
+    }
+
     suspend fun generate(): String {
         val response = api.post("/api/plan/generate", JsonObject(emptyMap()))
         val id = (response["menu_id"] as? JsonPrimitive)?.contentOrNull
@@ -434,4 +440,3 @@ class BillingRepository(
         api.post("/api/account/delete")
     }
 }
-
