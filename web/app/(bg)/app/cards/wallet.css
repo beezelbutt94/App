@@ -1,0 +1,20 @@
+.ks-wallet-header{padding:clamp(1.4rem,4vw,2.7rem);margin:1rem 0 2rem;border-radius:24px;background:linear-gradient(125deg,#164d3c,#287459);color:#fff}
+.ks-wallet-eyebrow{letter-spacing:.14em;text-transform:uppercase;font-size:.75rem;font-weight:700;opacity:.85}
+.ks-wallet-header h1{color:#fff;margin:.3rem 0 .5rem;font-size:clamp(2rem,4vw,3rem)}
+.ks-wallet-header p{max-width:54rem}
+.ks-wallet-count{display:inline-flex;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.32);border-radius:30px;padding:.45rem .8rem;font-weight:700}
+.ks-wallet-notice{border-left:4px solid #287459;background:#edf7f0;padding:1rem;border-radius:8px}
+.ks-wallet-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:1.25rem;margin:1rem 0 1.5rem}
+.ks-wallet-card{border:1px solid #d7e7da;background:#fff;border-radius:20px;box-shadow:0 8px 24px rgba(18,71,45,.08);overflow:hidden;min-width:0}
+.ks-wallet-card-top{padding:1.25rem 1.4rem;background:#eff7f0}
+.ks-wallet-chain{color:#245b41;font-weight:800;letter-spacing:.04em;margin:0 0 .25rem}
+.ks-wallet-card-top h3{font-size:1.3rem;margin:0;color:#172e23;overflow-wrap:anywhere}
+.ks-wallet-barcode{display:flex;align-items:center;justify-content:center;padding:1.2rem;min-height:175px;background:#fff}
+.ks-wallet-barcode img{display:block;width:100%;height:auto;max-height:230px;object-fit:contain}
+.ks-wallet-card-bottom{display:flex;gap:.8rem;align-items:center;justify-content:space-between;padding:.85rem 1.25rem;border-top:1px solid #e4eee7}
+.ks-wallet-card-bottom span{font-size:.85rem;color:#4c6255}
+.ks-wallet-empty{border:2px dashed #bdd4c2;border-radius:18px;background:#f7fbf7;padding:2rem;text-align:center;margin:1rem 0}
+.ks-wallet-add{margin:2rem 0}.ks-wallet-add summary{cursor:pointer;font-weight:700;font-size:1.1rem}
+.ks-wallet-help{border-radius:18px;background:#f0f5ed;border:1px solid #dbe7d6;padding:1.5rem;margin:2rem 0}
+.ks-wallet-help h2{margin-top:0}
+@media(max-width:500px){.ks-wallet-header{border-radius:16px}.ks-wallet-card-bottom{flex-wrap:wrap}.ks-wallet-card-bottom form,.ks-wallet-card-bottom button{width:100%}}
