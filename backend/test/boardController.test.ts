@@ -34,8 +34,10 @@ describe("sequential production board controller", () => {
     expect(result.plan.days.flatMap((d) => d.meals)).toHaveLength(21);
     expect(result.financeAudit?.total_eur).toBe(result.grocery.total);
     expect(rpc.mock.calls[0]![0]).toBe("board_audit_basket");
+    // High-risk food is cooked within a day of shopping, or (meat and fish) frozen on shopping day for later.
     for (const line of result.grocery.lines.filter((l) => l.risk === "high")) {
-      expect(Date.parse(line.cookBy!) - Date.parse(line.shopOn)).toBeLessThanOrEqual(86400_000);
+      const fresh = line.freezeBy ?? line.cookBy!;
+      expect(Date.parse(fresh) - Date.parse(line.shopOn)).toBeLessThanOrEqual(86400_000);
     }
     expect(JSON.stringify(result)).not.toContain("admin_ai_cost");
     expect(JSON.stringify(result)).not.toContain("board_content_drafts");

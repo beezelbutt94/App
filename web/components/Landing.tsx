@@ -1,5 +1,4 @@
 import type {Lang} from "@/lib/legal";
-import {SavingsCalculator} from "./SavingsCalculator";
 import {GettingStarted} from "./GettingStarted";
 import {legalHref} from "./SiteShell";
 import {AuthNav} from "./AuthNav";
@@ -94,7 +93,7 @@ export function Landing({lang}:{lang:Lang}){
  <section className="ks-section"><div className="ks-content-width"><div className="ks-confidence">
    <div className="ks-confidence-icon"><KoIcon name="shield" size={32}/></div><div><span className="ks-eyebrow">{lang==="bg"?"ПРОЗРАЧНОСТ":"TRANSPARENCY"}</span><h2>{t.helpTitle}</h2><p>{t.helpBody}</p><a href="/guides">{t.helpLink}<KoIcon name="arrow" size={17}/></a></div>
  </div></div></section>
- <div className="ks-content-width"><SavingsCalculator lang={lang}/></div>
+ <section className="ks-section"><div className="ks-content-width"><h2>{lang==="bg"?"Планирай пазаруването за седмицата":"Plan your weekly shop"}</h2><p>{lang==="bg"?"Отвори актуалните брошури и провери датите на офертите.":"Browse current flyers and check the offer dates."}</p><a className="btn" href={lang==="bg"?"/broshuri":"/en/brochures"}>{lang==="bg"?"Виж седмичните брошури":"View weekly flyers"}</a></div></section>
  <section className="ks-section" id="pricing"><div className="ks-content-width">
   <div className="ks-section-head"><div><span className="ks-eyebrow">{lang==="bg"?"ЦЕНИ":"PRICING"}</span><h2>{t.plansTitle}</h2><p>{t.free}</p></div></div>
   <div className="ks-pricing-grid">{t.pricing.map(([title,amount,period],i)=><article className={"ks-price-card "+(i===1?"ks-price-featured":"")} key={title}><span className="ks-price-label">{title}</span><div className="ks-price-value">{amount}<small>{period}</small></div><p>{lang==="bg"?"Подновяване до прекратяване · покупка през Android":"Renews until cancelled · purchase in Android"}</p><a href="#download">{lang==="bg"?"Разгледай приложението":"Explore the app"}<KoIcon name="arrow" size={17}/></a></article>)}</div>

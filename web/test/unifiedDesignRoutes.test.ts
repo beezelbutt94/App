@@ -6,12 +6,13 @@ const source = (file: string) => readFileSync(resolve(process.cwd(), file), "utf
 
 describe("KoShiYam unified public UX", () => {
   it("provides an accessible help page instead of only a landing fragment", () => {
-    const help = source("app/(bg)/help/page.tsx");
-    expect(help).toContain("<SiteShell lang=\"bg\">");
+    // The page wraps the shared HelpPage component (bg and en) in the public shell.
+    expect(source("app/(bg)/help/page.tsx")).toContain('<SiteShell lang="bg"');
+    const help = source("components/HelpPage.tsx");
     expect(help).toContain("aria");
-    expect(help).toContain("алерген");
+    expect(help).toContain("Алергии");
     expect(help).toContain("парола");
-    expect(source("components/SiteShell.tsx")).toContain('href="/help"');
+    expect(source("components/SiteShell.tsx")).toContain('"/help"');
   });
 
   it("renders live moderated community posts in the unified content shell", () => {
