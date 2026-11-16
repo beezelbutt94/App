@@ -13,7 +13,10 @@ async function act(form: FormData) {
   const action = String(form.get("action") ?? "");
   const back = String(form.get("back") ?? "/admin/people").startsWith("/admin/people") ? String(form.get("back")) : "/admin/people";
   if (!userId) redirect(`${back}${back.includes("?") ? "&" : "?"}notice=invalid`);
-  const role = form.get("role") === "moderator" ? "moderator" : "tester";
+  const role = form.get("role");
+  if ((action === "grant" || action === "revoke") && role !== "tester" && role !== "moderator" && role !== "family_pack") {
+    redirect("/admin/people?notice=invalid");
+  }
   const days = Number(form.get("days"));
   const body = action === "block" ? { action: "block_user", user_id: userId, reason: String(form.get("reason") ?? "").slice(0, 300) || null }
     : action === "unblock" ? { action: "unblock_user", user_id: userId }
@@ -38,7 +41,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
   const back = `/admin/people?q=${encodeURIComponent(q)}&page=${page}`;
   const pages = Math.max(1, Math.ceil(data.total / data.page_size));
   return <div className="wrap admin">
-    <div className="bar"><h1>People</h1><a href="/admin">← Dashboard</a></div>
+    <div className="bar"><h1>People</h1><a href="/admin">← Dashboard</a><a href="/admin/family-pack">Семеен пакет</a></div>
     {query.notice && NOTICES[query.notice] && <p role={query.notice === "saved" ? "status" : "alert"} className={query.notice === "saved" ? "" : "alert"}>{NOTICES[query.notice]}</p>}
     <form method="get" className="form" role="search"><label htmlFor="q">Search by e-mail</label><input id="q" name="q" defaultValue={q} maxLength={80} /><button type="submit">Search</button></form>
     <p className="note">{data.total} accounts · page {page + 1} of {pages}. Testers get Premium without paying; moderators review the forum. Neither can open this dashboard.</p>
@@ -53,7 +56,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
           <td>{u.is_founder ? "founder" : u.is_admin ? "admin" : active.map((r) => `${r.role}${r.expires_at ? ` until ${date(r.expires_at)}` : ""}`).join(", ") || "—"}</td>
           <td className={u.blocked ? "bad" : ""}>{u.blocked ? `blocked ${date(u.blocked.blocked_at)}${u.blocked.reason ? `: ${u.blocked.reason}` : ""}` : "active"}</td>
           <td>{u.is_founder || u.is_admin ? <span className="note">protected</span> : <div className="admin-actions">
-            {(["tester", "moderator"] as const).map((role) => active.some((r) => r.role === role)
+            {(["tester", "moderator", "family_pack"] as const).map((role) => active.some((r) => r.role === role)
               ? <form action={act} key={role}><input type="hidden" name="user_id" value={u.id} /><input type="hidden" name="action" value="revoke" /><input type="hidden" name="role" value={role} /><input type="hidden" name="back" value={back} /><button className="link" type="submit">Remove {role}</button></form>
               : <form action={act} key={role}><input type="hidden" name="user_id" value={u.id} /><input type="hidden" name="action" value="grant" /><input type="hidden" name="role" value={role} /><input type="hidden" name="back" value={back} />
                   {role === "tester" && <label className="note">days <input name="days" type="number" min={1} max={3650} placeholder="∞" style={{ width: 64 }} /></label>}
