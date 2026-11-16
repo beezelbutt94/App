@@ -2,6 +2,10 @@ begin;
 insert into auth.users (id, email) values
   ('92aaaaaa-0000-4000-8000-000000000001', 'pack-a@example.invalid'),
   ('92aaaaaa-0000-4000-8000-000000000002', 'pack-b@example.invalid');
+insert into public.profiles (id, email) values
+  ('92aaaaaa-0000-4000-8000-000000000001', 'pack-a@example.invalid'),
+  ('92aaaaaa-0000-4000-8000-000000000002', 'pack-b@example.invalid')
+on conflict (id) do nothing;
 
 set local role authenticated;
 set local request.jwt.claim.sub = '92aaaaaa-0000-4000-8000-000000000001';
@@ -31,6 +35,19 @@ begin
      or has_table_privilege('anon', 'public.family_pack_interest', 'INSERT, SELECT') then
     raise exception 'unexpected client privileges';
   end if;
+end;
+$$;
+
+set local request.jwt.claim.sub = '92aaaaaa-0000-4000-8000-000000000002';
+set local request.jwt.claims = '{"is_anonymous":true}';
+do $$
+begin
+  begin
+    insert into public.family_pack_interest (user_id, contact_requested)
+    values ('92aaaaaa-0000-4000-8000-000000000002', true);
+    raise exception 'anonymous identity accepted';
+  exception when insufficient_privilege then null;
+  end;
 end;
 $$;
 
