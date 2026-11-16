@@ -9,6 +9,19 @@ on conflict (id) do nothing;
 
 set local role authenticated;
 set local request.jwt.claim.sub = '92aaaaaa-0000-4000-8000-000000000001';
+do $$
+begin
+  begin
+    insert into public.family_pack_interest (user_id, contact_requested)
+    values ('92aaaaaa-0000-4000-8000-000000000001', true);
+    raise exception 'disabled pilot accepted a request';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$$;
+reset role;
+update public.family_pack_pilot_state set accepting_interest = true where singleton;
+set local role authenticated;
 insert into public.family_pack_interest (user_id, contact_requested)
 values ('92aaaaaa-0000-4000-8000-000000000001', true);
 

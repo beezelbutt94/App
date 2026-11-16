@@ -1,3 +1,14 @@
+create table public.family_pack_pilot_state (
+  singleton boolean primary key default true check (singleton),
+  accepting_interest boolean not null default false
+);
+insert into public.family_pack_pilot_state default values;
+alter table public.family_pack_pilot_state enable row level security;
+revoke all on public.family_pack_pilot_state from public, anon, authenticated;
+grant select (singleton, accepting_interest) on public.family_pack_pilot_state to authenticated;
+create policy family_pack_pilot_state_read on public.family_pack_pilot_state
+  for select to authenticated using (true);
+
 create table public.family_pack_interest (
   user_id uuid primary key references public.profiles(id) on delete cascade,
   created_at timestamptz not null default now(),
@@ -14,4 +25,8 @@ create policy family_pack_interest_insert_own on public.family_pack_interest
   for insert to authenticated with check (
     user_id = (select auth.uid())
     and coalesce((select auth.jwt())->>'is_anonymous', 'false') = 'false'
+    and exists (
+      select 1 from public.family_pack_pilot_state
+      where singleton and accepting_interest
+    )
   );
