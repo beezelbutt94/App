@@ -46,6 +46,18 @@ export function env(): Env {
       const missing = parsed.error.issues.map((i) => i.path.join(".")).join(", ");
       throw new Error(`Invalid server configuration: ${missing}`);
     }
+    if (process.env.VERCEL_ENV === "preview") {
+      const project = new URL(parsed.data.SUPABASE_URL).hostname.replace(/\.$/, "");
+      if (project === "vrmcostsvticqtyqycky.supabase.co") {
+        throw new Error("Preview API must use an isolated Supabase project");
+      }
+      for (const value of [parsed.data.PUBLIC_BASE_URL, parsed.data.WEB_APP_URL]) {
+        const host = new URL(value).hostname.replace(/\.$/, "");
+        if (host === "koshiyam.app" || host.endsWith(".koshiyam.app")) {
+          throw new Error("Preview API origins must not point to production");
+        }
+      }
+    }
     cached = parsed.data;
   }
   return cached;

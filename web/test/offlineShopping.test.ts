@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { OFFLINE_DB_NAME } from "../lib/offlineDb";
 import { AISLES } from "../lib/shoppingSync";
 
-const read = (file: string) => readFileSync(resolve(process.cwd(), file), "utf8");
+const read = (file: string) => readFileSync(resolve(process.cwd(), file), "utf8").replace(/\r\n/g, "\n");
 
 describe("offline shopping shell", () => {
   const offline = read("public/offline.html");
