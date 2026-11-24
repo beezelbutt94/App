@@ -1,3 +1,4 @@
+import { backendHeaders } from "@/lib/backendHeaders";
 import { noStore, sameOrigin, userApi } from "@/lib/userApi";
 import { API_BASE_URL } from "@/lib/config";
 
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
       }
     }
     const result = await fetch(`${API_BASE_URL}/api/plan/share-reward`, {
-      method: "POST", headers: { Authorization: `Bearer ${session.access_token}` },
+      method: "POST", headers: await backendHeaders(API_BASE_URL, session.access_token),
       cache: "no-store", signal: AbortSignal.timeout(15000), redirect: "error",
     });
     if (result.ok) {

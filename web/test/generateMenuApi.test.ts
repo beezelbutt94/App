@@ -1,3 +1,4 @@
+vi.mock("@vercel/oidc",()=>({getVercelOidcToken:async()=>"deployment-proof"}));
 import {describe,it,expect,vi,beforeEach,afterEach} from 'vitest';
 vi.mock('@/lib/config',()=>({get API_BASE_URL(){return process.env.API_BASE_URL ?? 'https://api.koshiyam.app'}}));
 const m=vi.hoisted(()=>({getUser:vi.fn(),getSession:vi.fn(),fetch:vi.fn()}));
@@ -7,6 +8,12 @@ const request=(origin='https://koshiyam.app')=>new Request('https://koshiyam.app
 afterEach(()=>vi.unstubAllEnvs());
 beforeEach(()=>{vi.stubEnv('VERCEL_ENV','preview');vi.stubEnv('API_BASE_URL','https://preview-api.example.test');m.getUser.mockResolvedValue({data:{user:{id:'own'}},error:null});m.getSession.mockResolvedValue({data:{session:{access_token:'session-proof'}}});m.fetch.mockReset();vi.stubGlobal('fetch',m.fetch)});
 describe('web generation entrypoint',()=>{
+ it('authenticates the service hop while preserving the user session and rejecting redirects',async()=>{
+  vi.stubEnv('API_BASE_URL','https://qa-api.vercel.app'); vi.stubEnv('PREVIEW_API_TRUSTED_ORIGIN','https://qa-api.vercel.app');
+  m.fetch.mockResolvedValue(Response.json({menu_id:'menu-1'},{status:202}));
+  expect((await POST(request())).status).toBe(202);
+  expect(m.fetch).toHaveBeenCalledWith('https://qa-api.vercel.app/api/plan/generate',expect.objectContaining({redirect:'error',headers:expect.objectContaining({Authorization:'Bearer session-proof','x-vercel-trusted-oidc-idp-token':'deployment-proof'})}));
+ });
  it('rejects cross-origin requests before contacting backend',async()=>{expect((await POST(request('https://evil.test'))).status).toBe(403);expect(m.fetch).not.toHaveBeenCalled()});
  it('requires a verified web session',async()=>{m.getUser.mockResolvedValue({data:{user:null},error:{}});expect((await POST(request())).status).toBe(401);expect(m.fetch).not.toHaveBeenCalled()});
  it.each([undefined,'https://api.koshiyam.app','http://preview-api.example.test'])('blocks unsafe preview configuration %s', async (base) => {

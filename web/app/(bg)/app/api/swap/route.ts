@@ -1,3 +1,4 @@
+import { backendHeaders } from "@/lib/backendHeaders";
 import { API_BASE_URL } from "@/lib/config";
 import { limitedJson, noStore, sameOrigin, userApi } from "@/lib/userApi";
 
@@ -29,10 +30,10 @@ export async function POST(request: Request) {
   if (!session) return reply({ error: "Влез отново." }, 401);
   try {
     const response = await fetch(`${API_BASE_URL}/api/menus/swap`, {
-      method: "POST", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+      method: "POST", headers: await backendHeaders(API_BASE_URL, session.access_token, true),
       body: JSON.stringify({ menu_id: raw.menu_id, day, meal_index: mealIndex, reason: raw.reason, source: book ? "book" : "generated",
         ...(book ? { draft_id: raw.draft_id } : {}) }),
-      signal: AbortSignal.timeout(110000), cache: "no-store",
+      signal: AbortSignal.timeout(110000), cache: "no-store", redirect: "error",
     });
     const body = await response.json().catch(() => null) as { error?: { code?: string; details?: { problems?: unknown } }; recipe?: { name?: string }; swaps_left?: number } | null;
     if (response.ok) return reply({ name: body?.recipe?.name ?? "", swaps_left: body?.swaps_left ?? null });

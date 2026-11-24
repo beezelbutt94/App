@@ -1,3 +1,4 @@
+import { backendHeaders } from "@/lib/backendHeaders";
 import { API_BASE_URL } from "@/lib/config";
 import {noStore,sameOrigin,userApi} from "@/lib/userApi";
 export async function POST(request:Request){
@@ -12,7 +13,7 @@ export async function POST(request:Request){
     return Response.json({error:"Тестовата услуга за менюта не е настроена."},{status:503,headers:noStore});
    }
   }
-  const response=await fetch(`${API_BASE_URL}/api/plan/generate`,{method:"POST",headers:{Authorization:`Bearer ${session.access_token}`,"Content-Type":"application/json"},body:"{}",signal:AbortSignal.timeout(20000),cache:"no-store",redirect:"error"});
+  const response=await fetch(`${API_BASE_URL}/api/plan/generate`,{method:"POST",headers:await backendHeaders(API_BASE_URL,session.access_token,true),body:"{}",signal:AbortSignal.timeout(20000),cache:"no-store",redirect:"error"});
   const body=await response.json();
   if(response.status===202 && typeof body.menu_id==="string")return Response.json({menu_id:body.menu_id,status:"generating"},{status:202,headers:noStore});
   const messages:Record<number,string>={401:"Сесията е изтекла. Влез отново.",402:"Безплатното меню е използвано. Необходим е активен абонамент.",409:"Провери предпочитанията или изчакай текущото генериране.",422:"Няма подходящо меню за избрания бюджет, магазини и ограничения. Коригирай настройките.",429:"Достигнат е лимитът. Опитай по-късно."};
