@@ -105,6 +105,10 @@ jobs:
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/tests/auth_stub.sql
           for f in supabase/migrations/*.sql; do psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f "$f"; done
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/ingredient_seed.sql | grep -Fx "ingredient seed: ok"
+      - name: Family pack verified-session policy and interest isolation
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/family_pack_interest.sql | grep -Fx "family pack interest: ok"
       - name: Household sharing (access rules and invite codes)
         run: |
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/household_sharing.sql | grep -q "household sharing: ok"

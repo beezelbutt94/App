@@ -121,6 +121,7 @@ set local request.jwt.claims = '{"session_id":"92aaaaaa-0000-4000-8000-000000000
 insert into public.family_pack_interest (user_id, contact_requested) values ('92aaaaaa-0000-4000-8000-000000000002', true);
 
 reset role;
+delete from auth.sessions where user_id = '92aaaaaa-0000-4000-8000-000000000001';
 delete from auth.users where id = '92aaaaaa-0000-4000-8000-000000000001';
 do $$
 begin
