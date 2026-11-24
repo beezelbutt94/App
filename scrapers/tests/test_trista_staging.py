@@ -23,6 +23,18 @@ def test_verified_offer_and_dedupe():
     assert out[0].city == "varna" and out[0].price_eur < out[0].regular_price_eur
 
 
+@pytest.mark.parametrize("pack", ["500 г", "1.5 кг", "1,5 л", "200–300 гр", "1 KG", "6 бр"])
+def test_measurable_pack_formats(pack):
+    out = validate_rows([offer(pack=pack)], today=date(2026, 11, 14))
+    assert len(out) == 1 and out[0].pack == pack
+
+
+@pytest.mark.parametrize("price", ["0.5", "0,59", "0x59", "NaN", "-0.59", "500.01", "0.00"])
+def test_non_decimal_or_out_of_bounds_prices_rejected(price):
+    with pytest.raises(ValueError):
+        validate_rows([offer(price_eur=price)], today=date(2026, 11, 14))
+
+
 def test_expired_or_future_brochure_cannot_become_current():
     assert validate_rows([offer()], today=date(2026, 11, 16)) == []
     assert validate_rows([offer()], today=date(2026, 10, 31)) == []
