@@ -81,13 +81,14 @@ jobs:
       # Incident collection stays automatic; paid remediation requires an explicit opt-in.
       - name: Claude reviews incidents
         if: steps.collect.outputs.has_incidents == 'true' && vars.ENABLE_PAID_MAINTENANCE_AGENT == 'true'
-        uses: anthropics/claude-code-action@61a9c274fa7110a66dfafc1bbbced03833eb25fe # v1.0.269
+        uses: anthropics/claude-code-action@8a29bc6f0ae11a363721054b6739feba6adabe57 # v1.0.273
         env:
           GH_TOKEN: ${{ secrets.MAINTENANCE_GH_TOKEN || github.token }}
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.MAINTENANCE_GH_TOKEN || github.token }}
           claude_args: >-
+            --permission-mode default
             --model claude-opus-5-5 --max-turns 80
             --allowedTools "${{ env.AGENT_TOOLS }}"
           prompt: |
@@ -144,13 +145,14 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
       - name: Claude prepares the model update
         if: steps.check.outputs.newer_model != ''
-        uses: anthropics/claude-code-action@61a9c274fa7110a66dfafc1bbbced03833eb25fe # v1.0.269
+        uses: anthropics/claude-code-action@8a29bc6f0ae11a363721054b6739feba6adabe57 # v1.0.273
         env:
           GH_TOKEN: ${{ secrets.MAINTENANCE_GH_TOKEN || github.token }}
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.MAINTENANCE_GH_TOKEN || github.token }}
           claude_args: >-
+            --permission-mode default
             --model claude-opus-5-5 --max-turns 60
             --allowedTools "${{ env.AGENT_TOOLS }}"
           prompt: |
