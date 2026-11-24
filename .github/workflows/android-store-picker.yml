@@ -1,22 +1,9 @@
 name: Android store picker build
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'android/**'
-      - '.github/workflows/android-store-picker.yml'
-  pull_request:
-    paths:
-      - 'android/**'
-      - '.github/workflows/android-store-picker.yml'
   workflow_dispatch:
 permissions:
   contents: read
-# Superseded PR checks may stop; main, scheduled and manual runs stay independent.
-concurrency:
-  group: finops-android-store-picker-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
+# The main CI workflow already assembles the Android debug APK.
 jobs:
   compile:
     runs-on: ubuntu-latest

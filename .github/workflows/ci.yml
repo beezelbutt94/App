@@ -204,7 +204,29 @@ jobs:
           pip install -e '.[dev]'
           pytest -q
 
+  android-scope:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    outputs:
+      changed: ${{ steps.paths.outputs.changed }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Check whether Android build inputs changed
+        id: paths
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet "$BASE_SHA" HEAD -- android/ .github/workflows/ .github/scripts/ web/public/download/; then
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+
   android:
+    needs: [android-scope]
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.android-scope.outputs.changed != 'false') }}
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: android } }
     steps:
@@ -247,6 +269,8 @@ jobs:
           fi
 
   release-quality:
+    needs: [android-scope]
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.android-scope.outputs.changed != 'false') }}
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: android } }
     steps:
