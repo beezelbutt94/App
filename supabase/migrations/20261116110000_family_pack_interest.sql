@@ -24,7 +24,7 @@ grant insert (user_id, contact_requested) on public.family_pack_interest to auth
 -- The public route is not a security boundary for direct Data API inserts.
 create function public.family_pack_can_submit() returns boolean
 language sql stable security definer set search_path = ''
-as $
+as $$
   select exists (
     select 1 from auth.users u join auth.sessions s on s.user_id = u.id
     where u.id = (select auth.uid()) and u.email_confirmed_at is not null
@@ -32,7 +32,7 @@ as $
       and (s.not_after is null or s.not_after > now())
       and not public.is_blocked(u.id)
   );
-$;
+$$;
 revoke all on function public.family_pack_can_submit() from public, anon, authenticated;
 grant execute on function public.family_pack_can_submit() to authenticated;
 
