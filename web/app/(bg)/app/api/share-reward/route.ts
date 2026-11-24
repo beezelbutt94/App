@@ -1,4 +1,5 @@
 import { noStore, sameOrigin, userApi } from "@/lib/userApi";
+import { API_BASE_URL } from "@/lib/config";
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "Невалиден източник." }, { status: 403, headers: noStore });
@@ -6,9 +7,16 @@ export async function POST(request: Request) {
   const { data: { session } } = await db.auth.getSession();
   if (!user || !session) return Response.json({ error: "Влез отново." }, { status: 401, headers: noStore });
   try {
-    const result = await fetch("https://api.koshiyam.app/api/plan/share-reward", {
+    if (process.env.VERCEL_ENV === "preview") {
+      const upstream = new URL(API_BASE_URL);
+      if (!process.env.API_BASE_URL?.trim() || upstream.protocol !== "https:" ||
+          upstream.hostname.replace(/\.$/, "") === "api.koshiyam.app") {
+        return Response.json({ error: "Тестовата услуга за награди не е настроена." }, { status: 503, headers: noStore });
+      }
+    }
+    const result = await fetch(`${API_BASE_URL}/api/plan/share-reward`, {
       method: "POST", headers: { Authorization: `Bearer ${session.access_token}` },
-      cache: "no-store", signal: AbortSignal.timeout(15000),
+      cache: "no-store", signal: AbortSignal.timeout(15000), redirect: "error",
     });
     if (result.ok) {
       const { available } = await result.json();

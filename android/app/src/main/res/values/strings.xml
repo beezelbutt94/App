@@ -370,9 +370,4 @@
     <string name="auth_consent_sync_failed">Signed in, but consent settings could not be saved. Retry after checking your connection.</string>
     <string name="dashboard_shopping_progress">Shopping progress</string>
     <string name="dashboard_shopping_count">%1$d of %2$d items checked</string>
-    <string name="share_reward_description">Share KoShiYam to unlock one extra menu this calendar month.</string>
-    <string name="share_reward_share">Share KoShiYam</string>
-    <string name="share_reward_claim">I shared it · Unlock menu</string>
-    <string name="share_reward_ready">Your extra menu is unlocked.</string>
-    <string name="share_reward_failed">The reward could not be unlocked. Please try again.</string>
 </resources>

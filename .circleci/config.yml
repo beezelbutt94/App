@@ -131,6 +131,11 @@ jobs:
             done
             psql -h localhost -U postgres -Atc "select count(*) from public.ingredients" | grep -qx '77'
       - run:
+          name: Monthly share reward constraints and client isolation
+          command: |
+            set -euo pipefail
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/monthly_share_reward.sql | grep -Fx "monthly share reward: ok"
+      - run:
           name: Validate household access and least privilege
           command: |
             set -euo pipefail

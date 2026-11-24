@@ -1,9 +1,9 @@
-import { HttpError, handle, json } from "../../src/http.js";
-import { householdOwnerOf } from "../../src/householdAccess.js";
-import { db, must, requireUser } from "../../src/supabase.js";
-import { sofiaRewardMonth } from "../../src/planner/shareReward.js";
+import { HttpError, handle, json } from "../http.js";
+import { householdOwnerOf } from "../householdAccess.js";
+import { db, must, requireUser } from "../supabase.js";
+import { sofiaRewardMonth } from "./shareReward.js";
 
-export const POST = handle(async (request) => {
+export const claimMonthlyShareReward = handle(async (request) => {
   const user = await requireUser(request);
   if (await householdOwnerOf(user.id)) {
     throw new HttpError(409, "household_member", "The household organiser generates the menu.");

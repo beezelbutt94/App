@@ -1,7 +1,6 @@
 package bg.koshiyam.app.ui.screens
 
 import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -106,9 +105,6 @@ sealed interface SwapState {
 sealed interface GenerateProblem {
     data class BudgetTooLow(val budget: Double, val days: Int, val minimum: Int, val maxDays: Int) : GenerateProblem
     data object SubscriptionRequired : GenerateProblem
-    data object ShareRewardAvailable : GenerateProblem
-    data object ShareRewardReady : GenerateProblem
-    data object ShareRewardFailed : GenerateProblem
     /** A household member: the owner plans for everyone. */
     data object HouseholdMember : GenerateProblem
     data class Other(val message: String) : GenerateProblem
@@ -170,27 +166,11 @@ class MenuViewModel(
                     )
                 } ?: GenerateProblem.Other(e.message)
                 "subscription_required" -> GenerateProblem.SubscriptionRequired
-                "share_reward_available" -> GenerateProblem.ShareRewardAvailable
                 "household_member" -> GenerateProblem.HouseholdMember
                 else -> GenerateProblem.Other(e.message)
             }
         } catch (e: Exception) {
             _problem.value = GenerateProblem.Other(e.message ?: "")
-        } finally {
-            _starting.value = false
-        }
-    }
-
-    fun claimShareReward() = viewModelScope.launch {
-        if (_starting.value) return@launch
-        _starting.value = true
-        try {
-            _problem.value = if (menus.claimMonthlyShareReward()) GenerateProblem.ShareRewardReady
-            else GenerateProblem.SubscriptionRequired
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            _problem.value = GenerateProblem.ShareRewardFailed
         } finally {
             _starting.value = false
         }
@@ -243,7 +223,6 @@ fun MenuScreen(onOpenPremium: () -> Unit) {
     val offline by vm.offline.collectAsStateWithLifecycle()
     val swap by vm.swap.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var shareOpened by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -251,22 +230,7 @@ fun MenuScreen(onOpenPremium: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (offline) item { Badge(stringResource(R.string.offline_banner), MaterialTheme.colorScheme.secondary) }
-        problem?.let { p -> item {
-            ProblemCard(p, onOpenPremium, onFix = { b, d -> vm.applyBudgetFix(context, b, d) },
-                onDismiss = { shareOpened = false; vm.dismissProblem() },
-                onShare = {
-                    val send = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, "https://koshiyam.app/?utm_source=member_share&utm_medium=referral")
-                    }
-                    context.startActivity(Intent.createChooser(send, null))
-                    shareOpened = true
-                },
-                onClaim = vm::claimShareReward,
-                onGenerate = { shareOpened = false; vm.generate(context) },
-                shareOpened = shareOpened,
-                busy = starting)
-        } }
+        problem?.let { p -> item { ProblemCard(p, onOpenPremium, onFix = { b, d -> vm.applyBudgetFix(context, b, d) }, onDismiss = vm::dismissProblem) } }
 
         val m = menu
         when {
@@ -622,11 +586,7 @@ private fun GeneratingCard() {
 }
 
 @Composable
-private fun ProblemCard(
-    problem: GenerateProblem, onOpenPremium: () -> Unit, onFix: (Double?, Int?) -> Unit,
-    onDismiss: () -> Unit, onShare: () -> Unit, onClaim: () -> Unit, onGenerate: () -> Unit,
-    shareOpened: Boolean, busy: Boolean,
-) {
+private fun ProblemCard(problem: GenerateProblem, onOpenPremium: () -> Unit, onFix: (Double?, Int?) -> Unit, onDismiss: () -> Unit) {
     SectionCard {
         when (problem) {
             is GenerateProblem.BudgetTooLow -> {
@@ -648,18 +608,6 @@ private fun ProblemCard(
                 Text(stringResource(R.string.free_plan_used))
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = onOpenPremium) { Text(stringResource(R.string.subscribe)) }
-            }
-            GenerateProblem.ShareRewardAvailable, GenerateProblem.ShareRewardFailed -> {
-                Text(stringResource(if (problem == GenerateProblem.ShareRewardFailed) R.string.share_reward_failed else R.string.share_reward_description))
-                Button(onClick = onShare, enabled = !busy) { Text(stringResource(R.string.share_reward_share)) }
-                if (shareOpened) OutlinedButton(onClick = onClaim, enabled = !busy) {
-                    Text(stringResource(R.string.share_reward_claim))
-                }
-                TextButton(onClick = onOpenPremium) { Text(stringResource(R.string.subscribe)) }
-            }
-            GenerateProblem.ShareRewardReady -> {
-                Text(stringResource(R.string.share_reward_ready))
-                Button(onClick = onGenerate, enabled = !busy) { Text(stringResource(R.string.generate_plan)) }
             }
             GenerateProblem.HouseholdMember -> Text(stringResource(R.string.household_member_generate))
             is GenerateProblem.Other -> Text(stringResource(R.string.error_generic), color = MaterialTheme.colorScheme.error)
