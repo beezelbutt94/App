@@ -10,8 +10,7 @@ export function adminUrl(hostname:string):string{
 }
 
 /**
- * Shown only to the founder. The database answers (am_i_founder checks the session, the founder's verified address and
- * the admin grant), so no address or role list ships to the browser. The dashboard itself checks again on every request.
+ * The founder opens the full dashboard. An authorised operator opens only the delegated workspace.
  */
 export function FounderAdminLink({lang,className="ks-admin-link"}:{lang:"bg"|"en";className?:string}){
  const [href,setHref]=useState<string|null>(null);
@@ -21,10 +20,15 @@ export function FounderAdminLink({lang,className="ks-admin-link"}:{lang:"bg"|"en
   db.auth.getSession().then(async({data})=>{
    if(!data.session) return;
    const {data:founder,error}=await db.rpc("am_i_founder");
-   if(alive&&!error&&founder===true) setHref(adminUrl(window.location.hostname));
+   if(!error&&founder===true){
+    if(alive) setHref(adminUrl(window.location.hostname));
+    return;
+   }
+   const {data:operator,error:operatorError}=await db.rpc("can_operate_family_pack");
+   if(alive&&!operatorError&&operator===true) setHref("/app/family-pack-operator");
   }).catch(()=>{});
   return ()=>{alive=false;};
  },[]);
  if(!href) return null;
- return <a className={className} href={href}><KoIcon name="shield" size={17}/>{lang==="en"?"Admin":"Админ"}</a>;
+ return <a className={className} href={href}><KoIcon name="shield" size={17}/>{href==="/app/family-pack-operator"?(lang==="en"?"Admin · Family pack":"Админ · Семеен пакет"):(lang==="en"?"Admin":"Админ")}</a>;
 }
