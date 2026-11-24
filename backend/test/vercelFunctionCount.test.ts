@@ -17,9 +17,9 @@ describe("Vercel Hobby deployment limits", () => {
     const root = fileURLToPath(new URL("../api/", import.meta.url));
     const routes = apiRoutes(root);
     expect(routes.length, routes.join("\n")).toBeLessThanOrEqual(12);
-    expect(routes.some((r) => r.endsWith("/plan/generate.ts"))).toBe(true);
-    expect(routes.some((r) => r.endsWith("/health.ts"))).toBe(true);
-    expect(routes.some((r) => r.endsWith("/stores/match.ts"))).toBe(false);
+    expect(routes).toContain(join(root, "plan", "generate.ts"));
+    expect(routes).toContain(join(root, "health.ts"));
+    expect(routes).not.toContain(join(root, "stores", "match.ts"));
     const config = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
     expect(config.rewrites).toContainEqual({
       source: "/api/stores/match", destination: "/api/health?operation=store_match",
