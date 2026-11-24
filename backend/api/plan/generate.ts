@@ -17,6 +17,7 @@ import { aiUnavailable } from "../../src/ai/client.js";
 import { reportError } from "../../src/observability.js";
 import { generationQuotaExceeded, DAILY_GENERATION_LIMIT } from "../../src/planner/quota.js";
 import { runBoardPlan } from "../../src/board/controller.js";
+import { sofiaRewardMonth } from "../../src/planner/shareReward.js";
 
 export const config = { maxDuration: 300 };
 
@@ -49,10 +50,28 @@ export const POST = handle(async (request) => {
   const premium = must(subRes, "subscription check") === true;
   const isAppAdmin = must(adminRes, "app admin grant") !== null;
   const freeUsed = (must(profileRes, "profile") as { free_plans_used: number }).free_plans_used;
-  if (!premium && freeUsed >= 1) {
-    throw new HttpError(402, "subscription_required", "Your free plan has been used. Subscribe to generate more.");
-  }
+  must(inflightRes, "in-flight generation check");
+  must(todayRes, "daily generation check");
   if ((inflightRes.count ?? 0) > 0) throw new HttpError(409, "already_generating", "A plan is already being generated");
+  if (!premium) {
+    // The function cannot run longer than five minutes. Release reservations from terminated invocations.
+    must(await db().from("menus").update({ status: "failed", error: '{"code":"internal","message":"Generation timed out"}' })
+      .eq("user_id", user.id).eq("status", "generating")
+      .or("first_free_generation.eq.true,share_reward_month.not.is.null")
+      .lt("created_at", new Date(Date.now() - 10 * 60_000).toISOString()), "release expired free generation");
+  }
+  let rewardMonth: string | null = null;
+  if (!premium && freeUsed >= 1) {
+    const month = sofiaRewardMonth();
+    const claim = must(await db().from("monthly_share_claims").select("reward_month")
+      .eq("user_id", user.id).eq("reward_month", month).maybeSingle(), "monthly share claim");
+    if (!claim) throw new HttpError(402, "share_reward_available", "Share KoShiYam to unlock one more menu this month.");
+    const usage = await db().from("menus").select("id", { count: "exact", head: true })
+      .eq("user_id", user.id).eq("share_reward_month", month).neq("status", "failed");
+    must(usage, "monthly reward usage");
+    if (usage.count) throw new HttpError(402, "subscription_required", "Your monthly share reward has already been used.");
+    rewardMonth = month;
+  }
   if (generationQuotaExceeded(todayRes.count ?? 0, isAppAdmin)) {
     throw new HttpError(429, "rate_limited", `Daily plan limit of ${DAILY_GENERATION_LIMIT} reached, try again tomorrow`);
   }
@@ -71,8 +90,7 @@ export const POST = handle(async (request) => {
     throw err;
   }
 
-  const menu = must(
-    await db().from("menus").insert({
+  const created = await db().from("menus").insert({
       user_id: user.id,
       status: "generating",
       start_date: startDate,
@@ -81,9 +99,16 @@ export const POST = handle(async (request) => {
       store_ids: prefs.storeIds,
       household_portions: householdPortions(prefs),
       locale: prefs.locale,
-    }).select("id").single(),
-    "create menu",
-  ) as { id: string };
+      ...(rewardMonth ? { share_reward_month: rewardMonth } : {}),
+      ...(!premium && !rewardMonth ? { first_free_generation: true } : {}),
+    }).select("id").single();
+  if (rewardMonth && created.error?.code === "23505") {
+    throw new HttpError(402, "subscription_required", "Your monthly share reward has already been used.");
+  }
+  if (!premium && created.error?.code === "23505") {
+    throw new HttpError(409, "already_generating", "Refresh to check your first free menu.");
+  }
+  const menu = must(created, "create menu") as { id: string };
 
   // Two requests fired at the same moment both pass the in-flight check above. Only the oldest generating menu
   // proceeds; the others are removed, so parallel calls cannot buy extra free plans or extra AI spend.
@@ -98,11 +123,11 @@ export const POST = handle(async (request) => {
     throw new HttpError(409, "already_generating", "A plan is already being generated");
   }
 
-  waitUntil(runGeneration(menu.id, user.id, inputs, premium));
+  waitUntil(runGeneration(menu.id, user.id, inputs));
   return json({ menu_id: menu.id, status: "generating", days: prefs.days, free_plan: !premium }, 202);
 });
 
-async function runGeneration(menuId: string, userId: string, inputs: Awaited<ReturnType<typeof loadInputs>>, premium: boolean) {
+async function runGeneration(menuId: string, userId: string, inputs: Awaited<ReturnType<typeof loadInputs>>) {
   try {
     const allergens = must(await db().from("allergens").select("code, name_en, name_bg"), "allergens") as
       { code: string; name_en: string; name_bg: string }[];
@@ -120,10 +145,5 @@ async function runGeneration(menuId: string, userId: string, inputs: Awaited<Ret
     // The app polls this row: if it cannot be marked failed, it stays "generating" until the 10-minute guard.
     if (error) await reportError(error, { route: "plan/generate:mark-failed", userId, extra: { menuId } });
     return;
-  }
-  // The plan is saved and shown either way; a failed count would hand out another free plan, so it is reported.
-  if (!premium) {
-    const { error } = await db().rpc("increment_free_plans_used", { uid: userId });
-    if (error) await reportError(error, { route: "plan/generate:free-count", userId, extra: { menuId } });
   }
 }

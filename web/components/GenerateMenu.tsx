@@ -16,6 +16,30 @@ export default function GenerateMenu({pendingId=null,freeAvailable=false}:{pendi
   finally{inflight=false;if(++ticks>=100){clearInterval(timer);if(active)setError("Генерирането отнема повече време. Обнови историята, преди да опиташ отново.");}}},3000);
   return()=>{active=false;controller.abort();clearInterval(timer)};
  },[pending,router]);
- async function generate(){if(started.current||pending)return;started.current=true;setBusy(true);setError("");try{const r=await fetch("/app/api/generate",{method:"POST"});const body=await r.json();if(!r.ok)throw Error(body.error);setPending(body.menu_id);router.refresh();}catch(e){setError(e instanceof Error?e.message:"Неуспешно генериране.");}finally{started.current=false;setBusy(false)}}
- return <section className="card generate-card" id="generate-menu"><div><h2>{freeAvailable?"Твоето първо безплатно меню":"Създай ново меню"}</h2><p>{freeAvailable?"До 3 дни, според твоето домакинство, бюджет, магазини и алергии.":"Използваме запазените предпочитания и текущите налични цени."}</p></div><button className="btn" onClick={generate} disabled={busy||Boolean(pending)}>{busy?"Изпращаме…":pending?"Менюто се подготвя…":freeAvailable?"Генерирай безплатно меню":"Генерирай меню"}</button>{pending&&<p role="status">Можеш да останеш тук. Менюто и покупките ще се покажат автоматично, когато са готови.</p>}{error&&<p role="alert">{error}</p>}</section>
+ const [canShare,setCanShare]=useState(false);
+ const [shareReady,setShareReady]=useState(false);
+ async function shareReward(){
+  if(started.current||pending)return;
+  started.current=true;
+  setBusy(true);
+  setError("");
+  try{
+   if(!shareReady){
+    const url="https://koshiyam.app/?utm_source=member_share&utm_medium=referral";
+    if(navigator.share) await navigator.share({title:"КоШиЯм",url});
+    else await navigator.clipboard.writeText(url);
+    setShareReady(true);
+   }
+   const result=await fetch("/app/api/share-reward",{method:"POST"});
+   const body=await result.json();
+   if(!result.ok)throw Error(body.error);
+   setCanShare(false);
+   setShareReady(false);
+   setError(body.available?"Отключи още едно меню. Натисни „Генерирай меню“.":"Месечната награда вече е използвана.");
+  }catch(e){
+   if(!(e instanceof Error && e.name==="AbortError"))setError("Не успяхме да отключим наградата. Опитай отново.");
+  }finally{started.current=false;setBusy(false)}
+ }
+ async function generate(){if(started.current||pending)return;started.current=true;setBusy(true);setError("");try{const r=await fetch("/app/api/generate",{method:"POST"});const body=await r.json();setCanShare(body.code==="share_reward_available");if(!r.ok)throw Error(body.error);setPending(body.menu_id);router.refresh();}catch(e){setError(e instanceof Error?e.message:"Неуспешно генериране.");}finally{started.current=false;setBusy(false)}}
+ return <section className="card generate-card" id="generate-menu"><div><h2>{freeAvailable?"Твоето първо безплатно меню":"Създай ново меню"}</h2><p>{freeAvailable?"До 3 дни, според твоето домакинство, бюджет, магазини и алергии.":"Използваме запазените предпочитания и текущите налични цени."}</p></div><button className="btn" onClick={generate} disabled={busy||Boolean(pending)}>{busy?"Изпращаме…":pending?"Менюто се подготвя…":freeAvailable?"Генерирай безплатно меню":"Генерирай меню"}</button>{canShare&&<button className="btn secondary" onClick={shareReward} disabled={busy||Boolean(pending)}>{shareReady?"Опитай да отключиш отново":"Сподели и отключи още едно меню"}</button>}{pending&&<p role="status">Можеш да останеш тук. Менюто и покупките ще се покажат автоматично, когато са готови.</p>}{error&&<p role="alert">{error}</p>}</section>
 }
