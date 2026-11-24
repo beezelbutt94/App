@@ -78,7 +78,7 @@ update auth.sessions set not_after = now() - interval '1 minute' where id = '92a
 set local role authenticated;
 set local request.jwt.claim.sub = '92aaaaaa-0000-4000-8000-000000000002';
 set local request.jwt.claims = '{"session_id":"92aaaaaa-0000-4000-8000-000000000012","is_anonymous":false}';
-do $
+do $$
 begin
   begin
     insert into public.family_pack_interest (user_id, contact_requested)
@@ -86,12 +86,12 @@ begin
     raise exception 'expired session accepted a direct Data API insert';
   exception when insufficient_privilege then null;
   end;
-end $;
+end $$;
 
 reset role;
 delete from auth.sessions where id = '92aaaaaa-0000-4000-8000-000000000012';
 set local role authenticated;
-do $
+do $$
 begin
   begin
     insert into public.family_pack_interest (user_id, contact_requested)
@@ -99,11 +99,11 @@ begin
     raise exception 'revoked session accepted a direct Data API insert';
   exception when insufficient_privilege then null;
   end;
-end $;
+end $$;
 
 set local request.jwt.claim.sub = '92aaaaaa-0000-4000-8000-000000000003';
 set local request.jwt.claims = '{"session_id":"92aaaaaa-0000-4000-8000-000000000013","is_anonymous":false}';
-do $
+do $$
 begin
   begin
     insert into public.family_pack_interest (user_id, contact_requested)
@@ -111,7 +111,7 @@ begin
     raise exception 'unverified email accepted a direct Data API insert';
   exception when insufficient_privilege then null;
   end;
-end $;
+end $$;
 
 reset role;
 insert into auth.sessions (id, user_id) values ('92aaaaaa-0000-4000-8000-000000000012', '92aaaaaa-0000-4000-8000-000000000002');
