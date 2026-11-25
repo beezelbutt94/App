@@ -9,7 +9,7 @@ from decimal import Decimal
 
 import pytest
 
-from koshiyam_scrapers.db import Database, PriceRow
+from koshiyam_scrapers.db import Database, PriceRow, ProductRow
 
 DSN = os.getenv("KOSHIYAM_TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not DSN, reason="needs KOSHIYAM_TEST_DATABASE_URL")
@@ -61,3 +61,40 @@ def test_towns_without_pinned_stores_get_a_centre_and_join_the_city_list(db):
         cur.execute("select lat, lng from public.store_cities() where city = 'Тестово Поле'")
         assert cur.fetchone() == (43.9, 26.1)
     db.conn.rollback()
+
+
+def test_unseeded_ingredient_does_not_abort_other_product_prices(db):
+    """A newer matcher must not violate an older production catalog's FK.
+
+    The raw product is preserved as unmapped until its reviewed catalog
+    migration lands. Genuine seeded mappings remain intact.
+    """
+    codes = ["test-fk-known-20261125", "test-fk-unmapped-20261125"]
+    missing_id = "__koshiyam_unseeded_test_ingredient__"
+    try:
+        with db.conn.cursor() as cur:
+            cur.execute("select 1 from public.ingredients where id = %s", (missing_id,))
+            assert cur.fetchone() is None
+        count = db.upsert_products([
+            ProductRow("kaufland", codes[0], "Картофи 1 кг", "potatoes", 1.0, "kg", 95, False, None, None),
+            ProductRow("kaufland", codes[1], "Непознат продукт", missing_id, 1.0, "kg", 95, False, None, None),
+        ])
+        assert count == 2
+        with db.conn.cursor() as cur:
+            cur.execute(
+                "select external_code, ingredient_id, normalized_by from public.products"
+                " where chain_code = 'kaufland' and external_code = any(%s) order by external_code",
+                (codes,),
+            )
+            assert cur.fetchall() == [
+                (codes[0], "potatoes", "rules"),
+                (codes[1], None, None),
+            ]
+    finally:
+        db.conn.rollback()
+        with db.conn.cursor() as cur:
+            cur.execute(
+                "delete from public.products where chain_code = 'kaufland' and external_code = any(%s)",
+                (codes,),
+            )
+        db.conn.commit()
