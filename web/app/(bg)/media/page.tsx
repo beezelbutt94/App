@@ -2,7 +2,11 @@ import { SiteShell } from "@/components/SiteShell";
 import { sessionClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Видеа и брошури | КоШиЯм" };
+export const metadata = {
+  title: "Видеа и брошури от магазини",
+  description: "Разгледай публикуваните видеа и брошури и отвори оригиналния източник, за да провериш срока на офертата.",
+  alternates: { canonical: "/media" },
+};
 export default async function MediaGallery() {
   const db=await sessionClient();
   const {data:assets,error}=await db.from("media_library")
