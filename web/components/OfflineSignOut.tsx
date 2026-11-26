@@ -3,7 +3,7 @@ import type {FormEvent} from "react";
 import {purgeOfflineCache} from "@/lib/offlineDb";
 import {flushChecks} from "@/lib/shoppingClient";
 /** Send unsent grocery ticks, then clear stored menus, before submitting the existing server-side sign-out form. */
-export default function OfflineSignOut({userId}:{userId?:string}){
+export default function OfflineSignOut({userId,label="Изход",className="btn secondary"}:{userId?:string;label?:string;className?:string}){
  async function signOut(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
   const form=event.currentTarget;
@@ -17,6 +17,6 @@ export default function OfflineSignOut({userId}:{userId?:string}){
   form.submit();
  }
  return <form action="/app/sign-out" method="post" onSubmit={signOut}>
-  <button className="btn secondary" type="submit">Изход</button>
+  <button className={className} type="submit">{label}</button>
  </form>;
 }

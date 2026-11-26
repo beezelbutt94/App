@@ -6,6 +6,8 @@ import { useMemo, useState, type FormEvent } from "react";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 import { DELETE_WORD, PLANS, euro, type PlanCode, type SubscriptionView } from "@/lib/billingPlans";
 import { isStrongPassword } from "@/lib/passwordPolicy";
+import { purgeOfflineCache } from "@/lib/offlineDb";
+import OfflineSignOut from "./OfflineSignOut";
 
 type Feedback = { kind: "ok" | "error"; text: string } | null;
 const date = (iso: string | null) => (iso ? new Intl.DateTimeFormat("bg-BG", { dateStyle: "long", timeZone: "Europe/Sofia" }).format(new Date(iso)) : "—");
@@ -24,7 +26,8 @@ async function accountRequest(body: Record<string, unknown>): Promise<{ ok: bool
   } catch { return { ok: false, data: { error: "Няма връзка. Опитай отново." } }; }
 }
 
-export default function AccountSettings({ email, pendingEmail, hasPassword, usesGoogle, subscription, subscriptionUnavailable, premium, roles, billing }: {
+export default function AccountSettings({ userId, email, pendingEmail, hasPassword, usesGoogle, subscription, subscriptionUnavailable, premium, roles, billing }: {
+  userId: string;
   email: string; pendingEmail: string | null; hasPassword: boolean; usesGoogle: boolean; subscription: SubscriptionView;
   subscriptionUnavailable: boolean; premium: boolean; roles: string[]; billing: "success" | "cancelled" | "portal" | null;
 }) {
@@ -118,7 +121,11 @@ export default function AccountSettings({ email, pendingEmail, hasPassword, uses
     event.preventDefault();
     setBusy("delete"); setDeleteFeedback(null);
     const { ok, data } = await accountRequest({ action: "delete", confirm: word.trim() });
-    if (ok && data.deleted === true) { window.location.assign("/"); return; }
+    if (ok && data.deleted === true) {
+      // Server deletion cannot remove this browser's encrypted menus, outbox or device key.
+      await purgeOfflineCache().catch(() => undefined);
+      window.location.assign("/"); return;
+    }
     setDeleteFeedback({ kind: "error", text: typeof data.error === "string" ? data.error : "Профилът не може да бъде изтрит в момента." });
     setBusy(null);
   }
@@ -205,7 +212,7 @@ export default function AccountSettings({ email, pendingEmail, hasPassword, uses
 
     <section className="card account-card" aria-labelledby="account-signout">
       <h2 id="account-signout">Изход</h2>
-      <form action="/app/sign-out" method="post"><button className="btn secondary" type="submit">Излез от този браузър</button></form>
+      <OfflineSignOut userId={userId} label="Излез от този браузър" />
     </section>
 
     <section className="card account-card danger-zone" aria-labelledby="account-delete">
