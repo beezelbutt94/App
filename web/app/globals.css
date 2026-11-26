@@ -508,8 +508,9 @@ button,a,summary { -webkit-tap-highlight-color:transparent; }
 .ks-blog-aside p {color:var(--ks-soft);font-size:13px;line-height:1.75;}
 .ks-blog-aside a {display:inline-flex;align-items:center;gap:8px;color:var(--ks-surface);font-weight:800;font-size:13px;text-underline-offset:4px;}
 .ks-blog-aside small {display:block;margin-top:18px;color:var(--ks-on-green-muted);}
-.ks-guide-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;}
-.ks-guide-card {padding:27px;background:var(--ks-surface);border:1px solid var(--ks-line);border-radius:20px;}
+.ks-guide-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:18px;}
+ul.ks-guide-grid {list-style:none;padding:0;}
+.ks-guide-card {min-width:0;overflow-wrap:anywhere;padding:27px;background:var(--ks-surface);border:1px solid var(--ks-line);border-radius:20px;}
 .ks-guide-card .ks-feature-icon {margin-bottom:20px;}
 .ks-guide-card h2 {font-size:21px;margin:10px 0;color:var(--ks-ink);}
 .ks-guide-card p {font-size:14px;color:var(--ks-muted);line-height:1.75;}
