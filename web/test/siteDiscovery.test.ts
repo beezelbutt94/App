@@ -20,10 +20,11 @@ describe("public site discovery and brand", () => {
     vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
     const urls = (await sitemap()).map((entry) => entry.url);
     vi.unstubAllGlobals();
-    for (const route of ["/", "/en", "/blog", "/en/blog", "/download", "/guides", "/forum", "/media",
+    for (const route of ["/", "/en", "/blog", "/en/blog", "/download", "/guides", "/guides/sedmichno-menyu-za-semeystvo", "/forum", "/media",
                           "/privacy", "/en/privacy", "/terms", "/en/terms"]) {
       expect(urls).toContain("https://koshiyam.app" + route);
     }
+    expect(urls.filter(url => new URL(url).searchParams.has("section"))).toEqual([]);
     expect(new Set(urls).size).toBe(urls.length);
     expect(urls.every((url) => url.startsWith("https://koshiyam.app/"))).toBe(true);
     expect(urls.some((url) => /\/(app|api|admin)(\/|$)/.test(new URL(url).pathname))).toBe(false);
