@@ -13,8 +13,21 @@ export const metadata: Metadata = {
   },
 };
 
+const website = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "КоШиЯм",
+  alternateName: ["KoShiYam", "Ко Ши Ям?"],
+  url: "https://koshiyam.app/",
+};
+
 export default async function Home() {
   const db=await sessionClient();const {data:{user}}=await db.auth.getUser();if(user)redirect("/app");
-  return <SiteShell lang="bg"><Landing lang="bg" /></SiteShell>;
+  return (
+    <SiteShell lang="bg">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(website) }} />
+      <Landing lang="bg" />
+    </SiteShell>
+  );
 }
 
