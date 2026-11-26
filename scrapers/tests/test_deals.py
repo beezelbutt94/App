@@ -10,7 +10,7 @@ from koshiyam_scrapers.pipeline import build_batch
 from koshiyam_scrapers.sources import deals
 from koshiyam_scrapers.tinyfish import TinyFish
 
-LIDL_RUN = json.loads((Path(__file__).parent / "fixtures" / "tinyfish_lidl_run.json").read_text())
+LIDL_RUN = json.loads((Path(__file__).parent / "fixtures" / "tinyfish_lidl_run.json").read_text(encoding="utf-8"))
 TODAY = date(2026, 10, 28)
 
 
