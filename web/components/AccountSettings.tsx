@@ -6,7 +6,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 import { DELETE_WORD, PLANS, euro, type PlanCode, type SubscriptionView } from "@/lib/billingPlans";
 import { isStrongPassword } from "@/lib/passwordPolicy";
-import { purgeOfflineCache } from "@/lib/offlineDb";
+import { clearPrivateOfflineSession } from "@/lib/offlineSession";
 import OfflineSignOut from "./OfflineSignOut";
 
 type Feedback = { kind: "ok" | "error"; text: string } | null;
@@ -123,7 +123,7 @@ export default function AccountSettings({ userId, email, pendingEmail, hasPasswo
     const { ok, data } = await accountRequest({ action: "delete", confirm: word.trim() });
     if (ok && data.deleted === true) {
       // Server deletion cannot remove this browser's encrypted menus, outbox or device key.
-      await purgeOfflineCache().catch(() => undefined);
+      await clearPrivateOfflineSession().catch(() => undefined);
       window.location.assign("/"); return;
     }
     setDeleteFeedback({ kind: "error", text: typeof data.error === "string" ? data.error : "Профилът не може да бъде изтрит в момента." });

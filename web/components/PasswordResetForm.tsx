@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 import { isStrongPassword } from "@/lib/passwordPolicy";
+import { clearPrivateOfflineSession } from "@/lib/offlineSession";
 
 const COPY = {
   bg: { title: "Нова парола", checking: "Проверяваме линка за възстановяване…", invalid: "Линкът е невалиден или е изтекъл.", back: "Върни се към входа",
@@ -58,6 +59,7 @@ export default function PasswordResetForm({ lang = "bg" }: { lang?: "bg" | "en" 
       setPassword("");
       setConfirmation("");
       // End the recovery session so the changed password must be used to sign in again.
+      await clearPrivateOfflineSession().catch(() => undefined);
       await supabase.auth.signOut();
     } catch {
       setError(true);

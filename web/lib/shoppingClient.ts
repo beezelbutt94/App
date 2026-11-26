@@ -2,7 +2,7 @@
  * Browser side of offline shopping: send queued ticks, keep the local snapshot honest.
  * Every function is safe to call when IndexedDB or the network is unavailable.
  */
-import { pendingChecks, putOffline, settleChecks, type OutboxRecord } from "@/lib/offlineDb";
+import { pendingChecks, putOffline, settleChecks, type OutboxRecord, type OfflineLease } from "@/lib/offlineDb";
 import { applyPending, batches } from "@/lib/shoppingSync";
 
 export const SNAPSHOT_TTL_MS = 30 * 86400000;
@@ -11,12 +11,13 @@ export const SNAPSHOT_MIN_INTERVAL_MS = 5 * 60000;
 
 export type FlushResult = { sent: number; left: number; signedOut: boolean };
 
-let flushing: Promise<FlushResult> | null = null;
+const flushing = new Map<string, Promise<FlushResult>>();
 
 /** Send every queued tick. Concurrent callers share one run; ticks made meanwhile stay queued for the next. */
 export function flushChecks(userId: string, fetcher: typeof fetch = fetch): Promise<FlushResult> {
-  flushing ??= run(userId, fetcher).finally(() => { flushing = null; });
-  return flushing;
+  let pending = flushing.get(userId);
+  if (!pending) { pending = run(userId, fetcher).finally(() => { flushing.delete(userId); }); flushing.set(userId, pending); }
+  return pending;
 }
 
 async function run(userId: string, fetcher: typeof fetch): Promise<FlushResult> {
@@ -29,6 +30,7 @@ async function run(userId: string, fetcher: typeof fetch): Promise<FlushResult> 
       response = await fetcher("/app/api/grocery-check", {
         method: "POST", credentials: "same-origin", cache: "no-store",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(12000),
         body: JSON.stringify({ changes: batch.map(({ id, checked }) => ({ id, checked })) }),
       });
     } catch { break; } // offline again: keep the rest queued
@@ -48,14 +50,15 @@ export type SnapshotMenu = { id: string; safety_check_passed: boolean; status?: 
 
 /** Save the menu and its list for offline use; unsent local ticks are kept on top of the server's list. */
 export async function saveSnapshot(
-  userId: string, menu: SnapshotMenu, groceries: readonly { id: string; checked: boolean }[],
+  lease: OfflineLease, menu: SnapshotMenu, groceries: readonly { id: string; checked: boolean }[],
   stores: Record<string, string> = {},
 ): Promise<void> {
+  const userId = lease.userId;
   const expiresAt = Date.now() + SNAPSHOT_TTL_MS;
   const pending = await pendingChecks(userId).catch(() => [] as OutboxRecord[]);
   const list = applyPending(groceries, pending.filter((p) => p.menuId === menu.id));
-  await putOffline("menus", { id: menu.id, userId, version: 1, expiresAt, payload: menu });
-  await putOffline("groceries", { id: menu.id, userId, version: 1, expiresAt, payload: list });
+  await putOffline("menus", { id: menu.id, userId, version: 1, expiresAt, payload: menu }, lease);
+  await putOffline("groceries", { id: menu.id, userId, version: 1, expiresAt, payload: list }, lease);
   await putOffline("meta", { id: "current", userId, version: 1, expiresAt,
-    payload: { menuId: menu.id, stores, savedAt: Date.now() } });
+    payload: { menuId: menu.id, stores, savedAt: Date.now() } }, lease);
 }

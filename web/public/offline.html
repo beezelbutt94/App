@@ -47,10 +47,19 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
  const open=indexedDB.open(DB);
  open.onupgradeneeded=()=>open.transaction.abort();
  const db=await wait(open);
+ let active=true;
+ db.onversionchange=()=>{active=false;db.close();el.replaceChildren();node("p","Приложението е обновено. Отвори го отново с интернет.",el)};
  const get=(store,id)=>wait(db.transaction(store,"readonly").objectStore(store).get(id));
  const current=await get("meta","current");
  if(!current||current.expiresAt<Date.now()||!current.enc)throw Error("No current snapshot");
  const userId=current.userId;
+ const lease=(await get("keys","__offline_lifecycle__"))?.active;
+ if(!lease||lease.userId!==userId||current.generation!==lease.generation)throw Error("Offline session ended");
+ const sameLease=state=>state&&state.active&&state.active.userId===userId&&state.active.generation===lease.generation&&state.active.sessionId===lease.sessionId;
+ if(typeof BroadcastChannel!=="undefined"){
+  const lifecycle=new BroadcastChannel("koshiyam-offline-lifecycle");
+  lifecycle.onmessage=async()=>{if(!sameLease(await get("keys","__offline_lifecycle__"))){active=false;el.replaceChildren();node("p","Сесията е прекратена или профилът е сменен. Отвори приложението с интернет.",el);db.close();lifecycle.close();}};
+ }
  // Records are encrypted with this account's device key (lib/offlineCrypto.ts). The key cannot be exported;
  // each record is bound to its store, id and account, so a swapped or altered record fails to open.
  if(!db.objectStoreNames.contains("keys")||!(window.crypto&&crypto.subtle))throw Error("No key store");
@@ -58,7 +67,7 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
  if(!keyRow||!keyRow.key)throw Error("No key");
  const aad=(store,id)=>new TextEncoder().encode(store+"|"+id+"|"+userId);
  const unseal=async(store,rec)=>{
-  if(!rec||rec.userId!==userId||rec.expiresAt<Date.now()||!rec.enc)throw Error("Missing record");
+  if(!rec||rec.userId!==userId||rec.generation!==lease.generation||rec.expiresAt<Date.now()||!rec.enc)throw Error("Missing record");
   const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:rec.enc.iv,additionalData:aad(store,rec.id)},keyRow.key,rec.enc.data);
   return JSON.parse(new TextDecoder().decode(plain));
  };
@@ -74,6 +83,7 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
  const basket=await unseal("groceries",basketRecord);
  const canQueue=db.objectStoreNames.contains("outbox");
  const items=Array.isArray(basket)?basket:[];
+ if(!active||!sameLease(await get("keys","__offline_lifecycle__")))throw Error("Offline session ended");
  el.replaceChildren();
 
  const bar=node("div",undefined,el);bar.className="bar";
@@ -91,10 +101,14 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
   // queued tick in one transaction: they can never disagree.
   const next=items.map(x=>x&&x.id===item.id?Object.assign({},x,{checked}):x);
   const enc=await sealed("groceries",menuId,next);
-  const tx=db.transaction(["groceries","outbox"],"readwrite");
-  tx.objectStore("groceries").put(Object.assign({},basketRecord,{enc}));
-  tx.objectStore("outbox").put({id:item.id,menuId,userId,checked,at:Date.now()});
-  await done(tx);
+  const tx=db.transaction(["groceries","outbox","keys"],"readwrite"),complete=done(tx);
+  const check=tx.objectStore("keys").get("__offline_lifecycle__");
+  check.onsuccess=()=>{
+   if(!sameLease(check.result)){tx.abort();return;}
+   tx.objectStore("groceries").put(Object.assign({},basketRecord,{enc}));
+   tx.objectStore("outbox").put({id:item.id,menuId,userId,checked,at:Date.now(),generation:lease.generation});
+  };
+  await complete;
   item.checked=checked;
  }
 
@@ -125,6 +139,7 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
   }
  }
  await refreshBar();
+ if(!active)throw Error("Offline session ended");
 
  const week=node("details",undefined,el);node("summary","Хранене по дни",week);
  const byRecipe=new Map(((menu.plan&&menu.plan.recipes)||[]).map(r=>[r.id,r]));
