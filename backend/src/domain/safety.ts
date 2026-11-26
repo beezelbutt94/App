@@ -64,9 +64,8 @@ export function exclusionReason(ing: Ingredient, prefs: Preferences): string | n
   if (prefs.childDislikes?.includes(ing.id)) return "excluded_by_child";
   // A low-sugar week has no added sugar or honey at all; fruit and dairy keep their own.
   if (prefs.menuStyle === "low_sugar" && LOW_SUGAR_EXCLUDED.has(ing.id)) return "style:low_sugar";
-  // Standard Bulgarian omnivore menus must not insert tofu by default: plant-based diets and households that
-  // opted in keep it.
-  if (ing.id === "tofu" && !["vegan", "vegetarian"].includes(prefs.diet) && !prefs.allowTofu) return "excluded_by_default";
+  // Every household must explicitly opt in to tofu, regardless of diet.
+  if (ing.id === "tofu" && prefs.allowTofu !== true) return "excluded_by_default";
   const youngest = youngestChildAge(prefs);
   if (youngest !== null && youngest < 1 && ing.id === "honey") return "child_safety:honey_under_1";
   if (youngest !== null && youngest < 5 && ing.id === "walnuts") return "child_safety:whole_nuts_under_5";
