@@ -10,6 +10,22 @@ const offer = (price: unknown, promo: unknown = null) => ({
 });
 
 describe("price ingestion validation", () => {
+  it.each([
+    offer(0), offer(-1), offer(null), offer("NaN"),
+    { ...offer(2), pack_size: 0 }, { ...offer(2), pack_size: null },
+    { ...offer(2), pack_size: Infinity }, offer(2, 3),
+    { ...offer(2), loyalty_price_eur: -1 },
+  ])("does not mark a chain fresh when its only row cannot price groceries (%j)", row => {
+    const stale = staleChainsOf(["kaufland"], [true], [row]);
+    expect(stale).toEqual(["kaufland"]);
+    const result = assembleOffers(stores, [row], stale,
+      [{ ingredient_id: "apples", chain_code: "kaufland", avg_price_per_unit: 2 }]);
+    expect(result.byIngredient.get("apples")?.map(item => [item.price, item.source])).toEqual([[2, "baseline"]]);
+  });
+  it("a usable offer establishes freshness despite other rejected rows", () => {
+    expect(staleChainsOf(["kaufland"], [true], [offer(0), offer(2)])).toEqual([]);
+    expect(staleChainsOf(["kaufland"], [false], [offer(2)])).toEqual(["kaufland"]);
+  });
   it("excludes dish detergent mislabelled as lemons from offers and chain freshness", () => {
     const detergents = [
       "БИО 750МЛ ПР.СЪД.FROSCH ЛИМОН",

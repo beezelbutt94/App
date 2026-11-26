@@ -204,9 +204,19 @@ function isDishDetergent(row: OfferRow): boolean {
   return typeof row.raw_name === "string" && dishDetergentLabel.test(row.raw_name);
 }
 
+/** Freshness must count only rows that can also become grocery offers. */
+function usableOffer(row: OfferRow): boolean {
+  if (isDishDetergent(row)) return false;
+  const packSize = Number(row.pack_size), price = Number(row.price_eur);
+  if (row.pack_size == null || !Number.isFinite(packSize) || packSize <= 0 ||
+      row.price_eur == null || !Number.isFinite(price) || price <= 0) return false;
+  return [row.promo_price_eur, row.loyalty_price_eur].every(value =>
+    value == null || (Number.isFinite(Number(value)) && Number(value) > 0 && Number(value) <= price));
+}
+
 /** Chains to treat as stale: no successful scrape within the window, or no price valid on the planning day. */
 export function staleChainsOf(chains: string[], scrapedRecently: boolean[], rows: OfferRow[]): string[] {
-  const current = new Set(rows.filter((r) => !isDishDetergent(r)).map((r) => r.chain_code as string));
+  const current = new Set(rows.filter(usableOffer).map((r) => r.chain_code as string));
   return chains.filter((c, i) => !scrapedRecently[i] || !current.has(c));
 }
 export interface BaselineRow { ingredient_id: string; chain_code: string; avg_price_per_unit: number }
@@ -242,15 +252,12 @@ export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChain
   const push = (o: Offer) => byIngredient.set(o.ingredientId, [...(byIngredient.get(o.ingredientId) ?? []), o]);
   const covered = new Set<string>(); // "chain:ingredient" with a real offer
   for (const r of rows) {
-    if (isDishDetergent(r)) continue;
+    if (!usableOffer(r)) continue;
     // Reject invalid price and pack data before it can affect grocery totals or suppress a baseline.
     const packSize = Number(r.pack_size);
     const price = Number(r.price_eur);
-    if (r.pack_size == null || !Number.isFinite(packSize) || packSize <= 0 || r.price_eur == null || !Number.isFinite(price) || price <= 0) continue;
     const promo = r.promo_price_eur == null ? null : Number(r.promo_price_eur);
     const loyalty = r.loyalty_price_eur == null ? null : Number(r.loyalty_price_eur);
-    if ((promo !== null && (!Number.isFinite(promo) || promo <= 0 || promo > price)) ||
-        (loyalty !== null && (!Number.isFinite(loyalty) || loyalty <= 0 || loyalty > price))) continue;
     covered.add(`${r.chain_code as string}:${r.ingredient_id as string}`);
     push({
       ingredientId: r.ingredient_id as string,
