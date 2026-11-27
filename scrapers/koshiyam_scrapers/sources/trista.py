@@ -15,8 +15,8 @@ from decimal import Decimal, InvalidOperation
 
 SOURCE_HOST = "trista.bg"
 CITIES = frozenset({"varna", "sofia"})
-PACK_RE = re.compile(r"^\\d+(?:[.,]\\d+)?(?:\\s*[-–]\\s*\\d+(?:[.,]\\d+)?)?\\s*(?:г|гр|kg|кг|л|мл|бр)$", re.IGNORECASE)
-EURO_RE = re.compile(r"^\\d{1,3}(?:\\.\\d{2})$")
+PACK_RE = re.compile(r"^\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*(?:г|гр|kg|кг|л|мл|бр)$", re.IGNORECASE)
+EURO_RE = re.compile(r"^\d{1,3}(?:\.\d{2})$")
 
 
 @dataclass(frozen=True)
