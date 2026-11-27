@@ -2,7 +2,7 @@
   "name": "koshiyam-backend",
   "version": "1.0.0",
   "private": true,
-  "description": "\u041a\u043e\u0428\u0438\u042f\u043c API: AI meal planning, Stripe billing and store lookup (Vercel serverless functions)",
+  "description": "КоШиЯм API: AI meal planning, Stripe billing and store lookup (Vercel serverless functions)",
   "type": "module",
   "engines": {
     "node": "24.x"
@@ -38,5 +38,8 @@
     "@sentry/bundler-plugins": {
       "glob": "14.0.3"
     }
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }
