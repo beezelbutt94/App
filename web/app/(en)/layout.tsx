@@ -7,7 +7,6 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://koshiyam.app"),
   title: { default: "КоШиЯм — menus from this week's supermarket offers", template: "%s · КоШиЯм" },
   description: "Weekly menus and shopping lists from the current offers of Lidl, Kaufland, BILLA, T Market, Fantastico, CBA and more — for your budget, family and allergies.",
-  alternates: { languages: { bg: "/", en: "/en" } },
 };
 
 export default function Layout({ children }: { children: ReactNode }) {
