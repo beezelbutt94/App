@@ -301,7 +301,7 @@ describe("shopping coverage for the whole library", () => {
     const inp = inputsFor(prefs({ budgetEur: 200 }));
     for (const lib of LIBRARY.filter((l) => isProperMeal(l, l.meals[0]!))) {
       const recipeInputs = lib.ingredients.some(([id]) => id === "tofu")
-        ? inputsFor(prefs({ budgetEur: 200, diet: "vegan" }))
+        ? inputsFor(prefs({ budgetEur: 200, diet: "vegan", allowTofu: true }))
         : inp;
       const c = candidates(recipeInputs, lib.meals[0]!).find((x) => x.lib.id === lib.id);
       expect(c, lib.id).toBeDefined();
