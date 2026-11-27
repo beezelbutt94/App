@@ -81,7 +81,11 @@ export default async function MenuDetails({ params, searchParams }: Props) {
       {(!menu.safety_check_passed || menu.price_data_stale) &&
         <p className="alert" role="status">Провери актуалните цени и всички алергени. Менюто няма потвърдена безопасност или съдържа остарели цени.</p>}
       <nav className="no-print" aria-label="Експорт на меню">
-        <a href={`/app/menus/${id}/export`} className="btn secondary">Изтегли покупки като CSV</a>
+        <a href={`/app/menus/${id}/export`} className="btn secondary">Изтегли покупки за Excel (.xlsx)</a>
+        <details className="no-print"><summary>Други формати за изтегляне</summary>
+          <p><a href={`/app/menus/${id}/export?format=csv`}>CSV (UTF-8, запетая)</a></p>
+          <p><a href={`/app/menus/${id}/export?format=csv&delimiter=semicolon`}>CSV (UTF-8, точка и запетая)</a></p>
+        </details>
         <PrintMenuButton />
       </nav>
       <section className="block" id="week-details">
