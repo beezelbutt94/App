@@ -7,7 +7,7 @@ import {KoIcon,type IconName} from "./KoIcon";
 const WORDS={
  bg:{
   eyebrow:"ТВОЯТ ПОМОЩНИК ЗА МЕНЮ И ПОКУПКИ",
-  title:"Ко ши ям",titleHighlight:"тази седмица?",
+  title:"Какво ще готвим",titleHighlight:"тази седмица?",
   lead:"Планирай седмичното меню според семейния бюджет. Избери какво да сготвиш, виж какво има в брошурите и събери продуктите в един списък за пазаруване.",
   under:"Един профил на телефона и компютъра. Изборът ти на магазини, домакинство и хранителни ограничения остава свързан.",
   demo:"Илюстративен преглед · не е реално меню",week:"Твоята седмица",today:"ДНЕС",meal:"Пилешко с ориз и зеленчуци",mealNote:"Примерна идея · не е генерирана рецепта",
@@ -32,7 +32,7 @@ const WORDS={
   pricing:[["Седмичен","8 €","/ седмица"],["Месечен","20 €","/ месец"],["Годишен","200 €","/ година"]] as const,refund:"Условия за прекратяване и възстановяване",discover:"Разгледай идеите",learn:"Как работи",mobile:"Как да започна",built:"Създадено за реалния ти ден"
  },
  en:{
-  eyebrow:"YOUR EVERYDAY FOOD & SHOPPING COMPANION",title:"What should we eat",titleHighlight:"this week?",
+  eyebrow:"YOUR EVERYDAY FOOD & SHOPPING COMPANION",title:"What are we cooking",titleHighlight:"this week?",
   lead:"Make family meals easier, find suitable offers and shop with a clear list. Less time wondering what to cook.",
   under:"One account on your phone and computer. Your stores, household and dietary preferences stay connected.",
   demo:"Illustrative preview · not an actual generated menu",week:"Your week",today:"TODAY",meal:"Chicken with rice and vegetables",mealNote:"Example idea · not a generated recipe",
@@ -44,7 +44,7 @@ const WORDS={
    ["book","Personal recipe book","Save favourite ideas as private recipe drafts.","/app/recipes"],
    ["store","Stores and pantry","Set stores and what you already have at home.","/app/preferences"],
    ["lightbulb","Ideas, tips and techniques","Everyday ideas for cooking, storage and smarter shopping.","/guides"],
-   ["news","News and updates","Verified releases and scheduled maintenance notices.","/blog"]
+   ["news","News and updates","Verified releases and scheduled maintenance notices.","/en/blog"]
   ] as const,
   howTitle:"Three simple steps",howLead:"Less setup, more useful planning.",
   steps:[["Set up your household","Choose adults, children, budget, preferences and allergens."],["Review your plan","See the week and check if the recipes suit you."],["Shop and cook","Use one list, verify quantities and follow the cooking steps."]] as const,
@@ -98,7 +98,7 @@ export function Landing({lang}:{lang:Lang}){
  </div></section>
  <section className="ks-section" id="pricing"><div className="ks-content-width">
   <div className="ks-section-head"><div><span className="ks-eyebrow">{lang==="bg"?"ЦЕНИ":"PRICING"}</span><h2>{t.plansTitle}</h2><p>{t.free}</p></div></div>
-  <div className="ks-pricing-grid">{t.pricing.map(([title,amount,period],i)=><article className={"ks-price-card "+(i===1?"ks-price-featured":"")} key={title}><span className="ks-price-label">{title}</span><div className="ks-price-value">{amount}<small>{period}</small></div><p>{lang==="bg"?"Подновяване до прекратяване":"Renews until cancelled"}</p><a href="#download">{lang==="bg"?"Разгледай приложението":"Explore the app"}<KoIcon name="arrow" size={17}/></a></article>)}</div>
+  <div className="ks-pricing-grid">{t.pricing.map(([title,amount,period],i)=><article className={"ks-price-card "+(i===1?"ks-price-featured":"")} key={title}><span className="ks-price-label">{title}</span><div className="ks-price-value">{amount}<small>{period}</small></div><p>{lang==="bg"?"Подновяване до прекратяване":"Renews until cancelled"}</p><a href="/app">{lang==="bg"?"Разгледай приложението":"Explore the app"}<KoIcon name="arrow" size={17}/></a></article>)}</div>
   <p className="ks-pricing-note"><a href={legalHref(lang,"refund")}>{t.refund}</a></p>
  </div></section>
  <div className="ks-content-width ks-getting-started"><GettingStarted lang={lang}/></div>
