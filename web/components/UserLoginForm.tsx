@@ -140,7 +140,7 @@ function SignInForm({ lang }: { lang: LoginLang }) {
 
   const callbackIssue = queryLoginIssue(params.get("error"));
   return (
-    <div className="wrap" style={{ maxWidth: 530, paddingTop: 48, paddingBottom: 64 }}>
+    <div className="wrap ks-login-page">
       <h1>{registering ? t.headingRegister : t.headingLogin}</h1>
       <p>{t.intro}</p>
       <button type="button" className="btn secondary" disabled={busy} onClick={() => {
