@@ -4,7 +4,7 @@ export const loginCopy = {
   bg: {
     headingLogin: "Вход в КоШиЯм",
     headingRegister: "Създай профил в КоШиЯм",
-    intro: "Използвай същия акаунт като в Android приложението. Менютата и списъците за пазаруване са свързани с твоя профил.",
+    intro: "Влез в своя профил, за да видиш менюта и списъци за пазаруване на телефона или компютъра.",
     signupLink: "Нямаш профил? Регистрирай се",
     loginLink: "Вече имаш профил? Влез",
     google: "Продължи с Google",
@@ -33,7 +33,7 @@ export const loginCopy = {
   en: {
     headingLogin: "Log in to KoShiYam",
     headingRegister: "Create your KoShiYam account",
-    intro: "Use the same account as in the Android app. Your menus and shopping lists stay linked to your profile.",
+    intro: "Sign in to access your menus and shopping lists on your phone or computer.",
     signupLink: "New here? Create an account",
     loginLink: "Already have an account? Log in",
     google: "Continue with Google",
