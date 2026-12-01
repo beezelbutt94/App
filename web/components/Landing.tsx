@@ -62,7 +62,16 @@ export function Landing({lang}:{lang:Lang}){
    <div className="ks-hero-copy"><span className="ks-overline"><KoIcon name="leaf" size={17}/>{t.eyebrow}</span>
      <h1 id="ks-hero-title">{t.title} <em>{t.titleHighlight}</em></h1>
      <p className="ks-hero-lead">{t.lead}</p>
-     <div className="ks-hero-actions"><AuthNav lang={lang}/><a className="ks-hero-download" href="#download"><KoIcon name="mobile" size={18}/>{t.mobile}</a></div>
+     <div className="ks-hero-actions">
+       <AuthNav lang={lang}/>
+       {lang === "bg" ? (
+         <a className="ks-hero-download" href="/guides/sedmichno-menyu-za-semeystvo">
+           <KoIcon name="book" size={18}/>Виж примерно меню за четирима
+         </a>
+       ) : (
+         <a className="ks-hero-download" href="#download"><KoIcon name="mobile" size={18}/>{t.mobile}</a>
+       )}
+     </div>
      <p className="ks-hero-caption"><KoIcon name="check" size={16}/>{t.under}</p>
    </div>
    <div className="ks-hero-art" aria-label={t.demo}>
@@ -94,7 +103,7 @@ export function Landing({lang}:{lang:Lang}){
    <div className="ks-confidence-icon"><KoIcon name="shield" size={32}/></div><div><span className="ks-eyebrow">{lang==="bg"?"ПРОЗРАЧНОСТ":"TRANSPARENCY"}</span><h2>{t.helpTitle}</h2><p>{t.helpBody}</p><a href="/guides">{t.helpLink}<KoIcon name="arrow" size={17}/></a></div>
  </div></div></section>
  <section className="ks-section"><div className="ks-content-width"><h2>{lang==="bg"?"Планирай пазаруването за седмицата":"Plan your weekly shop"}</h2><p>{lang==="bg"?"Отвори актуалните брошури и провери датите на офертите.":"Browse current flyers and check the offer dates."}</p><a className="btn" href={lang==="bg"?"/broshuri":"/en/brochures"}>{lang==="bg"?"Виж седмичните брошури":"View weekly flyers"}</a>
-   {lang === "bg" && <p><a href="/guides/sedmichno-menyu-za-semeystvo">Виж примерното седмично меню за четирима и списъка с продукти</a></p>}
+
  </div></section>
  <section className="ks-section" id="pricing"><div className="ks-content-width">
   <div className="ks-section-head"><div><span className="ks-eyebrow">{lang==="bg"?"ЦЕНИ":"PRICING"}</span><h2>{t.plansTitle}</h2><p>{t.free}</p></div></div>
