@@ -58,6 +58,8 @@ const offers=withEstimates({
 }, ingredients, stores);
 mkdirSync("qa-output",{recursive:true});
 const results=[];
+const families = ["sandwich", "pancake", "banitsa"];
+const appearances = Object.fromEntries(families.map(family => [family, 0]));
 for (const [label,settings] of cases) {
   const p=prefs({...settings,storeIds:stores.map(s=>s.id)});
   const input={prefs:p,startDate:snapshot.date,stores,ingredients,offers};
@@ -84,16 +86,20 @@ for (const [label,settings] of cases) {
     assert.ok(source && meal.title===source.name && meal.steps.length && meal.ingredients?.length);
     assert.equal(meal.culinaryReference,source.culinary_source_id ? sourceReference[source.culinary_source_id] : undefined);
   }
+  const familySlots=Object.fromEntries(families.map(family => [family,meals.filter(m => m.recipeId?.startsWith("lib-bg-"+family+"-") && m.culinaryReference).length]));
+  for (const family of families) appearances[family] += familySlots[family];
   const estimateCount=result.grocery.lines.filter(l=>l.priceSource==="baseline").length;
   results.push({profile:label,days:p.days,meals:meals.length,actualBasketEur:result.grocery.total,budgetEur:p.budgetEur,estimateCount,
-    groceryLines:result.grocery.lines.length,newRecipeSlots:meals.filter(m=>m.culinaryReference).length});
+    groceryLines:result.grocery.lines.length,familySlots,newRecipeSlots:meals.filter(m=>m.culinaryReference).length});
   if (label==="vegetarian") {
     const groceries=result.grocery.lines.map((l,i)=>({id:String(i+1),display_name:ingredients.get(l.ingredientId)!.nameBg,
       quantity_needed:l.quantityNeeded,unit:l.baseUnit,packs:l.packs,cost_eur:l.cost,checked:false,price_source:l.priceSource,category:ingredients.get(l.ingredientId)!.category}));
     writeFileSync("qa/recipe-screenshots/menu.json",JSON.stringify({plan,budget:p.budgetEur,total:result.grocery.total,groceries}));
   }
 }
+console.log("Verified recipe family appearances", appearances);
+for (const family of families) assert.ok(appearances[family] > 0, "No verified appearance for "+family);
 writeFileSync("qa-output/verification.json",JSON.stringify({sourceCommit:"81ac435f76ba9b823790a490db53d9cdb687f7dd",
   fixture:"Isolated households. Public catalog and current Kaufland Sofia–Mladost price snapshot, 2 Dec 2026.",
-  capturedAt:snapshot.capturedAt,quoteCount:snapshot.offers.length,results},null,2));
+  capturedAt:snapshot.capturedAt,quoteCount:snapshot.offers.length,ingredientCount:snapshot.ingredients.length,appearances,results},null,2));
 console.log(results);
