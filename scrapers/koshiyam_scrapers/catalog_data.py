@@ -78,6 +78,9 @@ class Ingredient:
     is_fish: bool = False
     is_pork: bool = False
     exclude: tuple[str, ...] = field(default=())
+    # When provided, only the enumerated (chain, source, code, full label) identities may match.
+    # An empty tuple keeps the ingredient available to recipes while awaiting retail evidence.
+    retail_identities: tuple[tuple[str, str, str, str], ...] | None = None
 
     @property
     def perishability(self) -> str:
@@ -154,6 +157,11 @@ INGREDIENTS: list[Ingredient] = [
     # --- Bakery & grains ---------------------------------------------------------------------
     Ingredient("flour", "Wheat flour", "Брашно", "grains", "kg", 240,
                ("брашно", "пшенично брашно", "брашно тип 500"), ("gluten",), 3640, 100, 760, 10),
+    # Raw chilled sheets. Nutrients per kg from the Sofia Mel label; maximum two shopping days
+    # is a conservative planning rule. The package's use-by date remains authoritative.
+    Ingredient("filo_pastry", "Plain wheat filo sheets", "Фини пшенични кори", "grains", "kg", 2,
+               ("фини пшенични кори", "plain wheat filo sheets"), ("gluten",), 2900, 80, 630, 7,
+               retail_identities=(("kaufland", "kzp_open_data", "20770301", "София Мел финни кори 470г"),)),
     Ingredient("fresh_yeast", "Fresh yeast", "Прясна мая", "grains", "kg", 14,
                ("прясна мая", "мая прясна", "мая за хляб"), (), 1050, 84, 180, 19),
     Ingredient("dry_yeast", "Dry yeast", "Суха мая", "grains", "kg", 365,
@@ -239,6 +247,11 @@ INGREDIENTS: list[Ingredient] = [
                ("червен пипер", "пипер червен млян", "паприка"), (), 2820, 140, 540, 130),
     Ingredient("black_pepper", "Black pepper", "Черен пипер", "pantry", "kg", 720,
                ("черен пипер",), (), 2510, 100, 640, 33),
+    # Representative EU-label nutrients for pure ground cinnamon (METRO Chef, 27 May 2025).
+    # Packaged spices may carry cross-contact warnings. No unreviewed SKU receives this match.
+    Ingredient("cinnamon", "Ground cinnamon", "Мляна канела", "pantry", "kg", 365,
+               ("мляна канела", "смляна канела", "ground cinnamon"), (), 2030, 30, 170, 5,
+               retail_identities=()),
     Ingredient("walnuts", "Walnuts", "Орехи", "pantry", "kg", 180,
                ("орехи", "орехови ядки", "орех"), ("nuts",), 6540, 150, 140, 650, exclude=("шоколад", "орехова")),
     # --- Deli, ready-to-eat and condiments (composed meals: "руска салата със салам, лютеница и хляб") ------

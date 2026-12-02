@@ -4,7 +4,7 @@ import type { Ingredient, PlanDraft, Preferences, Recipe } from "../domain/types
 
 /** Conservative carbohydrate-source exclusions, not measured GI values or a diabetes prescription. */
 export const STRICT_CARB_IDS = new Set(["sugar", "honey", "bread_white", "bread_wholegrain", "pasta", "rice",
-  "flour", "potatoes", "bulgur", "oats", "bananas"]);
+  "flour", "filo_pastry", "potatoes", "bulgur", "oats", "bananas"]);
 
 export function scrapsProblems(recipe: Recipe, cartIds: Set<string>): string[] {
   return [...new Set([...recipe.ingredients, ...(recipe.addOns ?? []).flatMap((a) => a.ingredients)]
