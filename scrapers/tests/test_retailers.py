@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 
+from koshiyam_scrapers.normalize import parse_pack_size
 from koshiyam_scrapers.sources import billa, kaufland
 
 TILE = """
@@ -69,6 +70,26 @@ def test_kaufland_card_prices_are_kept_apart():
 def test_kaufland_detects_layout_change():
     with pytest.raises(kaufland.LayoutChanged):
         kaufland.parse_offers("<html><body>Нещо се обърка</body></html>", date(2026, 10, 27))
+
+
+@pytest.mark.parametrize(("hint", "expected"), [
+    ("5 кг в мрежа", (5.0, "kg", False)),
+    ("1 кг", (1.0, "kg", False)),
+    ("300 г", (0.3, "kg", False)),
+    ("10 бр. в опаковка", (10.0, "pc", False)),
+    ("6 х 0,5 л кен", (3.0, "l", False)),
+    ("18 бр. х 50 г", (0.9, "kg", False)),
+    ("кг", (1.0, "kg", True)),
+    ("75 мл или 1 бр.", None),
+    ("0,5 - 1 кг", None),
+    ("10 бр. на покупка", None),
+    ("5+1 х 0,5 л кен", None),
+])
+def test_kaufland_shelf_pack_is_exact(hint, expected):
+    tile = _kaufland_page(60).replace("кг</div>", f"{hint}</div>")
+    offer = kaufland.parse_offers(tile, date(2026, 10, 27))[0]
+    pack = parse_pack_size(offer.name, offer.unit_hint)
+    assert ((pack.quantity, pack.unit, pack.loose) if pack else None) == expected
 
 
 BILLA_ROW = """
