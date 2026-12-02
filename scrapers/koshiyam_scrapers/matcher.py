@@ -17,6 +17,8 @@ def _fix_homoglyphs(word: str) -> str:
 
 
 def _norm(text: str) -> str:
+    # KZP sometimes concatenates a Latin brand with the capitalised Bulgarian product name.
+    text = re.sub(r"(?<=[a-z])(?=[А-Я])", " ", text)
     text = text.lower().replace("ё", "е")
     text = " ".join(_fix_homoglyphs(w) for w in text.split())
     text = re.sub(r"[^\w\s%/]", " ", text)
