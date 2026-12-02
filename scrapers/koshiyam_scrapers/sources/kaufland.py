@@ -1,15 +1,17 @@
 """Kaufland Bulgaria weekly offers (https://www.kaufland.bg/aktualni-predlozheniya/oferti.html).
 
-Kaufland is not (yet) in the KZP daily archive, so its promotions are read from the
-public offers page. Offers are chain-wide: they apply in every Kaufland store.
+The weekly page is specific to its selected store. KZP separately supplies daily
+store-level prices.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import re
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import date
 from functools import lru_cache
 
@@ -24,12 +26,15 @@ log = logging.getLogger(__name__)
 
 OFFERS_URL = "https://www.kaufland.bg/aktualni-predlozheniya/oferti.html"
 STORES_URL = "https://www.kaufland.bg/.klstorefinder.json"  # the store finder's public data file
+# Representative flyers for Sofia-Mladost, Varna-Vladislav Varnenchik and Burgas-Slaveykov.
+FLYER_STORES = ("BG1000", "BG3400", "BG4000")
 TILE_SELECTOR = "a.k-product-tile"
 MIN_EXPECTED_TILES = 50  # fewer means the layout changed or we were served a stub page
 
 _DATE = r"(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?\.?(?![\d.])"
 _DATE_RANGE = re.compile(r"(?<!\d)" + _DATE + r"\s*(?:г\.)?\s*(?:[-–—]|до)\s*" + _DATE, re.IGNORECASE)
 _SINGLE_DATE = re.compile(r"валидн(?:и|о)\s+на\s+" + _DATE, re.IGNORECASE)
+_MULTIBUY = re.compile(r"\b\d+\s*\+\s*\d+\b|\bвземи\s+\d+\s*,?\s*плати\s+\d+\b", re.IGNORECASE)
 
 
 class LayoutChanged(RuntimeError):
@@ -106,6 +111,12 @@ def parse_offers(html: str, today: date) -> list[RawOffer]:
             continue
         card_price = parse_price(_text(loyalty, ".k-price-tag__price")) if loyalty is not None else None
         section = tile.find_parent(class_="k-product-section")
+        # A two-pack promotion can display the crossed-out *total for both*
+        # beside the single-pack size. Neither amount is a single-pack quote.
+        promotion = _text(tile, ".k-product-tile__promo")
+        heading = _text(section, ".k-product-section__headline") if section else ""
+        if _MULTIBUY.search(promotion) or _MULTIBUY.search(heading):
+            continue
         validity_text = _text(section, ".k-product-section__subheadline") if section else ""
         validity = parse_validity(validity_text, today)
         if validity is None or validity[1] < today:
@@ -145,16 +156,45 @@ def parse_offers(html: str, today: date) -> list[RawOffer]:
     return offers
 
 
-def fetch(client: PoliteClient, today: date | None = None) -> Iterator[RawOffer]:
+def _check_published_store(html: str, expected_id: str) -> None:
+    # Read the retailer's serialized page data, without executing the script.
+    match = re.search(r"""window\.SSR\[['"][^'"]+['"]\]\s*=\s*(?=\{"component":"OfferTemplate")""", html)
+    if match:
+        try:
+            data, _ = json.JSONDecoder().raw_decode(html, match.end())
+            cycles = data["props"]["offerData"]["cycles"]
+            ids = {category["offerCategoryId"].split("_", 1)[0]
+                   for cycle in cycles for category in cycle["categories"] if category["offers"]}
+            if ids == {expected_id}:
+                return
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise LayoutChanged("invalid store identity in the offers page") from exc
+    raise LayoutChanged(f"offers page did not identify requested store {expected_id}")
+
+
+def fetch(client: PoliteClient, today: date | None = None, *, stores: list[StoreRow] | None = None) -> Iterator[RawOffer]:
     today = today or date.today()
-    html = client.get(OFFERS_URL).text
-    try:
-        offers = parse_offers(html, today)
-    except LayoutChanged as exc:
-        log.warning("Kaufland static HTML unusable (%s); retrying with a headless browser", exc)
-        offers = parse_offers(fetch_rendered(OFFERS_URL, TILE_SELECTOR), today)
-    log.info("Kaufland: %d offers", len(offers))
-    yield from offers
+    store_by_id = {s.external_id: s for s in (fetch_stores(client) if stores is None else stores)}
+    if not set(FLYER_STORES).issubset(store_by_id):
+        raise LayoutChanged("Kaufland store finder is missing a requested flyer store")
+    scoped: list[RawOffer] = []
+    for store_id in FLYER_STORES:
+        store = store_by_id[store_id]
+        url = f"{OFFERS_URL}?storeName={store_id}"
+        html = client.get(url, headers={"Cookie": f"x-aem-variant={store_id}"}).text
+        try:
+            _check_published_store(html, store_id)
+            offers = parse_offers(html, today)
+        except LayoutChanged as exc:
+            log.warning("Kaufland %s static HTML unusable (%s); retrying rendered page", store_id, exc)
+            html = fetch_rendered(url, TILE_SELECTOR, cookies={"x-aem-variant": store_id})
+            _check_published_store(html, store_id)
+            offers = parse_offers(html, today)
+        log.info("Kaufland %s: %d offers", store_id, len(offers))
+        scoped.extend(replace(o, store_external_id=store_id, store_name=store.name, store_address=store.address)
+                      for o in offers)
+    # A partial regional run must not advance the chain freshness indicator.
+    yield from scoped
 
 
 def parse_stores(payload: list[dict]) -> list[StoreRow]:

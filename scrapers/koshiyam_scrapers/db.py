@@ -351,7 +351,12 @@ class Database:
         return count
 
     def insert_prices(self, prices: Iterable[PriceRow]) -> tuple[int, int]:
-        """Upsert prices; returns (rows written, rows unchanged). Identical rows are not rewritten."""
+        """Upsert prices and return written and unchanged row counts."""
+        written, unchanged, _ = self.write_prices(prices)
+        return written, unchanged
+
+    def write_prices(self, prices: Iterable[PriceRow]) -> tuple[int, int, int]:
+        """Return written, unchanged and currently usable rows from this batch."""
         with self.conn.cursor() as cur:
             cur.execute(
                 "create temp table stage_prices (chain text, product_code text, store_external_id text,"
@@ -367,16 +372,7 @@ class Database:
                     n += 1
             if n == 0:
                 self.conn.rollback()
-                return 0, 0
-            cur.execute(
-                """
-                select count(*) from stage_prices sp
-                join public.products pr on pr.chain_code = sp.chain and pr.external_code = sp.product_code
-                left join public.stores st on st.chain_code = sp.chain and st.external_id = sp.store_external_id
-                where pr.ingredient_id is not null and (sp.store_external_id is null or st.id is not null)
-                """
-            )
-            eligible = cur.fetchone()[0]
+                return 0, 0, 0
             cur.execute(
                 """
                 insert into public.prices (product_id, store_id, price_eur, promo_price_eur, valid_from, valid_to, source,
@@ -406,8 +402,30 @@ class Database:
                 """
             )
             written = cur.rowcount
+            # Use stored rows, including unchanged observations. A candidate may have
+            # been dropped for an unknown ingredient/store or collapsed as a duplicate.
+            cur.execute(
+                """
+                select count(distinct p.id), count(distinct p.id) filter (
+                    where not p.quarantined and pr.pack_size > 0 and pr.pack_unit is not null
+                      and p.valid_from <= today and (p.valid_to is null or p.valid_to >= today)
+                      and (p.valid_from >= today - 14
+                           or (pr.chain_code = 'kaufland' and p.source = 'scraper' and p.valid_to is not null))
+                )
+                from stage_prices sp
+                cross join (select (now() at time zone 'Europe/Sofia')::date as today) d
+                join public.products pr on pr.chain_code = sp.chain and pr.external_code = sp.product_code
+                left join public.stores st on st.chain_code = sp.chain and st.external_id = sp.store_external_id
+                join public.prices p on p.product_id = pr.id and p.valid_from = sp.valid_from
+                  and p.source = sp.source::public.price_source
+                  and coalesce(p.store_id, '00000000-0000-0000-0000-000000000000'::uuid)
+                    = coalesce(st.id, '00000000-0000-0000-0000-000000000000'::uuid)
+                where pr.ingredient_id is not null and (sp.store_external_id is null or st.id is not null)
+                """
+            )
+            accepted, current = cur.fetchone()
         self.conn.commit()
-        return written, max(0, eligible - written)
+        return written, accepted - written, current
 
     def quarantine_glitch_prices(self) -> int:
         """Quarantine this run's prices that fell more than 80 % below their 30-day average."""
@@ -416,6 +434,33 @@ class Database:
             n = cur.fetchone()[0]
         self.conn.commit()
         return n
+
+    def quarantine_chain_glitches(self, chain: str) -> int:
+        """Apply the nightly 80% drop rule to one chain during a targeted recovery."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                """
+                with history as (
+                    select pr.product_id, avg(coalesce(pr.promo_price_eur, pr.price_eur)) as avg_price
+                    from public.prices pr join public.products p on p.id = pr.product_id
+                    where p.chain_code = %s and not pr.quarantined
+                      and pr.observed_at < now() - interval '36 hours'
+                      and pr.observed_at >= now() - interval '30 days'
+                    group by pr.product_id
+                    having count(*) >= 3
+                )
+                update public.prices pr
+                set quarantined = true, quarantine_reason = 'More than 80 percent below the 30-day average'
+                from history h
+                where pr.product_id = h.product_id and not pr.quarantined
+                  and pr.observed_at >= now() - interval '36 hours'
+                  and coalesce(pr.promo_price_eur, pr.price_eur) < 0.2 * h.avg_price
+                """,
+                (chain,),
+            )
+            count = cur.rowcount
+        self.conn.commit()
+        return count
 
     def refresh_baselines_and_prune(self, keep_days: int = 60) -> tuple[int, int]:
         with self.conn.cursor() as cur:
