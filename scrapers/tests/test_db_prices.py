@@ -37,6 +37,36 @@ def _row(price: str, promo: str | None) -> PriceRow:
                     date(2026, 11, 2), date(2026, 11, 3), "kzp_open_data")
 
 
+@pytest.mark.parametrize("method", ["ai", "manual", "rules", None])
+def test_reused_kaufland_code_cannot_change_identity_or_append_prices(db, method):
+    code = "9999901202602"
+    original = ProductRow("kaufland", code, "Test Картофи 1кг", "potatoes", 1, "kg", 90, False, None, None)
+    today = date.today()
+    price = replace(_row("2.10", None), product_code=code, valid_from=today, valid_to=today,
+                    observed_name=original.name)
+    try:
+        assert db.upsert_products([original]) == 1
+        assert db.write_prices([price]) == (1, 0, 1)
+        with db.conn.cursor() as cur:
+            cur.execute("update public.products set normalized_by=%s where chain_code='kaufland' and external_code=%s",
+                        (method, code))
+        db.conn.commit()
+        other = replace(original, name="Test Яйца 6 бр.", ingredient_id="eggs", pack_unit="pc", pack_size=6)
+        assert db.upsert_products([other]) == 0
+        assert db.write_prices([replace(price, observed_name=other.name, price_eur=Decimal("3.10"))]) == (0, 0, 0)
+        assert db.write_prices([replace(price, observed_name="TEST   Картофи 1кг")]) == (0, 1, 1)
+        with db.conn.cursor() as cur:
+            cur.execute("select p.raw_name, p.ingredient_id, r.price_eur, p.normalized_by from public.products p"
+                        " join public.prices r on r.product_id=p.id where chain_code='kaufland' and external_code=%s",
+                        (code,))
+            assert cur.fetchall() == [(original.name, "potatoes", Decimal("2.10"), method)]
+    finally:
+        db.conn.rollback()
+        with db.conn.cursor() as cur:
+            cur.execute("delete from public.products where chain_code='kaufland' and external_code=%s", (code,))
+        db.conn.commit()
+
+
 def test_duplicate_rows_in_one_feed_are_written_once(db):
     # Production, 2 Nov: Kaufland's KZP file listed a product twice for the same store and day, and the whole chain
     # failed with "ON CONFLICT DO UPDATE command cannot affect row a second time".

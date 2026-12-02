@@ -52,6 +52,7 @@ class PriceRow:
     valid_to: date | None
     source: str
     loyalty_price_eur: Decimal | None = None
+    observed_name: str | None = None
 
 
 class Database:
@@ -344,6 +345,11 @@ class Database:
                       normalized_by = case when public.products.normalized_by in ('ai', 'manual')
                                            then public.products.normalized_by else excluded.normalized_by end,
                       normalized_at = coalesce(public.products.normalized_at, excluded.normalized_at)
+                -- A reused numeric Kaufland code must never rename an existing
+                -- product (including one whose manual/AI match is protected).
+                where excluded.chain_code <> 'kaufland' or excluded.external_code !~ '^[0-9]+$'
+                   or lower(btrim(regexp_replace(public.products.raw_name, '[[:space:]]+', ' ', 'g')))
+                    = lower(btrim(regexp_replace(excluded.raw_name, '[[:space:]]+', ' ', 'g')))
                 """
             )
             count = cur.rowcount
@@ -361,18 +367,32 @@ class Database:
             cur.execute(
                 "create temp table stage_prices (chain text, product_code text, store_external_id text,"
                 " price_eur numeric, promo_price_eur numeric, valid_from date, valid_to date, source text,"
-                " loyalty_price_eur numeric)"
+                " loyalty_price_eur numeric, observed_name text)"
                 " on commit drop"
             )
             n = 0
             with cur.copy("copy stage_prices from stdin") as copy:
                 for p in prices:
                     copy.write_row((p.chain, p.product_code, p.store_external_id, p.price_eur, p.promo_price_eur,
-                                    p.valid_from, p.valid_to, p.source, p.loyalty_price_eur))
+                                    p.valid_from, p.valid_to, p.source, p.loyalty_price_eur, p.observed_name))
                     n += 1
             if n == 0:
                 self.conn.rollback()
                 return 0, 0, 0
+            # Price rows arrive in a separate transaction from product upserts.
+            # Recheck persisted identity here, also excluding conflicts from freshness counts.
+            cur.execute(
+                """
+                delete from stage_prices s
+                where s.chain = 'kaufland' and s.source = 'kzp_open_data' and s.product_code ~ '^[0-9]+$'
+                  and not exists (
+                      select from public.products p where p.chain_code = s.chain and p.external_code = s.product_code
+                      and lower(btrim(regexp_replace(s.observed_name, '[[:space:]]+', ' ', 'g')))
+                        = lower(btrim(regexp_replace(p.raw_name, '[[:space:]]+', ' ', 'g'))))
+                """
+            )
+            if cur.rowcount:
+                log.warning("Kaufland KZP: skipped %d prices with unverified product identities", cur.rowcount)
             cur.execute(
                 """
                 insert into public.prices (product_id, store_id, price_eur, promo_price_eur, valid_from, valid_to, source,

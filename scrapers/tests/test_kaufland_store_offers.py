@@ -102,3 +102,20 @@ def test_bundle_total_never_becomes_a_single_pack_quote(element, condition):
     page = page.replace(f'<div class="{target}">', f'<div class="{element}">{condition}</div><div class="{target}">')
     with pytest.raises(kaufland.LayoutChanged):
         kaufland.parse_offers(page, AS_OF)
+
+
+def test_purchase_caps_withhold_repeat_quotes_only_at_the_affected_store():
+    def get(url, headers):
+        store = url.split("storeName=")[1]
+        rows = [_article(store, n) for n in range(60)]
+        rows[2]["detailDescription"] = "капацитет до 250 г кафе на зърна"
+        if store == "BG3400":
+            rows.append(dict(rows[0], detailDescription="кг  до 5 кг  на  покупка"))
+            rows[1]["detailDescription"] = "Захар\n1 кг\nдо 30 бр. на покупка"
+        return SimpleNamespace(text=_page_store(store, articles=rows))
+
+    offers = list(kaufland.fetch(SimpleNamespace(get=get), AS_OF, stores=STORES))
+    assert len(offers) == 178
+    for offer in offers:
+        if offer.store_external_id == "BG3400":
+            assert offer.product_code not in {"flyer:00000000", "flyer:00000001"}

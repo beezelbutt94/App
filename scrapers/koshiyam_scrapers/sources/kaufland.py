@@ -35,6 +35,11 @@ _DATE = r"(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?\.?(?![\d.])"
 _DATE_RANGE = re.compile(r"(?<!\d)" + _DATE + r"\s*(?:г\.)?\s*(?:[-–—]|до)\s*" + _DATE, re.IGNORECASE)
 _SINGLE_DATE = re.compile(r"валидн(?:и|о)\s+на\s+" + _DATE, re.IGNORECASE)
 _MULTIBUY = re.compile(r"\b\d+\s*\+\s*\d+\b|\bвземи\s+\d+\s*,?\s*плати\s+\d+\b", re.IGNORECASE)
+_PURCHASE_CAP = re.compile(
+    r"\b\d+(?:[.,]\d+)?\s*(?:кг|г|мл|л|бр\.?|брой|броя|опаковки|пакета|бутилки)?"
+    r"\s+(?:на|за)\s+(?:(?:един|една|едно)\s+)?(?:покупка|клиент|домакинство)\b",
+    re.IGNORECASE,
+)
 _PAGE_DATA = re.compile(r"""window\.SSR\[['"][^'"]+['"]\]\s*=\s*(?=\{\s*"component"\s*:\s*"OfferTemplate")""")
 
 
@@ -218,6 +223,7 @@ def parse_offers(html: str, today: date, *, store: StoreRow | None = None) -> li
             raise LayoutChanged("incomplete structured store flyer")
         quotes = {}
         conflicting = set()
+        capped_products = set()
         for category in categories:
             if _MULTIBUY.search(category.get("displayName") or ""):
                 continue
@@ -225,11 +231,19 @@ def parse_offers(html: str, today: date, *, store: StoreRow | None = None) -> li
                 offer = _structured_offer(item, today, store_id, store)
                 if offer is None:
                     continue
+                # A SKU can recur in other sections without the complete conditions.
+                # The planner cannot represent a checkout limit. Withhold all quotes
+                # for this SKU within this store flyer while that limit is present.
+                terms = " ".join(str(item.get(field) or "") for field in
+                                 ("title", "subtitle", "unit", "detailTitle", "detailDescription"))
+                if _PURCHASE_CAP.search(terms) or _PURCHASE_CAP.search(category.get("displayName") or ""):
+                    capped_products.add(offer.product_code)
                 key = (offer.product_code, offer.valid_from)
                 if key in quotes and quotes[key] != offer:
                     conflicting.add(key)
                 quotes[key] = offer
-        retained = [offer for key, offer in quotes.items() if key not in conflicting]
+        retained = [offer for key, offer in quotes.items()
+                    if key not in conflicting and offer.product_code not in capped_products]
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise LayoutChanged("invalid structured store flyer") from exc
     if not retained:
