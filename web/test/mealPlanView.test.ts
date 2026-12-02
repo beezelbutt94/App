@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateForDay, groceryCsv, projectWeek } from "../lib/mealPlanView";
+import { dateForDay, formatMenuDay, groceryCsv, projectWeek } from "../lib/mealPlanView";
 
 describe("Weekly planner projection", () => {
   it("binds meal recipe ids to titles, instructions, and day offsets", () => {
@@ -19,6 +19,31 @@ describe("Weekly planner projection", () => {
     expect(days[0]?.meals[0]).toEqual({
       recipeId: "r2", kind: "dinner", title: "Печени зеленчуци", minutes: 18, steps: ["Измийте", "Изпечете"],
     });
+  });
+  it("formats only real calendar dates in Bulgarian and handles day rollovers", () => {
+    expect(formatMenuDay("2026-12-31", 1)).toBe("1 януари 2027 г.");
+    expect(formatMenuDay("2028-02-29")).toBe("29 февруари 2028 г.");
+    expect(formatMenuDay("2026-02-30", 1)).toBe("2026-02-30");
+    expect(formatMenuDay("missing")).toBe("missing");
+    expect(formatMenuDay("")).toBe("");
+  });
+
+  it("resolves only the authored source of the saved recipe, including meal and swap variants", () => {
+    const source = "lib-bg-main-patatnik";
+    const reference = "https://www.bonapeti.bg/recepti/patatnik2/";
+    const read = (id: string, marker?: unknown) => projectWeek({
+      days: [{ day: 0, meals: [{ recipe_id: id }] }],
+      recipes: [{ id, name: "Пататник", culinary_source_id: marker, culinary_reference: "https://example.org" }],
+    })[0]?.meals[0]?.culinaryReference;
+    for (const suffix of ["", "-lunch", "-dinner", "-s2", "-dinner-s2"]) {
+      expect(read(source + suffix, source)).toBe(reference);
+    }
+    for (const [id, marker] of [
+      [source, undefined], [source, "lib-bg-main-stefani-roll"], [source, "https://example.org"],
+      ["book-personal-s1", source], [source + "-different", source], ["__proto__", "__proto__"],
+    ] as const) {
+      expect(read(id, marker)).toBeUndefined();
+    }
   });
   it("does not render unrecognized or missing recipe data as unsafe HTML", () => {
     expect(projectWeek(null)).toEqual([]);
