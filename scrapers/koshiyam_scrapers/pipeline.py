@@ -150,7 +150,7 @@ def _product_for(offer: RawOffer, matcher: IngredientMatcher,
         ingredient_id, pack_size, pack_unit = known[0], known[1], known[2]
         by_rules = False
     else:
-        match = matcher.match(offer.name)
+        match = matcher.match(offer.name, chain=offer.chain, source=offer.source, code=offer.product_code)
         ingredient_id = match.ingredient.id if match else None
         size = parse_pack_size(offer.name, offer.unit_hint)
         pack_size, pack_unit = (size.quantity, size.unit) if size else (None, None)
