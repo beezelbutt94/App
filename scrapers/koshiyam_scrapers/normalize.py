@@ -60,9 +60,17 @@ def parse_pack_size(name: str, unit_hint: str | None = None) -> PackSize | None:
     text = _PURCHASE_LIMIT.sub(" ", " ".join(name.split()))
     # Kaufland lists the actual pack in a separate field. A numeric hint must
     # describe exactly one pack: a range, purchase limit or bundle is ambiguous.
-    numeric_hint = bool(unit_hint and re.search(r"\d", unit_hint))
+    hint = " ".join((unit_hint or "").lower().split()).rstrip(".")
+    numeric_hint = bool(re.search(r"\d", hint))
     if numeric_hint:
-        text = _PACK_CONTAINER.sub("", " ".join(unit_hint.split())).rstrip(".")
+        # A labelled reference price ("за 1 кг") still denotes loose goods.
+        if _PER_KG.fullmatch(hint):
+            return PackSize(1.0, "kg", loose=True)
+        if _PER_L.fullmatch(hint):
+            return PackSize(1.0, "l", loose=True)
+        if _PER_PC.fullmatch(hint):
+            return PackSize(1.0, "pc")
+        text = _PACK_CONTAINER.sub("", hint).rstrip(".")
         text = re.sub(r"(?<=\d)\s*бр\.?\s*(?=[xх])", " ", text, flags=re.IGNORECASE)
     # "около 2кг", "ок.1,4 кг", "~10КГ": a variable-weight item. Bulgarian shelf prices for weighed
     # goods are per kg/l, so the listed price is taken as the price of ONE base unit. If a retailer
@@ -75,8 +83,7 @@ def parse_pack_size(name: str, unit_hint: str | None = None) -> PackSize | None:
     # The retailer's price-unit hint takes precedence over weight in the title:
     # "10КГ КАРТОФИ" can describe a bulk batch, while a shelf tile marked "кг"
     # explicitly prices one kilogram. Never reinterpret a "бр." tile this way.
-    if unit_hint:
-        hint = unit_hint.strip().lower().rstrip(".")
+    if hint:
         if hint in ("кг", "kg"):
             return PackSize(1.0, "kg", loose=True)
         if hint in ("л", "l", "литър", "литра"):
