@@ -1,0 +1,47 @@
+name: Baking rollback proof
+on:
+  push:
+    branches: [qa/ingredient-rollback-81ac435]
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_PASSWORD: local_ci_only
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: local_ci_only
+      PGDATABASE: qa_baking_proof
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Prove repeatability, protected rows and unchanged catalog
+        run: bash supabase/tests/qa_baking_inverse_81ac435.sh
+
+  record:
+    needs: postgres
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      statuses: write
+    steps:
+      - name: Attach the evidence run to this proof commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.postgres.result }}
+        run: |
+          state=failure
+          if [[ "$RESULT" == success ]]; then state=success; fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context=qa/baking-rollback -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" -f description="PostgreSQL 17 migration and inverse evidence"
