@@ -250,6 +250,7 @@ export function storedRecipe(r: Recipe, name: (ingredientId: string) => string, 
     difficulty: r.difficulty,
     cuisine: r.cuisine,
     steps: r.steps,
+    ...(r.culinarySourceId ? { culinary_source_id: r.culinarySourceId } : {}),
     ingredients: r.ingredients.map((x) => ({
       ingredient_id: x.ingredientId,
       name: name(x.ingredientId),

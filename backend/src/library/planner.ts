@@ -212,6 +212,7 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
     const recipe: Recipe = {
       id: lib.id, name: lib.name[prefs.locale], mealType, ingredients: items, steps: lib.steps[prefs.locale],
       prepMinutes: lib.prepMinutes, kcalPerPortion: kcalOf(items, ingredients), difficulty: lib.difficulty, cuisine: lib.cuisine,
+      ...(lib.culinaryReference ? { culinarySourceId: lib.id } : {}),
       ...(addOns ? { addOns } : {}),
     };
     // Belt and braces: the text must not name anything the household is allergic to (library.test.ts checks it too).
