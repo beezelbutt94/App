@@ -37,7 +37,8 @@ def test_fetch_publishes_prices_only_for_the_identified_store():
         return SimpleNamespace(text=_page_store(store) + _kaufland_page(60))
 
     offers = list(kaufland.fetch(SimpleNamespace(get=get), AS_OF, stores=STORES))
-    assert len(offers) == 180
+    assert {o.store_external_id for o in offers} == {"BG1000", "BG3400", "BG4000", "BG2020"}
+    assert len(offers) == 240
     assert {(o.store_external_id, o.store_name, o.store_address) for o in offers} == {
         (s.external_id, s.name, s.address) for s in STORES
     }
@@ -65,16 +66,18 @@ def test_sku_dates_pack_and_prices_come_from_article_and_conflicts_are_withheld(
     assert all(o.product_code.startswith("flyer:") and o.store_external_id == STORE.external_id for o in offers)
 
 
-def test_fallback_to_default_store_cannot_publish_partial_batch(monkeypatch):
+@pytest.mark.parametrize("wrong_store", ["BG3400", "BG2020"])
+def test_fallback_to_default_store_cannot_publish_partial_batch(monkeypatch, wrong_store):
     def get(url, headers):
-        return SimpleNamespace(text=_page_store("BG1000") + _kaufland_page(60))
+        store = url.split("storeName=")[1]
+        return SimpleNamespace(text=_page_store("BG1000" if store == wrong_store else store) + _kaufland_page(60))
 
     def rendered(url, selector, *, cookies):
-        assert cookies == {"x-aem-variant": "BG3400"}
+        assert cookies == {"x-aem-variant": wrong_store}
         return _page_store("BG1000") + _kaufland_page(60)
 
     monkeypatch.setattr(kaufland, "fetch_rendered", rendered)
-    with pytest.raises(kaufland.LayoutChanged, match="BG3400"):
+    with pytest.raises(kaufland.LayoutChanged, match=wrong_store):
         next(kaufland.fetch(SimpleNamespace(get=get), AS_OF, stores=STORES))
 
 
@@ -87,7 +90,7 @@ def test_same_sku_with_different_regional_pack_sizes_is_withheld_everywhere():
         return SimpleNamespace(text=_page_store(store, articles=rows))
 
     offers = list(kaufland.fetch(SimpleNamespace(get=get), AS_OF, stores=STORES))
-    assert len(offers) == 177
+    assert len(offers) == 236
     assert all(o.product_code != "flyer:00000000" for o in offers)
 
 
@@ -115,7 +118,7 @@ def test_purchase_caps_withhold_repeat_quotes_only_at_the_affected_store():
         return SimpleNamespace(text=_page_store(store, articles=rows))
 
     offers = list(kaufland.fetch(SimpleNamespace(get=get), AS_OF, stores=STORES))
-    assert len(offers) == 178
+    assert len(offers) == 238
     for offer in offers:
         if offer.store_external_id == "BG3400":
             assert offer.product_code not in {"flyer:00000000", "flyer:00000001"}

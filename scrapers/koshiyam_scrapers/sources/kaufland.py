@@ -26,8 +26,8 @@ log = logging.getLogger(__name__)
 
 OFFERS_URL = "https://www.kaufland.bg/aktualni-predlozheniya/oferti.html"
 STORES_URL = "https://www.kaufland.bg/.klstorefinder.json"  # the store finder's public data file
-# Representative flyers for Sofia-Mladost, Varna-Vladislav Varnenchik and Burgas-Slaveykov.
-FLYER_STORES = ("BG1000", "BG3400", "BG4000")
+# Sofia-Mladost, Varna-Vladislav Varnenchik, Burgas-Slaveykov and Vratsa-Holiday Park.
+FLYER_STORES = ("BG1000", "BG3400", "BG4000", "BG2020")
 TILE_SELECTOR = "a.k-product-tile"
 MIN_EXPECTED_TILES = 50  # fewer means the layout changed or we were served a stub page
 
