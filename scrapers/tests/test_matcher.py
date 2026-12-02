@@ -2,6 +2,26 @@ import pytest
 
 from koshiyam_scrapers.matcher import IngredientMatcher
 
+
+def test_plain_filo_requires_the_verified_source_identity_and_label():
+    matcher = IngredientMatcher()
+    scope = {"chain": "kaufland", "source": "kzp_open_data", "code": "20770301"}
+    name = "София Мел финни кори 470г"
+    matched = matcher.match(name.upper(), **scope)
+    assert matched is not None and matched.ingredient.id == "filo_pastry"
+    assert matched.ingredient.allergens == ("gluten",)
+    assert matcher.match(name) is None
+    for field in scope:
+        assert matcher.match(name, **{**scope, field: "another"}) is None
+    for variant in ("София Мел финни кори 500г", name + " със сладък пълнеж", "plain wheat filo sheets"):
+        assert matcher.match(variant, **scope) is None
+
+
+@pytest.mark.parametrize("name", ["Мляна канела", "канелена захар", "Печиво с мляна канела", "ground cinnamon"])
+def test_cinnamon_stays_unpriced_until_a_packaged_product_is_reviewed(name):
+    match = IngredientMatcher().match(name, chain="kaufland", source="kzp_open_data", code="03900536")
+    assert match is None or match.ingredient.id != "cinnamon"
+
 matcher = IngredientMatcher()
 
 
@@ -102,4 +122,3 @@ def test_juice_exclusion_does_not_reject_longer_unrelated_word():
     assert match is not None
     assert match.ingredient.id == "tomatoes"
     assert matcher.match("Доматен сок 1л") is None
-

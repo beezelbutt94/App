@@ -17,6 +17,16 @@ describe("legacy recipe library -> catalog draft staging", () => {
     expect(plan.complete_count).toBe(LIBRARY.length);
   });
 
+  it("retains research references and label review status when staging an original", () => {
+    const rows = LIBRARY.filter(r => r.culinaryReference);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      const { recipes } = buildRecipeImportPlan([r], ingredients);
+      expect(recipes[0]?.version.metadata).toMatchObject({ culinary_reference: r.culinaryReference,
+        instruction_author: "KoShiYam", retail_label_review: "pending", requires_editorial_review: true });
+    }
+  });
+
   it("generates stable UUIDs and identical manifests for identical source", () => {
     const a = buildRecipeImportPlan(LIBRARY, ingredients);
     const b = buildRecipeImportPlan(LIBRARY, ingredients);

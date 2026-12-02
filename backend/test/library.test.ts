@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mealTypesFor } from "../src/ai/agents.js";
-import { ALLERGEN_KEYWORDS, findAllergenWords, validatePlanSafety } from "../src/domain/safety.js";
+import { ALLERGEN_KEYWORDS, exclusionReason, findAllergenWords, validatePlanSafety } from "../src/domain/safety.js";
 import { buildGroceryList } from "../src/domain/grocery.js";
 import { leftovers, type ExistingLine } from "../src/domain/swap.js";
 import type { Preferences } from "../src/domain/types.js";
@@ -60,6 +60,47 @@ function inputsFor(p: Preferences, offers = catalogOffers()): LibraryInputs {
   const { prices, allowed } = checkFeasibility(planInputs);
   return { prefs: p, startDate: START, ingredients: CATALOG, offersByIngredient: offers, prices, allowedIds: new Set(allowed.map((i) => i.id)) };
 }
+
+describe("researched Bulgarian recipes", () => {
+  const additions = LIBRARY.filter((recipe) => recipe.culinaryReference);
+  it("keeps provenance, bilingual instructions and distinct ingredient profiles", () => {
+    const signature = (r: (typeof LIBRARY)[number]) => r.ingredients.map(([id, amount, unit]) => `${id}:${amount}:${unit}`).sort().join(",");
+    const legacy = new Set(LIBRARY.filter(r => !r.culinaryReference).map(signature));
+    for (const family of ["sandwich", "pancake", "banitsa", "main"]) {
+      expect(additions.some(recipe => recipe.id.startsWith(`lib-bg-${family}-`))).toBe(true);
+    }
+    expect(new Set(additions.map(signature)).size).toBe(additions.length);
+    for (const recipe of additions) {
+      expect(new URL(recipe.culinaryReference!).protocol).toBe("https:");
+      expect(legacy.has(signature(recipe)), recipe.id).toBe(false);
+      expect(recipe.cuisine).toBe("bulgarian");
+      expect(recipe.steps.en.length).toBeGreaterThan(1);
+    }
+  });
+
+  it("uses whole eggs for egg-in-the-hole toast at different calorie targets", () => {
+    for (const target of [1500, 2400, 3100]) {
+      const p = prefs({ adults: 1, calorieTargetPerAdult: target });
+      const toast = candidates(inputsFor(p), "breakfast").find(x => x.recipe.id === "lib-bg-sandwich-egg-lyutenitsa");
+      expect(toast?.recipe.ingredients.find(i => i.ingredientId === "eggs")).toMatchObject({ quantityPerPortion: 1, unit: "pc" });
+    }
+  });
+
+  it("withholds pending retail labels for every declared EU allergen", () => {
+    const allergens = Object.keys(ALLERGEN_KEYWORDS);
+    expect(allergens).toHaveLength(14);
+    for (const allergen of allergens) {
+      const p = prefs({ allergies: [allergen], budgetEur: 300 });
+      for (const meal of ["breakfast", "lunch", "dinner", "snack"] as const) {
+        expect(candidates(inputsFor(p), meal).some(x => x.lib.retailLabelReview === "pending"), allergen).toBe(false);
+      }
+      for (const id of ["filo_pastry", "cinnamon"]) expect(exclusionReason(CATALOG.get(id)!, p)).toMatch(/^allergen:/);
+    }
+    for (const diet of ["gluten_free", "keto", "low_carb"] as const) {
+      expect(exclusionReason(CATALOG.get("filo_pastry")!, prefs({ diet }))).toBeTruthy();
+    }
+  });
+});
 
 function planned(p: Preferences) {
   const inp = inputsFor(p);

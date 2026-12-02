@@ -1,7 +1,9 @@
+import culinaryReferences from "../content/culinaryReferences.json";
+
 /** A read-only projection of the persisted planner output. Unknown legacy data is never trusted as UI markup. */
 export type IngredientView = { name: string; amount: string; approximate: boolean };
 export type RecipeAddonView = { diet: string; note: string; ingredients: IngredientView[] };
-export type MealView = { kind: string; title: string; steps: string[]; minutes: number | null; recipeId?: string;
+export type MealView = { kind: string; title: string; steps: string[]; minutes: number | null; recipeId?: string; culinaryReference?: string;
   ingredients?: IngredientView[]; addOns?: RecipeAddonView[] };
 export type DayView = { day: number; meals: MealView[] };
 type Obj = Record<string, unknown>;
@@ -16,6 +18,14 @@ const gramsPerPiece: Record<string, number> = Object.freeze({
   cucumbers: 250, zucchini: 200, eggplant: 300,
   apples: 170, pears: 180, lemons: 120, oranges: 180, bananas: 120,
 });
+/** Only authored recipes supply source IDs. Saved data never supplies an href. */
+const sources = new Map(Object.entries(culinaryReferences));
+function lookupCulinaryReference(recipeId: string, sourceId: unknown): string | undefined {
+  if (typeof sourceId !== "string" || !sources.has(sourceId) || !recipeId.startsWith(sourceId)) return undefined;
+  const suffix = recipeId.slice(sourceId.length);
+  return /^(?:-(?:breakfast|lunch|dinner|snack))?(?:-s[1-9][0-9]*)?$/.test(suffix)
+    ? sources.get(sourceId) : undefined;
+}
 const numberBg = (n: number) => new Intl.NumberFormat("bg-BG", { maximumFractionDigits: 2 }).format(n);
 function ingredientViews(raw: unknown): IngredientView[] {
   if (!Array.isArray(raw)) return [];
@@ -91,7 +101,9 @@ export function projectWeek(plan: unknown): DayView[] {
         const meal = record(rawMeal);
         const recipe = recipes.get(text(meal.recipe_id ?? meal.recipeId));
         const recipeId = text(meal.recipe_id ?? meal.recipeId);
+        const culinaryReference = lookupCulinaryReference(recipeId, recipe?.culinary_source_id);
         return {
+          ...(culinaryReference ? { culinaryReference } : {}),
           ...(recipe && /^[\w-]{1,120}$/.test(recipeId) ? { recipeId } : {}),
           kind: bounded(meal.meal_type ?? meal.mealType) || "Хранене",
           title: bounded(recipe?.name) || "Рецептата не е налична",
@@ -104,12 +116,22 @@ export function projectWeek(plan: unknown): DayView[] {
     }];
   });
 }
+const bulgarianDate = new Intl.DateTimeFormat("bg-BG", {
+  day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
+});
+function menuDayDate(start: string, offset: number): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !Number.isInteger(offset) || offset < 0 || offset > 30) return null;
+  const day = new Date(start + "T12:00:00Z");
+  if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== start) return null;
+  day.setUTCDate(day.getUTCDate() + offset);
+  return day;
+}
 export function dateForDay(start: string, offset: number): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !Number.isInteger(offset) || offset < 0 || offset > 30) return start;
-  const d = new Date(start + "T12:00:00Z");
-  if (!Number.isFinite(d.getTime())) return start;
-  d.setUTCDate(d.getUTCDate() + offset);
-  return d.toISOString().slice(0, 10);
+  return menuDayDate(start, offset)?.toISOString().slice(0, 10) ?? start;
+}
+export function formatMenuDay(start: string, offset = 0): string {
+  const day = menuDayDate(start, offset);
+  return day ? bulgarianDate.format(day) : start;
 }
 export type ExportLine = {
   display_name: string; quantity_needed: number; unit: string; packs: number;

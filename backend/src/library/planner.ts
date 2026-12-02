@@ -171,6 +171,7 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
   const composed = COMPOSED_MEALS.filter((m) => m.promoKeys.some((id) => allowedIds.has(id) && promoted(inp, id)));
   for (const lib of [...LIBRARY, ...composed]) {
     if (!lib.meals.includes(mealType)) continue;
+    if (strict.allergies.length && lib.retailLabelReview === "pending") continue;
     if (!isProperMeal(lib, mealType)) continue;
     // Each ingredient as written, else a close substitute on sale, else (seasonings and aromatics only) from home.
     // Anything the household may not eat rules the recipe out; substitutes pass the same checks.
@@ -180,7 +181,13 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
     const fromHome: string[] = [];
     let ok = true;
     for (const [id, quantityPerPortion, unit] of lib.ingredients) {
-      const use = usable(id) ? id : (SUBSTITUTES[id] ?? []).find(usable);
+      if (!safe(id)) {
+        ok = false;
+        break;
+      }
+      // A replacement may carry different retail allergens than the written ingredient.
+      const replacements = strict.allergies.length ? [] : SUBSTITUTES[id] ?? [];
+      const use = allowedIds.has(id) ? id : replacements.find(usable);
       if (use) {
         const had = quantities.get(use);
         quantities.set(use, { quantityPerPortion: (had?.quantityPerPortion ?? 0) + quantityPerPortion, unit });
@@ -196,11 +203,16 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
     // One adult portion as written in the library, scaled to this household's calorie target for the meal.
     const kcal = kcalOf(written, ingredients);
     const scale = kcal > 0 ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, kcalTarget(prefs, mealType) / kcal)) : 1;
-    const items = written.map((x) => ({ ...x, quantityPerPortion: roundQuantity(x.quantityPerPortion * scale, x.unit) }));
+    const items = written.map((x) => ({
+      ...x,
+      quantityPerPortion: lib.wholeEggPerServing && x.ingredientId === "eggs"
+        ? x.quantityPerPortion : roundQuantity(x.quantityPerPortion * scale, x.unit),
+    }));
     const addOns = sidesFor(lib, inp);
     const recipe: Recipe = {
       id: lib.id, name: lib.name[prefs.locale], mealType, ingredients: items, steps: lib.steps[prefs.locale],
       prepMinutes: lib.prepMinutes, kcalPerPortion: kcalOf(items, ingredients), difficulty: lib.difficulty, cuisine: lib.cuisine,
+      ...(lib.culinaryReference ? { culinarySourceId: lib.id } : {}),
       ...(addOns ? { addOns } : {}),
     };
     // Belt and braces: the text must not name anything the household is allergic to (library.test.ts checks it too).
