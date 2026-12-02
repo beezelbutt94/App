@@ -319,11 +319,13 @@ class Database:
                 insert into public.products (chain_code, external_code, raw_name, ingredient_id, pack_size, pack_unit,
                                              quality_score, is_low_quality, low_quality_reason, image_url,
                                              sold_by_weight, normalized_by, normalized_at)
-                select chain, code, name, ingredient_id, pack_size, pack_unit, quality_score, is_low_quality,
-                       low_quality_reason, image_url, sold_by_weight,
-                       case when ingredient_id is not null then 'rules' end,
-                       case when ingredient_id is not null then now() end
-                from stage_products
+                select st.chain, st.code, st.name, ing.id, st.pack_size, st.pack_unit,
+                       st.quality_score, st.is_low_quality, st.low_quality_reason, st.image_url,
+                       st.sold_by_weight,
+                       case when ing.id is not null then 'rules' end,
+                       case when ing.id is not null then now() end
+                from stage_products st
+                left join public.ingredients ing on ing.id = st.ingredient_id
                 on conflict (chain_code, external_code) do update
                   set raw_name = excluded.raw_name,
                       image_url = coalesce(excluded.image_url, public.products.image_url),

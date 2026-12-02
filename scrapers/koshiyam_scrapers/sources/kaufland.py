@@ -10,7 +10,8 @@ import hashlib
 import logging
 import re
 from collections.abc import Iterator
-from datetime import date, timedelta
+from datetime import date
+from functools import lru_cache
 
 from bs4 import BeautifulSoup
 
@@ -26,31 +27,51 @@ STORES_URL = "https://www.kaufland.bg/.klstorefinder.json"  # the store finder's
 TILE_SELECTOR = "a.k-product-tile"
 MIN_EXPECTED_TILES = 50  # fewer means the layout changed or we were served a stub page
 
-_DATE_RANGE = re.compile(r"(\d{1,2})\.(\d{1,2})\.?(?:(\d{4}))?\s*(?:г\.)?\s*[-–до]+\s*(\d{1,2})\.(\d{1,2})\.?(\d{4})?")
-_SINGLE_DATE = re.compile(r"валидни\s+на\s+(\d{1,2})\.(\d{1,2})\.?(\d{4})?", re.IGNORECASE)
+_DATE = r"(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?\.?(?![\d.])"
+_DATE_RANGE = re.compile(r"(?<!\d)" + _DATE + r"\s*(?:г\.)?\s*(?:[-–—]|до)\s*" + _DATE, re.IGNORECASE)
+_SINGLE_DATE = re.compile(r"валидн(?:и|о)\s+на\s+" + _DATE, re.IGNORECASE)
 
 
 class LayoutChanged(RuntimeError):
     """Raised when the page no longer looks like the offers page we know how to parse."""
 
 
-def _date(day: str, month: str, year: str | None, today: date) -> date:
-    return date(int(year) if year else today.year, int(month), int(day))
+def _nearby_year(month: int, today: date) -> int:
+    # Yearless weekly flyers on either side of New Year belong to the nearest season.
+    if month - today.month > 6:
+        return today.year - 1
+    if today.month - month > 6:
+        return today.year + 1
+    return today.year
 
 
-def parse_validity(text: str, today: date) -> tuple[date, date]:
-    m = _DATE_RANGE.search(text)
-    if m:
-        start = _date(m.group(1), m.group(2), m.group(3) or m.group(6), today)
-        end = _date(m.group(4), m.group(5), m.group(6), today)
-        return start, end
-    m = _SINGLE_DATE.search(text)
-    if m:
-        d = _date(m.group(1), m.group(2), m.group(3), today)
-        return d, d
-    # Kaufland's offer week runs Monday-Sunday.
-    monday = today - timedelta(days=today.weekday())
-    return monday, monday + timedelta(days=6)
+@lru_cache(maxsize=128)
+def parse_validity(text: str, today: date) -> tuple[date, date] | None:
+    """Return only a retailer-specified range or an explicitly single-day promotion."""
+    try:
+        match = _DATE_RANGE.search(text)
+        if match:
+            first_day, first_month, first_year, last_day, last_month, last_year = match.groups()
+            december_to_january = int(first_month) == 12 and int(last_month) == 1
+            if first_year:
+                start_year = int(first_year)
+            elif last_year:
+                start_year = int(last_year) - int(december_to_january)
+            else:
+                start_year = _nearby_year(int(first_month), today)
+            end_year = int(last_year) if last_year else start_year + int(december_to_january)
+            start = date(start_year, int(first_month), int(first_day))
+            end = date(end_year, int(last_month), int(last_day))
+            return (start, end) if start <= end else None
+        match = _SINGLE_DATE.search(text)
+        if match:
+            day, month, year = match.groups()
+            single = date(int(year) if year else _nearby_year(int(month), today), int(month), int(day))
+            return single, single
+    except ValueError:
+        # Invalid calendar dates in one section must not discard the other sections.
+        return None
+    return None
 
 
 def _text(node, selector: str) -> str:
@@ -86,7 +107,10 @@ def parse_offers(html: str, today: date) -> list[RawOffer]:
         card_price = parse_price(_text(loyalty, ".k-price-tag__price")) if loyalty is not None else None
         section = tile.find_parent(class_="k-product-section")
         validity_text = _text(section, ".k-product-section__subheadline") if section else ""
-        valid_from, valid_to = parse_validity(validity_text, today)
+        validity = parse_validity(validity_text, today)
+        if validity is None or validity[1] < today:
+            continue
+        valid_from, valid_to = validity
 
         name = clean_name(f"{title} {subtitle}")
         img = tile.select_one("img.k-product-tile__main-image")
@@ -116,6 +140,8 @@ def parse_offers(html: str, today: date) -> list[RawOffer]:
                 loyalty_price_eur=loyalty_price,
             )
         )
+    if not offers:
+        raise LayoutChanged("no priced offers with a known, unexpired validity window")
     return offers
 
 
