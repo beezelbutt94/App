@@ -1,0 +1,43 @@
+name: Recipe card screenshot QA
+on:
+  push:
+    branches: ['qa/recipe-screenshot-20261202']
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund --prefix backend
+      - run: npm ci --no-audit --no-fund --prefix web
+      - name: Run 10 isolated households against the public offer snapshot
+        run: node --import ./backend/node_modules/tsx/dist/loader.mjs backend/scripts/qa-menu-screenshot.mts
+      - name: Render the released menu component and styles
+        run: node web/scripts/qa-render-menu.cjs
+      - name: Open recipe details and capture both screen widths
+        run: node qa/recipe-screenshots/capture.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: koshiyam-mobile-recipe
+          path: qa-output/koshiyam-generated-menu-mobile.png
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: koshiyam-desktop-recipe
+          path: qa-output/koshiyam-generated-menu-desktop.png
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: koshiyam-menu-verification
+          path: qa-output/verification.json
+          if-no-files-found: error
+          retention-days: 7
