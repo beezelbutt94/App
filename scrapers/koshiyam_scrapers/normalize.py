@@ -32,6 +32,7 @@ _PURCHASE_LIMIT = re.compile(r"(?:до|макс\.?|максимум)\s*\d+(?:[.,
 _PER_KG = re.compile(r"(?:на|за|/|\bper\b)\s*(?:1\s*)?(?:кг|kg)\b|\bкг\.?$|^кг\.?$", re.IGNORECASE)
 _PER_L = re.compile(r"(?:на|за|/|\bper\b)\s*(?:1\s*)?(?:л|l|литър)\b", re.IGNORECASE)
 _PER_PC = re.compile(r"(?:на|за|/)\s*(?:1\s*)?(?:бр|брой)\b|^бр\.?$", re.IGNORECASE)
+_PACK_CONTAINER = re.compile(r"\s+(?:в мрежа|в опаковка|кен|бутилка|PET|BIB)$", re.IGNORECASE)
 
 
 def _to_float(raw: str) -> float:
@@ -57,11 +58,17 @@ def parse_pack_size(name: str, unit_hint: str | None = None) -> PackSize | None:
     `unit_hint` is a retailer-provided unit label such as "кг" or "бр." (Kaufland tiles).
     """
     text = _PURCHASE_LIMIT.sub(" ", " ".join(name.split()))
+    # Kaufland lists the actual pack in a separate field. A numeric hint must
+    # describe exactly one pack: a range, purchase limit or bundle is ambiguous.
+    numeric_hint = bool(unit_hint and re.search(r"\d", unit_hint))
+    if numeric_hint:
+        text = _PACK_CONTAINER.sub("", " ".join(unit_hint.split())).rstrip(".")
+        text = re.sub(r"(?<=\d)\s*бр\.?\s*(?=[xх])", " ", text, flags=re.IGNORECASE)
     # "около 2кг", "ок.1,4 кг", "~10КГ": a variable-weight item. Bulgarian shelf prices for weighed
     # goods are per kg/l, so the listed price is taken as the price of ONE base unit. If a retailer
     # actually meant the whole pack, this over- rather than under-estimates the cost (budget-safe).
     approx = _APPROX_WEIGHT.search(text)
-    if approx:
+    if approx and not numeric_hint:
         # A variable-weight item priced per kg ("~10КГ КАРТОФИ", "около 2 кг"): the shopper takes what the week's
         # menu needs and pays the per-kg price for it, so it is bought by weight.
         return PackSize(1.0, "l" if approx.group(1).lower() in ("л", "l") else "kg", loose=True)
@@ -75,7 +82,7 @@ def parse_pack_size(name: str, unit_hint: str | None = None) -> PackSize | None:
         if hint in ("л", "l", "литър", "литра"):
             return PackSize(1.0, "l", loose=True)
     for pattern, unit, mult in _SIZE_PATTERNS:
-        m = pattern.search(text)
+        m = pattern.fullmatch(text) if numeric_hint else pattern.search(text)
         if not m:
             continue
         if unit.endswith("_multi"):
@@ -86,6 +93,8 @@ def parse_pack_size(name: str, unit_hint: str | None = None) -> PackSize | None:
             qty = _to_float(m.group(1)) * mult
         if qty > 0:
             return PackSize(round(qty, 4), unit)
+    if numeric_hint:
+        return None
     for candidate in (text, unit_hint or ""):
         if _PER_KG.search(candidate):
             return PackSize(1.0, "kg", loose=True)
