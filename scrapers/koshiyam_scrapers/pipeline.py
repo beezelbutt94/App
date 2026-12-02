@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation
@@ -15,6 +16,7 @@ from .models import RawOffer
 from .normalize import assess_quality, parse_pack_size
 
 _INGREDIENTS = by_id()
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -64,6 +66,17 @@ def build_batch(offers: Iterable[RawOffer], matcher: IngredientMatcher,
     known = known or {}
     batch = Batch()
     raw = list(offers)
+    identities: dict[str, str] = {}
+    conflicting: set[str] = set()
+    for offer in raw:
+        if offer.chain == "kaufland" and offer.source == "kzp_open_data" and offer.product_code.isdecimal():
+            name = " ".join(offer.name.lower().split())
+            if identities.setdefault(offer.product_code, name) != name:
+                conflicting.add(offer.product_code)
+    if conflicting:
+        log.warning("Kaufland KZP: skipped %d ambiguous numeric product codes", len(conflicting))
+        raw = [o for o in raw if not (o.chain == "kaufland" and o.source == "kzp_open_data"
+                                     and o.product_code in conflicting)]
     offers = [o for o in (sanitize_offer(x) for x in raw) if o is not None]
     batch.dropped_invalid_price = len(raw) - len(offers)
     for offer in offers:
@@ -101,6 +114,7 @@ def build_batch(offers: Iterable[RawOffer], matcher: IngredientMatcher,
                 valid_to=offer.valid_to,
                 source=offer.source,
                 loyalty_price_eur=offer.loyalty_price_eur,
+                observed_name=offer.name,
             )
         )
     return batch
