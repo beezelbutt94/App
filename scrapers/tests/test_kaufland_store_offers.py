@@ -14,8 +14,18 @@ AS_OF = date(2026, 10, 27)
 STORES = [replace(STORE, external_id=code, name=f"Store {code}") for code in kaufland.FLYER_STORES]
 
 
-def _page_store(*ids):
-    categories = [{"offerCategoryId": f"{store}_20261027000000_02", "offers": [{}]} for store in ids]
+def _article(store, n):
+    sku = f"{n:08d}"
+    return {"klNr": sku, "offerId": f"20261027000000.{sku}.BG.{store[2:]}.0001",
+            "dateFrom": "2026-10-27", "dateTo": "2026-11-02", "title": f"Лимони {sku}",
+            "formattedPrice": "0,89 €", "formattedOldPrice": "1,99 €",
+            "unit": "кг", "listImage": "https://example.test/00078390_P"}
+
+
+def _page_store(*ids, articles=None):
+    categories = [{"offerCategoryId": f"{store}_20261027000000_02",
+                   "offers": articles if articles is not None else [_article(store, n) for n in range(60)]}
+                  for store in ids]
     data = {"component": "OfferTemplate", "props": {"offerData": {"cycles": [{"categories": categories}]}}}
     return "<script>window.SSR['page'] = " + json.dumps(data, separators=(",", ":")) + ";</script>"
 
@@ -36,7 +46,23 @@ def test_fetch_publishes_prices_only_for_the_identified_store():
 @pytest.mark.parametrize("ids", [(), ("BG9999",), ("BG3400", "BG1000")])
 def test_unknown_or_mixed_stores_cannot_be_published_as_chainwide(ids):
     with pytest.raises(kaufland.LayoutChanged):
-        kaufland._check_published_store(_page_store(*ids), "BG3400")
+        kaufland.parse_offers(_page_store(*ids), AS_OF, store=STORE)
+
+
+def test_sku_dates_pack_and_prices_come_from_article_and_conflicts_are_withheld():
+    rows = [_article(STORE.external_id, n) for n in range(60)]
+    rows[0].update(loyaltyFormattedPrice="0,59 €")
+    rows[1]["detailDescription"] = "Вземи 2, плати 1"
+    rows[2]["dateTo"] = "2026-10-26"
+    rows[3]["formattedPrice"] = "0,29 лв."
+    rows[4]["offerId"] = rows[0]["offerId"]
+    rows.append(dict(rows[5], formattedPrice="0,01 €"))
+    offers = kaufland.parse_offers(_page_store(STORE.external_id, articles=rows), AS_OF, store=STORE)
+    assert len(offers) == 55
+    first = offers[0]
+    assert (first.product_code, first.valid_to, first.unit_hint) == ("flyer:00000000", date(2026, 11, 2), "кг")
+    assert tuple(map(str, (first.price_eur, first.promo_price_eur, first.loyalty_price_eur))) == ("1.99", "0.89", "0.59")
+    assert all(o.product_code.startswith("flyer:") and o.store_external_id == STORE.external_id for o in offers)
 
 
 def test_fallback_to_default_store_cannot_publish_partial_batch(monkeypatch):
@@ -50,6 +76,19 @@ def test_fallback_to_default_store_cannot_publish_partial_batch(monkeypatch):
     monkeypatch.setattr(kaufland, "fetch_rendered", rendered)
     with pytest.raises(kaufland.LayoutChanged, match="BG3400"):
         next(kaufland.fetch(SimpleNamespace(get=get), AS_OF, stores=STORES))
+
+
+def test_same_sku_with_different_regional_pack_sizes_is_withheld_everywhere():
+    def get(url, headers):
+        store = url.split("storeName=")[1]
+        rows = [_article(store, n) for n in range(60)]
+        if store == "BG3400":
+            rows[0]["unit"] = "500 г"
+        return SimpleNamespace(text=_page_store(store, articles=rows))
+
+    offers = list(kaufland.fetch(SimpleNamespace(get=get), AS_OF, stores=STORES))
+    assert len(offers) == 177
+    assert all(o.product_code != "flyer:00000000" for o in offers)
 
 
 @pytest.mark.parametrize("element,condition", [

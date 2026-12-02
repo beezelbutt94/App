@@ -11,8 +11,8 @@ import json
 import logging
 import re
 from collections.abc import Iterator
-from dataclasses import replace
 from datetime import date
+from decimal import Decimal
 from functools import lru_cache
 
 from bs4 import BeautifulSoup
@@ -35,6 +35,7 @@ _DATE = r"(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?\.?(?![\d.])"
 _DATE_RANGE = re.compile(r"(?<!\d)" + _DATE + r"\s*(?:г\.)?\s*(?:[-–—]|до)\s*" + _DATE, re.IGNORECASE)
 _SINGLE_DATE = re.compile(r"валидн(?:и|о)\s+на\s+" + _DATE, re.IGNORECASE)
 _MULTIBUY = re.compile(r"\b\d+\s*\+\s*\d+\b|\bвземи\s+\d+\s*,?\s*плати\s+\d+\b", re.IGNORECASE)
+_PAGE_DATA = re.compile(r"""window\.SSR\[['"][^'"]+['"]\]\s*=\s*(?=\{\s*"component"\s*:\s*"OfferTemplate")""")
 
 
 class LayoutChanged(RuntimeError):
@@ -84,7 +85,7 @@ def _text(node, selector: str) -> str:
     return clean_name(found.get_text(" ")) if found else ""
 
 
-def parse_offers(html: str, today: date) -> list[RawOffer]:
+def _parse_archived_tiles(html: str, today: date) -> list[RawOffer]:
     soup = BeautifulSoup(html, "lxml")
     tiles = soup.select(TILE_SELECTOR)
     if len(tiles) < MIN_EXPECTED_TILES:
@@ -156,20 +157,84 @@ def parse_offers(html: str, today: date) -> list[RawOffer]:
     return offers
 
 
-def _check_published_store(html: str, expected_id: str) -> None:
-    # Read the retailer's serialized page data, without executing the script.
-    match = re.search(r"""window\.SSR\[['"][^'"]+['"]\]\s*=\s*(?=\{"component":"OfferTemplate")""", html)
-    if match:
-        try:
-            data, _ = json.JSONDecoder().raw_decode(html, match.end())
-            cycles = data["props"]["offerData"]["cycles"]
-            ids = {category["offerCategoryId"].split("_", 1)[0]
-                   for cycle in cycles for category in cycle["categories"] if category["offers"]}
-            if ids == {expected_id}:
-                return
-        except (ValueError, KeyError, TypeError, AttributeError) as exc:
-            raise LayoutChanged("invalid store identity in the offers page") from exc
-    raise LayoutChanged(f"offers page did not identify requested store {expected_id}")
+def _eur(value: str | None) -> Decimal | None:
+    if not isinstance(value, str) or not re.fullmatch(r"\s*\d+[,.]\d{2}\s*€\s*", value):
+        return None
+    return parse_price(value)
+
+
+def _structured_offer(item: dict, today: date, store_id: str, store: StoreRow | None) -> RawOffer | None:
+    sku = item.get("klNr", "")
+    identity = str(item.get("offerId", "")).split(".")
+    if (not isinstance(sku, str) or not re.fullmatch(r"[0-9]+", sku)
+            or len(identity) != 5 or identity[1:4] != [sku, "BG", store_id[2:]]):
+        return None
+    try:
+        start = date.fromisoformat(item["dateFrom"])
+        end = date.fromisoformat(item["dateTo"])
+    except (ValueError, TypeError, KeyError):
+        return None
+    if start > end or end < today:
+        return None
+    title = clean_name(item.get("title") or "")
+    name = clean_name(f"{title} {item.get('subtitle') or ''}")
+    conditions = f"{item.get('detailTitle') or ''} {item.get('detailDescription') or ''}"
+    if not title or _MULTIBUY.search(conditions):
+        return None
+    shelf = _eur(item.get("formattedPrice"))
+    former = _eur(item.get("formattedOldPrice"))
+    card = _eur(item.get("loyaltyFormattedPrice"))
+    regular = max(shelf, former) if shelf and former else shelf
+    if regular is None and card:
+        regular = _eur(item.get("loyaltyFormattedOldPrice"))
+    if regular is None:
+        return None
+    return RawOffer(
+        chain="kaufland", source="scraper", product_code=f"flyer:{sku}", name=name, price_eur=regular,
+        promo_price_eur=shelf if shelf and shelf < regular else None,
+        loyalty_price_eur=card if card and card < (shelf or regular) else None,
+        valid_from=start, valid_to=end, unit_hint=clean_name(item.get("unit") or "") or None,
+        image_url=item.get("listImage"), store_external_id=store_id,
+        store_name=store.name if store else None, store_address=store.address if store else None,
+    )
+
+
+def parse_offers(html: str, today: date, *, store: StoreRow | None = None) -> list[RawOffer]:
+    # Images identify assets, not products. Only verified retailer SKUs from the
+    # structured store page may enter the database, in their own identity namespace.
+    match = _PAGE_DATA.search(html)
+    if not match:
+        if store is not None:
+            raise LayoutChanged("missing structured store flyer")
+        return _parse_archived_tiles(html, today)
+    try:
+        data, _ = json.JSONDecoder().raw_decode(html, match.end())
+        categories = [category for cycle in data["props"]["offerData"]["cycles"] for category in cycle["categories"]]
+        ids = {c["offerCategoryId"].split("_", 1)[0] for c in categories if c["offers"]}
+        if len(ids) != 1 or (store is not None and ids != {store.external_id}):
+            raise LayoutChanged(f"offers page did not identify requested store {store.external_id if store else ids}")
+        store_id = ids.pop()
+        if not re.fullmatch(r"BG\d+", store_id) or sum(len(c["offers"]) for c in categories) < MIN_EXPECTED_TILES:
+            raise LayoutChanged("incomplete structured store flyer")
+        quotes = {}
+        conflicting = set()
+        for category in categories:
+            if _MULTIBUY.search(category.get("displayName") or ""):
+                continue
+            for item in category["offers"]:
+                offer = _structured_offer(item, today, store_id, store)
+                if offer is None:
+                    continue
+                key = (offer.product_code, offer.valid_from)
+                if key in quotes and quotes[key] != offer:
+                    conflicting.add(key)
+                quotes[key] = offer
+        retained = [offer for key, offer in quotes.items() if key not in conflicting]
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise LayoutChanged("invalid structured store flyer") from exc
+    if not retained:
+        raise LayoutChanged("no unambiguous dated Kaufland price quotes")
+    return retained
 
 
 def fetch(client: PoliteClient, today: date | None = None, *, stores: list[StoreRow] | None = None) -> Iterator[RawOffer]:
@@ -183,18 +248,21 @@ def fetch(client: PoliteClient, today: date | None = None, *, stores: list[Store
         url = f"{OFFERS_URL}?storeName={store_id}"
         html = client.get(url, headers={"Cookie": f"x-aem-variant={store_id}"}).text
         try:
-            _check_published_store(html, store_id)
-            offers = parse_offers(html, today)
+            offers = parse_offers(html, today, store=store)
         except LayoutChanged as exc:
             log.warning("Kaufland %s static HTML unusable (%s); retrying rendered page", store_id, exc)
             html = fetch_rendered(url, TILE_SELECTOR, cookies={"x-aem-variant": store_id})
-            _check_published_store(html, store_id)
-            offers = parse_offers(html, today)
+            offers = parse_offers(html, today, store=store)
         log.info("Kaufland %s: %d offers", store_id, len(offers))
-        scoped.extend(replace(o, store_external_id=store_id, store_name=store.name, store_address=store.address)
-                      for o in offers)
-    # A partial regional run must not advance the chain freshness indicator.
-    yield from scoped
+        scoped.extend(offers)
+    # Products share one catalogue identity across stores. Withhold an ambiguous
+    # SKU rather than associating one store's pack size with another store's price.
+    identities: dict[str, set[tuple[str, str | None]]] = {}
+    for offer in scoped:
+        identities.setdefault(offer.product_code, set()).add((offer.name.casefold(), offer.unit_hint))
+    for offer in scoped:
+        if len(identities[offer.product_code]) == 1:
+            yield offer
 
 
 def parse_stores(payload: list[dict]) -> list[StoreRow]:

@@ -78,6 +78,9 @@ jobs:
           if [ "$MANUAL_INGESTION_PROVIDER" != 'configured' ]; then
             provider="$MANUAL_INGESTION_PROVIDER"
           fi
+          if [ "$provider" = 'kaufland' ] && [ "$INGESTION_DRY_RUN" != 'true' ] && [ "$GITHUB_REF" != 'refs/heads/main' ]; then
+            echo "::error::Run the Kaufland writer on main or select dry run"; exit 2
+          fi
           case "$provider" in
             tinyfish)
               if [ -z "$TINYFISH_API_KEY" ]; then
