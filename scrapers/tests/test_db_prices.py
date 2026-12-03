@@ -41,7 +41,8 @@ def _row(price: str, promo: str | None) -> PriceRow:
 def test_reused_kaufland_code_cannot_change_identity_or_append_prices(db, method):
     code = "9999901202602"
     original = ProductRow("kaufland", code, "Test Картофи 1кг", "potatoes", 1, "kg", 90, False, None, None)
-    today = date.today()
+    # write_prices counts current observations using the database's Sofia date.
+    today = datetime.now(ZoneInfo("Europe/Sofia")).date()
     price = replace(_row("2.10", None), product_code=code, valid_from=today, valid_to=today,
                     observed_name=original.name)
     try:
