@@ -21,7 +21,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export interface StoredPlan {
   recipes: {
     id: string; name: string; meal_type: MealType; prep_minutes: number; kcal_per_portion: number; steps: string[];
-    difficulty?: Difficulty; cuisine?: Cuisine;
+    difficulty?: Difficulty; cuisine?: Cuisine; culinary_source_id?: string;
     ingredients: { ingredient_id: string; quantity_per_portion: number; unit: RecipeUnit }[];
     add_ons?: {
       diet: Diet; portions: number; note: string;
@@ -42,6 +42,7 @@ export interface StoredPlan {
 export function planFromStored(stored: StoredPlan): PlanDraft {
   const recipe = (r: StoredPlan["recipes"][number]): Recipe => ({
     id: r.id, name: r.name, mealType: r.meal_type, prepMinutes: r.prep_minutes, kcalPerPortion: r.kcal_per_portion,
+    ...(typeof r.culinary_source_id === "string" ? { culinarySourceId: r.culinary_source_id } : {}),
     steps: r.steps, difficulty: r.difficulty ?? "moderate", cuisine: r.cuisine ?? "international",
     ingredients: r.ingredients.map((x) => ({ ingredientId: x.ingredient_id, quantityPerPortion: x.quantity_per_portion, unit: x.unit })),
     ...(r.add_ons?.length ? {

@@ -95,6 +95,7 @@
     <string name="location_rationale">Your location is only used to find the nearest stores.</string>
     <string name="distance_km">%1$s km</string>
     <string name="stores_selected">%1$d of 3 selected</string>
+    <string name="stores_selection_changed">A previously selected store is no longer available. Review your selection before saving.</string>
     <string name="location_unavailable">Couldn\'t get your location. Pick your city below.</string>
     <string name="no_stores_nearby">No supported stores found nearby yet.</string>
 

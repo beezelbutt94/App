@@ -1,5 +1,6 @@
 import io
 import zipfile
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -50,6 +51,18 @@ def test_build_batch_maps_only_known_ingredients_with_sizes():
     assert batch.products[("lidl", "1003")].ingredient_id is None  # toothpaste is not food
     # 2 x mince (two stores) + onions + METRO mince
     assert len(batch.prices) == 4
+
+
+def test_kaufland_numeric_kzp_code_with_conflicting_names_is_skipped_whole():
+    raw = next(kzp.parse_archive(_archive(), date(2026, 12, 1), {"lidl"}))
+    pork = replace(raw, chain="kaufland", product_code="123", name="Кайма 500г")
+    conflict = replace(pork, store_external_id="BG2000", name="Кайма 1кг")
+    safe = replace(pork, product_code="124", name="Яйца 10 бр.")
+    same = replace(safe, store_external_id="BG2000", name="ЯЙЦА   10 бр.")
+    batch = build_batch([pork, conflict, safe, same], IngredientMatcher(),
+                        known={"123": ("pork_mince", 0.5, "kg", "manual")})
+    assert set(batch.products) == {("kaufland", "124")}
+    assert [p.observed_name for p in batch.prices] == [safe.name, same.name]
 
 
 def test_chain_for_file():

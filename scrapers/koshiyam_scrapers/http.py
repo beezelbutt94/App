@@ -90,14 +90,14 @@ class PoliteClient:
             time.sleep(wait)
         self._last_request[host] = time.monotonic()
 
-    def get(self, url: str, respect_robots: bool = True) -> httpx.Response:
+    def get(self, url: str, respect_robots: bool = True, *, headers: dict[str, str] | None = None) -> httpx.Response:
         if respect_robots and not self._allowed(url):
             raise FetchError(f"robots.txt disallows {url}")
         last_exc: Exception | None = None
         for attempt in range(1, self._retries + 1):
             self._throttle(url)
             try:
-                resp = self._client.get(url)
+                resp = self._client.get(url, headers=headers)
                 self.bytes_downloaded += len(resp.content)
                 if resp.status_code in (429, 500, 502, 503, 504):
                     raise FetchError(f"HTTP {resp.status_code} for {url}")
@@ -110,7 +110,8 @@ class PoliteClient:
         raise FetchError(f"giving up on {url}: {last_exc}")
 
 
-def fetch_rendered(url: str, wait_selector: str, timeout_ms: int = 45_000) -> str:
+def fetch_rendered(url: str, wait_selector: str, timeout_ms: int = 45_000,
+                   *, cookies: dict[str, str] | None = None) -> str:
     """Render a JavaScript-heavy page with headless Chromium and return its HTML."""
     from playwright.sync_api import sync_playwright  # optional dependency
 
@@ -119,6 +120,8 @@ def fetch_rendered(url: str, wait_selector: str, timeout_ms: int = 45_000) -> st
         browser = p.chromium.launch(proxy={"server": proxy} if proxy else None)
         try:
             page = browser.new_page(user_agent=USER_AGENT, locale="bg-BG")
+            if cookies:
+                page.context.add_cookies([{"name": name, "value": value, "url": url} for name, value in cookies.items()])
             page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
             page.wait_for_selector(wait_selector, timeout=timeout_ms)
             return page.content()

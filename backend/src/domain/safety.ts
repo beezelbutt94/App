@@ -32,7 +32,7 @@ export const ALLERGEN_KEYWORDS: Record<string, string[]> = {
   molluscs: ["миди", "калмар", "октопод", "сепия", "охлюв", "mussel", "squid", "octopus", "clam", "oyster", "snail"],
 };
 
-const KETO_EXCLUDED = new Set(["sugar", "bread_white", "bread_wholegrain", "pasta", "rice", "flour", "potatoes",
+const KETO_EXCLUDED = new Set(["sugar", "bread_white", "bread_wholegrain", "pasta", "rice", "flour", "filo_pastry", "potatoes",
   "bulgur", "oats", "honey", "bananas", "dry_beans", "lentils", "chickpeas", "fresh_yeast", "dry_yeast"]);
 const LOW_CARB_EXCLUDED = STRICT_CARB_IDS;
 /** Added sugars: left out of every recipe when the household asks for a low-sugar week. */
@@ -53,6 +53,8 @@ export interface Violation {
 export function exclusionReason(ing: Ingredient, prefs: Preferences): string | null {
   const allergen = ing.allergens.find((a) => prefs.allergies.includes(a));
   if (allergen) return `allergen:${allergen}`;
+  // These new commodities have intrinsic allergen data but no verified pack-level clearance.
+  if (prefs.allergies.length && (ing.id === "filo_pastry" || ing.id === "cinnamon")) return "allergen:unverified_retail_label";
   for (const diet of householdDiets(prefs)) {
     const dietReason = dietExclusion(ing, diet);
     if (dietReason) return dietReason;
@@ -107,7 +109,7 @@ function dietExclusion(ing: Ingredient, diet: Diet): string | null {
 /** Gluten-free diets are enforced exactly like a gluten allergy. */
 export function effectiveAllergies(prefs: Preferences): string[] {
   const set = new Set(prefs.allergies);
-  if (prefs.diet === "gluten_free") set.add("gluten");
+  if (householdDiets(prefs).includes("gluten_free")) set.add("gluten");
   return [...set];
 }
 
