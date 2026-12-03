@@ -13,9 +13,12 @@ const commit = () => {
   git("-c", "user.name=Build test", "-c", "user.email=build-test@example.invalid", "commit", "-qm", "fixture");
   return git("rev-parse", "HEAD");
 };
-const decision = (previous: string, cwd = join(root, "backend")) => spawnSync(process.execPath, [script], {
-  cwd, env: { ...process.env, VERCEL_GIT_PREVIOUS_SHA: previous }, encoding: "utf8",
-});
+const decision = (previous: string | undefined, cwd = join(root, "backend")) => {
+  const env = { ...process.env };
+  if (previous === undefined) delete env.VERCEL_GIT_PREVIOUS_SHA;
+  else env.VERCEL_GIT_PREVIOUS_SHA = previous;
+  return spawnSync(process.execPath, [script], { cwd, env, encoding: "utf8" });
+};
 
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), "koshiyam-vercel-ignore-"));
@@ -41,9 +44,9 @@ describe("Vercel backend build decision", () => {
   it("builds when backend files changed since the last deployment", () => {
     expect(decision(initial).status).toBe(1);
   });
-  it("uses the parent commit when the previous SHA is missing or unavailable", () => {
-    expect(decision("").status).toBe(0);
-    expect(decision("not-a-known-commit").status).toBe(0);
+  it.each([undefined, "", "not-a-known-commit"])("builds when the previous deployment cannot be compared (%s)", (previous) => {
+    // HEAD is web-only, but an earlier backend commit has not necessarily been deployed.
+    expect(decision(previous).status).toBe(1);
   });
   it("builds when Git history cannot be read", () => {
     expect(decision(head, tmpdir()).status).toBe(1);

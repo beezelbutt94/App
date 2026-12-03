@@ -8,8 +8,7 @@ if (head.status !== 0) process.exit(1);
 const previous = process.env.VERCEL_GIT_PREVIOUS_SHA;
 if (previous === head.stdout.trim()) process.exit(1);
 
-let base = previous;
-if (!base || git("cat-file", "-e", `${base}^{commit}`).status !== 0) base = "HEAD^";
-if (git("cat-file", "-e", `${base}^{commit}`).status !== 0) process.exit(1);
-const diff = git("diff", "--quiet", base, "HEAD", "--", ".");
+// HEAD^ cannot prove earlier backend changes were included in a deployment.
+if (!previous || git("cat-file", "-e", `${previous}^{commit}`).status !== 0) process.exit(1);
+const diff = git("diff", "--quiet", previous, "HEAD", "--", ".");
 process.exit(diff.status === 0 ? 0 : 1);
