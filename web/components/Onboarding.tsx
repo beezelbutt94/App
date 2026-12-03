@@ -206,10 +206,12 @@ export default function Onboarding({ initial, allergens, selectedStores, foods, 
             <option value="">Избери продукт</option>
             {foods.filter((food) => !values.preferred_ingredients.includes(food.id)).map((food) => <option key={food.id} value={food.id}>{food.name_bg}</option>)}
           </select></label>
-          {values.preferred_ingredients.length > 0 && <ul aria-label="Избрани любими продукти">{values.preferred_ingredients.map((id) => {
+          {values.preferred_ingredients.length > 0 && <div className="pantry-chips" role="group" aria-label="Избрани любими продукти">{values.preferred_ingredients.map((id) => {
             const name = foods.find((food) => food.id === id)?.name_bg ?? id;
-            return <li key={id}>{name} <button type="button" className="btn secondary" aria-label={`Премахни ${name} от любимите продукти`} onClick={() => chooseFavorite(id, false)}>Премахни</button></li>;
-          })}</ul>}
+            return <button key={id} type="button" className="pantry-chip is-home" aria-label={`Премахни ${name} от любимите продукти`} onClick={() => chooseFavorite(id, false)}>
+              {name}<span aria-hidden="true" className="pantry-chip-x">×</span>
+            </button>;
+          })}</div>}
         </>}
 
         <h2>Какво меню предпочитате?</h2>
