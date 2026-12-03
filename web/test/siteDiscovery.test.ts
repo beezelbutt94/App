@@ -20,7 +20,7 @@ describe("public site discovery and brand", () => {
     vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
     const urls = (await sitemap()).map((entry) => entry.url);
     vi.unstubAllGlobals();
-    for (const route of ["/", "/en", "/blog", "/en/blog", "/download", "/guides", "/guides/sedmichno-menyu-za-semeystvo", "/forum", "/media",
+    for (const route of ["/", "/en", "/blog", "/en/blog", "/download", "/guides", "/en/guides", "/guides/sedmichno-menyu-za-semeystvo", "/en/guides/weekly-meal-plan-for-four", "/forum", "/media",
                           "/privacy", "/en/privacy", "/terms", "/en/terms"]) {
       expect(urls).toContain("https://koshiyam.app" + route);
     }

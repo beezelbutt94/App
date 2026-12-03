@@ -73,7 +73,7 @@ export function BlogHome({lang,section,category,posts,updates}:{lang:BlogLang;se
     <KoIcon name="shield" size={26}/><h2>{t.how}</h2><p>{t.howText}</p><small>{t.disclaimer}</small>
     <hr/>
     <KoIcon name="mail" size={26}/><p><Link href={blogBase(lang)+"/feed.xml"}>{t.rss} <KoIcon name="arrow" size={17}/></Link></p>
-    <p><Link href="/guides">{t.guides} <KoIcon name="arrow" size={17}/></Link></p>
+    <p><Link href={lang === "en" ? "/en/guides" : "/guides"}>{t.guides} <KoIcon name="arrow" size={17}/></Link></p>
     {lang==="bg"&&section==="all"&&<p><Link href="/guides/sedmichno-menyu-za-semeystvo">Седмично меню за четирима със списък за пазаруване</Link></p>}
     <hr/>
     <KoIcon name="mobile" size={26}/><h2>{t.app}</h2><p>{t.appText}</p>
