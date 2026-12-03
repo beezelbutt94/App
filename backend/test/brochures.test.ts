@@ -1,57 +1,72 @@
 import { describe, expect, it } from "vitest";
-import { chainOfUrl, parseValidity, pickBrochures, weeklyBrochurePage } from "../src/brochures.js";
+import { readFileSync } from "node:fs";
+import { directoryIssues, readRetailHtml, parseValidity, pickBrochures } from "../src/brochures.js";
+import { issueLink, STORES } from "../src/brochure-sources.js";
 
-describe("brochure validity", () => {
-  it("reads the common Bulgarian date formats", () => {
-    expect(parseValidity("Брошура 13.11 - 19.11.2026", "2026-11-13")).toEqual({ validFrom: "2026-11-13", validTo: "2026-11-19" });
-    expect(parseValidity("валидна от 13.11. до 19.11.", "2026-11-13")).toEqual({ validFrom: "2026-11-13", validTo: "2026-11-19" });
-    expect(parseValidity("13.11.2026 – 19.11.2026", "2026-11-13")).toEqual({ validFrom: "2026-11-13", validTo: "2026-11-19" });
-    expect(parseValidity("29.12 - 04.01.2027", "2026-12-29")).toEqual({ validFrom: "2026-12-29", validTo: "2027-01-04" });
+describe("real issue identification", () => {
+  it("uses the same source rules in the two independently built projects", () => {
+    const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
+    expect(read("../src/brochure-sources.ts")).toBe(read("../../web/lib/brochure-sources.ts"));
   });
-  it("rejects impossible or season-long windows and text without dates", () => {
-    expect(parseValidity("31.02 - 05.03.2026", "2026-02-20")).toBeNull();
-    expect(parseValidity("01.09 - 31.12.2026", "2026-11-13")).toBeNull();
-    expect(parseValidity("Нова брошура всяка седмица", "2026-11-13")).toBeNull();
+  it("keeps all directories accessible without assigning them edition dates", () => {
+    for (const store of Object.values(STORES)) expect(issueLink(store.directory)).toBeNull();
+    expect(STORES.tmarket.directory).toBe("https://tmarket.bg/#brochure");
+  });
+  it.each([
+    "https://kaufland.bg/broshuri/izvinitelni-tabeli.html",
+    "https://www.kaufland.bg/asortiment/oshte-ot-asortimenta/namalyavame-tsenite.html",
+    "https://www.metro.bg/test-product-teaser", "https://www.lidl.bg/",
+    "https://www.lidl.bg/p/kafe?flyx=193", "https://lidl.bg.evil.example/c/broshura/s10020060?flyx=123",
+    "http://www.cba.bg/brochures_view.php?id=51", "https://user@www.cba.bg/brochures_view.php?id=51",
+    "https://www.cba.bg:123/brochures_view.php?id=51",
+  ])("excludes %s", url => expect(issueLink(url)).toBeNull());
+  it.each([
+    ["lidl","https://www.lidl.bg/c/broshura/s10020060?flyx=019e88c3-d0e7-7e7f-9951-16a0a490886b"],
+    ["lidl","https://www.lidl.bg/l/bg/broshura/30-11-06-12/ar/0"],
+    ["kaufland","https://leaflets.kaufland.com/bg-BG/BG_bg_KDZ_1000_BG49-LFT/ar/1000"],
+    ["kaufland","https://www.kaufland.bg/broshuri.html?catalog=sobstveni-marki"],
+    ["billa","https://www.billa.bg/promocii/sedmichna-broshura"],
+    ["billa","https://www.billa.bg/katalog-svetli-i-uyutni-praznitsi"],
+    ["fantastico","https://www.fantastico.bg/special-offers/ssb/fantastiko-broshura03.12.2026"],
+    ["cba","https://www.cba.bg/brochures_view.php?id=51"],
+    ["metro","https://catalogues.metro.bg/htme2611-12/"],
+  ])("preserves %s retailer issue %s", (chain,url) => expect(issueLink(url)).toMatchObject({chain,url}));
+  it("extracts issue links from directory anchors and preserves issue parameters", () => {
+    expect(directoryIssues('<a href="/brochures_view.php?id=50&amp;utm_source=test">a</a><a href="/brochures_view.php?id=51">b</a><a href="/brochures.php">directory</a><a href="https://elsewhere.test/">other</a>', STORES.cba.directory, "cba")).toEqual([
+      "https://www.cba.bg/brochures_view.php?id=50", "https://www.cba.bg/brochures_view.php?id=51",
+    ]);
   });
 });
 
-describe("picking brochures", () => {
-  it("keeps only current brochure pages on the chain's own site", () => {
-    const hits = [
-      { url: "https://www.lidl.bg/c/broshura/s10020060", title: "Брошура 13.11 - 19.11.2026", snippet: "" },
-      { url: "https://www.lidl.bg/c/broshura/old", title: "Брошура 30.10 - 05.11.2026", snippet: "" },
-      { url: "https://www.broshura.bg/lidl", title: "Lidl брошура 13.11 - 19.11.2026", snippet: "" },
-      { url: "https://www.lidl.bg/p/kafe", title: "Кафе 13.11 - 19.11.2026", snippet: "" },
-    ];
-    const picked = pickBrochures(hits, "lidl", "2026-11-13");
-    expect(picked.map((b) => b.url)).toEqual(["https://www.lidl.bg/c/broshura/s10020060"]);
-    expect(picked[0]!.title).toBe("Брошура Lidl: 13.11 – 19.11");
-  });
-  it("maps official hosts and refuses lookalikes", () => {
-    expect(chainOfUrl("https://www.kaufland.bg/broshuri.html")).toBe("kaufland");
-    expect(chainOfUrl("https://kaufland.bg.evil.example/x")).toBeNull();
-    expect(chainOfUrl("http://www.lidl.bg/x")).toBeNull();
-  });
-});
-
-describe("weekly fallback", () => {
-  it("lists the chain's evergreen brochure page for Monday to Sunday", async () => {
-    const { currentWeek, weeklyBrochurePage } = await import("../src/brochures.js");
-    expect(currentWeek("2026-11-13")).toEqual({ validFrom: "2026-11-09", validTo: "2026-11-15" });
-    expect(currentWeek("2026-11-16")).toEqual({ validFrom: "2026-11-16", validTo: "2026-11-22" });
-    const page = weeklyBrochurePage([{ url: "https://www.kaufland.bg/broshuri.html", title: "Брошури | Каталози", snippet: "" }], "kaufland", "2026-11-13");
-    expect(page).toMatchObject({ url: "https://www.kaufland.bg/broshuri.html", validFrom: "2026-11-09", validTo: "2026-11-15" });
-    expect(weeklyBrochurePage([{ url: "https://www.kaufland.bg/recepti.html", title: "Рецепти", snippet: "" }], "kaufland", "2026-11-13")).toBeNull();
+describe("printed dates on a single issue", () => {
+  it.each([
+    ["13.11 - 19.11.2026", "2026-11-13", "2026-11-19"],
+    ["13.11.2026 г. до 19.11.2026 г.", "2026-11-13", "2026-11-19"],
+    ["29.12 - 04.01.2027", "2026-12-29", "2027-01-04"],
+    ["29.12.2026 - 04.01.", "2026-12-29", "2027-01-04"],
+    ["1 ноември - 31 декември 2026", "2026-11-01", "2026-12-31"],
+  ])("reads %s", (label,validFrom,validTo) => expect(parseValidity(label)).toEqual({validFrom,validTo}));
+  it.each(["31.02 - 05.03.2026","Нова брошура всяка седмица","от 13.11. до 19.11.","13.11 - 19.11.2026 и 20.11 - 26.11.2026"])("skips missing or ambiguous evidence %s", text => expect(parseValidity(text)).toBeNull());
+  it("requires the retailer issue page and a current period and preserves different editions", () => {
+    const issue="https://www.cba.bg/brochures_view.php?id=";
+    const h=(url:string,pageText="13.11 - 19.11.2026")=>({url,pageText});
+    const rows=pickBrochures([h(issue+"50"),h(issue+"50&utm_source=x"),h(issue+"51"),h(issue+"52","30.10 - 05.11.2026"),
+      h(issue+"53",""),h(STORES.cba.directory),h(STORES.metro.directory)], "cba","2026-11-13");
+    expect(rows.map(r=>r.url)).toEqual([issue+"50",issue+"51"]);
+    expect(rows[0]?.title).toBe("Брошура CBA: 13.11 – 19.11");
   });
 });
 
-describe("brochure hits found in the field (13 Nov 2026)", () => {
-  it("reads BILLA's window from a home-page snippet and treats Fantastico's special-offers page as its brochure page", () => {
-    const billa = pickBrochures([{ url: "https://billa.bg", title: "BILLA | ВИНАГИ ДО ВАС",
-      snippet: "брошури и оферти Предколедно вдъхновение Валидно от 12.11.2026 г. до 18.11.2026 г." }], "billa", "2026-11-13");
-    expect(billa).toEqual([expect.objectContaining({ validFrom: "2026-11-12", validTo: "2026-11-18" })]);
-    const fantastico = weeklyBrochurePage([{ url: "https://www.fantastico.bg/special-offers", title: "Специални предложения",
-      snippet: "Всеки четвъртък търси новата ни брошура!" }], "fantastico", "2026-11-13");
-    expect(fantastico?.url).toBe("https://www.fantastico.bg/special-offers");
+describe("retailer page evidence", () => {
+  const issue="https://www.cba.bg/brochures_view.php?id=51", key=issueLink(issue)!.key;
+  it("does not follow a redirect from the edition to a homepage",async()=>{
+    let calls=0;
+    const fake=async()=>{ calls++; return new Response(null,{status:302,headers:{location:"https://www.cba.bg/"}}); };
+    await expect(readRetailHtml(issue,key,fake)).rejects.toThrow("another page");
+    expect(calls).toBe(1);
+  });
+  it("accepts bounded same-edition HTML",async()=>{
+    expect(await readRetailHtml(issue,key,async()=>new Response("issue",{headers:{"content-type":"text/html"}}))).toBe("issue");
+    await expect(readRetailHtml(issue,key,async()=>new Response("x",{headers:{"content-type":"text/html","content-length":"3000000"}}))).rejects.toThrow();
   });
 });

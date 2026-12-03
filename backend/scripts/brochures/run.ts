@@ -4,9 +4,10 @@
 // media_library (kind 'brochure', published, linked to the official page) and archive every brochure whose window has
 // ended. Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, TINYFISH_API_KEY.
 import { createClient } from "@supabase/supabase-js";
-import { readPage, search, type SearchHit } from "../../src/blog/sources.ts";
+import { htmlToText, search, type SearchHit } from "../../src/blog/sources.ts";
 import { CHAIN_HOSTS } from "../../src/onlineSearch.ts";
-import { CHAIN_NAMES, chainOfUrl, parseValidity, pickBrochures, sofiaToday, weeklyBrochurePage, type Brochure } from "../../src/brochures.ts";
+import { directoryIssues, readRetailHtml, pickBrochures, sofiaToday, type Brochure, type BrochureHit } from "../../src/brochures.ts";
+import { CHAINS, STORES, issueLink, evidenceLabel } from "../../src/brochure-sources.ts";
 
 const dryRun = process.argv.includes("--dry-run");
 
@@ -27,8 +28,9 @@ async function main() {
 
   // 2. Find the current ones on each chain's own site.
   const found: Brochure[] = [];
-  for (const [chain, host] of Object.entries(CHAIN_HOSTS)) {
-    const name = CHAIN_NAMES[chain] ?? chain;
+  for (const chain of CHAINS) {
+    const host = CHAIN_HOSTS[chain]!;
+    const name = STORES[chain].name;
     const hits: SearchHit[] = [];
     for (const q of [`${name} брошура site:${host}`, `${name} актуални предложения валидни от до site:${host}`]) {
       try {
@@ -37,14 +39,29 @@ async function main() {
         console.warn(`${chain}: search skipped (${(err as Error).message})`);
       }
     }
-    // Dates are often only on the page itself: read the chain's own pages whose result shows none.
-    for (const h of hits.slice(0, 6)) {
-      if (chainOfUrl(h.url) !== chain || parseValidity(`${h.title} ${h.snippet}`, today)) continue;
-      try { h.snippet = `${h.snippet} ${(await readPage(h.url)).slice(0, 4000)}`; } catch { /* keep the search snippet */ }
+    // Search discovers URLs only. Fetch the issue itself; a redirect to the homepage or another
+    // issue must not lend that destination's dates to the original link.
+    const candidates = new Map<string, string>();
+    const directory = STORES[chain].directory;
+    try {
+      const html = await readRetailHtml(directory);
+      for (const url of directoryIssues(html, directory, chain)) candidates.set(issueLink(url)!.key, url);
+    } catch { /* Search can still discover the issue when the directory is unavailable. */ }
+    for (const h of hits) {
+      const link = issueLink(h.url);
+      if (link?.chain === chain && !candidates.has(link.key)) candidates.set(link.key, link.url);
     }
-    const dated = pickBrochures(hits, chain, today);
-    const chosen = dated.length ? dated : [weeklyBrochurePage(hits, chain, today)].filter((b): b is Brochure => b !== null);
-    for (const b of chosen) if (!found.some((f) => f.url === b.url && f.validFrom === b.validFrom)) found.push(b);
+    const verified: BrochureHit[] = [];
+    for (const [identity, original] of [...candidates].slice(0, 6)) {
+      try {
+        const html = await readRetailHtml(original, identity);
+        const pageText = htmlToText(html).slice(0, 12_000);
+        const title = htmlToText(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "").trim();
+        verified.push({ url: original, pageText, title });
+      } catch { /* The official directory remains accessible when an edition cannot be verified. */ }
+    }
+    const chosen = pickBrochures(verified, chain, today);
+    found.push(...chosen);
     console.log(`${chain}: ${chosen.length ? chosen.map((b) => `${b.validFrom}..${b.validTo}`).join(", ") : "nothing current found"}`);
   }
   console.log(`found ${found.length} current brochures`);
@@ -55,11 +72,21 @@ async function main() {
   if (!owner) throw new Error("no admin profile to own the brochure rows");
   let added = 0;
   for (const b of found) {
-    const { data: existing } = await db.from("media_library").select("id").eq("kind", "brochure").eq("source_url", b.url).eq("valid_from", b.validFrom).limit(1);
-    if (existing?.length) continue;
+    const { data: existing, error: lookupError } = await db.from("media_library").select("id,status,description").eq("kind", "brochure").eq("source_url", b.url).eq("valid_from", b.validFrom).limit(1);
+    if (lookupError) throw new Error(lookupError.message);
+    const description = evidenceLabel(b.validFrom, b.validTo);
+    const prior = existing?.[0];
+    if (prior) {
+      // Upgrade only rows previously published by this importer. Preserve manual edits and archive decisions.
+      if (prior.status === "published" && (prior.description === "Седмична брошура от официалния сайт на веригата. Отвори я, за да видиш всички оферти." || prior.description?.startsWith("Период според страницата на изданието ("))) {
+        const { error } = await db.from("media_library").update({ description, valid_to: b.validTo, title: b.title }).eq("id", prior.id).eq("status", "published").eq("description", prior.description);
+        if (error) throw new Error(error.message);
+      }
+      continue;
+    }
     const { error } = await db.from("media_library").insert({
-      kind: "brochure", title: b.title, source_url: b.url, source_label: `${CHAIN_NAMES[b.chain] ?? b.chain} (официален сайт)`,
-      description: "Седмична брошура от официалния сайт на веригата. Отвори я, за да видиш всички оферти.",
+      kind: "brochure", title: b.title, source_url: b.url, source_label: `${STORES[b.chain].name} (официален сайт)`,
+      description,
       valid_from: b.validFrom, valid_to: b.validTo, status: "published", created_by: owner.user_id, reviewed_at: new Date().toISOString(),
     });
     if (error) console.warn(`${b.chain}: ${error.message}`); else added++;
