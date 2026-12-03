@@ -8,22 +8,22 @@ type Store = { id: string; name: string; city: string | null; chain_code: string
 
 export type PreferenceChoices = {
   diet: string; budget_eur: number; timeframe_days: number; household_adults: number; household_children: number;
-  children_ages: number[]; allergies: string[]; preferred_store_ids: string[]; excluded_ingredients: string[]; meals_per_day: number;
+  children_ages: number[]; allergies: string[]; preferred_store_ids: string[]; excluded_ingredients: string[]; preferred_ingredients: string[]; meals_per_day: number;
   menu_goal: string; menu_style: string; allow_tofu: boolean; children_months: number[]; child_dislikes: string[];
   updated_at?: string;
 };
 
 const defaults: PreferenceChoices = {
   diet: "omnivore", budget_eur: 60, timeframe_days: 3, household_adults: 1, household_children: 0, children_ages: [], allergies: [],
-  preferred_store_ids: [], excluded_ingredients: [], meals_per_day: 3,
+  preferred_store_ids: [], excluded_ingredients: [], preferred_ingredients: [], meals_per_day: 3,
   menu_goal: "balanced", menu_style: "balanced", allow_tofu: false, children_months: [], child_dislikes: [],
 };
 
 const STEPS = ["Домакинство", "Цел и хранене", "Алергии и изключения", "Магазини и бюджет"];
 const isTofu = (text: string) => ["тофу", "tofu"].includes(text.trim().toLowerCase());
 
-export default function Onboarding({ initial, allergens, selectedStores, first }: {
-  initial: Partial<PreferenceChoices> | null; allergens: { code: string; name_bg: string }[]; selectedStores: Store[]; first: boolean;
+export default function Onboarding({ initial, allergens, selectedStores, foods, first }: {
+  initial: Partial<PreferenceChoices> | null; allergens: { code: string; name_bg: string }[]; selectedStores: Store[]; foods: {id: string; name_bg: string}[] | null; first: boolean;
 }) {
   const router = useRouter();
   const [values, setValues] = useState<PreferenceChoices>(() => {
@@ -36,6 +36,7 @@ export default function Onboarding({ initial, allergens, selectedStores, first }
       children_months: ages.map((age, i) => (age === 0 ? (Array.isArray(initial?.children_months) && typeof initial.children_months[i] === "number" ? initial.children_months[i]! : NaN) : 0)),
     };
   });
+  const [favoritesEdited, setFavoritesEdited] = useState(false);
   const [step, setStep] = useState(0);
   const [consent, setConsent] = useState(false);
   const [childNotice, setChildNotice] = useState(false);
@@ -48,6 +49,11 @@ export default function Onboarding({ initial, allergens, selectedStores, first }
   const [notice, setNotice] = useState("");
 
   function set<K extends keyof PreferenceChoices>(key: K, value: PreferenceChoices[K]) { setValues((v) => ({ ...v, [key]: value })); }
+  function chooseFavorite(id: string, add: boolean) {
+    if (!id) return;
+    setFavoritesEdited(true);
+    setValues((v) => ({ ...v, preferred_ingredients: add ? [...new Set([...v.preferred_ingredients, id])] : v.preferred_ingredients.filter((x) => x !== id) }));
+  }
   function toggle(key: "allergies" | "preferred_store_ids", id: string) {
     setValues((v) => ({ ...v, [key]: v[key].includes(id) ? v[key].filter((x) => x !== id) : [...v[key], id] }));
   }
@@ -110,7 +116,7 @@ export default function Onboarding({ initial, allergens, selectedStores, first }
       if (!saved) {
         const r = await fetch("/app/api/preferences", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...values, health_consent: consent, child_menu_notice: childNotice, expected_updated_at: values.updated_at }),
+          body: JSON.stringify({ ...values, preferred_ingredients: favoritesEdited ? values.preferred_ingredients : undefined, health_consent: consent, child_menu_notice: childNotice, expected_updated_at: values.updated_at }),
         });
         const b = await r.json();
         if (!r.ok) throw Error(b.error);
@@ -192,6 +198,19 @@ export default function Onboarding({ initial, allergens, selectedStores, first }
         <label>Хранителен режим<select value={values.diet} onChange={(e) => set("diet", e.target.value)}>{Object.entries(diets).map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></label>
         {!plantBased && <label><input type="checkbox" checked={values.allow_tofu} onChange={(e) => setTofu(e.target.checked)} /> Включвай и ястия с тофу</label>}
         {!plantBased && <p className="note">Без отметка тофу не се появява в менюто.</p>}
+
+        <h2>Любими продукти</h2>
+        <p className="note">Ще предпочитаме ястия с тези продукти, когато са налични и отговарят на бюджета, режима и ограниченията ви.</p>
+        {foods === null ? <p role="status">Списъкът с продукти временно е недостъпен.</p> : <>
+          <label>Добави любим продукт<select value="" onChange={(e) => chooseFavorite(e.target.value, true)}>
+            <option value="">Избери продукт</option>
+            {foods.filter((food) => !values.preferred_ingredients.includes(food.id)).map((food) => <option key={food.id} value={food.id}>{food.name_bg}</option>)}
+          </select></label>
+          {values.preferred_ingredients.length > 0 && <ul aria-label="Избрани любими продукти">{values.preferred_ingredients.map((id) => {
+            const name = foods.find((food) => food.id === id)?.name_bg ?? id;
+            return <li key={id}>{name} <button type="button" className="btn secondary" aria-label={`Премахни ${name} от любимите продукти`} onClick={() => chooseFavorite(id, false)}>Премахни</button></li>;
+          })}</ul>}
+        </>}
 
         <h2>Какво меню предпочитате?</h2>
         <div className="choice-grid" role="radiogroup" aria-label="Вид меню">{Object.entries(styles).map(([id, style]) => <label key={id}>
