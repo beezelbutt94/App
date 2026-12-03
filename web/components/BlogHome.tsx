@@ -38,9 +38,12 @@ function updateCard(u:PublicUpdate,lang:BlogLang):BlogCardItem{
   date:formatBlogDate(u.publishedAt,lang),dateIso:u.publishedAt,tags:[],searchText:searchText(lang,u.title,u.description)};
 }
 
-export function BlogHome({lang,section,category,posts,updates}:{lang:BlogLang;section:BlogSection;category:FoodCategory|null;posts:BlogPost[];updates:PublicUpdate[]}){
- const t=COPY[lang],s=SECTION_COPY[section][lang];
- const inSection=posts.filter(p=>p.section===section);
+export function BlogHome({lang,section,category,posts,updates}:{lang:BlogLang;section:BlogSection|"all";category:FoodCategory|null;posts:BlogPost[];updates:PublicUpdate[]}){
+ const t=COPY[lang];
+ const s=section==="all"
+  ? (lang==="bg"?{title:"Всички статии",lead:"Избери статия за готвене, пазаруване или новостите в КоШиЯм."}:{title:"All articles",lead:"Browse articles about cooking, grocery shopping and updates to KoShiYam."})
+  : SECTION_COPY[section][lang];
+ const inSection=section==="all"?posts:posts.filter(p=>p.section===section);
  const counts=new Map<string,number>();
  for(const p of posts) if(p.section==="food"&&p.foodCategory) counts.set(p.foodCategory,(counts.get(p.foodCategory)??0)+1);
  const items:BlogCardItem[]=section==="maintenance"
@@ -53,6 +56,7 @@ export function BlogHome({lang,section,category,posts,updates}:{lang:BlogLang;se
   </div></section>
   <div className="ks-blog-panel">
    <nav className="ks-blog-tabs ks-blog-tabs-3" aria-label={lang==="bg"?"Раздели на блога":"Blog sections"}>
+    <Link href={blogBase(lang)} aria-current={section==="all"?"page":undefined}><KoIcon name="book" size={18}/>{lang==="bg"?"Всички статии":"All articles"}</Link>
     {BLOG_SECTIONS.map(key=>{const c=SECTION_COPY[key][lang];return <Link key={key} href={sectionHref(lang,key)} aria-current={key===section?"page":undefined}>
      <KoIcon name={c.icon as IconName} size={18}/><span>{c.tab}</span></Link>;})}
    </nav>
@@ -70,6 +74,7 @@ export function BlogHome({lang,section,category,posts,updates}:{lang:BlogLang;se
     <hr/>
     <KoIcon name="mail" size={26}/><p><Link href={blogBase(lang)+"/feed.xml"}>{t.rss} <KoIcon name="arrow" size={17}/></Link></p>
     <p><Link href="/guides">{t.guides} <KoIcon name="arrow" size={17}/></Link></p>
+    {lang==="bg"&&section==="all"&&<p><Link href="/guides/sedmichno-menyu-za-semeystvo">Седмично меню за четирима със списък за пазаруване</Link></p>}
     <hr/>
     <KoIcon name="mobile" size={26}/><h2>{t.app}</h2><p>{t.appText}</p>
     <Link className="ks-aside-cta" href={lang==="en"?"/en/download":"/download"}>{t.download} <KoIcon name="arrow" size={17}/></Link>
