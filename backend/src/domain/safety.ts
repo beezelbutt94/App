@@ -5,6 +5,7 @@
  */
 import { dietPortions, householdDiets, youngestChildAge } from "./household.js";
 import { STRICT_CARB_IDS } from "../board/guards.js";
+import { excludedFoodInText, userExcludesIngredient } from "./foodExclusions.js";
 import type { Diet, Ingredient, PlanDraft, Preferences } from "./types.js";
 
 /** Words that betray an allergen in free text (recipe names and steps), Bulgarian and English. */
@@ -59,9 +60,7 @@ export function exclusionReason(ing: Ingredient, prefs: Preferences): string | n
     const dietReason = dietExclusion(ing, diet);
     if (dietReason) return dietReason;
   }
-  const lowered = [ing.nameBg.toLowerCase(), ing.nameEn.toLowerCase(), ing.id];
-  const excluded = prefs.excludedIngredients.map((x) => x.trim().toLowerCase()).filter(Boolean);
-  if (excluded.some((x) => lowered.some((n) => n.includes(x)))) return "excluded_by_user";
+  if (userExcludesIngredient(ing, prefs.excludedIngredients)) return "excluded_by_user";
   // What the children (3+) do not eat stays out of the shared dishes, like any other exclusion.
   if (prefs.childDislikes?.includes(ing.id)) return "excluded_by_child";
   // A low-sugar week has no added sugar or honey at all; fruit and dairy keep their own.
@@ -147,6 +146,7 @@ export function validatePlanSafety(
   const violations: Violation[] = [];
   const allergies = effectiveAllergies(prefs);
   const strictPrefs = { ...prefs, allergies };
+  const excludedFood = excludedFoodInText(prefs, ingredients);
   const recipeIds = new Set(plan.recipes.map((r) => r.id));
 
   for (const recipe of plan.recipes) {
@@ -209,6 +209,8 @@ export function validatePlanSafety(
       }
     }
     const text = [recipe.name, ...recipe.steps, ...(recipe.addOns ?? []).map((a) => a.note)].join(" \n ");
+    const unwanted = excludedFood(text);
+    if (unwanted) violations.push({ kind: "excluded", recipeId: recipe.id, detail: `recipe text mentions excluded food "${unwanted}"` });
     for (const hit of findAllergenWords(text, allergies)) {
       violations.push({ kind: "allergen_text", recipeId: recipe.id,
         detail: `text mentions "${hit.word}" (${hit.allergen})` });

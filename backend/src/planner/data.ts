@@ -4,7 +4,7 @@ import type { Ingredient, Offer, Preferences, PriceSource } from "../domain/type
 import { swapLessons, type PastSwap } from "../domain/swapLessons.js";
 
 export async function loadIngredients(): Promise<Map<string, Ingredient>> {
-  const rows = must(await db().from("ingredients").select("*"), "load ingredients") as Record<string, unknown>[];
+  const rows = must(await db().from("ingredients").select("*,ingredient_aliases(alias)"), "load ingredients") as Record<string, unknown>[];
   return new Map(
     rows.map((r) => [
       r.id as string,
@@ -12,6 +12,7 @@ export async function loadIngredients(): Promise<Map<string, Ingredient>> {
         id: r.id as string,
         nameEn: r.name_en as string,
         nameBg: r.name_bg as string,
+        aliases: (r.ingredient_aliases as { alias: string }[]).map((row) => row.alias),
         category: r.category as string,
         baseUnit: r.base_unit as Ingredient["baseUnit"],
         perishability: r.perishability as Ingredient["perishability"],

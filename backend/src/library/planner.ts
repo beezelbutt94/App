@@ -10,6 +10,7 @@
  * on the days they keep for after shopping. If the list still ends up over budget, slots are swapped for cheaper
  * recipes until it fits; if it never fits, the caller falls back to the AI planner or reports the budget problem.
  */
+import { excludedFoodInText } from "../domain/foodExclusions.js";
 import { mealTypesFor } from "../ai/agents.js";
 import { addDays, buildGroceryList, usableDays, chooseOffer, offersForShoppingDate, toBaseQuantity, type GroceryResult, type UnitPrice } from "../domain/grocery.js";
 import { adultCalorieTarget, dietPortions, householdPortions } from "../domain/household.js";
@@ -166,6 +167,7 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
   const strict = strictPrefs(prefs);
   const totalDays = prefs.days;
   const portions = householdPortions(prefs);
+  const excludedFood = excludedFoodInText(strict, ingredients);
   const out: Candidate[] = [];
   // Composed meals join only in a week when one of their key products is on promotion (composedMeals.ts).
   const composed = COMPOSED_MEALS.filter((m) => m.promoKeys.some((id) => allowedIds.has(id) && promoted(inp, id)));
@@ -217,7 +219,7 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
     };
     // Belt and braces: the text must not name anything the household is allergic to (library.test.ts checks it too).
     const text = [recipe.name, ...recipe.steps, ...(addOns ?? []).map((a) => a.note)].join(" \n ");
-    if (findAllergenWords(text, strict.allergies).length) continue;
+    if (excludedFood(text) || findAllergenWords(text, strict.allergies).length) continue;
     const used = [...items, ...(addOns ?? []).flatMap((a) => a.ingredients)].map((x) => ingredients.get(x.ingredientId)!);
     // Same rule as the shopping list: what does not last the whole plan is bought weekly and must be eaten in time.
     // Meat and fish count with the freezer (see usableDays): bought on shopping day, frozen, cooked later that week.
