@@ -8,7 +8,7 @@ import OfflineSnapshotWriter from "@/components/OfflineSnapshotWriter";
 import MealSwap, { type BookOption } from "@/components/MealSwap";
 import { pinMealToBook } from "../../recipes/actions";
 import { todayInSofia } from "@/lib/todayOverview";
-import { dateForDay, planNotes, projectLittleOnes, projectWeek } from "@/lib/mealPlanView";
+import { formatMenuDay, planNotes, projectLittleOnes, projectWeek } from "@/lib/mealPlanView";
 import { sessionClient } from "@/lib/supabase";
 import { priceCoverage } from "@/lib/groceryPriceCoverage";
 
@@ -69,7 +69,7 @@ export default async function MenuDetails({ params, searchParams }: Props) {
   return <AppShell lang="bg" userId={user.id}>
     <div className="wrap printable-menu" style={{ paddingTop: 32, paddingBottom: 64 }}>
       <div className="no-print"><Link href="/app">← Всички менюта</Link></div>
-      <h1>Меню от {menu.start_date}</h1>
+      <h1>Меню от {formatMenuDay(menu.start_date)}</h1>
       {menu.status === "ready" && menu.safety_check_passed && (items ?? []).length <= 500 &&
         <OfflineSnapshotWriter userId={user.id} menu={{id:menu.id,start_date:menu.start_date,days:menu.days,
           plan:menu.plan,budget_eur:menu.budget_eur,total_cost_eur:menu.total_cost_eur,
@@ -90,11 +90,10 @@ export default async function MenuDetails({ params, searchParams }: Props) {
         {days.length === 0 ? <p>Няма готови детайли за преглед. Провери отново след генерирането.</p>
           : <div className="recipe-days">
             {days.map(day => <section className="card recipe-day" id={`day-${day.day}`} key={day.day}>
-              <h3>Ден {day.day + 1} · {dateForDay(menu.start_date, day.day)}</h3>
+              <h3>Ден {day.day + 1} · {formatMenuDay(menu.start_date, day.day)}</h3>
               {day.meals.map((meal, i) => <details className="recipe-meal" key={i}>
-                <summary><span className="recipe-meal-kind">{mealName[meal.kind] ?? meal.kind}</span><strong>{meal.title}</strong>{meal.minutes !== null && <span className="recipe-meal-duration">{meal.minutes} мин</span>}</summary>
+                <summary><span className="recipe-meal-kind">{mealName[meal.kind] ?? meal.kind}</span><strong>{meal.title}</strong>{meal.minutes !== null && <time className="recipe-meal-duration" dateTime={`PT${meal.minutes}M`} aria-label={`Приготвяне за ${meal.minutes} минути`}>{meal.minutes} мин</time>}</summary>
                 <div className="recipe-meal-body">
-                {meal.minutes !== null && <p className="note">Приготвяне: {meal.minutes} мин.</p>}
                 {meal.ingredients && <div>
                   <p><strong>Необходими продукти за домакинството</strong></p>
                   {meal.ingredients.length > 0
@@ -108,6 +107,7 @@ export default async function MenuDetails({ params, searchParams }: Props) {
                     <li key={k}>{ingredient.name} — {ingredient.amount}</li>)}</ul>
                 </div>)}
                 {meal.steps.length > 0 && <ol>{meal.steps.map((s, j) => <li key={j}>{s}</li>)}</ol>}
+                {meal.culinaryReference && <p><a href={meal.culinaryReference} rel="noreferrer">Кулинарен източник</a></p>}
                 {meal.recipeId && <div className="account-actions no-print">
                   {owner && <MealSwap menuId={menu.id} day={day.day} mealIndex={i} title={meal.title} book={book} />}
                   <form action={pinMealToBook}><input type="hidden" name="menu_id" value={menu.id} /><input type="hidden" name="recipe_id" value={meal.recipeId} /><button type="submit" className="btn secondary">Запази в книгата</button></form>
@@ -123,10 +123,10 @@ export default async function MenuDetails({ params, searchParams }: Props) {
         {group.notes.map((note, i) => <p className="alert" role="note" key={i}>{note}</p>)}
         <div className="recipe-days">
           {group.days.map(day => <section className="card recipe-day" key={day.day}>
-            <h3>Ден {day.day + 1} · {dateForDay(menu.start_date, day.day)}</h3>
+            <h3>Ден {day.day + 1} · {formatMenuDay(menu.start_date, day.day)}</h3>
             {day.meals.length === 0 && <p className="note">Няма подходяща рецепта за този ден при избраните магазини и ограничения.</p>}
             {day.meals.map((meal, i) => <details className="recipe-meal" key={i}>
-              <summary><span className="recipe-meal-kind">{mealName[meal.kind] ?? meal.kind}</span><strong>{meal.title}</strong>{meal.minutes !== null && <span className="recipe-meal-duration">{meal.minutes} мин</span>}</summary>
+              <summary><span className="recipe-meal-kind">{mealName[meal.kind] ?? meal.kind}</span><strong>{meal.title}</strong>{meal.minutes !== null && <time className="recipe-meal-duration" dateTime={`PT${meal.minutes}M`} aria-label={`Приготвяне за ${meal.minutes} минути`}>{meal.minutes} мин</time>}</summary>
               <div className="recipe-meal-body">
                 {meal.ingredients && meal.ingredients.length > 0 && <div>
                   <p><strong>Продукти за {group.children === 1 ? "едно дете" : `${group.children} деца`}</strong></p>
@@ -146,7 +146,7 @@ export default async function MenuDetails({ params, searchParams }: Props) {
       <section className="block">
         <h2>Списък за пазаруване</h2>
         {(items ?? []).length === 0 ? <p>Няма записани покупки.</p>
-          : <GroceryReviewList items={items ?? []} title={`Покупки за меню от ${menu.start_date}`} />}
+          : <GroceryReviewList items={items ?? []} title={`Покупки за меню от ${formatMenuDay(menu.start_date)}`} />}
         {(items ?? []).length > 500 && <p role="alert">Списъкът е по-дълъг от 500 позиции. Експортът отказва непълни данни.</p>}
         <p className="note">Ориентировъчните цени не са гарантирани. Провери разфасовките и количествата преди покупка.</p>
       </section>

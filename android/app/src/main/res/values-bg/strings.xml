@@ -90,6 +90,7 @@
     <string name="location_rationale">Местоположението се използва само за намиране на най-близките магазини.</string>
     <string name="distance_km">%1$s км</string>
     <string name="stores_selected">Избрани %1$d от 3</string>
+    <string name="stores_selection_changed">Избран по-рано магазин вече не е наличен. Прегледайте избора си, преди да го запазите.</string>
     <string name="location_unavailable">Не успяхме да определим местоположението ви. Изберете града си по-долу.</string>
     <string name="no_stores_nearby">Все още няма поддържани магазини наблизо.</string>
 

@@ -127,6 +127,8 @@ export interface Recipe {
   kcalPerPortion: number;
   difficulty: Difficulty;
   cuisine: Cuisine;
+  /** Identity of the authored library entry. Preserved across a library swap. */
+  culinarySourceId?: string;
   addOns?: AddOn[];
 }
 

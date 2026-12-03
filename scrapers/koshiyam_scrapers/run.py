@@ -12,7 +12,8 @@ import logging
 import os
 import sys
 from collections.abc import Callable, Iterable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from . import broshura, geo, osm, staged_ingestion
 from .db import Database
@@ -47,13 +48,21 @@ def _ingest(db: Database | None, source: str, chain: str, produce: Callable[[], 
         if db:
             db.upsert_stores(batch.stores.values())
             db.upsert_products(batch.products.values())
-            written, unchanged = db.insert_prices(batch.prices)
+            written, unchanged, current = db.write_prices(batch.prices)
         else:
             written, unchanged = len(batch.prices), 0
+            today = datetime.now(ZoneInfo("Europe/Sofia")).date()
+            oldest = today - timedelta(days=14)  # same lookback as public.current_offers
+            current = len({
+                (p.chain, p.product_code, p.store_external_id, p.valid_from, p.source)
+                for p in batch.prices
+                if p.valid_from <= today and (p.valid_to is None or today <= p.valid_to)
+                and (p.valid_from >= oldest or (p.chain == "kaufland" and p.source == "scraper" and p.valid_to is not None))
+            })
         floor = min_mapped if min_mapped is not None else MIN_MAPPED_PRICES.get(chain, 1)
-        status = "ok" if batch.mapped >= floor else "degraded"
-        log.info("%s/%s: %d offers, %d products, %d stores, %d prices written, %d unchanged, %.1f MB (%s)", source,
-                 chain, batch.offers_seen, len(batch.products), len(batch.stores), written, unchanged,
+        status = "ok" if current >= floor else "degraded"
+        log.info("%s/%s: %d offers, %d products, %d stores, %d prices written, %d unchanged, %d current, %.1f MB (%s)",
+                 source, chain, batch.offers_seen, len(batch.products), len(batch.stores), written, unchanged, current,
                  traffic() / 1e6, status)
         if batch.dropped_invalid_price:
             log.warning("%s/%s: dropped %d offers with a missing or invalid price", source, chain,
@@ -86,7 +95,9 @@ PLACES_COLUMNS = {
 }
 
 
-def run(sources: list[str], dry_run: bool = False) -> int:
+def run(sources: list[str], dry_run: bool = False, *, kaufland_only: bool = False) -> int:
+    if kaufland_only:
+        sources = ["kzp", "kaufland"]
     if "tinyfish" in sources:
         if sources != ["tinyfish"]:
             log.error("Never mix AI staging with a canonical price writer in one ingestion process")
@@ -99,7 +110,7 @@ def run(sources: list[str], dry_run: bool = False) -> int:
         return 2
     db = None if dry_run else Database(dsn, host=os.getenv("DATABASE_HOST_OVERRIDE", "").strip() or None)
     if db:
-        if "tinyfish" in sources:
+        if kaufland_only:
             try:
                 db.assert_ingestion_scope()
             except PermissionError as exc:
@@ -117,34 +128,43 @@ def run(sources: list[str], dry_run: bool = False) -> int:
     with PoliteClient() as client:
         # (source, chain, produce, bytes already downloaded for it)
         jobs: list[tuple[str, str, Callable[[], Iterable[RawOffer]], int]] = []
+        finder_stores = []
+        if "kzp" in sources or "kaufland" in sources:
+            # Both feeds use these branch IDs. A failed finder must never create a chain-wide price.
+            try:
+                finder_stores = kaufland.fetch_stores(client)
+                if db:
+                    db.upsert_stores(finder_stores)
+                log.info("Kaufland: %d stores", len(finder_stores))
+            except Exception:
+                log.exception("Kaufland store list failed")
+                failures += 1
         if "kzp" in sources:
             # One download feeds every chain present in the archive; its size is split across them.
             try:
                 before = client.bytes_downloaded
-                day, offers = kzp.fetch(client, chains=set(kzp.CHAIN_FILE_PREFIXES))
+                requested_chains = {"kaufland"} if kaufland_only else set(kzp.CHAIN_FILE_PREFIXES)
+                day, offers = kzp.fetch(client, chains=requested_chains)
                 by_chain: dict[str, list[RawOffer]] = {}
                 for offer in offers:
                     by_chain.setdefault(offer.chain, []).append(offer)
+                if kaufland_only and set(by_chain) != requested_chains:
+                    raise ValueError(f"Expected only Kaufland in scoped archive for {day}, found {sorted(by_chain)}")
                 log.info("KZP archive %s: chains %s", day, sorted(by_chain))
                 share = (client.bytes_downloaded - before) // max(1, len(by_chain))
                 for chain, chain_offers in by_chain.items():
-                    jobs.append(("kzp", chain, lambda o=chain_offers: o, share))
+                    if chain == "kaufland":
+                        jobs.append(("kzp", chain, lambda o=chain_offers: kzp.kaufland_store_offers(o, finder_stores), share))
+                    else:
+                        jobs.append(("kzp", chain, lambda o=chain_offers: o, share))
             except Exception as exc:
                 log.exception("KZP download failed")
                 failures += 1
                 if db:
-                    for chain in kzp.KZP_ONLY_CHAINS:
+                    for chain in (["kaufland"] if kaufland_only else kzp.KZP_ONLY_CHAINS):
                         db.finish_run(db.start_run("kzp", chain), "failed", 0, str(exc))
         if "kaufland" in sources:
-            # Offers are chain-wide, so the store list must come from Kaufland's store finder.
-            try:
-                stores = kaufland.fetch_stores(client)
-                if db:
-                    db.upsert_stores(stores)
-                log.info("Kaufland: %d stores", len(stores))
-            except Exception:
-                log.exception("Kaufland store list failed")
-            jobs.append(("scraper", "kaufland", lambda: list(kaufland.fetch(client)), 0))
+            jobs.append(("scraper", "kaufland", lambda: kaufland.fetch(client, stores=finder_stores), 0))
         if "billa" in sources:
             # Store locations are public (billa.bg allows crawling); prices stay gated below.
             try:
@@ -162,8 +182,11 @@ def run(sources: list[str], dry_run: bool = False) -> int:
         not_ok: set[str] = set()  # chains whose own scraper failed or came back degraded
         for source, chain, produce, prefetched in jobs:
             try:
-                if _ingest(db, source, chain, produce, matcher, client, prefetched) != "ok" and source == "scraper":
-                    not_ok.add(chain)
+                if _ingest(db, source, chain, produce, matcher, client, prefetched) != "ok":
+                    if kaufland_only:
+                        failures += 1
+                    if source == "scraper":
+                        not_ok.add(chain)
             except Exception:  # noqa: BLE001 — already logged and recorded in scraper_runs
                 failures += 1
                 if source == "scraper":
@@ -171,7 +194,11 @@ def run(sources: list[str], dry_run: bool = False) -> int:
 
         failures += ingest_deals(db, sources, not_ok, matcher, client)
 
-    if db:
+    if db and kaufland_only:
+        quarantined = db.quarantine_chain_glitches("kaufland")
+        log.info("Kaufland glitch prices quarantined: %d", quarantined)
+        db.close()
+    elif db:
         # TinyFish-only mode does not silently fall back to other scraping platforms. Existing verified
         # store/place IDs remain intact; optional official Google Places maintenance is a separate job.
         if "tinyfish" not in sources:
@@ -318,10 +345,15 @@ def locate_stores(db: Database) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sources", default=os.getenv("SCRAPER_SOURCES", "tinyfish"))
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--sources", default=os.getenv("SCRAPER_SOURCES", "tinyfish"))
+    selection.add_argument("--kaufland-only", action="store_true",
+                           help="refresh only Kaufland store reports and official offers, without global maintenance")
     parser.add_argument("--dry-run", action="store_true", help="parse and map, but do not write to the database")
     args = parser.parse_args(argv)
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    if args.kaufland_only:
+        return run(["kzp", "kaufland"], dry_run=args.dry_run, kaufland_only=True)
     return run([s.strip() for s in args.sources.split(",") if s.strip()], dry_run=args.dry_run)
 
 
