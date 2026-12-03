@@ -18,15 +18,15 @@ export interface PackLabel {
 // Production currently has prices and ingredient-level declarations only. Never seed this with test reviews.
 export const REVIEWED_PACK_LABELS: readonly PackLabel[] = Object.freeze([]);
 const CODES = Object.keys(ALLERGEN_KEYWORDS);
-const retailSites: Readonly<Record<string, string>> = {
-  lidl: "lidl.bg", kaufland: "kaufland.bg", billa: "billa.bg", metro: "metro.bg",
-  tmarket: "tmarket.bg", fantastico: "fantastico.bg", cba: "cba.bg",
+const retailSites: Readonly<Record<string, readonly string[]>> = {
+  lidl: ["lidl.bg"], kaufland: ["kaufland.bg"], billa: ["billa.bg"], metro: ["metro.bg"],
+  tmarket: ["tmarket.bg", "tmarketonline.bg"], fantastico: ["fantastico.bg"], cba: ["cba.bg"],
 };
 function labelSource(chain: string, value: string): boolean {
   try {
-    const site = retailSites[chain], u = new URL(value);
-    return !!site && u.protocol === "https:" && !u.username && !u.password && !u.port &&
-      (u.hostname === site || u.hostname === `www.${site}`) && u.pathname.length > 1;
+    const sites = retailSites[chain], u = new URL(value);
+    return Array.isArray(sites) && u.protocol === "https:" && !u.username && !u.password && !u.port &&
+      sites.some(site => u.hostname === site || u.hostname === `www.${site}`) && u.pathname.length > 1;
   } catch { return false; }
 }
 const validDay = (s: string) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) &&

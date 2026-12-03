@@ -45,7 +45,7 @@ describe("retail label evidence", () => {
     const input=inp();const reviewed=reviewedInventory(input,day,[evidence()]);
     expect(reviewed.offers.byIngredient.get("rice")).toEqual([pack]); expect([...reviewed.ingredients.keys()]).toEqual(["rice"]);
     expect(reviewed.prefs.pantry).toEqual([]); expect(input.prefs.pantry).toEqual(["rice","salt"]);
-    for(const o of [{...pack,validTo:"2026-12-06"},{...pack,storeId:"not-selected"}]) {
+    for(const o of [{...pack,validTo:"2026-12-02"},{...pack,storeId:"not-selected"}]) {
       expect(()=>reviewedInventory({...input,offers:{byIngredient:new Map([["rice",[o]]]),staleChains:[]}},day,[evidence()])).toThrow();
     }
     const ordinary={...input,prefs:prefs()}; expect(reviewedInventory(ordinary)).toBe(ordinary);
@@ -59,6 +59,39 @@ describe("retail label evidence", () => {
     const alternate={...plan.recipes[0]!,ingredients:[{ingredientId:"salt",quantityPerPortion:1,unit:"g" as const}]};
     expect(()=>assertReviewedBasket(input,{...plan,recipes:[{...plan.recipes[0]!,addOns:[{diet:"vegan",portions:1,note:"",ingredients:alternate.ingredients}]}]},g,day,[evidence()])).toThrow();
     expect(()=>assertReviewedBasket(input,{...plan,little:[{stage:"toddler",fromMonths:12,children:1,days:plan.days,recipes:[alternate],notes:[]}]},g,day,[evidence()])).toThrow();
+  });
+  it("accepts a day-zero price for a later meal but blocks a forecast or expired quote on a second checkout", () => {
+    const input=inp(), short={...pack, validTo:day};
+    input.offers.byIngredient.set(ingredientId,[short]);
+    const inventory=reviewedInventory(input,day,[evidence()]);
+    const laterDinner={...plan,days:[{day:4,meals:plan.days[0]!.meals}]};
+    const cart=buildGroceryList(laterDinner,input.ingredients,inventory.offers.byIngredient,2,day,false);
+    expect(cart.lines[0]?.shopOn).toBe(day);
+    expect(()=>assertReviewedBasket(inventory,laterDinner,cart,day,[evidence()])).not.toThrow();
+    const laterTrip={...cart,lines:cart.lines.map(l=>({...l,shopOn:"2026-12-10"}))};
+    const forecast={...cart,lines:cart.lines.map(l=>({...l,priceSource:"baseline" as const, offer:{...l.offer,source:"baseline" as const}}))};
+    for (const bad of [laterTrip,forecast]) expect(()=>assertReviewedBasket(inventory,laterDinner,bad,day,[evidence()])).toThrow();
+    const stale={...inventory,offers:{ ...inventory.offers, staleChains:["lidl"] }};
+    expect(()=>assertReviewedBasket(stale,laterDinner,cart,day,[evidence()])).toThrow();
+  });
+  it("rejects the existing grocery engine’s projected baseline for a new pack on the next trip", () => {
+    const input=inp();
+    input.prefs.days=14;
+    const short={ ...pack, ingredientId:"spinach", productId:"test-sealed-spinach", name:"Synthetic sealed spinach", packSize:0.2, validTo:day };
+    const r={ ...evidence(), ingredientId:short.ingredientId, productId:short.productId, packName:short.name, packSize:short.packSize };
+    input.offers.byIngredient=new Map([["spinach",[short]]]);
+    const inventory=reviewedInventory(input,day,[r]);
+    const family={ ...plan, recipes:[{...plan.recipes[0]!, ingredients:[{ingredientId:"spinach",quantityPerPortion:50,unit:"g" as const}]}],
+      days:Array.from({length:14},(_,i)=>({day:i,meals:i===0||i===7?plan.days[0]!.meals:[]})) };
+    const checkout=buildGroceryList(family,inventory.ingredients,inventory.offers.byIngredient,2,day,false);
+    expect(checkout.lines.map(l=>[l.trip,l.shopOn,l.priceSource])).toEqual([[0,day,"kzp_open_data"],[1,"2026-12-10","baseline"]]);
+    expect(()=>assertReviewedBasket(inventory,family,checkout,day,[r])).toThrow();
+  });
+  it("recognises the T MARKET online retailer but no arbitrary subdomain", () => {
+    const offer={ ...pack, chain:"tmarket" };
+    const r={ ...evidence(), chain:"tmarket", sourceUrl:"https://tmarketonline.bg/synthetic-test-fixture" };
+    expect(packLabelCovers(offer,["milk"],day,end,[r])).toBe(true);
+    expect(packLabelCovers(offer,["milk"],day,end,[{...r,sourceUrl:"https://checkout.tmarketonline.bg/example"}])).toBe(false);
   });
   it("fails closed on production generation, board, grocery selection and persistence without reviewed stock", async () => {
     expect(REVIEWED_PACK_LABELS).toHaveLength(0);

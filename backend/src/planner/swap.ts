@@ -4,7 +4,7 @@
  * items and the remaining budget are always the real ones.
  */
 import { effectiveAllergies } from "../domain/safety.js";
-import { labelHold, requireLabelService, reviewedInventory } from "./labelInventory.js";
+import { assertReviewedLines, labelHold, requireLabelService, reviewedInventory } from "./labelInventory.js";
 import { bookRecipe, type BookEntry } from "../domain/bookRecipe.js";
 import { draftReplacement } from "../ai/agents.js";
 import { AiError } from "../ai/client.js";
@@ -160,6 +160,7 @@ export async function swapMeal(req: SwapRequest) {
     const pick = librarySwap({ prefs, startDate: menu.start_date, ingredients, offersByIngredient: offers.byIngredient, prices,
       allowedIds, plan, day: req.day, mealIndex: req.mealIndex, reason: req.reason, existing, portions, oldTotal });
     if (pick.ok) {
+      assertReviewedLines(inputs, pick.reconciled.add);
       await saveSwap(menu, req, prefs.locale, ingredients, pick.recipe, rejected, pick.next, pick.reconciled, stores, oldTotal);
       return { recipe: storedRecipe(pick.recipe, nameFn(ingredients, prefs.locale), portions, ingredients),
         extraCostEur: pick.reconciled.extraCost, totalCostEur: pick.reconciled.total, attempts: 1 };

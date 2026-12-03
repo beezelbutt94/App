@@ -1,4 +1,4 @@
-import { addDays, offerValidOnDate, type GroceryResult } from "../domain/grocery.js";
+import { addDays, offerValidOnDate, type GroceryLine, type GroceryResult } from "../domain/grocery.js";
 import { householdPortions } from "../domain/household.js";
 import { auditSavedGroceryCoverage } from "../domain/groceryCoverageAudit.js";
 import { effectiveAllergies } from "../domain/safety.js";
@@ -24,9 +24,10 @@ export function reviewedInventory<T extends Inventory>(inputs: T, today = labelD
   const allergies = effectiveAllergies(inputs.prefs);
   if (!allergies.length) return inputs;
   const end = labelHorizon(inputs.prefs, inputs.startDate, today);
+  const firstShopOn = inputs.startDate > today ? inputs.startDate : today;
   const byIngredient = new Map<string, Offer[]>();
   for (const [id, options] of inputs.offers.byIngredient) {
-    const safe = options.filter(o => id === o.ingredientId && !inputs.offers.staleChains.includes(o.chain) && offerValidOnDate(o, end) && inputs.prefs.storeIds.includes(o.storeId ?? "") &&
+    const safe = options.filter(o => id === o.ingredientId && !inputs.offers.staleChains.includes(o.chain) && offerValidOnDate(o, firstShopOn) && inputs.prefs.storeIds.includes(o.storeId ?? "") &&
       packLabelCovers(o, allergies, today, end, reviews));
     if (safe.length && inputs.ingredients.has(id)) byIngredient.set(id, safe);
   }
@@ -36,15 +37,24 @@ export function reviewedInventory<T extends Inventory>(inputs: T, today = labelD
     offers: { byIngredient, staleChains: inputs.offers.staleChains } };
 }
 
-export function assertReviewedBasket(inputs: Inventory, plan: PlanDraft, grocery: GroceryResult, today = labelDay(),
+/** Each checkout price covers its own shopping day. The pack declaration covers the menu through consumption. */
+export function assertReviewedLines(inputs: Inventory, lines: readonly GroceryLine[], today = labelDay(),
   reviews: readonly PackLabel[] = REVIEWED_PACK_LABELS): void {
   const allergies = effectiveAllergies(inputs.prefs);
   if (!allergies.length) return;
   const end = labelHorizon(inputs.prefs, inputs.startDate, today);
-  for (const line of grocery.lines) {
+  for (const line of lines) {
+    const purchaseDay = line.shopOn > today ? line.shopOn : today;
     if (line.ingredientId !== line.offer.ingredientId || line.priceSource === "baseline" ||
+      !offerValidOnDate(line.offer, purchaseDay) || inputs.offers.staleChains.includes(line.offer.chain) ||
       !inputs.prefs.storeIds.includes(line.offer.storeId ?? "") || !packLabelCovers(line.offer, allergies, today, end, reviews)) throw labelHold(inputs.prefs);
   }
+}
+
+export function assertReviewedBasket(inputs: Inventory, plan: PlanDraft, grocery: GroceryResult, today = labelDay(),
+  reviews: readonly PackLabel[] = REVIEWED_PACK_LABELS): void {
+  if (!effectiveAllergies(inputs.prefs).length) return;
+  assertReviewedLines(inputs, grocery.lines, today, reviews);
   const offered = new Set(grocery.lines.map(l => l.ingredientId));
   for (const r of [...plan.recipes, ...(plan.little ?? []).flatMap(m => m.recipes)]) {
     if ([...r.ingredients, ...(r.addOns ?? []).flatMap(a => a.ingredients)].some(i => !offered.has(i.ingredientId))) throw labelHold(inputs.prefs);
