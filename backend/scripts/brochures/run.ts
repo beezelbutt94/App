@@ -6,7 +6,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { htmlToText, search, type SearchHit } from "../../src/blog/sources.ts";
 import { CHAIN_HOSTS } from "../../src/onlineSearch.ts";
-import { directoryIssues, readRetailHtml, pickBrochures, sofiaToday, type Brochure, type BrochureHit } from "../../src/brochures.ts";
+import { directoryIssues, readRetailHtml, pickBrochures, sofiaToday, type Brochure, type BrochureHit, type Period } from "../../src/brochures.ts";
 import { CHAINS, STORES, issueLink, evidenceLabel } from "../../src/brochure-sources.ts";
 
 const dryRun = process.argv.includes("--dry-run");
@@ -41,23 +41,23 @@ async function main() {
     }
     // Search discovers URLs only. Fetch the issue itself; a redirect to the homepage or another
     // issue must not lend that destination's dates to the original link.
-    const candidates = new Map<string, string>();
+    const candidates = new Map<string, {url: string; window?: Period}>();
     const directory = STORES[chain].directory;
     try {
       const html = await readRetailHtml(directory);
-      for (const url of directoryIssues(html, directory, chain)) candidates.set(issueLink(url)!.key, url);
+      for (const entry of directoryIssues(html, directory, chain)) candidates.set(entry.key, entry);
     } catch { /* Search can still discover the issue when the directory is unavailable. */ }
     for (const h of hits) {
       const link = issueLink(h.url);
-      if (link?.chain === chain && !candidates.has(link.key)) candidates.set(link.key, link.url);
+      if (link?.chain === chain && !candidates.has(link.key)) candidates.set(link.key, {url:link.url});
     }
     const verified: BrochureHit[] = [];
-    for (const [identity, original] of [...candidates].slice(0, 6)) {
+    for (const [identity, {url: original, window: directoryWindow}] of [...candidates].sort((a,b)=>Number(!!b[1].window)-Number(!!a[1].window)).slice(0, 6)) {
       try {
         const html = await readRetailHtml(original, identity);
         const pageText = htmlToText(html).slice(0, 12_000);
         const title = htmlToText(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "").trim();
-        verified.push({ url: original, pageText, title });
+        verified.push({ url: original, pageText, title, directoryWindow });
       } catch { /* The official directory remains accessible when an edition cannot be verified. */ }
     }
     const chosen = pickBrochures(verified, chain, today);
@@ -78,7 +78,7 @@ async function main() {
     const prior = existing?.[0];
     if (prior) {
       // Upgrade only rows previously published by this importer. Preserve manual edits and archive decisions.
-      if (prior.status === "published" && (prior.description === "Седмична брошура от официалния сайт на веригата. Отвори я, за да видиш всички оферти." || prior.description?.startsWith("Период според страницата на изданието ("))) {
+      if (prior.status === "published" && (prior.description === "Седмична брошура от официалния сайт на веригата. Отвори я, за да видиш всички оферти." || prior.description?.startsWith("Период, посочен от търговеца ("))) {
         const { error } = await db.from("media_library").update({ description, valid_to: b.validTo, title: b.title }).eq("id", prior.id).eq("status", "published").eq("description", prior.description);
         if (error) throw new Error(error.message);
       }

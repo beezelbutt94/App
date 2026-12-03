@@ -32,7 +32,7 @@ describe("real issue identification", () => {
     ["metro","https://catalogues.metro.bg/htme2611-12/"],
   ])("preserves %s retailer issue %s", (chain,url) => expect(issueLink(url)).toMatchObject({chain,url}));
   it("extracts issue links from directory anchors and preserves issue parameters", () => {
-    expect(directoryIssues('<a href="/brochures_view.php?id=50&amp;utm_source=test">a</a><a href="/brochures_view.php?id=51">b</a><a href="/brochures.php">directory</a><a href="https://elsewhere.test/">other</a>', STORES.cba.directory, "cba")).toEqual([
+    expect(directoryIssues('<a href="/brochures_view.php?id=50&amp;utm_source=test">a</a><a href="/brochures_view.php?id=51">b</a><a href="/brochures.php">directory</a><a href="https://elsewhere.test/">other</a>', STORES.cba.directory, "cba").map(i => i.url)).toEqual([
       "https://www.cba.bg/brochures_view.php?id=50", "https://www.cba.bg/brochures_view.php?id=51",
     ]);
   });
@@ -68,5 +68,23 @@ describe("retailer page evidence", () => {
   it("accepts bounded same-edition HTML",async()=>{
     expect(await readRetailHtml(issue,key,async()=>new Response("issue",{headers:{"content-type":"text/html"}}))).toBe("issue");
     await expect(readRetailHtml(issue,key,async()=>new Response("x",{headers:{"content-type":"text/html","content-length":"3000000"}}))).rejects.toThrow();
+  });
+});
+
+describe("link-local issue evidence",()=>{
+  const link="https://leaflets.kaufland.com/bg-BG/BG_bg_KDZ_1000_BG49-LFT/ar/1000";
+  const bg="03.12.2026 - 09.12.2026";
+  const window={validFrom:"2026-12-03", validTo:"2026-12-09"};
+  it("uses only the actual Kaufland issue anchor, independent of other offers on the directory",()=>{
+    const entries=directoryIssues('<p>30.10 - 05.11.2026</p><a href="'+link+'"><p class="m-flyer-tile__validity-date">'+bg+'</p></a>',STORES.kaufland.directory,"kaufland");
+    expect(entries[0]?.window).toEqual(window);
+    expect(pickBrochures([{url:link,pageText:"JavaScript viewer",directoryWindow:entries[0]?.window}], "kaufland","2026-12-03")[0]).toMatchObject(window);
+    expect(pickBrochures([{url:link,pageText:"04.12.2026 – 10.12.2026",directoryWindow:window}], "kaufland","2026-12-03")).toEqual([]);
+  });
+  it("matches the period to the specific Fantastico card and ignores malformed or commented entries",()=>{
+    const a="/special-offers/fantastiko-broshura03.12.2026?id=10", b="/special-offers/koleden-katalog03.12.2026?id=20";
+    const card=(url:string,period:string)=>'<div class="brochure-switch hold-options" data-href="'+url+'"><div class="brochure-description">'+period+'</div><a href="'+url+'">Виж</a></div>';
+    const entries=directoryIssues(card(a,bg)+card(b,"03.12.2026 - 01.01.2026")+"<!--"+card(b,bg)+"-->", STORES.fantastico.directory,"fantastico");
+    expect(entries.map(x=>x.window)).toEqual([window,undefined]);
   });
 });

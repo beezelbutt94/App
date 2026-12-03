@@ -4,10 +4,10 @@ import {getBrochures,shortDate,sofiaToday} from "@/lib/brochures";
 import {CHAINS,STORES} from "@/lib/brochure-sources";
 
 const COPY = {
- bg: {eyebrow:"БРОШУРИ НА МАГАЗИНИТЕ", title:"Брошури и каталози на супермаркетите", lead:"Разгледай брошурите на седем вериги в България. Датите до отделно издание са от страницата на търговеца.",
+ bg: {eyebrow:"БРОШУРИ НА МАГАЗИНИТЕ", title:"Брошури и каталози на супермаркетите", lead:"Разгледай брошурите на седем вериги в България. До отделните издания ще видиш датите, публикувани от търговеца.",
   directory:"Всички брошури на", issue:"Брошура", edition:"Издание", dates:"Провери периода в брошурата", last:"Последен ден днес", upcoming:"Предстояща", unavailable:"Данните за отделните издания временно са недостъпни. Официалните каталози са достъпни по-долу.",
   note:"Цените и наличностите може да се различават по магазини. Провери условията в брошурата на избраната верига.", plan:"Направи меню от промоциите"},
- en: {eyebrow:"STORE BROCHURES", title:"Supermarket brochures and catalogues in Bulgaria", lead:"Browse the official catalogues of seven Bulgarian grocery chains. Dates beside an individual edition come from the retailer’s page.",
+ en: {eyebrow:"STORE BROCHURES", title:"Supermarket brochures and catalogues in Bulgaria", lead:"Browse the official catalogues of seven Bulgarian grocery chains. Dates beside individual editions are published by the retailer.",
   directory:"All brochures from", issue:"Brochure", edition:"Edition", dates:"Check validity in the brochure", last:"Last day today", upcoming:"Upcoming", unavailable:"Individual editions are temporarily unavailable. The retailers’ official catalogues are linked below.",
   note:"Prices and availability can vary by store. Check the terms in the retailer’s brochure.", plan:"Plan a menu from the offers"},
 } as const;

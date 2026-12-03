@@ -1,7 +1,8 @@
 /** Select dated Bulgarian supermarket issues, using text fetched from the issue itself. */
 import { issueLink, STORES, type Chain } from "./brochure-sources.js";
 
-export interface BrochureHit { url: string; pageText: string; title?: string }
+export interface BrochureHit { url: string; pageText: string; title?: string; directoryWindow?: Period }
+export type Period = { validFrom: string; validTo: string };
 export interface Brochure { chain: Chain; url: string; title: string; validFrom: string; validTo: string }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -36,7 +37,9 @@ export function pickBrochures(hits: BrochureHit[], chain: string, today: string)
   for (const h of hits) {
     const link = issueLink(h.url);
     if (!link || link.chain !== chain || out.has(link.key)) continue;
-    const window = parseValidity(h.pageText);
+    const direct = parseValidity(h.pageText);
+    if (direct && h.directoryWindow && (direct.validFrom !== h.directoryWindow.validFrom || direct.validTo !== h.directoryWindow.validTo)) continue;
+    const window = direct ?? h.directoryWindow;
     if (!window || window.validTo < today) continue;
     const ddmm = (s: string) => s.slice(8)+"."+s.slice(5,7);
     out.set(link.key, { chain: link.chain, url: link.url, ...window,
@@ -47,15 +50,34 @@ export function pickBrochures(hits: BrochureHit[], chain: string, today: string)
 
 export const sofiaToday = (now = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(now);
 
-/** Extract issue links from directory anchors, then validate each absolute destination using the store rules. */
-export function directoryIssues(html: string, directory: string, chain: Chain): string[] {
-  const links = new Map<string,string>();
-  for (const match of html.matchAll(/<a\b[^>]*?\shref\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>/gi)) {
+type Entry = { url: string; key: string; window?: Period };
+const plain = (html: string) => html.replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/\s+/g," ").trim();
+const attr = (tag: string, name: string) => (tag.match(new RegExp("\\s"+name+"\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')","i"))?.slice(1).find(x=>x!==undefined) || "").replace(/&amp;/gi,"&");
+
+/** Dates may be on the anchor itself (Kaufland), or in a Fantastico card explicitly bound to its
+ * data-href. Never attach a date from adjacent cards, navigation, or a full directory's text. */
+export function directoryIssues(html: string, directory: string, chain: Chain): Entry[] {
+  const links = new Map<string,Entry>(), conflicts = new Set<string>();
+  const add = (raw: string, label: string) => {
+    if (!raw) return;
     try {
-      const raw = (match[1] ?? match[2] ?? "").replace(/&amp;/gi, "&");
-      const issue = issueLink(new URL(raw, directory).href);
-      if (issue?.chain === chain) links.set(issue.key, issue.url);
+      const link = issueLink(new URL(raw,directory).href);
+      if (!link || link.chain !== chain) return;
+      const window = parseValidity(label), prior = links.get(link.key);
+      if (window && prior?.window && (window.validFrom !== prior.window.validFrom || window.validTo !== prior.window.validTo)) conflicts.add(link.key);
+      links.set(link.key,{url:link.url,key:link.key,window:conflicts.has(link.key)?undefined:prior?.window ?? window ?? undefined});
     } catch { /* malformed anchor */ }
+  };
+  const clean = html.replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,"");
+  for (const a of clean.matchAll(/(<a\b[^>]*>)([\s\S]*?)<\/a\s*>/gi)) add(attr(a[1]!,"href"),plain(a[2]!));
+  if (chain === "fantastico") {
+    const cards = [...clean.matchAll(/<div\b[^>]*\bclass=["'][^"']*\bbrochure-switch\b[^"']*["'][^>]*>/gi)];
+    for (let i=0; i<cards.length; i++) {
+      const card=cards[i]!, start=card.index!+card[0].length;
+      const section=clean.slice(start,cards[i+1]?.index ?? clean.length);
+      const desc=section.match(/<div\b[^>]*\bclass=["'][^"']*\bbrochure-description\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i)?.[1];
+      if (desc) add(attr(card[0],"data-href"),plain(desc));
+    }
   }
   return [...links.values()];
 }

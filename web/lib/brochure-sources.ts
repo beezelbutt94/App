@@ -43,5 +43,5 @@ export function issueLink(raw: string): IssueLink | null {
 }
 
 export function evidenceLabel(from: string, to: string) {
-  return "Период според страницата на изданието (" + from + " – " + to + ").";
+  return "Период, посочен от търговеца (" + from + " – " + to + ").";
 }
