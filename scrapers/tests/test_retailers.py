@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 
+from koshiyam_scrapers.normalize import parse_pack_size
 from koshiyam_scrapers.sources import billa, kaufland
 
 TILE = """
@@ -71,6 +72,29 @@ def test_kaufland_detects_layout_change():
         kaufland.parse_offers("<html><body>Нещо се обърка</body></html>", date(2026, 10, 27))
 
 
+@pytest.mark.parametrize(("hint", "expected"), [
+    ("5 кг в мрежа", (5.0, "kg", False)),
+    ("1 кг", (1.0, "kg", False)),
+    ("300 г", (0.3, "kg", False)),
+    ("10 бр. в опаковка", (10.0, "pc", False)),
+    ("6 х 0,5 л кен", (3.0, "l", False)),
+    ("18 бр. х 50 г", (0.9, "kg", False)),
+    ("кг", (1.0, "kg", True)),
+    ("за 1 кг", (1.0, "kg", True)),
+    ("за 1 л", (1.0, "l", True)),
+    ("за 1 бр.", (1.0, "pc", False)),
+    ("75 мл или 1 бр.", None),
+    ("0,5 - 1 кг", None),
+    ("10 бр. на покупка", None),
+    ("5+1 х 0,5 л кен", None),
+])
+def test_kaufland_shelf_pack_is_exact(hint, expected):
+    tile = _kaufland_page(60).replace("кг</div>", f"{hint}</div>")
+    offer = kaufland.parse_offers(tile, date(2026, 10, 27))[0]
+    pack = parse_pack_size(offer.name, offer.unit_hint)
+    assert ((pack.quantity, pack.unit, pack.loose) if pack else None) == expected
+
+
 BILLA_ROW = """
 <div class="product">
   <div class="actualProduct">Супер цена - Обичам Кашкавал от краве мляко БДС 800 г {n}</div>
@@ -135,3 +159,28 @@ def test_billa_store_finder_without_payload_is_a_layout_change():
     import pytest
     with pytest.raises(billa.LayoutChanged):
         billa.parse_stores("<html>maintenance</html>")
+
+
+@pytest.mark.parametrize(("label", "as_of", "expected"), [
+    ("Валидно от 30.11. до 06.12.", date(2026, 12, 1), (date(2026, 11, 30), date(2026, 12, 6))),
+    ("28.12. – 03.01.", date(2027, 1, 1), (date(2026, 12, 28), date(2027, 1, 3))),
+    ("28.12.2026 — 03.01.", date(2026, 12, 31), (date(2026, 12, 28), date(2027, 1, 3))),
+    ("28.12. – 03.01.2027", date(2026, 12, 31), (date(2026, 12, 28), date(2027, 1, 3))),
+    ("Валидно на 01.01.", date(2026, 12, 31), (date(2027, 1, 1), date(2027, 1, 1))),
+    ("Валидно от 30.11.", date(2026, 12, 1), None),
+    ("", date(2026, 12, 1), None),
+    ("31.11. – 06.12.", date(2026, 12, 1), None),
+    ("09.12. – 06.12.", date(2026, 12, 1), None),
+])
+def test_kaufland_validity_requires_a_real_window(label, as_of, expected):
+    assert kaufland.parse_validity(label, as_of) == expected
+
+
+def test_kaufland_isolates_expired_or_undated_sections():
+    day = date(2026, 10, 28)
+    expired = _kaufland_page(60)
+    unknown = expired.replace("валидни на 27.10.", "валидни от 27.10.")
+    current = expired.replace("валидни на 27.10.", "валидни на 28.10.")
+    assert len(kaufland.parse_offers(expired + unknown + current, day)) == 60
+    with pytest.raises(kaufland.LayoutChanged, match="validity"):
+        kaufland.parse_offers(expired + unknown, day)
