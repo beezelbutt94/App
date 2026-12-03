@@ -104,6 +104,7 @@ sealed interface SwapState {
 
 sealed interface GenerateProblem {
     data class BudgetTooLow(val budget: Double, val days: Int, val minimum: Int, val maxDays: Int) : GenerateProblem
+    data object UnverifiedProductLabels : GenerateProblem
     data object SubscriptionRequired : GenerateProblem
     /** A household member: the owner plans for everyone. */
     data object HouseholdMember : GenerateProblem
@@ -166,6 +167,7 @@ class MenuViewModel(
                     )
                 } ?: GenerateProblem.Other(e.message)
                 "subscription_required" -> GenerateProblem.SubscriptionRequired
+                "unverified_product_labels" -> GenerateProblem.UnverifiedProductLabels
                 "household_member" -> GenerateProblem.HouseholdMember
                 else -> GenerateProblem.Other(e.message)
             }
@@ -443,6 +445,7 @@ private fun SwapResult(state: SwapState, onDismiss: () -> Unit, onOpenPremium: (
         is SwapState.Failed -> SectionCard {
             Text(
                 when (state.code) {
+                    "unverified_product_labels" -> stringResource(R.string.unverified_product_labels)
                     "subscription_required" -> stringResource(R.string.swap_limit_free)
                     "swap_limit", "rate_limited" -> stringResource(R.string.swap_limit)
                     else -> stringResource(R.string.swap_failed)
@@ -609,6 +612,7 @@ private fun ProblemCard(problem: GenerateProblem, onOpenPremium: () -> Unit, onF
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = onOpenPremium) { Text(stringResource(R.string.subscribe)) }
             }
+            GenerateProblem.UnverifiedProductLabels -> Text(stringResource(R.string.unverified_product_labels))
             GenerateProblem.HouseholdMember -> Text(stringResource(R.string.household_member_generate))
             is GenerateProblem.Other -> Text(stringResource(R.string.error_generic), color = MaterialTheme.colorScheme.error)
         }

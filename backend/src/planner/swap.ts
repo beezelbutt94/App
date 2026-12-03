@@ -3,6 +3,8 @@
  * list is loaded from the database — never trusted from the client — so leftovers, ticked-off
  * items and the remaining budget are always the real ones.
  */
+import { effectiveAllergies } from "../domain/safety.js";
+import { labelHold, requireLabelService, reviewedInventory } from "./labelInventory.js";
 import { bookRecipe, type BookEntry } from "../domain/bookRecipe.js";
 import { draftReplacement } from "../ai/agents.js";
 import { AiError } from "../ai/client.js";
@@ -21,7 +23,7 @@ import { librarySwap } from "../library/planner.js";
 import { HttpError } from "../http.js";
 import { db, must } from "../supabase.js";
 import { loadIngredients, loadOffers, loadPreferences, loadStores, withEstimates } from "./data.js";
-import { allowedIngredients, MAX_ATTEMPTS, PlanningError, storedRecipe, type PlanInputs } from "./generate.js";
+import { allowedIngredients, MAX_ATTEMPTS, PlanningError, storedRecipe } from "./generate.js";
 
 export interface SwapRequest {
   userId: string;
@@ -42,12 +44,12 @@ interface MenuRow {
 interface GroceryRow {
   id: string; ingredient_id: string; trip: number; packs: number; pack_size: number | null; quantity_needed: number;
   cost_eur: number; regular_cost_eur: number; checked: boolean; display_name: string; store_id: string | null;
-  unit_price_eur: number; risk: string; cook_by: string | null;
+  unit_price_eur: number; risk: string; cook_by: string | null; product_id: string | null; price_source: string; sold_by_weight: boolean;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const GROCERY_COLUMNS =
-  "id, ingredient_id, trip, packs, pack_size, quantity_needed, cost_eur, regular_cost_eur, checked, display_name, store_id, unit_price_eur, risk, cook_by";
+  "id, ingredient_id, trip, packs, pack_size, quantity_needed, cost_eur, regular_cost_eur, checked, display_name, store_id, unit_price_eur, risk, cook_by, product_id, price_source, sold_by_weight";
 
 /** Pack size for rows saved before grocery_items.pack_size existed: from the stored cost breakdown. */
 function packSizeOf(row: GroceryRow, breakdown: Record<string, unknown> | null): number {
@@ -71,6 +73,12 @@ export async function swapMeal(req: SwapRequest) {
 
   const prefs = await loadPreferences(req.userId);
   if (!prefs) throw new HttpError(409, "onboarding_incomplete", "Complete onboarding first");
+  requireLabelService(prefs);
+  const allergies = effectiveAllergies(prefs).sort();
+  // Older menus could silently omit pantry seasonings. An ingredient-only cart cannot prove the original labels.
+  if (allergies.length && (req.draftId || JSON.stringify(menu.cost_breakdown?.reviewed_pack_allergies) !== JSON.stringify(allergies))) {
+    throw labelHold(prefs);
+  }
   // The menu's own budget, length and stores; today's allergies and diet (stricter is always safe).
   Object.assign(prefs, { budgetEur: Number(menu.budget_eur), days: menu.days, storeIds: menu.store_ids, locale: menu.locale });
 
@@ -88,14 +96,23 @@ export async function swapMeal(req: SwapRequest) {
     loadOffers(stores, req.today), // prices as they are now, for anything still to be bought
     db().from("grocery_items").select(GROCERY_COLUMNS).eq("menu_id", menu.id),
   ]);
-  const ingredients = shortLifeIngredients(rawIngredients);
-  const offers = withEstimates(liveOffers, ingredients, stores);
+  const scoped = shortLifeIngredients(rawIngredients);
+  const inputs = reviewedInventory({ prefs, startDate: menu.start_date, stores, ingredients: scoped, offers: withEstimates(liveOffers, scoped, stores) });
+  const { ingredients, offers } = inputs;
+  if (allergies.length) prefs.pantry = [];
   const grocery = must(rows, "load grocery list") as GroceryRow[];
+  if (allergies.length) {
+    // All checked and unchecked lines survive as possible leftovers. Never approve them by ingredient or display text alone.
+    if (!grocery.length || grocery.some(row => row.sold_by_weight !== false || !row.product_id ||
+      !["scraper","kzp_open_data"].includes(row.price_source) || !offers.byIngredient.get(row.ingredient_id)?.some(o =>
+        o.productId === row.product_id && o.storeId === row.store_id && o.packSize === Number(row.pack_size) && o.name === row.display_name))) throw labelHold(prefs);
+    const allRecipes = [...plan.recipes, ...(plan.little ?? []).flatMap(m => m.recipes)];
+    if (allRecipes.some(r => [...r.ingredients, ...(r.addOns ?? []).flatMap(a => a.ingredients)].some(i => !ingredients.has(i.ingredientId)))) throw labelHold(prefs);
+  }
   const existing: ExistingLine[] = grocery.map((r) => ({
     id: r.id, ingredientId: r.ingredient_id, trip: r.trip, packs: r.packs, packSize: packSizeOf(r, menu.cost_breakdown),
     cost: Number(r.cost_eur), regularCost: Number(r.regular_cost_eur), checked: r.checked,
   }));
-  const inputs: PlanInputs = { prefs, startDate: menu.start_date, stores, ingredients, offers };
   const home = atHome(prefs, ingredients);
   const prices = withPantry(bestUnitPrices(offers.byIngredient, prefs.avoidLowQuality), home);
   const cartIds = new Set([...existing.map((l) => l.ingredientId), ...home]);
@@ -138,7 +155,7 @@ export async function swapMeal(req: SwapRequest) {
   }
 
   // The recipe library first (code only); the AI only when no library recipe passes every check.
-  const mode = env().PLANNER;
+  const mode = allergies.length ? "library" : env().PLANNER;
   if (mode !== "ai") {
     const pick = librarySwap({ prefs, startDate: menu.start_date, ingredients, offersByIngredient: offers.byIngredient, prices,
       allowedIds, plan, day: req.day, mealIndex: req.mealIndex, reason: req.reason, existing, portions, oldTotal });
