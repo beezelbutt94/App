@@ -8,12 +8,15 @@ describe("vercel.json build-skip rule", () => {
       const config = JSON.parse(readFileSync(new URL(`../../${app}/vercel.json`, import.meta.url), "utf8")) as { ignoreCommand?: unknown };
       expect(typeof config.ignoreCommand).toBe("string");
       expect((config.ignoreCommand as string).length).toBeLessThanOrEqual(256);
-      // Builds whenever the comparison cannot be made: never skip on an unknown base.
-      expect(config.ignoreCommand).toContain("|| exit 1");
     });
   }
-  it("both apps use the same rule", () => {
+  it("backend invokes the script covered by build-skip behavior tests", () => {
     const read = (app: string) => (JSON.parse(readFileSync(new URL(`../../${app}/vercel.json`, import.meta.url), "utf8")) as { ignoreCommand: string }).ignoreCommand;
-    expect(read("web")).toBe(read("backend"));
+    expect(read("backend")).toBe("node scripts/ignore-unchanged-build.mjs");
+    expect(readFileSync(new URL("../scripts/ignore-unchanged-build.mjs", import.meta.url), "utf8")).toContain("VERCEL_GIT_PREVIOUS_SHA");
+  });
+  it("web builds when its shell comparison cannot be made", () => {
+    const config = JSON.parse(readFileSync(new URL("../../web/vercel.json", import.meta.url), "utf8")) as { ignoreCommand: string };
+    expect(config.ignoreCommand).toContain("|| exit 1");
   });
 });
