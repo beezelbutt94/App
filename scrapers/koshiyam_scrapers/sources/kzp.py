@@ -20,8 +20,12 @@ import re
 import zipfile
 from collections.abc import Iterable, Iterator
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from functools import lru_cache
+from urllib.parse import urljoin
+from zoneinfo import ZoneInfo
+
+from bs4 import BeautifulSoup
 
 from ..db import StoreRow
 from ..geo import EKATTE_CITIES
@@ -31,6 +35,7 @@ from ..normalize import clean_name, parse_price
 
 log = logging.getLogger(__name__)
 
+INDEX_URL = "https://kolkostruva.bg/opendata"
 BASE_URL = "https://kolkostruva.bg/opendata_files/{day}.zip"
 
 # File-name prefixes inside the archive (case-insensitive) -> chain code. Only grocery retailers:
@@ -47,10 +52,6 @@ CHAIN_FILE_PREFIXES: dict[str, tuple[str, ...]] = {
     "patsoni": ("пацони",),
     "kome": ("коме сва",),
 }
-
-# Chains priced only from this archive (Kaufland and BILLA also have their own scrapers): when the
-# download fails, these get a failed run so the backend falls back to baseline prices for them.
-KZP_ONLY_CHAINS = tuple(c for c in CHAIN_FILE_PREFIXES if c not in {"kaufland", "billa"})
 
 # A daily snapshot stays the effective price until a newer snapshot supersedes it.
 SNAPSHOT_VALIDITY_DAYS = 2
@@ -171,8 +172,28 @@ def parse_archive(archive: bytes, day: date, chains: set[str]) -> Iterator[RawOf
 
 def fetch(client: PoliteClient, chains: set[str], day: date | None = None,
           max_lookback_days: int = 3) -> tuple[date, Iterator[RawOffer]]:
-    """Download the newest available archive (yesterday's, or up to `max_lookback_days` back)."""
-    start = day or (date.today() - timedelta(days=1))
+    """Read the newest published snapshot. An explicit historical day may look back if absent."""
+    if day is None:
+        today = datetime.now(ZoneInfo("Europe/Sofia")).date()
+        listing = BeautifulSoup(client.get(INDEX_URL).text, "html.parser")
+        dates = set()
+        for link in listing.select("a[href]"):
+            url = urljoin(INDEX_URL, link["href"])
+            match = re.fullmatch(r"https://kolkostruva\.bg/opendata_files/(\d{4}-\d{2}-\d{2})\.zip", url)
+            if match:
+                try:
+                    archive_day = date.fromisoformat(match[1])
+                except ValueError:
+                    continue
+                if today - timedelta(days=max_lookback_days + 1) <= archive_day <= today:
+                    dates.add(archive_day)
+        if not dates:
+            raise RuntimeError("The official KZP index lists no recent dated archive")
+        published = max(dates)
+        response = client.get(BASE_URL.format(day=published.isoformat()))
+        return published, parse_archive(response.content, published, chains)
+
+    start = day
     last_error: Exception | None = None
     for back in range(max_lookback_days + 1):
         d = start - timedelta(days=back)
