@@ -137,6 +137,7 @@ def test_unverified_cereals_do_not_become_physical_store_offers(label):
     ("kaufland", "09700203", "Гъби печурка кг"),
     ("cba", "84004", "ГЪБИ ПЕЧУРКА БЯЛА КГ"),
     ("cba", "89004", "ГЪБИ ПЕЧУРКА БЯЛА КГ"),
+    ("kome", "019272", "гъби печурка кг"),
 ])
 def test_verified_mushroom_kilogram_labels_are_source_bound(chain, code, name):
     assert matcher.match(name, chain=chain, source="kzp_open_data", code=code).ingredient.id == "mushrooms"
