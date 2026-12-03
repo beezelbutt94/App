@@ -32,9 +32,10 @@ export const ALLERGEN_KEYWORDS: Record<string, string[]> = {
   molluscs: ["миди", "калмар", "октопод", "сепия", "охлюв", "mussel", "squid", "octopus", "clam", "oyster", "snail"],
 };
 
-const KETO_EXCLUDED = new Set(["sugar", "bread_white", "bread_wholegrain", "pasta", "rice", "flour", "filo_pastry", "potatoes",
+const KETO_EXCLUDED = new Set(["sugar", "bread_white", "bread_wholegrain", "pasta", "rice", "flour", "filo_pastry", "cornmeal", "wheat_semolina", "potatoes",
   "bulgur", "oats", "honey", "bananas", "dry_beans", "lentils", "chickpeas", "fresh_yeast", "dry_yeast"]);
 const LOW_CARB_EXCLUDED = STRICT_CARB_IDS;
+const UNVERIFIED_RETAIL_LABELS = new Set(["filo_pastry", "cinnamon", "cornmeal", "wheat_semolina"]);
 /** Added sugars: left out of every recipe when the household asks for a low-sugar week. */
 export const LOW_SUGAR_EXCLUDED = new Set(["sugar", "honey"]);
 
@@ -54,7 +55,7 @@ export function exclusionReason(ing: Ingredient, prefs: Preferences): string | n
   const allergen = ing.allergens.find((a) => prefs.allergies.includes(a));
   if (allergen) return `allergen:${allergen}`;
   // These new commodities have intrinsic allergen data but no verified pack-level clearance.
-  if (prefs.allergies.length && (ing.id === "filo_pastry" || ing.id === "cinnamon")) return "allergen:unverified_retail_label";
+  if (UNVERIFIED_RETAIL_LABELS.has(ing.id) && effectiveAllergies(prefs).length) return "allergen:unverified_retail_label";
   for (const diet of householdDiets(prefs)) {
     const dietReason = dietExclusion(ing, diet);
     if (dietReason) return dietReason;

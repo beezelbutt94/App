@@ -55,6 +55,8 @@ GLOBAL_EXCLUDE: list[str] = [
     # Non-food goods and prepared products whose names contain a standalone food alias.
     "яйце изненада", "яйца изненада", "излюпващо се яйце", "играчк", "съдомиял", "мелничка за",
     "суши", "хайвер", "пауч", "салата боб", "пръчици с", "сушени плодове",
+    # Dry cereal labels need a vetted retail identity. This also keeps instant desserts out of milk and rice.
+    "грис", "семолина", "качамак", "semolina", "polenta", "cornmeal",
     "за съдове", "bebelan", "gerber", "слънчо пюре", "каша",
 ]
 
@@ -78,9 +80,10 @@ class Ingredient:
     is_fish: bool = False
     is_pork: bool = False
     exclude: tuple[str, ...] = field(default=())
-    # When provided, only the enumerated (chain, source, code, full label) identities may match.
-    # An empty tuple keeps the ingredient available to recipes while awaiting retail evidence.
+    # For packaged goods, supplying identities restricts matching to their exact source and name.
+    # An empty tuple keeps a packaged ingredient available to recipes without matching a retail item.
     retail_identities: tuple[tuple[str, str, str, str], ...] | None = None
+    allow_name_matching_with_identities: bool = False
 
     @property
     def perishability(self) -> str:
@@ -107,9 +110,9 @@ def _fish(id, en, bg, aliases, kcal, protein, fat, shelf=2, base="kg", exclude=(
                       is_animal=True, is_fish=True, exclude=tuple(exclude))
 
 
-def _produce(id, en, bg, aliases, kcal, protein, carbs, fat, shelf, base="kg", exclude=()):
+def _produce(id, en, bg, aliases, kcal, protein, carbs, fat, shelf, base="kg", exclude=(), retail_identities=None):
     return Ingredient(id, en, bg, "produce", base, shelf, tuple(aliases), (), kcal, protein, carbs, fat,
-                      exclude=tuple(exclude))
+                      exclude=tuple(exclude), retail_identities=retail_identities, allow_name_matching_with_identities=True)
 
 
 INGREDIENTS: list[Ingredient] = [
@@ -156,7 +159,14 @@ INGREDIENTS: list[Ingredient] = [
                exclude=("шоколадово", "киндер", "паста с яйца")),
     # --- Bakery & grains ---------------------------------------------------------------------
     Ingredient("flour", "Wheat flour", "Брашно", "grains", "kg", 240,
-               ("брашно", "пшенично брашно", "брашно тип 500"), ("gluten",), 3640, 100, 760, 10),
+               ("брашно", "пшенично брашно", "брашно тип 500"), ("gluten",), 3640, 100, 760, 10,
+               exclude=("царевич", "оризов", "без глутен", "безглутен")),
+    # Nutrition is per dry kg. Neither online listing establishes a price for a physical branch.
+    Ingredient("cornmeal", "Maize grits for polenta", "Царевичен грис за качамак", "grains", "kg", 180,
+               ("царевичен грис за качамак", "maize grits for polenta", "царевичен грис"), (),
+               3610, 88, 770, 10, retail_identities=()),
+    Ingredient("wheat_semolina", "Wheat semolina", "Пшеничен грис", "grains", "kg", 180,
+               ("пшеничен грис", "wheat semolina"), ("gluten",), 3380, 101, 716, 8, retail_identities=()),
     # Raw chilled sheets. Nutrients per kg from the Sofia Mel label; maximum two shopping days
     # is a conservative planning rule. The package's use-by date remains authoritative.
     Ingredient("filo_pastry", "Plain wheat filo sheets", "Фини пшенични кори", "grains", "kg", 2,
@@ -211,7 +221,10 @@ INGREDIENTS: list[Ingredient] = [
     _produce("lettuce", "Lettuce", "Маруля", ["маруля", "айсберг", "зелена салата"], 150, 14, 29, 2, 4, base="pc"),
     _produce("leeks", "Leeks", "Праз", ["праз", "праз лук"], 610, 15, 140, 3, 10),
     _produce("mushrooms", "Mushrooms", "Гъби печурки", ["печурки", "гъби пресни", "кафяви печурки", "бели печурки"], 220, 31, 33, 3, 4,
-             exclude=("консерв", "буркан", "мариновани", "сушени")),
+             exclude=("консерв", "буркан", "мариновани", "сушени"),
+             retail_identities=(("kaufland", "kzp_open_data", "09700203", "Гъби печурка кг"),
+                                ("cba", "kzp_open_data", "84004", "ГЪБИ ПЕЧУРКА БЯЛА КГ"),
+                                ("cba", "kzp_open_data", "89004", "ГЪБИ ПЕЧУРКА БЯЛА КГ"))),
     _produce("pumpkin", "Pumpkin", "Тиква", ["тиква", "тиква тиква"], 260, 10, 65, 1, 30, exclude=("тиквички", "тиквено", "семк")),
     _produce("apples", "Apples", "Ябълки", ["ябълки", "ябълка"], 520, 3, 140, 2, 30,
              exclude=("оцет", "пюре", "сушени", "райска ябълка", "райски ябълки", "земна ябълка", "земни ябълки")),
