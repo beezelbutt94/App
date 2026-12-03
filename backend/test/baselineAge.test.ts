@@ -53,7 +53,9 @@ describe("production baseline loader", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(now);
-    rpc.mockImplementation((name: string) => Promise.resolve({ data: name === "current_offers_v2" ? [] : false }));
+    rpc.mockImplementation((name: string) => name === "current_offers_v2"
+      ? { order: () => ({ limit: () => Promise.resolve({ data: [] }) }) }
+      : Promise.resolve({ data: false }));
   });
 
   it("selects metadata and filters before both consumers, using observation date rather than menu date", async () => {
@@ -69,5 +71,38 @@ describe("production baseline loader", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("multi-store price coverage", () => {
+  it("retains every quote across stores, including after a page boundary", async () => {
+    const requests: string[] = [];
+    rpc.mockImplementation((name: string, params: { p_store_ids: string[] }) => {
+      if (name !== "current_offers_v2") return Promise.resolve({ data: true });
+      const [storeId] = params.p_store_ids;
+      expect(params.p_store_ids).toHaveLength(1);
+      let cursor = "";
+      let limit = 0;
+      const request = {
+        order(field: string) { expect(field).toBe("product_id"); return this; },
+        limit(value: number) { limit = value; return this; },
+        gt(field: string, value: string) { expect(field).toBe("product_id"); cursor = value; return this; },
+        then(resolve: (result: { data: unknown[] }) => void) {
+          requests.push(`${storeId}:${cursor}`);
+          const rows = Array.from({ length: 602 }, (_, n) => ({
+            product_id: String(n + 1).padStart(6, "0"), store_id: storeId, ingredient_id: "rice", chain_code: "lidl",
+            raw_name: "Ориз", pack_size: 1, price_eur: 1.50, source: "kzp_open_data",
+          }));
+          resolve({ data: rows.filter(r => r.product_id > cursor).slice(0, limit) });
+        },
+      };
+      return request;
+    });
+    select.mockResolvedValue({ data: [] });
+    const offers = await loadOffers([store, { ...store, id: "l2" }], "2026-12-03");
+    const prices = offers.byIngredient.get("rice")!;
+    expect(new Set(prices.map(q => `${q.storeId}:${q.productId}`)).size).toBe(1204);
+    expect(prices).toHaveLength(1204);
+    expect(requests.sort()).toEqual(["l1:", "l1:000500", "l2:", "l2:000500"]);
   });
 });
