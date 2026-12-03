@@ -18,9 +18,13 @@ import io
 import logging
 import re
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
+from dataclasses import replace
 from datetime import date, timedelta
+from functools import lru_cache
 
+from ..db import StoreRow
+from ..geo import EKATTE_CITIES
 from ..http import PoliteClient
 from ..models import RawOffer
 from ..normalize import clean_name, parse_price
@@ -79,6 +83,46 @@ def split_store(raw: str) -> tuple[str, str, str | None]:
     if address:
         address = _LEADING_NUMBER_RE.sub("", address) or None
     return external_id, rest or raw, address
+
+
+_KAUFLAND_LOCATION = re.compile(r"(?:^|\s+-\s+)(?:rp\.|гр\.|град\s+)\s*([^,]+),\s*(.+)$", re.IGNORECASE)
+
+
+def _address_key(text: str) -> str:
+    # Keep street type, number, suffix, and order. Only punctuation/casing is cosmetic.
+    return " ".join(re.findall(r"[^\W_]+", text.casefold(), flags=re.UNICODE))
+
+
+def kaufland_store_offers(offers: Iterable[RawOffer], stores: Iterable[StoreRow]) -> Iterator[RawOffer]:
+    """Resolve the regulator's city/address labels to unique retailer branch IDs for this snapshot."""
+    by_address: dict[tuple[str, str], list[StoreRow]] = {}
+    for store in stores:
+        if store.chain == "kaufland" and store.city and store.address and re.fullmatch(r"BG\d+", store.external_id):
+            key = (_address_key(store.city), _address_key(store.address))
+            by_address.setdefault(key, []).append(store)
+
+    @lru_cache(maxsize=512)
+    def resolve(label: str, ekatte: str | None) -> StoreRow | None:
+        location = _KAUFLAND_LOCATION.search(label)
+        if location:
+            city, street = map(_address_key, location.groups())
+            expected_city = EKATTE_CITIES.get(ekatte or "")
+            matches = by_address.get((city, street), [])
+            if len(matches) == 1 and (not expected_city or _address_key(expected_city) == city):
+                return matches[0]
+        log.warning("KZP Kaufland: no unique verified branch for %r (%s)", label, ekatte)
+        return None
+
+    matched = False
+    for offer in offers:
+        if offer.chain != "kaufland" or offer.source != "kzp_open_data":
+            raise ValueError("expected only Kaufland KZP offers")
+        store = resolve(offer.store_external_id or "", offer.ekatte)
+        if store is not None:
+            matched = True
+            yield replace(offer, store_external_id=store.external_id, store_name=store.name, store_address=store.address)
+    if not matched:
+        raise ValueError("no KZP Kaufland offers matched an official branch")
 
 
 def parse_csv(chain: str, payload: bytes, day: date) -> Iterator[RawOffer]:
