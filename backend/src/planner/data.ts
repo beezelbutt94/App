@@ -203,22 +203,45 @@ export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<O
     Promise.all(storeIds.map(id => loadStoreOffers(id, onDate))),
     ...chains.map((c) => db().rpc("chain_data_fresh", { p_chain: c, p_max_age_hours: 48 })),
   ]);
-  const rows = pages.flatMap((page, index) => page.filter(row => row.store_id === storeIds[index] &&
+  const selectedRows = pages.flatMap((page, index) => page.filter(row => row.store_id === storeIds[index] &&
     stores.some(store => store.id === row.store_id && store.chain === row.chain_code)));
+  const [rows, baselineResult] = await Promise.all([
+    identifyHeldArticles(selectedRows),
+    db().from("baseline_prices").select("ingredient_id, chain_code, avg_price_per_unit, refreshed_at, sample_size"),
+  ]);
   // Stale: no successful scrape in 48 h, or none of its prices is valid today. KZP prices are valid for about a day,
   // so one failed night leaves a chain "freshly scraped" but with nothing current; it must count as stale then too,
   // so its gaps come from its own baseline and the menu says the prices are approximate.
   const staleChains = staleChainsOf(chains, freshness.map((f) => f?.data === true), rows);
   // Every chain's baseline: the chosen chains' own for stale data, all of them for the national median of gaps.
-  const baseline = usableBaselines(must(
-    await db().from("baseline_prices").select("ingredient_id, chain_code, avg_price_per_unit, refreshed_at, sample_size"),
-    "load baseline prices",
-  ) as BaselineSample[], observedAt);
+  const baseline = usableBaselines(must(baselineResult, "load baseline prices") as BaselineSample[], observedAt);
   const set = assembleOffers(stores, rows, staleChains, baseline.filter((b) => staleChains.includes(b.chain_code)));
   return { ...set, nationalPrices: nationalMedians(baseline) };
 }
 
 export type OfferRow = Record<string, unknown>;
+
+// BG3400, 2026-12-04. One products row per (chain_code, external_code) supplies all branches.
+// Hold only the observed incorrect ingredient for each article. A corrected mapping is eligible.
+const heldKauflandMappings = new Map([
+  ["00088295", "dry_beans"],   // Luengo cooked beans, 570 g
+  ["20614511", "carrots"],     // K-Bio carrot infant purée, 190 g
+  ["20614533", "rice"],        // K-Bio vegetable, rice and chicken infant purée, 190 g
+  ["00087686", "white_cheese"], // Cheese pastry, 120 g
+]);
+const heldKauflandIngredients = new Set(heldKauflandMappings.values());
+
+/** current_offers_v2 returns a database UUID. Resolve the four retailer codes in this database. */
+async function identifyHeldArticles(rows: OfferRow[]): Promise<OfferRow[]> {
+  if (!rows.some(r => r.chain_code === "kaufland" && heldKauflandIngredients.has(r.ingredient_id as string))) return rows;
+  const articles = must(await db().from("products").select("id, external_code")
+    .eq("chain_code", "kaufland").in("external_code", [...heldKauflandMappings.keys()]), "verify Kaufland article identities") as { id: string; external_code: string }[];
+  const codes = new Map(articles.map(p => [p.id, p.external_code]));
+  return rows.map(r => {
+    const code = r.chain_code === "kaufland" ? codes.get(r.product_id as string) : undefined;
+    return code ? { ...r, external_code: code } : r;
+  });
+}
 
 // Retailer feeds can misclassify lemon-scented dish detergent as fresh lemons.
 const dishDetergentLabel = /(?:^|[^\p{L}])(?:пр\s*\.\s*съд\s*\.|препарат\s+за\s+(?:миене\s+на\s+)?съдове(?!\p{L}))/iu;
@@ -231,6 +254,8 @@ function isDishDetergent(row: OfferRow): boolean {
 function usableOffer(row: OfferRow): boolean {
   if (row.source !== "baseline" && (row.source !== "scraper" && row.source !== "kzp_open_data" ||
       typeof row.product_id !== "string" || !row.product_id.trim())) return false;
+  if (row.chain_code === "kaufland" && typeof row.ingredient_id === "string" &&
+      heldKauflandMappings.get(row.external_code as string) === row.ingredient_id) return false;
   if (isDishDetergent(row)) return false;
   const packSize = Number(row.pack_size), price = Number(row.price_eur);
   if (row.pack_size == null || !Number.isFinite(packSize) || packSize <= 0 ||
