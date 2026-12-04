@@ -91,3 +91,36 @@ describe("explicit tofu consent", () => {
     expect(exclusionReason(tofu, prefs({ diet: "vegan", excludedIngredients: ["тофу"] }))).toBe("excluded_by_user");
   });
 });
+
+
+describe("household food exclusions in the final menu", () => {
+  const mushrooms = { ...ING.potatoes!, id: "mushrooms", nameEn: "Mushrooms", nameBg: "Гъби", aliases: ["печурки"] };
+  const all = new Map([...ingredients(), [mushrooms.id, mushrooms] as const]);
+  const allowed = new Set(all.keys());
+
+  it("uses a saved retail alias for both ingredients and recipe text in the other language", () => {
+    const settings = prefs({ excludedIngredients: ["  ПЕЧУРКИ "] });
+    expect(exclusionReason(mushrooms, settings)).toBe("excluded_by_user");
+    const draft = plan(["potatoes"], ["Serve with mushroom sauce."]);
+    expect(validatePlanSafety(draft, all, allowed, settings)).toContainEqual(
+      expect.objectContaining({ kind: "excluded", recipeId: "r1" }));
+  });
+
+  it("checks custom phrases in titles and add-on notes even outside the catalog", () => {
+    const draft = plan(["potatoes"]);
+    draft.recipes[0]!.name = "Картофи с люта чушка";
+    draft.recipes[0]!.addOns = [{ diet: "omnivore", portions: 1, ingredients: [], note: "Гарнирайте с босилека." }];
+    for (const phrase of ["люта чушка", "босилек"]) {
+      expect(validatePlanSafety(draft, all, allowed, prefs({ excludedIngredients: [phrase] })))
+        .toContainEqual(expect.objectContaining({ kind: "excluded", recipeId: "r1" }));
+    }
+    expect(validatePlanSafety(draft, all, allowed, prefs())).toEqual([]);
+  });
+
+  it("keeps checked child exclusions in the instructions while respecting word boundaries", () => {
+    const settings = prefs({ childDislikes: ["mushrooms"], excludedIngredients: ["лук", "ham"] });
+    expect(validatePlanSafety(plan(["potatoes"], ["Поднесете с печурките."]), all, allowed, settings))
+      .toContainEqual(expect.objectContaining({ kind: "excluded" }));
+    expect(validatePlanSafety(plan(["potatoes"], ["Луканка и champagne vinegar."]), all, allowed, settings)).toEqual([]);
+  });
+});

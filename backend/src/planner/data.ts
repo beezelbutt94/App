@@ -4,7 +4,7 @@ import type { Ingredient, Offer, Preferences, PriceSource } from "../domain/type
 import { swapLessons, type PastSwap } from "../domain/swapLessons.js";
 
 export async function loadIngredients(): Promise<Map<string, Ingredient>> {
-  const rows = must(await db().from("ingredients").select("*"), "load ingredients") as Record<string, unknown>[];
+  const rows = must(await db().from("ingredients").select("*,ingredient_aliases(alias)"), "load ingredients") as Record<string, unknown>[];
   return new Map(
     rows.map((r) => [
       r.id as string,
@@ -12,6 +12,7 @@ export async function loadIngredients(): Promise<Map<string, Ingredient>> {
         id: r.id as string,
         nameEn: r.name_en as string,
         nameBg: r.name_bg as string,
+        aliases: ((r.ingredient_aliases as { alias: string }[] | null) ?? []).map((row) => row.alias),
         category: r.category as string,
         baseUnit: r.base_unit as Ingredient["baseUnit"],
         perishability: r.perishability as Ingredient["perishability"],
@@ -61,6 +62,7 @@ export async function loadPreferences(userId: string): Promise<Preferences | nul
     childrenAges: (p.children_ages as number[]) ?? [],
     allergies: (p.allergies as string[]) ?? [],
     excludedIngredients: (p.excluded_ingredients as string[]) ?? [],
+    preferredIngredients: Array.isArray(p.preferred_ingredients) ? p.preferred_ingredients.filter((id): id is string => typeof id === "string" && /^[a-z0-9_]{1,80}$/.test(id)) : [],
     mealsPerDay: p.meals_per_day as number,
     avoidLowQuality: Boolean(p.avoid_low_quality),
     allowFromScratch: Boolean(p.allow_from_scratch),
@@ -134,8 +136,8 @@ export const REFERENCE_PRICES: Record<string, number> = {
  * recipe that uses them and leave the planner a handful of egg-and-potato dishes.
  */
 export function withEstimates(set: OfferSet, ingredients: Map<string, Ingredient>, stores: StoreInfo[]): OfferSet {
-  const pricedChains = new Set([...set.byIngredient.values()].flat().map((o) => o.chain));
-  const home = stores.find((s) => pricedChains.has(s.chain)) ?? stores[0];
+  const pricedStores = new Set([...set.byIngredient.values()].flat().map((o) => o.storeId));
+  const home = stores.find((s) => pricedStores.has(s.id)) ?? stores[0];
   if (!home) return set;
   const byIngredient = new Map(set.byIngredient);
   const estimated: string[] = [];
@@ -201,7 +203,8 @@ export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<O
     Promise.all(storeIds.map(id => loadStoreOffers(id, onDate))),
     ...chains.map((c) => db().rpc("chain_data_fresh", { p_chain: c, p_max_age_hours: 48 })),
   ]);
-  const rows = pages.flat();
+  const rows = pages.flatMap((page, index) => page.filter(row => row.store_id === storeIds[index] &&
+    stores.some(store => store.id === row.store_id && store.chain === row.chain_code)));
   // Stale: no successful scrape in 48 h, or none of its prices is valid today. KZP prices are valid for about a day,
   // so one failed night leaves a chain "freshly scraped" but with nothing current; it must count as stale then too,
   // so its gaps come from its own baseline and the menu says the prices are approximate.
@@ -226,6 +229,8 @@ function isDishDetergent(row: OfferRow): boolean {
 
 /** Freshness must count only rows that can also become grocery offers. */
 function usableOffer(row: OfferRow): boolean {
+  if (row.source !== "baseline" && (row.source !== "scraper" && row.source !== "kzp_open_data" ||
+      typeof row.product_id !== "string" || !row.product_id.trim())) return false;
   if (isDishDetergent(row)) return false;
   const packSize = Number(row.pack_size), price = Number(row.price_eur);
   if (row.pack_size == null || !Number.isFinite(packSize) || packSize <= 0 ||
@@ -236,7 +241,7 @@ function usableOffer(row: OfferRow): boolean {
 
 /** Chains to treat as stale: no successful scrape within the window, or no price valid on the planning day. */
 export function staleChainsOf(chains: string[], scrapedRecently: boolean[], rows: OfferRow[]): string[] {
-  const current = new Set(rows.filter(usableOffer).map((r) => r.chain_code as string));
+  const current = new Set(rows.filter(r => r.source !== "baseline" && usableOffer(r)).map((r) => r.chain_code as string));
   return chains.filter((c, i) => !scrapedRecently[i] || !current.has(c));
 }
 export interface BaselineRow { ingredient_id: string; chain_code: string; avg_price_per_unit: number }
@@ -271,8 +276,9 @@ export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChain
   const byIngredient = new Map<string, Offer[]>();
   const push = (o: Offer) => byIngredient.set(o.ingredientId, [...(byIngredient.get(o.ingredientId) ?? []), o]);
   const covered = new Set<string>(); // "chain:ingredient" with a real offer
+  const selected = new Map(stores.map(store => [store.id, store.chain]));
   for (const r of rows) {
-    if (!usableOffer(r)) continue;
+    if (!selected.has(r.store_id as string) || selected.get(r.store_id as string) !== r.chain_code || !usableOffer(r)) continue;
     // Reject invalid price and pack data before it can affect grocery totals or suppress a baseline.
     const packSize = Number(r.pack_size);
     const price = Number(r.price_eur);
@@ -315,8 +321,8 @@ export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChain
       validTo: null,
     });
   }
-  const priced = new Set([...byIngredient.values()].flat().map((o) => o.chain));
-  const storesWithoutPrices = stores.filter((s) => !priced.has(s.chain)).map((s) => s.name);
+  const priced = new Set([...byIngredient.values()].flat().map((o) => o.storeId));
+  const storesWithoutPrices = stores.filter((s) => !priced.has(s.id)).map((s) => s.name);
   return { byIngredient, staleChains, storesWithoutPrices };
 }
 

@@ -278,7 +278,9 @@ export function priceNotes(inputs: Pick<PlanInputs, "prefs" | "offers">, estimat
   const bg = inputs.prefs.locale === "bg";
   const notes: string[] = [];
   const missing = inputs.offers.storesWithoutPrices ?? [];
-  if (missing.length) {
+  if (missing.length && estimatedOnList.length) {
+    notes.push(bg ? `Липсват магазинни цени за: ${missing.join(", ")}.` : `Store prices are unavailable for: ${missing.join(", ")}.`);
+  } else if (missing.length) {
     notes.push(bg
       ? `Няма цени за: ${missing.join(", ")}. Списъкът за пазаруване е само от другите избрани магазини.`
       : `No prices for: ${missing.join(", ")}. The shopping list uses only your other chosen stores.`);

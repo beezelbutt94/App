@@ -5,6 +5,7 @@
  */
 import { dietPortions, householdDiets, youngestChildAge } from "./household.js";
 import { STRICT_CARB_IDS } from "../board/guards.js";
+import { excludedFoodInText, userExcludesIngredient } from "./foodExclusions.js";
 import type { Diet, Ingredient, PlanDraft, Preferences } from "./types.js";
 
 /** Words that betray an allergen in free text (recipe names and steps), Bulgarian and English. */
@@ -32,6 +33,12 @@ export const ALLERGEN_KEYWORDS: Record<string, string[]> = {
   molluscs: ["миди", "калмар", "октопод", "сепия", "охлюв", "mussel", "squid", "octopus", "clam", "oyster", "snail"],
 };
 
+// Product names, catalogue IDs and cooking instructions can use different names for tofu.
+const tofuName = /(?<!\p{L})(?:tofu|тофу(?:то)?|(?:(?:soy(?:a|bean)?|bean)[\s_-]*curd|soya?[\s_-]+cheese)|соево[\s_-]+сирене)(?!\p{L})/iu;
+export function excludesTofu(text: string, prefs: Pick<Preferences, "allowTofu" | "excludedIngredients">): boolean {
+  return tofuName.test(text) && (prefs.allowTofu !== true || prefs.excludedIngredients.some(x => tofuName.test(x)));
+}
+
 const KETO_EXCLUDED = new Set(["sugar", "bread_white", "bread_wholegrain", "pasta", "rice", "flour", "filo_pastry", "potatoes",
   "bulgur", "oats", "honey", "bananas", "dry_beans", "lentils", "chickpeas", "fresh_yeast", "dry_yeast"]);
 const LOW_CARB_EXCLUDED = STRICT_CARB_IDS;
@@ -51,6 +58,7 @@ export interface Violation {
  * household the shared dish must suit every diet at the table (see [addOnExclusionReason] for add-ons).
  */
 export function exclusionReason(ing: Ingredient, prefs: Preferences): string | null {
+  if (prefs.allergies.length && prefs.pantry?.includes(ing.id)) return "allergen:unverified_pantry_label";
   const allergen = ing.allergens.find((a) => prefs.allergies.includes(a));
   if (allergen) return `allergen:${allergen}`;
   // These new commodities have intrinsic allergen data but no verified pack-level clearance.
@@ -59,15 +67,13 @@ export function exclusionReason(ing: Ingredient, prefs: Preferences): string | n
     const dietReason = dietExclusion(ing, diet);
     if (dietReason) return dietReason;
   }
-  const lowered = [ing.nameBg.toLowerCase(), ing.nameEn.toLowerCase(), ing.id];
-  const excluded = prefs.excludedIngredients.map((x) => x.trim().toLowerCase()).filter(Boolean);
-  if (excluded.some((x) => lowered.some((n) => n.includes(x)))) return "excluded_by_user";
+  if (userExcludesIngredient(ing, prefs.excludedIngredients)) return "excluded_by_user";
   // What the children (3+) do not eat stays out of the shared dishes, like any other exclusion.
   if (prefs.childDislikes?.includes(ing.id)) return "excluded_by_child";
   // A low-sugar week has no added sugar or honey at all; fruit and dairy keep their own.
   if (prefs.menuStyle === "low_sugar" && LOW_SUGAR_EXCLUDED.has(ing.id)) return "style:low_sugar";
   // Every household must explicitly opt in to tofu, regardless of diet.
-  if (ing.id === "tofu" && prefs.allowTofu !== true) return "excluded_by_default";
+  if ([ing.id, ing.nameBg, ing.nameEn, ...(ing.aliases ?? [])].some(name => excludesTofu(name, prefs))) return "excluded_by_default";
   const youngest = youngestChildAge(prefs);
   if (youngest !== null && youngest < 1 && ing.id === "honey") return "child_safety:honey_under_1";
   if (youngest !== null && youngest < 5 && ing.id === "walnuts") return "child_safety:whole_nuts_under_5";
@@ -146,6 +152,7 @@ export function validatePlanSafety(
   const violations: Violation[] = [];
   const allergies = effectiveAllergies(prefs);
   const strictPrefs = { ...prefs, allergies };
+  const excludedFood = excludedFoodInText(prefs, ingredients);
   const recipeIds = new Set(plan.recipes.map((r) => r.id));
 
   for (const recipe of plan.recipes) {
@@ -208,6 +215,9 @@ export function validatePlanSafety(
       }
     }
     const text = [recipe.name, ...recipe.steps, ...(recipe.addOns ?? []).map((a) => a.note)].join(" \n ");
+    if (excludesTofu(text, prefs)) violations.push({ kind: "excluded", recipeId: recipe.id, detail: "Recipe text includes excluded tofu" });
+    const unwanted = excludedFood(text);
+    if (unwanted) violations.push({ kind: "excluded", recipeId: recipe.id, detail: `recipe text mentions excluded food "${unwanted}"` });
     for (const hit of findAllergenWords(text, allergies)) {
       violations.push({ kind: "allergen_text", recipeId: recipe.id,
         detail: `text mentions "${hit.word}" (${hit.allergen})` });

@@ -3,7 +3,8 @@
  * written, so it is validated again here: catalogue ids only, the catalogue's unit, sane amounts. Allergy, diet,
  * budget and freshness are then checked by the same functions as every other menu change.
  */
-import { effectiveAllergies, findAllergenWords } from "./safety.js";
+import { excludedFoodInText } from "./foodExclusions.js";
+import { effectiveAllergies, excludesTofu, findAllergenWords } from "./safety.js";
 import type { Ingredient, MealType, Preferences, Recipe } from "./types.js";
 
 export interface BookEntry {
@@ -17,7 +18,7 @@ const MAX_PER_PORTION = { g: 1500, ml: 1500, pc: 12 } as const;
 export type BookRecipe = { ok: true; recipe: Recipe } | { ok: false; problems: string[] };
 
 export function bookRecipe(entry: BookEntry, mealType: MealType, id: string, ingredients: Map<string, Ingredient>,
-  prefs: Pick<Preferences, "allergies" | "diet" | "locale">): BookRecipe {
+  prefs: Preferences): BookRecipe {
   const problems: string[] = [];
   const servings = entry.servings;
   if (!Number.isInteger(servings) || servings! < 1 || servings! > 20) problems.push("The recipe has no valid number of portions.");
@@ -44,6 +45,9 @@ export function bookRecipe(entry: BookEntry, mealType: MealType, id: string, ing
   }
   // The text can name a food the mapped list missed ("a spoon of peanut butter"): any allergen word rules it out.
   const text = [entry.title, entry.ingredients_text ?? "", entry.instructions_text ?? ""].join(" \n ");
+  const unwanted = excludedFoodInText(prefs, ingredients)(text);
+  if (unwanted) problems.push(`The recipe text mentions excluded food "${unwanted}".`);
+  if (excludesTofu(text, prefs)) problems.push("The recipe text includes excluded tofu.");
   for (const hit of findAllergenWords(text, effectiveAllergies(prefs as Preferences))) {
     problems.push(`The recipe text mentions "${hit.word}" (${hit.allergen}).`);
   }

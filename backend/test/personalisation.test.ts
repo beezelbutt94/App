@@ -41,6 +41,34 @@ const uses = (plan: PlanDraft, ...ids: string[]) => plan.recipes.some((r) => r.i
 // These tests plan whole weeks (up to 17 per test); a busy CI machine needs more than the 5 s default.
 const WEEK_TIMEOUT = 30_000;
 
+describe("saved favorite ingredients", { timeout: WEEK_TIMEOUT }, () => {
+  const countMeals = (plan: PlanDraft, ingredientId: string) => {
+    const recipes = new Map(plan.recipes.map((recipe) => [recipe.id, recipe]));
+    return plan.days.flatMap((day) => day.meals).filter((meal) =>
+      recipes.get(meal.recipeId)?.ingredients.some((item) => item.ingredientId === ingredientId)).length;
+  };
+
+  it("serves a favorite more often while keeping the same weekly euro budget", () => {
+    const base = prefs({ budgetEur: 160 });
+    const plain = week(base).plan;
+    const favorite = week({ ...base, preferredIngredients: ["mushrooms"] });
+    expect(countMeals(favorite.plan, "mushrooms")).toBeGreaterThan(countMeals(plain, "mushrooms"));
+    expect(favorite.grocery.total).toBeLessThanOrEqual(base.budgetEur);
+  });
+
+  it("keeps excluded, allergenic, unavailable and unknown favorites out of the eligible dishes", () => {
+    const p = prefs({ preferredIngredients: ["mushrooms", "eggs", "salmon", "missing_food"], excludedIngredients: ["mushrooms"], allergies: ["eggs"] });
+    const pool = candidates(inputsFor(p, catalogOffers((id) => id !== "salmon")), "lunch");
+    expect(pool.length).toBeGreaterThan(0);
+    expect(pool.some((candidate) => candidate.hasFavorite)).toBe(false);
+  });
+
+  it("preserves the previous menu for a profile without favorites or with retired catalog IDs", () => {
+    const base = prefs({ days: 3, budgetEur: 80 });
+    expect(week({ ...base, preferredIngredients: ["retired_id"] }).plan).toEqual(week(base).plan);
+  });
+});
+
 describe("menu goals", { timeout: WEEK_TIMEOUT }, () => {
   it("sizes adult portions by the goal unless the household set its own number", () => {
     expect(adultCalorieTarget({ calorieTargetPerAdult: null })).toBe(2200);

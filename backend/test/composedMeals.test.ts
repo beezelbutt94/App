@@ -70,3 +70,15 @@ describe("composed meals (built from this week's promotions)", () => {
     expect([...used].some((id) => id.startsWith("cmp-"))).toBe(true);
   });
 });
+
+it.each([false, true])("drops an expired trip promotion even when the household favors the ingredient: %s", (favorite) => {
+  const offers = offersWithPromo(["salami"]);
+  for (const offer of offers.get("salami")!) offer.validTo = START;
+  const p = prefs({ adults: 2, days: 14, budgetEur: 300, preferredIngredients: favorite ? ["salami"] : [] });
+  const c = candidates(inputsFor(p, offers), "dinner").find(x => x.lib.id === "cmp-russian-salad-salami")!;
+  expect(c.hasFavorite).toBe(favorite);
+  expect(c.promotedOnDay(0)).toContain("salami");
+  expect(c.fitsDay(0)).toBe(true);
+  expect(c.promotedOnDay(7)).not.toContain("salami");
+  expect(c.fitsDay(7)).toBe(false);
+});
