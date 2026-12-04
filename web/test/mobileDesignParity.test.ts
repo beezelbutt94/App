@@ -3,13 +3,13 @@ import {readFileSync} from "node:fs";
 import {resolve} from "node:path";
 const source=(p:string)=>readFileSync(resolve(process.cwd(),p),"utf8");
 describe("mobile design parity",()=>{
- it("uses the public brand mark in the authenticated shell without a native app promotion",()=>{
+ it("uses the public brand mark in the authenticated shell without public acquisition controls",()=>{
   const shell=source("components/AppShell.tsx");
   expect(shell).toContain("ks-brand-icon");
   expect(shell).not.toContain("Android");
   expect(shell).toContain("OfflineSignOut userId={userId}");
   expect(shell).toContain("FounderAdminLink");
-  expect(shell).toContain('href="/#download"');
+  expect(shell).not.toContain("#download");
   expect(shell).not.toContain("koshiyam.apk");
  });
  it("uses the responsive authentication layout and web-only copy",()=>{
