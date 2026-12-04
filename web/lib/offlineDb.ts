@@ -193,16 +193,25 @@ export async function queueCheck(change:OutboxRecord):Promise<void>{
  try{
   // Decrypting and re-encrypting cannot happen inside an IndexedDB transaction (it would close while waiting),
   // so the updated list is prepared first and written together with the queued tick.
-  const stored=await result(db.transaction("groceries","readonly").objectStore("groceries").get(change.menuId)) as StoredRecord|undefined;
-  const current=await openRecord(db,"groceries",stored,change.userId);
-  const updated=current&&Array.isArray(current.payload)
-   ? await sealRecord(db,"groceries",{...current,payload:(current.payload as {id?:string;checked?:boolean}[]).map(item=>
-      item?.id===change.id?{...item,checked:change.checked}:item)},lease)
-   : null;
-  await checkedWrite(db,[OUTBOX,"groceries"],lease,tx=>{
-   tx.objectStore(OUTBOX).put({...change,generation:lease.generation});
-   if(updated)tx.objectStore("groceries").put(updated);
-  });
+  for (;;) {
+   const stored=await result(db.transaction("groceries","readonly").objectStore("groceries").get(change.menuId)) as StoredRecord|undefined;
+   const current=await openRecord(db,"groceries",stored,change.userId);
+   const updated=current&&Array.isArray(current.payload)
+    ? await sealRecord(db,"groceries",{...current,payload:(current.payload as {id?:string;checked?:boolean}[]).map(item=>
+       item?.id===change.id?{...item,checked:change.checked}:item)},lease)
+    : null;
+   let changed=false;
+   await checkedWrite(db,[OUTBOX,"groceries"],lease,tx=>{
+    const groceries=tx.objectStore("groceries"), read=groceries.get(change.menuId);
+    read.onsuccess=()=>{
+     if(read.result?.enc?.iv.toString()!==stored?.enc.iv.toString()){changed=true;return;}
+     const outbox=tx.objectStore(OUTBOX), prior=outbox.get(change.id);
+     prior.onsuccess=()=>outbox.put({...change,at:Math.max(change.at,(prior.result?.at??0)+1),generation:lease.generation});
+     if(updated)groceries.put(updated);
+    };
+   });
+   if(!changed)break;
+  }
  }finally{db.close();}
 }
 export async function pendingChecks(userId:string):Promise<OutboxRecord[]>{

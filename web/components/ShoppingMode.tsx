@@ -5,6 +5,7 @@ import { pendingChecks, queueCheck } from "@/lib/offlineDb";
 import { flushChecks } from "@/lib/shoppingClient";
 import { aisleSections, applyPending, shoppingProgress, verifiedSaving, type ShoppingItem } from "@/lib/shoppingSync";
 import { formatPurchaseQuantity } from "@/lib/groceryPresentation";
+import { priceLabel } from "@/lib/groceryPriceCoverage";
 import { shownPrice } from "./GroceryReviewList";
 
 const eur = (value: number) => new Intl.NumberFormat("bg-BG", { style: "currency", currency: "EUR" }).format(value);
@@ -77,7 +78,7 @@ export default function ShoppingMode({ userId, menuId, items, stores }: {
       const saved = await fetch("/app/api/grocery-check", {
         method: "POST", credentials: "same-origin", cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ changes: [{ id: item.id, checked }] }),
+        body: JSON.stringify({ expectedUser: userId, changes: [{ id: item.id, checked }] }),
       }).then((r) => r.ok, () => false);
       if (!saved && alive.current) setList((current) => current.map((x) => (x.id === item.id ? { ...x, checked: !checked } : x)));
     }
@@ -124,7 +125,7 @@ export default function ShoppingMode({ userId, menuId, items, stores }: {
               </span>
             </span>
             <span className="shop-item-price">
-              <span className="num">{shownPrice(item)}</span>
+              <span className="num">{shownPrice(item)}</span><small>{priceLabel(item.price_source,item.cost_eur)}</small>
               {saving > 0 && <span className="shop-promo">промо −{eur(saving)}</span>}
             </span>
           </label>

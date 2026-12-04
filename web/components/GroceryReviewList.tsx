@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import TransientToast from "./TransientToast";
 import { quantityReview, filterGroceryItems, type GroceryQuantity } from "@/lib/groceryReview";
 import priceStyles from "./GroceryPrice.module.css";
-import { priceCoverage } from "@/lib/groceryPriceCoverage";
+import { priceCoverage, priceKind, priceLabel } from "@/lib/groceryPriceCoverage";
 import {formatPurchaseQuantity,groupByShoppingSection} from "@/lib/groceryPresentation";
 
 export type GroceryReviewItem = GroceryQuantity & {
@@ -22,7 +22,7 @@ const eur = (value: number) => Number.isFinite(Number(value))
 
 /** Source category is not a live freshness check. Never display statistical baseline as a shop price. */
 export function shownPrice(item: GroceryReviewItem): string {
-  return item.price_source === "kzp_open_data" || item.price_source === "scraper"
+  return priceKind(item.price_source, item.cost_eur) === "recorded"
     ? eur(item.cost_eur) : "—";
 }
 export function sourceLabel(source: string): string {
@@ -92,7 +92,7 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
             <td data-label="Количество" className="num">{formatPurchaseQuantity(item.quantity_needed,item.unit)}</td>
             <td data-label="Опаковки" className="num">{decimal(item.packs)}</td>
             <td data-label="Цена" className="num">{shownPrice(item)}
-              <span className={priceStyles.source}>{sourceLabel(item.price_source)}</span></td>
+              <span className={priceStyles.source}>{priceLabel(item.price_source,item.cost_eur)}</span></td>
             <td data-label="Статус"><span className={item.checked ? "grocery-done" : "grocery-pending"}>
               {item.checked ? "Купено" : "За купуване"}</span></td>
           </tr>;
@@ -113,7 +113,7 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
               <div><dt>Опаковки</dt><dd>{decimal(item.packs)} бр.</dd></div>
               <div><dt>Записана цена</dt><dd>{shownPrice(item)}</dd></div>
             </dl>
-            <p className="note">{sourceLabel(item.price_source)}</p>
+            <p className="note">{priceLabel(item.price_source,item.cost_eur)}</p>
             {warning&&<p className="grocery-warning-summary">Провери: {warning}</p>}
           </li>;
         })}</ul>
@@ -129,7 +129,7 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
         <thead><tr><th>Продукт</th><th>Количество</th><th>Опаковки</th><th>Цена</th><th>Купено</th></tr></thead>
         <tbody>{items.map(item => <tr key={item.id}>
           <td>{item.display_name}</td><td>{decimal(item.quantity_needed)} {item.unit}</td>
-          <td>{decimal(item.packs)}</td><td>{shownPrice(item)} — {sourceLabel(item.price_source)}</td>
+          <td>{decimal(item.packs)}</td><td>{shownPrice(item)} — {priceLabel(item.price_source,item.cost_eur)}</td>
           <td>{item.checked ? "Да" : "Не"}</td>
         </tr>)}</tbody>
       </table>

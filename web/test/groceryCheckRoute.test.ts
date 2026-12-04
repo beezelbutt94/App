@@ -67,3 +67,9 @@ describe("POST /app/api/grocery-check", () => {
     expect((await POST(request({ changes: [{ id: A, checked: true }] }))).status).toBe(503);
   });
 });
+
+it("refuses an old account's outbox even when household sharing permits the row", async () => {
+  state.user={id:"other"}; state.calls=[];
+  expect((await POST(request({expectedUser:"u1",changes:[{id:A,checked:true}]}))).status).toBe(409);
+  expect(state.calls).toEqual([]);
+});

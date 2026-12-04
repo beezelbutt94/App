@@ -47,3 +47,20 @@ describe("shipped offline document lease enforcement", () => {
     expect(await readOffline("groceries", "menu", "a")).toBeNull();
   });
 });
+
+it("two open offline checklists keep both changes across reload; a new account sees neither list nor ticks", async () => {
+  const lease = await activateOfflineUser("a","session-a");
+  const rows = [
+    {id:"one",checked:false,display_name:"Milk"}, {id:"two",checked:false,display_name:"Rice"},
+  ];
+  await saveSnapshot(lease, {id:"menu", safety_check_passed:true}, rows);
+  const p1 = await render(), p2 = await render();
+  const first = p1.nodes.filter(n => n.tag==="input")[0]!, second = p2.nodes.filter(n => n.tag==="input")[1]!;
+  first.checked=true; second.checked=true;
+  await Promise.all([first.events.get("change")!(),second.events.get("change")!()]);
+  expect((await readOffline("groceries","menu","a"))?.payload).toMatchObject([{checked:true},{checked:true}]);
+  expect((await render()).nodes.filter(n=>n.tag==="input").map(n=>n.checked)).toEqual([true,true]);
+  await activateOfflineUser("b","session-b");
+  expect((await render()).nodes.filter(n=>n.tag==="input")).toHaveLength(0);
+  expect(await pendingChecks("b")).toEqual([]);
+});

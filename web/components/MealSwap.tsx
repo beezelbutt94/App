@@ -21,7 +21,7 @@ export default function MealSwap({ menuId, day, mealIndex, title, book }: { menu
         body: JSON.stringify({ menu_id: menuId, day, meal_index: mealIndex, reason, source, ...(source === "book" ? { draft_id: draft } : {}) }) });
       const b = await r.json();
       if (!r.ok) { setMessage({ ok: false, text: b.error ?? "Неуспешна смяна.", problems: b.problems }); return; }
-      setMessage({ ok: true, text: `Сменено с „${b.name}“. Списъкът за пазаруване е обновен.` });
+      setMessage({ ok: true, text: `Сменено с „${b.name}“. Списъкът за пазаруване е обновен. ${typeof b.total_cost_eur === "number" ? (b.estimated ? "Прогнозна кошница" : "Изчислена кошница") + " " + new Intl.NumberFormat("bg-BG", {style:"currency", currency:"EUR"}).format(b.total_cost_eur) : "Липсват данни за пълната сума."}` });
       setOpen(false);
       router.refresh();
     } catch { setMessage({ ok: false, text: "Няма връзка. Опитай отново." }); } finally { setBusy(false); }

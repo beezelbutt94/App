@@ -31,10 +31,10 @@ async function run(userId: string, fetcher: typeof fetch): Promise<FlushResult> 
         method: "POST", credentials: "same-origin", cache: "no-store",
         headers: { "Content-Type": "application/json" },
         signal: AbortSignal.timeout(12000),
-        body: JSON.stringify({ changes: batch.map(({ id, checked }) => ({ id, checked })) }),
+        body: JSON.stringify({ expectedUser: userId, changes: batch.map(({ id, checked }) => ({ id, checked })) }),
       });
     } catch { break; } // offline again: keep the rest queued
-    if (response.status === 401) return { sent, left: pending.length - sent, signedOut: true };
+    if (response.status === 401 || response.status === 409) return { sent, left: pending.length - sent, signedOut: true };
     // 200: applied, or the row is gone / not ours (a retry cannot fix either). 400: this payload can never succeed.
     if (response.ok || response.status === 400) {
       await settleChecks(batch).catch(() => undefined);

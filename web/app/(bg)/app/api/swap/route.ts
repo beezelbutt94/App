@@ -1,3 +1,4 @@
+import { savedBasketTotal, priceCoverage } from "@/lib/groceryPriceCoverage";
 import { backendHeaders } from "@/lib/backendHeaders";
 import { API_BASE_URL } from "@/lib/config";
 import { limitedJson, noStore, sameOrigin, userApi } from "@/lib/userApi";
@@ -35,8 +36,21 @@ export async function POST(request: Request) {
         ...(book ? { draft_id: raw.draft_id } : {}) }),
       signal: AbortSignal.timeout(110000), cache: "no-store", redirect: "error",
     });
-    const body = await response.json().catch(() => null) as { error?: { code?: string; details?: { problems?: unknown } }; recipe?: { name?: string }; swaps_left?: number } | null;
-    if (response.ok) return reply({ name: body?.recipe?.name ?? "", swaps_left: body?.swaps_left ?? null });
+    const body = await response.json().catch(() => null) as { error?: { code?: string; details?: { problems?: unknown } }; recipe?: { name?: string }; swaps_left?: number; total_cost_eur?: number } | null;
+    if (response.ok) {
+
+      // The API saved the swap. A failed receipt read must never turn that success into a retry.
+      let total: number | null = null, estimated = false;
+      try {
+        const {data: lines, error} = await db.from("grocery_items").select("cost_eur,price_source")
+          .eq("menu_id", raw.menu_id).limit(501);
+        if (!error && lines) {
+          total = savedBasketTotal(body?.total_cost_eur, lines, lines.length > 500);
+          estimated = priceCoverage(lines).estimatedCount > 0;
+        }
+      } catch { /* Missing price coverage leaves the receipt amount unknown. */ }
+      return reply({name: body?.recipe?.name, swaps_left: body?.swaps_left, total_cost_eur: total, estimated});
+    }
     const code = body?.error?.code ?? "";
     if (code === "swap_failed") {
       const problems = Array.isArray(body?.error?.details?.problems) ? (body!.error!.details!.problems as unknown[]).filter((p): p is string => typeof p === "string").slice(0, 3) : [];
