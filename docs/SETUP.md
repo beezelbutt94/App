@@ -78,6 +78,8 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
    `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `STRIPE_SECRET_KEY`,
    `PUBLIC_BASE_URL=https://api.koshiyam.app`, `CRON_SECRET` (any long random string),
    `APP_DEEP_LINK=koshiyam://billing`, optionally `SENTRY_DSN`. Mark secrets as *Sensitive*.
+   The daily AI product normalisation cron (`/api/cron/normalize`) is off unless
+   `AI_NORMALIZATION_ENABLED=1`; set it only after AI credit is funded (it costs money per run).
 3. Deploy, then open `https://<deployment>/api/health` — it should return `{"ok": true, ...}`.
 
 **Website + admin — `koshiyam-web`**
