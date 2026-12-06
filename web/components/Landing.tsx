@@ -27,7 +27,7 @@ const WORDS={
    ["Избери и прегледай","Виж менюто за седмицата и провери подходящи ли са рецептите за теб."],
    ["Пазарувай и готви","Използвай общия списък, провери количествата и отвори инструкциите за готвене."]
   ] as const,
-  helpTitle:"Планирай с повече спокойствие",helpBody:"Актуалността на офертите, мерните единици и алергените са важни. Затова отбелязваме, когато данните са приблизителни или непотвърдени, вместо да ги представяме като гарантирани.",
+  helpTitle:"Планирай с повече спокойствие",helpBody:"Отбелязваме приблизителните цени. Ако посочиш хранителна алергия, в момента не можем да предложим меню или смяна на ястие. Все още нямаме достатъчно проверени етикети за конкретните опаковки.",
   helpLink:"Виж съветите за безопасно пазаруване",plansTitle:"Планове, подходящи за твоето ежедневие",free:"Първото меню за до 3 дни е безплатно. Можеш да управляваш абонамента си от профила.",
   pricing:[["Седмичен","8 €","/ седмица"],["Месечен","20 €","/ месец"],["Годишен","200 €","/ година"]] as const,refund:"Условия за прекратяване и възстановяване",discover:"Разгледай идеите",learn:"Как работи",install:"Добави на телефона",built:"Създадено за реалния ти ден"
  },
@@ -48,7 +48,7 @@ const WORDS={
   ] as const,
   howTitle:"Three simple steps",howLead:"Less setup, more useful planning.",
   steps:[["Set up your household","Choose adults, children, budget, preferences and allergens."],["Review your plan","See the week and check if the recipes suit you."],["Shop and cook","Use one list, verify quantities and follow the cooking steps."]] as const,
-  helpTitle:"Plan with more confidence",helpBody:"Store prices, units and allergens matter. We flag estimated or unverified information rather than presenting it as guaranteed.",
+  helpTitle:"Plan with more confidence",helpBody:"We mark estimated prices. If you declare a food allergy, we cannot offer a menu or meal swap yet. We still need verified labels for the exact products and pack sizes.",
   helpLink:"Browse safe shopping tips",plansTitle:"Plans for everyday life",free:"Your first plan, up to 3 days, is free. Manage subscriptions in your account.",
   pricing:[["Weekly","€8","/ week"],["Monthly","€20","/ month"],["Yearly","€200","/ year"]] as const,
   refund:"Cancellation and refund policy",discover:"Explore guides",learn:"How it works",install:"Add to your phone",built:"Built for your everyday life"

@@ -5,6 +5,8 @@ import { spawnSync } from "node:child_process";
 const git = (...args) => spawnSync("git", args, { encoding: "utf8" });
 const head = git("rev-parse", "HEAD");
 if (head.status !== 0) process.exit(1);
+// A branch-scoped override rebuilds one exact revision after environment changes.
+if (process.env.KOSHIYAM_REBUILD_SHA === head.stdout.trim()) process.exit(1);
 const previous = process.env.VERCEL_GIT_PREVIOUS_SHA;
 if (previous === head.stdout.trim()) process.exit(1);
 

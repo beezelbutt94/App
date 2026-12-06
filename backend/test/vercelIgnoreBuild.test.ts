@@ -15,8 +15,8 @@ describe.each(["backend", "web"])("Vercel %s build decision", (project) => {
     git("-c", "user.name=Build test", "-c", "user.email=build-test@example.invalid", "commit", "-qm", "fixture");
     return git("rev-parse", "HEAD");
   };
-  const decision = (previous: string | undefined, cwd = join(root, project)) => {
-    const env = { ...process.env };
+  const decision = (previous: string | undefined, cwd = join(root, project), rebuild = "") => {
+    const env: NodeJS.ProcessEnv = { ...process.env, KOSHIYAM_REBUILD_SHA: rebuild };
     if (previous === undefined) delete env.VERCEL_GIT_PREVIOUS_SHA;
     else env.VERCEL_GIT_PREVIOUS_SHA = previous;
     return spawnSync(process.execPath, [script], { cwd, env, encoding: "utf8" });
@@ -41,6 +41,12 @@ describe.each(["backend", "web"])("Vercel %s build decision", (project) => {
   });
   it("skips a new commit that only changes another project", () => {
     expect(decision(projectChanged).status).toBe(0);
+  });
+  it("rebuilds only the selected revision after an environment change", () => {
+    expect(decision(projectChanged, undefined, head).status).toBe(1);
+    for (const stale of [projectChanged, head.slice(0, 7), "1"]) {
+      expect(decision(projectChanged, undefined, stale).status).toBe(0);
+    }
   });
   it("builds when project files changed since the last deployment", () => {
     expect(decision(initial).status).toBe(1);

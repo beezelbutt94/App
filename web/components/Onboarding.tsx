@@ -233,7 +233,7 @@ export default function Onboarding({ initial, allergens, selectedStores, foods, 
 
       {step === 2 && <fieldset disabled={locked}>
         <legend>Алергии и продукти, които не искате</legend>
-        <p>Отбележи всички приложими алергени. Проверявай и етикетите на продуктите.</p>
+        <p>Отбележи всички приложими алергени. В момента нямаме достатъчно проверени етикети, за да създадем меню при посочена алергия. Запази ограниченията си. Отказът не изразходва меню или смяна на ястие.</p>
         <div className="choice-grid">{allergens.map((a) => <label key={a.code}><input type="checkbox" checked={values.allergies.includes(a.code)} onChange={() => toggle("allergies", a.code)} />{a.name_bg}</label>)}</div>
         {values.allergies.length > 0 && <label><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Изрично се съгласявам алергиите да се запазят в профила ми за филтриране на менюто. Мога да ги премахна от настройките.</label>}
         <label>Продукти, които да не включваме (един на ред)<textarea value={values.excluded_ingredients.join("\n")} maxLength={4000} rows={3} onChange={(e) => set("excluded_ingredients", e.target.value.split("\n"))} /></label>
@@ -246,7 +246,7 @@ export default function Onboarding({ initial, allergens, selectedStores, foods, 
           <label>Общ бюджет за периода (€)<input type="number" min={1} max={10000} step="0.01" required value={values.budget_eur} onChange={(e) => set("budget_eur", Number(e.target.value))} /></label>
           <label>Дни<select value={values.timeframe_days} onChange={(e) => set("timeframe_days", Number(e.target.value))}>{(first ? [1, 2, 3] : [1, 2, 3, 4, 5, 6, 7, 14, 31]).map((n) => <option key={n}>{n}</option>)}</select></label>
         </div>
-        <p>Бюджетът е общ за цялото домакинство и избрания период. Първо подбираме ястия с продуктите в промоция в твоите магазини, после допълваме с останалите.</p>
+        <p>Бюджетът е общ за цялото домакинство и избрания период. При промяна на магазините може да се променят и ястията. За сравнение на цените използвай едни и същи продукти и количества.</p>
         <h2>Магазини близо до теб</h2>
         <div className="actions-inline">
           <button type="button" className="btn secondary" disabled={searching} onClick={nearMe}>{searching ? "Търсим…" : "Намери магазини близо до мен"}</button>
