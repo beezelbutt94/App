@@ -15,7 +15,16 @@ function isDevHost(host: string): boolean {
   return name === "localhost" || name === "127.0.0.1" || name.endsWith(".vercel.app");
 }
 
+/**
+ * No page has a backslash in its path. Requests such as `/en%5C` or `/%5C%5C%5C` (scanners probing
+ * for path tricks) otherwise reach the server's page lookup and fail with HTTP 500.
+ */
+function hasBackslash(pathname: string): boolean {
+  return pathname.includes("\\") || /%5c/i.test(pathname);
+}
+
 export function routeFor(host: string, pathname: string): RouteDecision {
+  if (hasBackslash(pathname)) return { kind: "not_found" };
   // Public download assets must never be rewritten into the authenticated dashboard.
   if (pathname === "/download/koshiyam.apk" || pathname === "/download/koshiyam.json") return { kind: "next" };
   if (isAdminHost(host)) {
