@@ -28,3 +28,13 @@ describe("grocery price disclosure for saved family menus", () => {
     expect(priceCoverage([{ cost_eur: 3, price_source: "scraper" }]).hasUnverified).toBe(false);
   });
 });
+
+import { savedBasketTotal } from "../lib/groceryPriceCoverage";
+it("shows only a saved amount that reconciles to every recorded or estimated line", () => {
+  const rows = [{cost_eur: 0.1, price_source:"scraper"}, {cost_eur:0.2,price_source:"baseline"}];
+  expect(savedBasketTotal(0.3, rows)).toBe(0.3);
+  for (const total of [null, "0.30", Number.NaN, 0, 99]) expect(savedBasketTotal(total, rows)).toBeNull();
+  expect(savedBasketTotal(0.3, rows, true)).toBeNull();
+  expect(savedBasketTotal(0.3, [{cost_eur:0.3,price_source:"other"}])).toBeNull();
+  expect(savedBasketTotal(0, [])).toBeNull();
+});

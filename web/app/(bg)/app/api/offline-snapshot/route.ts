@@ -8,7 +8,7 @@ export async function GET(){
   .eq("status","ready").order("created_at",{ascending:false}).limit(1);
  if(me)return Response.json({error:"Menu temporarily unavailable"},{status:503,headers:noStore});
  const menu=menus?.[0];
- if(!menu)return Response.json({menu:null,groceries:[],stores:{}},{headers:noStore});
+ if(!menu)return Response.json({userId:user.id,menu:null,groceries:[],stores:{}},{headers:noStore});
  const {data:groceries,error:ge}=await db.from("grocery_items")
   .select("id,display_name,quantity_needed,unit,packs,cost_eur,regular_cost_eur,is_promo,checked,price_source,category,store_id")
   .eq("menu_id",menu.id).order("display_name").limit(501);
@@ -20,5 +20,5 @@ export async function GET(){
   const {data:rows}=await db.from("stores").select("id,name").in("id",storeIds);
   for(const row of rows??[])stores[row.id as string]=row.name as string;
  }
- return Response.json({menu,groceries:groceries??[],stores},{headers:noStore});
+ return Response.json({userId:user.id,menu,groceries:groceries??[],stores},{headers:noStore});
 }

@@ -508,8 +508,9 @@ button,a,summary { -webkit-tap-highlight-color:transparent; }
 .ks-blog-aside p {color:var(--ks-soft);font-size:13px;line-height:1.75;}
 .ks-blog-aside a {display:inline-flex;align-items:center;gap:8px;color:var(--ks-surface);font-weight:800;font-size:13px;text-underline-offset:4px;}
 .ks-blog-aside small {display:block;margin-top:18px;color:var(--ks-on-green-muted);}
-.ks-guide-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;}
-.ks-guide-card {padding:27px;background:var(--ks-surface);border:1px solid var(--ks-line);border-radius:20px;}
+.ks-guide-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:18px;}
+ul.ks-guide-grid {list-style:none;padding:0;}
+.ks-guide-card {min-width:0;overflow-wrap:anywhere;padding:27px;background:var(--ks-surface);border:1px solid var(--ks-line);border-radius:20px;}
 .ks-guide-card .ks-feature-icon {margin-bottom:20px;}
 .ks-guide-card h2 {font-size:21px;margin:10px 0;color:var(--ks-ink);}
 .ks-guide-card p {font-size:14px;color:var(--ks-muted);line-height:1.75;}
@@ -908,3 +909,40 @@ button,a,summary { -webkit-tap-highlight-color:transparent; }
 .pantry-chip.is-home:hover{background:var(--ks-green-deep)}
 .pantry-chip-x{opacity:.75;margin-left:2px}
 @media (max-width:560px){.pantry-groups{grid-template-columns:1fr}.pantry-home{padding:14px}}
+
+/* Mobile design parity: scope overrides to the existing public and authenticated shells. */
+footer.site.ks-footer .ks-footer-inner a{color:#d8e6d9;text-decoration:none}
+footer.site.ks-footer .ks-footer-inner a:hover,footer.site.ks-footer .ks-footer-inner a:focus-visible{color:#fff;text-decoration:underline}
+.app-header .app-brand{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;flex-shrink:0;text-decoration:none}
+.app-header-actions{flex-wrap:nowrap}
+.app-header-actions form{margin:0}
+.app-header-actions .btn{font:inherit;font-size:13px;font-weight:700;line-height:1.2;white-space:nowrap;min-height:44px;justify-content:center;box-shadow:none}
+.ks-login-page{width:100%;max-width:530px;margin-inline:auto;padding-top:48px;padding-bottom:64px}
+.ks-login-page>.card.form,.ks-login-page .card.form form.form{width:100%;max-width:100%;min-width:0}
+.ks-login-page input,.ks-login-page button{min-height:44px}
+.ks-login-page input{width:100%;min-width:0;font-size:16px}
+.ks-login-page h1{font-size:clamp(28px,5vw,36px);line-height:1.15;margin:0 0 12px}
+.ks-login-page>p{color:var(--ks-muted);margin:0 0 16px}
+@media(max-width:760px){
+ .app-header-row{gap:8px;min-height:60px;padding:8px 12px}
+ .app-header .app-brand{font-size:16px;gap:5px}
+ .app-header .app-brand .ks-brand-icon{width:32px;height:32px}
+ .app-header-actions{gap:4px}
+ .app-header-actions .btn{padding:8px;font-size:12px}
+ .app-header-actions .app-download-link{display:none}
+ .app-layout>main{min-width:0;padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+ .app-layout .ks-app-page{padding-top:20px!important;padding-bottom:28px!important}
+ .app-layout .ks-app-page h1{font-size:clamp(26px,7vw,34px);line-height:1.18}
+ .generate-card{margin-block:16px;gap:10px;padding:16px}
+ .generate-card h2{font-size:22px;margin:0 0 8px}
+ .generate-card p{margin:0 0 6px}
+ .grocery-mobile-card{padding:12px}
+ .grocery-mobile-card dl{gap:8px;margin-top:8px}
+ .grocery-mobile-section ul{gap:8px}
+ .ks-login-page{padding:28px 16px 40px!important}
+ .ks-login-page .card.form{padding:16px;margin-top:16px}
+ .ks-login-page .card.form form.form button{max-width:100%;white-space:normal}
+ .ks-footer-inner{gap:24px;padding:32px 18px}
+}
+@media(max-width:360px){.app-header-actions{flex-wrap:wrap}.app-header .app-brand{font-size:14px}.app-header-actions .btn{padding:6px}.app-header-actions .app-admin-link svg{display:none}}
+@media print{.app-header,.app-footer{display:none!important}.app-layout>main{padding-bottom:0}}

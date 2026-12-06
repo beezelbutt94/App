@@ -1,7 +1,7 @@
 "use client";
 
 import { createBrowserClient } from "@supabase/ssr";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 import { authIssueMessage, classifyAuthFailure, queryLoginIssue, type LoginIssue } from "@/lib/authFeedback";
@@ -15,6 +15,10 @@ import { accountModeFromQuery } from "@/lib/loginRouteMode";
 function SignInForm({ lang }: { lang: LoginLang }) {
   const t = loginCopy[lang];
   const params = useSearchParams();
+  const router = useRouter();
+  const loginPath = lang === "en" ? "/en/app/login" : "/app/login";
+  const confirmationRequested = params.get("registration") === "accepted";
+  const confirmationRef = useRef<HTMLDialogElement>(null);
   const routeMode = accountModeFromQuery(params);
   const [name, setName] = useState("");
   const [nickname, setNickname] = useState("");
@@ -32,9 +36,14 @@ function SignInForm({ lang }: { lang: LoginLang }) {
   useEffect(() => {
     setRegistering(routeMode === "register");
     setIssue(null);
-    setRegistrationAccepted(false);
+    setRegistrationAccepted(confirmationRequested);
     setResetSent(false);
-  }, [routeMode]);
+  }, [routeMode, confirmationRequested]);
+  useEffect(() => {
+    const dialog = confirmationRef.current;
+    if (registrationAccepted && dialog && !dialog.open) dialog.showModal();
+    else if (!registrationAccepted && dialog?.open) dialog.close();
+  }, [registrationAccepted]);
   const emailRef = useRef<HTMLInputElement>(null);
   const supabase = () => createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -85,7 +94,12 @@ function SignInForm({ lang }: { lang: LoginLang }) {
         const outcome = signupOutcome(data.session, error);
         if (outcome === "failed") setIssue(classifyAuthFailure(error!.message));
         else if (outcome === "authenticated") window.location.assign("/app");
-        else { setRegistrationAccepted(true); setPassword(""); }
+        else {
+          setPassword("");
+          setPasswordVisible(false);
+          setRegistering(false);
+          router.replace(`${loginPath}?registration=accepted`);
+        }
       } else {
         const { error } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
         if (error) setIssue(classifyAuthFailure(error.message));
@@ -126,7 +140,7 @@ function SignInForm({ lang }: { lang: LoginLang }) {
 
   const callbackIssue = queryLoginIssue(params.get("error"));
   return (
-    <div className="wrap" style={{ maxWidth: 530, paddingTop: 48, paddingBottom: 64 }}>
+    <div className="wrap ks-login-page">
       <h1>{registering ? t.headingRegister : t.headingLogin}</h1>
       <p>{t.intro}</p>
       <button type="button" className="btn secondary" disabled={busy} onClick={() => {
@@ -139,18 +153,21 @@ function SignInForm({ lang }: { lang: LoginLang }) {
         setPassword("");
       }}>{registering ? t.loginLink : t.signupLink}</button>
       {(issue || callbackIssue) && <p className="alert" role="alert">{authIssueMessage(issue ?? callbackIssue!, lang)}</p>}
-      {registrationAccepted && <div>
-        <p role="status">{t.registrationSuccess}</p>
-        <button type="button" className="btn secondary" disabled={busy} onClick={() => {
-          setRegistering(false);
+      <dialog ref={confirmationRef} aria-labelledby="registration-confirmation-title"
+        aria-describedby="registration-confirmation-description"
+        style={{ maxWidth: 460, width: "calc(100% - 32px)", padding: 24, borderRadius: 16, border: "1px solid #DDE8DA" }}
+        onClose={() => {
           setRegistrationAccepted(false);
-          setIssue(null);
-          setPassword("");
-        }}>{t.loginLink}</button>
-        <button type="button" className="btn secondary" disabled={busy} onClick={requestPasswordReset}>
-          {t.forgot}
+          router.replace(loginPath, { scroll: false });
+          emailRef.current?.focus();
+        }}>
+        <h2 id="registration-confirmation-title">{t.confirmationTitle}</h2>
+        <p id="registration-confirmation-description">{t.confirmationInstructions}</p>
+        <p className="note">{t.registrationSuccess}</p>
+        <button type="button" className="btn" autoFocus onClick={() => confirmationRef.current?.close()}>
+          {t.confirmationDismiss}
         </button>
-      </div>}
+      </dialog>
       {invalidProfile && <p className="alert" role="alert">{t.invalidProfile}</p>}
       {weakPassword && <p className="alert" role="alert">{t.weakPassword}</p>}
       {resetSent && <p role="status">{t.resetSuccess}</p>}
@@ -196,3 +213,4 @@ function SignInForm({ lang }: { lang: LoginLang }) {
 export default function UserLoginForm({ lang = "bg" }: { lang?: LoginLang }) {
   return <Suspense><SignInForm lang={lang} /></Suspense>;
 }
+

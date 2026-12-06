@@ -4,6 +4,7 @@ import { AppShell } from "@/components/AppShell";
 import { KoIcon } from "@/components/KoIcon";
 import GroceryReviewList from "@/components/GroceryReviewList";
 import ShoppingMode from "@/components/ShoppingMode";
+import { savedBasketTotal, priceCoverage } from "@/lib/groceryPriceCoverage";
 import OfflineSync from "@/components/OfflineSync";
 import { sessionClient } from "@/lib/supabase";
 
@@ -17,7 +18,7 @@ export default async function ShoppingPage() {
 
   // No service-role access: RLS filters both menus and grocery items.
   const { data: menus, error: menuError } = await db.from("menus")
-    .select("id,start_date,days,price_data_stale,safety_check_passed,status")
+    .select("id,start_date,days,total_cost_eur,price_data_stale,safety_check_passed,status")
     .eq("status", "ready").order("created_at", { ascending: false }).limit(1);
   const menu = menus?.[0];
   const { data: items, error: itemError } = menu
@@ -26,6 +27,7 @@ export default async function ShoppingPage() {
         .eq("menu_id", menu.id).order("display_name").limit(501)
     : { data: [], error: null };
   const list = (items ?? []).slice(0, 500);
+  const total = savedBasketTotal(menu?.total_cost_eur, list, (items?.length ?? 0) > 500);
   // Shop names for the "buy at" label. A failed lookup only drops the label.
   const storeIds = [...new Set(list.map((item) => item.store_id).filter((id): id is string => typeof id === "string"))];
   const stores: Record<string, string> = {};
@@ -52,6 +54,7 @@ export default async function ShoppingPage() {
             {(!menu.safety_check_passed || menu.price_data_stale) &&
               <p role="status" className="alert">Има непотвърдени проверки или ориентировъчни цени. Прегледай покупките.</p>}
           </div>
+          <p>{priceCoverage(list).estimatedCount ? "Прогнозна кошница" : "Изчислена кошница"}: {total === null ? "Липсват данни за пълната сума" : new Intl.NumberFormat("bg-BG", {style:"currency", currency:"EUR"}).format(total)}</p>
           <section className="block">
             {list.length === 0
               ? <p className="card">Няма записани продукти за това меню.</p>

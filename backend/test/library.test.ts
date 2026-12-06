@@ -61,6 +61,15 @@ function inputsFor(p: Preferences, offers = catalogOffers()): LibraryInputs {
   return { prefs: p, startDate: START, ingredients: CATALOG, offersByIngredient: offers, prices, allowedIds: new Set(allowed.map((i) => i.id)) };
 }
 
+it("filters a household's excluded dish title before planning and swapping", () => {
+  const base = prefs();
+  const original = candidates(inputsFor(base), "lunch").find((c) => c.lib.id.startsWith("lib-bg-sandwich-"));
+  expect(original).toBeDefined();
+  const pool = candidates(inputsFor({ ...base, excludedIngredients: [original!.recipe.name] }), "lunch");
+  expect(pool.length).toBeGreaterThan(0);
+  expect(pool.map((c) => c.lib.id)).not.toContain(original!.lib.id);
+});
+
 describe("researched Bulgarian recipes", () => {
   const additions = LIBRARY.filter((recipe) => recipe.culinaryReference);
   it("keeps provenance, bilingual instructions and distinct ingredient profiles", () => {
@@ -232,6 +241,7 @@ describe("swaps from the library", () => {
 
   it("does not add packs merely to replace a disliked dish in a tightly allocated cart", () => {
     const result = librarySwap({ ...base, reason: "dislike_taste" });
+    expect(librarySwap({ ...base, reason: "dislike_taste" })).toEqual(result);
     // New scraps contract: when all alternate recipes need additional food, explain the shortage.
     if (!result.ok) {
       expect(result.problems.some((p) => p.includes("Scraps mode") || p.includes("scraps mode"))).toBe(true);
@@ -342,7 +352,7 @@ describe("shopping coverage for the whole library", () => {
     const inp = inputsFor(prefs({ budgetEur: 200 }));
     for (const lib of LIBRARY.filter((l) => isProperMeal(l, l.meals[0]!))) {
       const recipeInputs = lib.ingredients.some(([id]) => id === "tofu")
-        ? inputsFor(prefs({ budgetEur: 200, diet: "vegan" }))
+        ? inputsFor(prefs({ budgetEur: 200, diet: "vegan", allowTofu: true }))
         : inp;
       const c = candidates(recipeInputs, lib.meals[0]!).find((x) => x.lib.id === lib.id);
       expect(c, lib.id).toBeDefined();

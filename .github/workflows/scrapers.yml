@@ -104,7 +104,10 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: scrapers/pyproject.toml
-      - run: pip install -e .
+      - name: Install scraper runtime and Chromium fallback
+        run: |
+          pip install -e '.[browser]'
+          python -m playwright install --with-deps chromium
       - name: Run the explicitly selected ingestion provider
         run: |
           set -euo pipefail

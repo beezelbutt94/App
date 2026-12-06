@@ -5,8 +5,8 @@ import {AuthNav} from "./AuthNav";
 import {KoIcon} from "./KoIcon";
 export const legalHref=(lang:Lang,slug:LegalSlug)=>lang==="en"?"/en/"+slug:"/"+slug;
 const NAV={
- bg:{home:"/",how:"Как работи",features:"Възможности",guides:"Идеи и съвети",news:"Блог",blog:"/blog",brochures:"Брошури",brochuresUrl:"/broshuri",community:"Общност",language:"English",langUrl:"/en",download:"/download",get:"Изтегли",getLong:"Изтегли приложението"},
- en:{home:"/en",how:"How it works",features:"Features",guides:"Ideas & guides",news:"Blog",blog:"/en/blog",brochures:"Brochures",brochuresUrl:"/en/brochures",community:"Community",language:"Български",langUrl:"/",download:"/en/download",get:"Get the app",getLong:"Download the app"}
+ bg:{home:"/",how:"Как работи",features:"Възможности",guides:"Идеи и съвети",news:"Блог",blog:"/blog",brochures:"Брошури",brochuresUrl:"/broshuri",community:"Общност",language:"English",langUrl:"/en",download:"/app",get:"Отвори",getLong:"Отвори приложението"},
+ en:{home:"/en",how:"How it works",features:"Features",guides:"Ideas & guides",news:"Blog",blog:"/en/blog",brochures:"Brochures",brochuresUrl:"/en/brochures",community:"Community",language:"Български",langUrl:"/",download:"/app",get:"Open app",getLong:"Open the web app"}
 } as const;
 export function SiteShell({lang,children,alternate}:{lang:Lang;children:ReactNode;alternate?:string}){
  const n=NAV[lang],en=lang==="en";

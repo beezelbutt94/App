@@ -39,11 +39,12 @@ describe("admin authentication callback cookie propagation", () => {
     expect(response.headers.get("location")).toContain("error=login_failed");
     expect(response.cookies.get("sb-test-code-verifier")?.maxAge).toBe(0);
   });
-  it("propagates the new session cookies when an authenticated account is denied admin access", async () => {
+  it("discards the new session cookies when an authenticated account is denied admin access", async () => {
     getUser.mockResolvedValue({ data: { user: { email: "ordinary@example.com", email_confirmed_at: "2026-11-02" } }, error: null });
     const response = await GET(new NextRequest("https://admin.example.com/admin/auth/callback?code=one-time-code"));
     expect(response.headers.get("location")).toContain("denied=1");
     expect(response.cookies.get("sb-test-code-verifier")?.maxAge).toBe(0);
-    expect(response.cookies.get("sb-test-auth-token")?.value).toBe("new-test-session");
+    expect(response.cookies.get("sb-test-auth-token")?.value).toBe("");
+    expect(response.cookies.get("sb-test-auth-token")?.maxAge).toBe(0);
   });
 });

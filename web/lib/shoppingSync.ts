@@ -3,6 +3,8 @@
  * Pure functions only: no IndexedDB, no network, so every rule here is unit-tested.
  */
 
+import { priceKind } from "./groceryPriceCoverage";
+
 export type ShoppingItem = {
   id: string;
   display_name: string;
@@ -107,11 +109,11 @@ export function parseCheckBatch(raw: unknown): ParsedBatch {
   return { ok: true, changes: [...byId].map(([id, checked]) => ({ id, checked })) };
 }
 
-const VERIFIED_SOURCES = new Set(["kzp_open_data", "scraper"]);
+
 
 /** A saving is shown only for a promotion with a recorded shop price; estimates never count as savings. */
 export function verifiedSaving(item: Pick<ShoppingItem, "is_promo" | "price_source" | "cost_eur" | "regular_cost_eur">): number {
-  if (!item.is_promo || !VERIFIED_SOURCES.has(item.price_source)) return 0;
+  if (!item.is_promo || priceKind(item.price_source,item.cost_eur) !== "recorded") return 0;
   const regular = Number(item.regular_cost_eur), cost = Number(item.cost_eur);
   if (!Number.isFinite(regular) || !Number.isFinite(cost) || regular <= cost) return 0;
   return Math.round((regular - cost) * 100) / 100;
@@ -125,7 +127,7 @@ export function shoppingProgress(items: readonly ShoppingItem[]): ShoppingProgre
   for (const item of items) {
     if (item.checked) { done++; continue; }
     const cost = Number(item.cost_eur);
-    if (VERIFIED_SOURCES.has(item.price_source) && Number.isFinite(cost)) remainingVerifiedEur += cost;
+    if (priceKind(item.price_source,item.cost_eur) === "recorded") remainingVerifiedEur += cost;
     else remainingUnpriced++;
   }
   return { done, total: items.length, remainingVerifiedEur: Math.round(remainingVerifiedEur * 100) / 100, remainingUnpriced };

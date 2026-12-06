@@ -10,6 +10,12 @@ import { boardAdmin } from "../src/board/admin.js";
 import { currentVersionPolicy } from "../src/version.js";
 import { matchStore } from "../src/storeMatch.js";
 import { catalogManifest, catalogChanges, catalogVersion } from "../src/catalogApi.js";
+import { claimMonthlyShareReward } from "../src/planner/shareRewardApi.js";
+
+function isShareReward(request: Request): boolean {
+  const url = new URL(request.url);
+  return url.pathname === "/api/plan/share-reward" || url.searchParams.get("operation") === "share_reward";
+}
 
 // The original URL may survive a Vercel rewrite; the fixed operation also covers
 // runtimes exposing the rewritten destination URL. Both use the same user auth.
@@ -34,6 +40,7 @@ function catalogRoute(request: Request): Promise<Response> | null {
 }
 
 export async function GET(request: Request): Promise<Response> {
+  if (isShareReward(request)) return json({ error: { code: "method_not_allowed" } }, 405, { allow: "POST" });
   if (new URL(request.url).pathname === "/api/auth/pair" || new URL(request.url).searchParams.get("operation") === "device_pair") return json({error:{code:"method_not_allowed"}},405,{allow:"POST"});
   if (isStoreMatch(request)) return json({ error: { code: "method_not_allowed" } }, 405, { allow: "POST" });
   const catalog = catalogRoute(request);
@@ -64,6 +71,7 @@ export async function GET(request: Request): Promise<Response> {
 
 /** Shared entrypoint preserves user authentication for store matching and admin auth for dashboard actions. */
 export function POST(request: Request): Promise<Response> {
+  if (isShareReward(request)) return claimMonthlyShareReward(request);
   if (new URL(request.url).pathname === "/api/auth/pair" || new URL(request.url).searchParams.get("operation") === "device_pair") return pairDevice(request);
   if (isStoreMatch(request)) return matchStore(request);
   return new URL(request.url).searchParams.get("admin") === "board" ? boardAdmin(request) : adminAction(request);

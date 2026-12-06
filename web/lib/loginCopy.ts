@@ -4,7 +4,7 @@ export const loginCopy = {
   bg: {
     headingLogin: "Вход в КоШиЯм",
     headingRegister: "Създай профил в КоШиЯм",
-    intro: "Използвай същия акаунт като в Android приложението. Менютата и списъците за пазаруване са свързани с твоя профил.",
+    intro: "Влез в своя профил, за да видиш менюта и списъци за пазаруване на телефона или компютъра.",
     signupLink: "Нямаш профил? Регистрирай се",
     loginLink: "Вече имаш профил? Влез",
     google: "Продължи с Google",
@@ -23,6 +23,9 @@ export const loginCopy = {
     resetEmailRequired: "Въведи валиден имейл адрес, за да получиш линк за възстановяване.",
     showPassword: "Покажи паролата",
     hidePassword: "Скрий паролата",
+    confirmationTitle: "Потвърди регистрацията си",
+    confirmationInstructions: "Преди да влезеш в новия си профил, отвори линка за потвърждение в имейла за регистрация. Провери входящата поща и папката за спам. След потвърждението можеш да влезеш с имейл и парола.",
+    confirmationDismiss: "Разбрах — към вход",
     registrationSuccess: "Заявката е обработена. Ако е необходимо потвърждение, провери входящата поща и спам папката. За вече потвърден профил не се изпраща ново писмо за регистрация — използвай вход или възстановяване на паролата. Този отговор не потвърждава изпращане или доставка на имейл.",
     resetSuccess: "Ако този имейл е регистриран, ще получиш линк за смяна на паролата. Провери и папката за нежелана поща.",
     weakPassword: "Използвай парола с 8–72 символа, главна и малка буква, цифра и специален знак.",
@@ -30,7 +33,7 @@ export const loginCopy = {
   en: {
     headingLogin: "Log in to KoShiYam",
     headingRegister: "Create your KoShiYam account",
-    intro: "Use the same account as in the Android app. Your menus and shopping lists stay linked to your profile.",
+    intro: "Sign in to access your menus and shopping lists on your phone or computer.",
     signupLink: "New here? Create an account",
     loginLink: "Already have an account? Log in",
     google: "Continue with Google",
@@ -49,8 +52,12 @@ export const loginCopy = {
     resetEmailRequired: "Enter a valid email address to receive your reset link.",
     showPassword: "Show password",
     hidePassword: "Hide password",
+    confirmationTitle: "Confirm your registration",
+    confirmationInstructions: "Before logging in to your new account, open the confirmation link in your registration email. Check your inbox and spam folder. After confirming, you can log in with your email and password.",
+    confirmationDismiss: "Got it — go to login",
     registrationSuccess: "Your request has been processed. If confirmation is required, check your inbox and spam folder. An already confirmed account does not receive a new signup email — log in or reset your password. This response does not confirm email dispatch or delivery.",
     resetSuccess: "If this email is registered, you will receive a password reset link. Check your spam folder too.",
     weakPassword: "Use a password with 8–72 characters, uppercase and lowercase letters, a number and a special character.",
   },
 } as const;
+

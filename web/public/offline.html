@@ -35,7 +35,7 @@ const amount=item=>{const q=Number(item.quantity_needed),u=String(item.unit||"")
  if(u==="l")return q<1?number(q*1000)+" мл":number(q)+" л";
  if(u==="pc")return number(q)+" бр.";
  return number(q)+" "+(item.unit||"")};
-const price=item=>VERIFIED.includes(item.price_source)&&Number.isFinite(Number(item.cost_eur))
+const price=item=>VERIFIED.includes(item.price_source)&&Number.isFinite(item.cost_eur)&&item.cost_eur>0
  ?new Intl.NumberFormat("bg-BG",{style:"currency",currency:"EUR"}).format(Number(item.cost_eur)):"—";
 function reconnect(){document.getElementById("net").textContent=navigator.onLine?"Има връзка":"Без връзка";
  document.getElementById("back").hidden=!navigator.onLine}
@@ -47,10 +47,19 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
  const open=indexedDB.open(DB);
  open.onupgradeneeded=()=>open.transaction.abort();
  const db=await wait(open);
+ let active=true;
+ db.onversionchange=()=>{active=false;db.close();el.replaceChildren();node("p","Приложението е обновено. Отвори го отново с интернет.",el)};
  const get=(store,id)=>wait(db.transaction(store,"readonly").objectStore(store).get(id));
  const current=await get("meta","current");
  if(!current||current.expiresAt<Date.now()||!current.enc)throw Error("No current snapshot");
  const userId=current.userId;
+ const lease=(await get("keys","__offline_lifecycle__"))?.active;
+ if(!lease||lease.userId!==userId||current.generation!==lease.generation)throw Error("Offline session ended");
+ const sameLease=state=>state&&state.active&&state.active.userId===userId&&state.active.generation===lease.generation&&state.active.sessionId===lease.sessionId;
+ if(typeof BroadcastChannel!=="undefined"){
+  const lifecycle=new BroadcastChannel("koshiyam-offline-lifecycle");
+  lifecycle.onmessage=async()=>{if(!sameLease(await get("keys","__offline_lifecycle__"))){active=false;el.replaceChildren();node("p","Сесията е прекратена или профилът е сменен. Отвори приложението с интернет.",el);db.close();lifecycle.close();}};
+ }
  // Records are encrypted with this account's device key (lib/offlineCrypto.ts). The key cannot be exported;
  // each record is bound to its store, id and account, so a swapped or altered record fails to open.
  if(!db.objectStoreNames.contains("keys")||!(window.crypto&&crypto.subtle))throw Error("No key store");
@@ -58,7 +67,7 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
  if(!keyRow||!keyRow.key)throw Error("No key");
  const aad=(store,id)=>new TextEncoder().encode(store+"|"+id+"|"+userId);
  const unseal=async(store,rec)=>{
-  if(!rec||rec.userId!==userId||rec.expiresAt<Date.now()||!rec.enc)throw Error("Missing record");
+  if(!rec||rec.userId!==userId||rec.generation!==lease.generation||rec.expiresAt<Date.now()||!rec.enc)throw Error("Missing record");
   const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:rec.enc.iv,additionalData:aad(store,rec.id)},keyRow.key,rec.enc.data);
   return JSON.parse(new TextDecoder().decode(plain));
  };
@@ -74,7 +83,19 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
  const basket=await unseal("groceries",basketRecord);
  const canQueue=db.objectStoreNames.contains("outbox");
  const items=Array.isArray(basket)?basket:[];
+ if(canQueue){
+  const pending=await wait(db.transaction("outbox","readonly").objectStore("outbox").index("userId").getAll(IDBKeyRange.only(userId)));
+  const changes=new Map(pending.filter(p=>p.menuId===menuId&&p.generation===lease.generation).map(p=>[p.id,p.checked]));
+  for(const item of items)if(changes.has(item.id))item.checked=changes.get(item.id);
+ }
+ if(!active||!sameLease(await get("keys","__offline_lifecycle__")))throw Error("Offline session ended");
  el.replaceChildren();
+
+ const amounts=items.map(i=>price(i)!=="—"||i.price_source==="baseline"&&Number.isFinite(i.cost_eur)&&i.cost_eur>0?Math.round(i.cost_eur*100):null);
+ const cents=amounts.reduce((sum,value)=>sum+(value??0),0);
+ const complete=items.length>0&&amounts.every(v=>v!==null)&&Number.isFinite(menu.total_cost_eur)&&Math.round(menu.total_cost_eur*100)===cents;
+ node("p",(items.some(i=>i.price_source==="baseline")?"Прогнозна кошница: ":"Изчислена кошница: ")+(complete?
+  new Intl.NumberFormat("bg-BG",{style:"currency",currency:"EUR"}).format(cents/100):"Липсват данни за пълната сума"),el);
 
  const bar=node("div",undefined,el);bar.className="bar";
  const count=node("strong","",bar);const waiting=node("small","",bar);
@@ -89,15 +110,36 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
  async function toggle(item,checked){
   // Encrypt the updated list first (it cannot be done inside a transaction), then write the list and the
   // queued tick in one transaction: they can never disagree.
-  const next=items.map(x=>x&&x.id===item.id?Object.assign({},x,{checked}):x);
-  const enc=await sealed("groceries",menuId,next);
-  const tx=db.transaction(["groceries","outbox"],"readwrite");
-  tx.objectStore("groceries").put(Object.assign({},basketRecord,{enc}));
-  tx.objectStore("outbox").put({id:item.id,menuId,userId,checked,at:Date.now()});
-  await done(tx);
+  for(;;){
+   const prior=await get("groceries",menuId);
+   const latest=await unseal("groceries",prior);
+   if(!latest.some(x=>x.id===item.id))throw Error("Item changed");
+   const next=latest.map(x=>x.id===item.id?Object.assign({},x,{checked}):x);
+   const enc=await sealed("groceries",menuId,next);
+   const tx=db.transaction(["groceries","outbox","keys"],"readwrite"),complete=done(tx);
+   const check=tx.objectStore("keys").get("__offline_lifecycle__");
+   let retry=false;
+   check.onsuccess=()=>{
+    if(!sameLease(check.result)){tx.abort();return;}
+    const groceries=tx.objectStore("groceries"),read=groceries.get(menuId);
+    read.onsuccess=()=>{
+     if(read.result?.enc?.iv.toString()!==prior.enc.iv.toString()){retry=true;return;}
+     groceries.put(Object.assign({},prior,{enc}));
+     const outbox=tx.objectStore("outbox"),prev=outbox.get(item.id);
+     prev.onsuccess=()=>outbox.put({id:item.id,menuId,userId,checked,at:Math.max(Date.now(),(prev.result?.at||0)+1),generation:lease.generation});
+    };
+   };
+   await complete;
+   if(!retry)break;
+  }
   item.checked=checked;
  }
 
+ let writes=Promise.resolve();
+ window.addEventListener("online",async()=>{
+  await writes;
+  if(active&&sameLease(await get("keys","__offline_lifecycle__")))window.location.replace("/app/shopping");
+ });
  node("h2","Списък за покупки · меню от "+menu.start_date,el);
  if(!menu.safety_check_passed||menu.price_data_stale)node("p","ВНИМАНИЕ: ограниченията или цените изискват повторна проверка.",el).className="warn";
  if(!canQueue)node("p","Отвори приложението веднъж с интернет, за да можеш да отмяташ и без връзка.",el).className="warn";
@@ -116,15 +158,18 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
    const main=node("div",undefined,row);node("b",item.display_name,main);
    const store=item.store_id&&stores[item.store_id];
    node("span",amount(item)+" · "+number(Number(item.packs))+" оп."+(store?" · "+store:""),main);
-   node("span",price(item),row);
+   const kind=Number.isFinite(item.cost_eur)&&item.cost_eur>0?item.price_source:null;
+   const label=kind==="scraper"?"Записана каталожна цена":kind==="kzp_open_data"?"Публични ценови данни":kind==="baseline"?"Ориентировъчна оценка — без точна цена":"Непотвърдена цена";
+   node("span",price(item)+" · "+label,row);
    box.addEventListener("change",async()=>{
     const want=box.checked;
-    try{await toggle(item,want);row.className=want?"done":"";tally();await refreshBar()}
+    try{const saving=writes.then(()=>toggle(item,want));writes=saving.catch(()=>{});await saving;row.className=want?"done":"";tally();await refreshBar()}
     catch(e){box.checked=!want}
    });
   }
  }
  await refreshBar();
+ if(!active)throw Error("Offline session ended");
 
  const week=node("details",undefined,el);node("summary","Хранене по дни",week);
  const byRecipe=new Map(((menu.plan&&menu.plan.recipes)||[]).map(r=>[r.id,r]));

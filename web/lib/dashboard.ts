@@ -1,3 +1,4 @@
+import { backendHeaders } from "./backendHeaders";
 import { sessionClient } from "./supabase";
 
 export interface Metrics {
@@ -88,12 +89,9 @@ export async function adminApi(path: string, body?: Record<string, unknown>): Pr
   const base = (process.env.ADMIN_API_BASE_URL || "https://api.koshiyam.app").replace(new RegExp("/$"), "");
   const response = await fetch(`${base}${path}`, {
     method: body ? "POST" : "GET",
-    headers: {
-      Authorization: `Bearer ${data.session.access_token}`,
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
+    headers: await backendHeaders(base, data.session.access_token, !!body),
     ...(body ? { body: JSON.stringify(body) } : {}),
-    cache: "no-store",
+    cache: "no-store", redirect: "error",
   });
   if (!response.ok) {
     if (response.status === 401) throw new Error("Your session expired. Sign in again.");

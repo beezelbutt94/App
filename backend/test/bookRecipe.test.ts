@@ -60,3 +60,9 @@ describe("a recipe from the user's book in the menu", () => {
     expect(validatePlanSafety({ recipes: [result.recipe], days: [], notes: [] }, CATALOG, all, prefs())).toEqual([]);
   });
 });
+
+it("honors a household exclusion in the raw text lost during personal recipe conversion", () => {
+  const raw = entry({ ingredients_text: "ориз и каперси" });
+  expect(build(raw, prefs({ excludedIngredients: ["каперси"] })).ok).toBe(false);
+  expect(build(raw, prefs()).ok).toBe(true);
+});

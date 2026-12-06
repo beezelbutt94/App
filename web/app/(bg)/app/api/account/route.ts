@@ -1,3 +1,4 @@
+import { backendHeaders } from "@/lib/backendHeaders";
 import { API_BASE_URL } from "@/lib/config";
 import { parseAccountAction, safeStripeUrl, type AccountAction } from "@/lib/billingPlans";
 import { limitedJson, noStore, sameOrigin, userApi } from "@/lib/userApi";
@@ -38,8 +39,8 @@ export async function POST(request: Request) {
   const target = upstream(action);
   try {
     const response = await fetch(`${API_BASE_URL}${target.path}`, {
-      method: "POST", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
-      body: JSON.stringify(target.body), signal: AbortSignal.timeout(20000), cache: "no-store",
+      method: "POST", headers: await backendHeaders(API_BASE_URL, session.access_token, true),
+      body: JSON.stringify(target.body), signal: AbortSignal.timeout(20000), cache: "no-store", redirect: "error",
     });
     const body = await response.json().catch(() => null) as Record<string, unknown> | null;
     if (!response.ok) {

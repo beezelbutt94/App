@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
+import { validatePreviewEnvironment } from "./lib/previewEnvironment";
 
-const SUPABASE = "vrmcostsvticqtyqycky.supabase.co";
+validatePreviewEnvironment(process.env);
+
+const SUPABASE = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://vrmcostsvticqtyqycky.supabase.co").host;
 
 // Next.js hydrates with inline scripts, so script-src keeps 'unsafe-inline'; everything else is locked to this site
 // and Supabase (admin sign-in and data). No plugins, no framing, no foreign form targets, HTTPS only.

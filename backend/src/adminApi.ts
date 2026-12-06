@@ -43,7 +43,7 @@ export const adminDashboard = handle(async (request) => {
 
 
 const UserId = z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
-const Role = z.enum(["tester", "moderator"]);
+const Role = z.enum(["tester", "moderator", "family_pack"]);
 const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => Number.isFinite(Date.parse(`${d}T00:00:00Z`)), "invalid date");
 const Rate = z.number().min(0).max(100).nullable();
 
