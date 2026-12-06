@@ -4,7 +4,11 @@ import { sessionClient } from "@/lib/supabase";
 import { createForumPost } from "./actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Форум | КоШиЯм" };
+export const metadata = {
+  title: "Форум за българска кухня и семейно меню",
+  description: "Обсъждай рецепти, седмични менюта и пазаруване с общността на КоШиЯм.",
+  alternates: { canonical: "/forum" },
+};
 
 export default async function ForumHome({ searchParams }: {
   searchParams: Promise<{notice?: string}>;

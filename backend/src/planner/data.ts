@@ -167,6 +167,26 @@ export function nationalMedians(rows: BaselineRow[]): Map<string, number> {
   }));
 }
 
+/** One current quote per (store, product). Page by product identity so new or removed
+ * quotes cannot shift an offset and silently drop a different selected product. */
+async function loadStoreOffers(storeId: string, onDate: string): Promise<OfferRow[]> {
+  const pageSize = 500;
+  const rows: OfferRow[] = [];
+  let after: string | undefined;
+  for (;;) {
+    const request = db().rpc("current_offers_v2", { p_store_ids: [storeId], p_on: onDate })
+      .order("product_id", { ascending: true }).limit(pageSize);
+    if (after) request.gt("product_id", after);
+    const page = must(await request, "load store offers") as OfferRow[];
+    if (!page.length) return rows;
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+    const last = page[page.length - 1]!.product_id;
+    if (typeof last !== "string" || (after && last <= after)) throw new Error("Invalid store offer cursor");
+    after = last;
+  }
+}
+
 /**
  * Current offers for the chosen stores. A chain whose scraper has not succeeded in 48 h (layout
  * change, block, outage) is flagged "estimated prices", so the user knows to expect small
@@ -175,13 +195,13 @@ export function nationalMedians(rows: BaselineRow[]): Map<string, number> {
  */
 export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<OfferSet> {
   const observedAt = new Date();
-  const storeIds = stores.map((s) => s.id);
+  const storeIds = [...new Set(stores.map((s) => s.id))];
   const chains = [...new Set(stores.map((s) => s.chain))];
-  const [offersRes, ...freshness] = await Promise.all([
-    db().rpc("current_offers_v2", { p_store_ids: storeIds, p_on: onDate }),
+  const [pages, ...freshness] = await Promise.all([
+    Promise.all(storeIds.map(id => loadStoreOffers(id, onDate))),
     ...chains.map((c) => db().rpc("chain_data_fresh", { p_chain: c, p_max_age_hours: 48 })),
   ]);
-  const rows = must(offersRes, "load offers") as OfferRow[];
+  const rows = pages.flat();
   // Stale: no successful scrape in 48 h, or none of its prices is valid today. KZP prices are valid for about a day,
   // so one failed night leaves a chain "freshly scraped" but with nothing current; it must count as stale then too,
   // so its gaps come from its own baseline and the menu says the prices are approximate.
