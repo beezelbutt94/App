@@ -1,3 +1,4 @@
+import { qaApiFetch } from "@/lib/qaApiFetch";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { requireAdmin } from "./admin";
 import { adminApiOrigin } from "./deployment";
@@ -28,7 +29,7 @@ export async function boardRequest(body?: Record<string, unknown>): Promise<Boar
   const authorization = `Bearer ${data.session.access_token}`;
   const hash = (s: string) => createHash("sha256").update(s).digest("hex");
   const canonical = [method, path, stamp, nonce, hash(authorization), hash(raw)].join("\n");
-  const response = await fetch(`${base}${path}`, { method, cache: "no-store", redirect: "error",
+  const response = await qaApiFetch(`${base}${path}`, { method, cache: "no-store", redirect: "error",
     signal: AbortSignal.timeout(body?.action === "draft_trend" || body?.action === "analyse_operations" ? 120_000 : 15_000),
     headers: { authorization, "content-type": "application/json", "x-board-time": stamp, "x-board-nonce": nonce,
       "x-board-signature": createHmac("sha256", key).update(canonical).digest("hex") },

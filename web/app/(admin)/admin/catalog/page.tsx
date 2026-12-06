@@ -1,3 +1,4 @@
+import { qaApiFetch } from "@/lib/qaApiFetch";
 import { API_BASE_URL, WEB_MODE } from "@/lib/config";
 import { requireAdmin } from "@/lib/admin";
 import { loadDashboard } from "@/lib/dashboard";
@@ -20,7 +21,7 @@ export interface CatalogOperations {
 
 async function publicJson(url: string): Promise<Record<string, unknown> | null> {
   try {
-    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    const response = await qaApiFetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
     return response.ok ? (await response.json()) as Record<string, unknown> : null;
   } catch { return null; }
 }

@@ -1,3 +1,4 @@
+import { qaApiFetch } from "@/lib/qaApiFetch";
 import { displayedUserConflict, accountChanged } from "@/lib/displayedUser";
 import { API_BASE_URL } from "@/lib/config";
 import { productLabelsPending } from "@/lib/retailLabelMessage";
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
   if (shared === "yes") headers["x-menu-shared"] = shared;
 
   try {
-    const response = await fetch(`${API_BASE_URL}/api/plan/generate`, {
+    const response = await qaApiFetch(`${API_BASE_URL}/api/plan/generate`, {
       method: "POST", redirect: "error", headers, body: "{}",
       signal: AbortSignal.timeout(20000), cache: "no-store",
     });

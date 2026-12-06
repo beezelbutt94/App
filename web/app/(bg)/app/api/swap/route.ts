@@ -1,3 +1,4 @@
+import { qaApiFetch } from "@/lib/qaApiFetch";
 import { displayedUserConflict, accountChanged } from "@/lib/displayedUser";
 import { productLabelsPending } from "@/lib/retailLabelMessage";
 import { API_BASE_URL } from "@/lib/config";
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
   const { data: { session } } = await db.auth.getSession();
   if (!session) return reply({ error: "Влез отново." }, 401);
   try {
-    const response = await fetch(`${API_BASE_URL}/api/menus/swap`, {
+    const response = await qaApiFetch(`${API_BASE_URL}/api/menus/swap`, {
       method: retry ? "PUT" : "POST", redirect: "error", headers: { "x-koshiyam-user": user.id, Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ menu_id: raw.menu_id, day, meal_index: mealIndex, reason: raw.reason, source: book ? "book" : "generated",
         ...(identified ? { request_id: raw.request_id, expected_recipe_id: raw.expected_recipe_id } : {}),

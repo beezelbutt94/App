@@ -1,3 +1,4 @@
+import { qaApiFetch } from "@/lib/qaApiFetch";
 import { adminApiOrigin } from "./deployment";
 import { sessionClient } from "./supabase";
 
@@ -87,7 +88,7 @@ export async function adminApi(path: string, body?: Record<string, unknown>): Pr
   if (error || !data.session?.access_token) throw new Error("Your administrator session expired. Please sign in again.");
 
   const base = adminApiOrigin();
-  const response = await fetch(`${base}${path}`, {
+  const response = await qaApiFetch(`${base}${path}`, {
     method: body ? "POST" : "GET", redirect: "error",
     headers: {
       Authorization: `Bearer ${data.session.access_token}`,
