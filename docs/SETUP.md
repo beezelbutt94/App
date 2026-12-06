@@ -47,7 +47,10 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
    After changing mail or URL settings, test delivery to an external address, verify the link destination,
    and confirm that sign-in is denied until the email link is used. The default Site URL must not be localhost.
 4. *Project Settings → API Keys*: copy the **service_role** key (servers only — never in the app).
-5. *Project Settings → Database → Connection string → Session pooler*: copy it for the scrapers.
+5. *Connect → Session pooler*: note the pooler host (`aws-1-eu-central-1.pooler.supabase.com` for this project).
+   The scrapers connect as their own least-privilege role `koshiyam_scraper.<project-ref>`, never as `postgres`;
+   read its password in the SQL editor with
+   `select decrypted_secret from vault.decrypted_secrets where name = 'koshiyam_scraper_db_password'`.
 
 ## 3. Stripe
 
@@ -112,7 +115,8 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
 
 1. https://railway.com → *New Project → Deploy from GitHub repo* → `beezelbutt94/App`,
    **Root Directory `scrapers`** (it picks up `Dockerfile` and `railway.json`).
-2. Variable `DATABASE_URL` = the Supabase session-pooler string from step 2.5. Optional:
+2. Variable `DATABASE_URL` = `postgresql://koshiyam_scraper.<project-ref>:<password>@aws-1-eu-central-1.pooler.supabase.com:5432/postgres`
+   (step 2.5; the role can write only stores, products, prices and run logs). Optional:
    `FOCUS_EKATTE` (default `10135`, Varna — those stores are geocoded first), `SCRAPER_PROXY_URL`.
    The image ingests the official sources (`SCRAPER_SOURCES=kzp,kaufland,billa`, as the GitHub runner's default);
    switch to `SCRAPER_SOURCES=tinyfish` (with `TINYFISH_API_KEY` and a separate `TINYFISH_INGEST_SECRET`) only
@@ -126,8 +130,10 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
 ## 7. Monitoring and the maintenance agent
 
 1. **Sentry** (optional but recommended): create projects *koshiyam-api* (Node) and
-   *koshiyam-android*. Put the DSNs in Vercel `SENTRY_DSN` and `android/secrets.properties`
-   `SENTRY_DSN`. Personal data is not sent (no e-mails, IPs or allergies).
+   *koshiyam-android*. Put the API DSN in Vercel `SENTRY_DSN`. For Android, set the repository variable
+   `ANDROID_SENTRY_DSN` (GitHub → Settings → Secrets and variables → Actions → Variables; the CircleCI context
+   variable of the same name for that pipeline), which the signed release build bakes in; local builds read
+   `SENTRY_DSN` from `android/secrets.properties`. Personal data is not sent (no e-mails, IPs or allergies).
 2. **GitHub → Settings → Secrets and variables → Actions** for `.github/workflows/maintenance.yml`:
    - secrets `ANTHROPIC_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`;
    - optional secret `SENTRY_AUTH_TOKEN` (scopes `event:read`, `project:read`) and variable
@@ -135,11 +141,15 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
    - recommended secret `MAINTENANCE_GH_TOKEN`: a fine-grained token for this repository with
      *Contents* and *Pull requests* read/write. Without it the agent's PRs are opened with the
      default token, and GitHub does not run CI on those.
-   - Create the label `maintenance-agent`, and protect `main` (require CI and one review) so
-     nothing the agent proposes can merge without you.
+   - variable `ENABLE_PAID_MAINTENANCE_AGENT=true` lets Claude act on the brief (collection runs without it);
+   - Create the label `maintenance-agent`, and protect `main` (require CI and **at least one approving review**)
+     so nothing the agent proposes can merge without you. Use an Anthropic key reserved for this workflow, with
+     a monthly spend limit: the agent runs the repository's tests, so code it writes can read that key.
 3. Every day at 04:17 UTC the agent reads the last 24 h of errors, failed scraper runs, failed
-   menus, failed Stripe webhooks and Sentry issues. When there is something to fix it opens one PR
-   per root cause; you review and merge. Every Monday it checks for a newer Claude model and opens
+   menus, failed Stripe webhooks and Sentry issues, plus *counts* of in-app reports and missing-store requests
+   (users' own words stay in the admin dashboard and never reach the agent). It works with a read-only token
+   and commits fixes to local `maintenance/<date>-<slug>` branches; a separate job, without the agent, pushes
+   each valid branch (never one that changes `.github/`) and opens one PR per root cause; you review and merge. Every Monday it checks for a newer Claude model and opens
    an update PR. Run either job by hand from *Actions → Maintenance agent → Run workflow*.
    Scraper failures are read from `scraper_runs` in the database, so no Railway token is needed.
 

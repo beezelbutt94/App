@@ -16,6 +16,8 @@ data class PreferencesDto(
     @SerialName("household_adults") val adults: Int = 1,
     @SerialName("household_children") val children: Int = 0,
     @SerialName("children_ages") val childrenAges: List<Int> = emptyList(),
+    /** Months of each child under one year, aligned with [childrenAges] (0 for older children). */
+    @SerialName("children_months") val childrenMonths: List<Int> = emptyList(),
     val allergies: List<String> = emptyList(),
     @SerialName("excluded_ingredients") val excludedIngredients: List<String> = emptyList(),
     @SerialName("meals_per_day") val mealsPerDay: Int = 3,
@@ -26,6 +28,8 @@ data class PreferencesDto(
     @SerialName("preferred_store_ids") val storeIds: List<String> = emptyList(),
     /** Members who eat differently from [diet]; they are also counted in [adults] / [children]. */
     @SerialName("diet_groups") val dietGroups: List<DietGroupDto> = emptyList(),
+    /** As loaded: a save only applies while the row still has this timestamp (no silent overwrite). Never written. */
+    @SerialName("updated_at") val updatedAt: String? = null,
 )
 
 @Serializable
@@ -181,7 +185,16 @@ data class MenuDto(
     @SerialName("price_data_stale") val priceDataStale: Boolean = false,
     val error: String? = null,
     @SerialName("created_at") val createdAt: String,
+    /** The plan owner. A household member is shown the owner's menu, so this is not always the signed-in user. */
+    @SerialName("user_id") val userId: String? = null,
 ) {
+    /**
+     * The menu id a support ticket may reference: only the signed-in user's own menu (the database refuses a ticket
+     * that names someone else's). A member reporting a recipe from the shared menu sends the recipe name alone.
+     */
+    fun idForSupportTicket(currentUserId: String?): String? =
+        id.takeIf { currentUserId != null && userId == currentUserId }
+
     /**
      * Still being generated. A run cannot outlive the API function (5 minutes), so a menu still "generating" ten
      * minutes after it was created was stopped mid-run: it is shown as failed, with "try again", not as a spinner.

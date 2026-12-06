@@ -3,6 +3,7 @@
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY; optional SENTRY_AUTH_TOKEN + SENTRY_ORG.
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
+import { LIBRARY } from "../../src/library/recipes.ts";
 import { hasIncidents, renderIncidents, type Incidents, type SentryIssue } from "./incidents.ts";
 
 const HOURS = Number(process.env.WINDOW_HOURS ?? 24);
@@ -48,7 +49,8 @@ async function main() {
     stripeEvents: events.data ?? [], storeRequests: requests.data ?? [], tickets: tickets.data ?? [], sentry,
   };
   await mkdir("ops-report", { recursive: true });
-  await writeFile("ops-report/incidents.md", renderIncidents(incidents, since));
+  const knownRecipes = new Set(LIBRARY.flatMap((recipe) => [recipe.name.bg, recipe.name.en]));
+  await writeFile("ops-report/incidents.md", renderIncidents(incidents, since, { knownRecipes }));
   const any = hasIncidents(incidents);
   console.log(any ? "Incidents found; brief written to ops-report/incidents.md" : "No incidents.");
   if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `has_incidents=${any}\n`);

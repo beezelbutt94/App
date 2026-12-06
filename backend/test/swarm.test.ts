@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowScraperRetry, assess, renderReport, evaluateSourceCi, REQUIRED, type Check, type Role, type Status, type WorkflowRun } from "../scripts/ops/swarm-core.ts";
+import { allowScraperRetry, assess, legalPlaceholders, renderReport, evaluateSourceCi, REQUIRED, type Check, type Role, type Status, type WorkflowRun } from "../scripts/ops/swarm-core.ts";
 
 const known = (role: Role, id: string, status: Status = "pass", launchBlocker = false): Check => ({
   role, id, status, launchBlocker, owner: "agent",
@@ -105,5 +105,19 @@ describe("source CI release gate", () => {
   it("does not certify in-progress or unverified main", () => {
     expect(evaluateSourceCi(main, { head_sha: main, status: "in_progress" }, all).status).toBe("unknown");
     expect(evaluateSourceCi("", { head_sha: main, status: "completed" }, all).status).toBe("unknown");
+  });
+});
+
+describe("legal placeholder probe", () => {
+  it("ignores brackets in the Next.js flight data and in ordinary text", () => {
+    const html = '<html><body><p>Версия 1.2 · в сила от 1 декември 2026 [1]</p>' +
+      '<script>self.__next_f.push([1,"[\\"TURBOPACK\\"]"]);self.__next_f.push([2,"[94553]",[]])</script></body></html>';
+    expect(legalPlaceholders(html)).toEqual([]);
+  });
+  it("finds every unfilled placeholder in the visible text, Bulgarian and English", () => {
+    const html = "<p>в сила от <strong>[ДАТА НА СТАРТИРАНЕ]</strong>, телефон <strong>[ТЕЛЕФОН]</strong></p>" +
+      "<p>Effective <strong>[DATE OF LAUNCH]</strong>, <strong>[SUPPORT E-MAIL]</strong>, [SUPPORT E-MAIL]</p>" +
+      "<script>x('[ИМЕЙЛ ЗА ПОДДРЪЖКА]')</script>";
+    expect(legalPlaceholders(html)).toEqual(["[ДАТА НА СТАРТИРАНЕ]", "[ТЕЛЕФОН]", "[DATE OF LAUNCH]", "[SUPPORT E-MAIL]"]);
   });
 });

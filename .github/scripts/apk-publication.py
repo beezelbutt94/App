@@ -22,6 +22,15 @@ DOWNLOAD_PATH = Path("web/lib/download.ts")
 PUBLICATION_PATHS = {str(p) for p in (APK_PATH, MANIFEST_PATH, DOWNLOAD_PATH)}
 
 
+def publication_only(paths):
+    """True for a commit that only publishes: the generated download files, with at most the release acceptance
+    record and Markdown docs beside them (the documented release PR). Such a commit must not sign another APK."""
+    paths = set(paths)
+    published = paths & PUBLICATION_PATHS
+    others = paths - PUBLICATION_PATHS
+    return bool(published) and all(p.startswith("docs/") and p.endswith((".md", "acceptance.json")) for p in others)
+
+
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -129,7 +138,7 @@ def main():
     if args.command == "needed":
         # Publishing the generated APK must not start another publication cycle.
         paths = subprocess.check_output(["git", "diff", "--name-only", "HEAD^", "HEAD"], cwd=ROOT, text=True).splitlines()
-        print("false" if paths and set(paths) <= PUBLICATION_PATHS else "true")
+        print("false" if publication_only(paths) else "true")
         return
     if args.command == "prepare":
         require(args.candidate is not None, "Missing --candidate")

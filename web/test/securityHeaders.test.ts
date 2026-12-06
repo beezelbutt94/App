@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import config from "../next.config";
 
 async function siteHeaders(): Promise<Map<string, string>> {
@@ -26,5 +26,24 @@ describe("site-wide security headers", () => {
     expect(headers.get("Permissions-Policy")).toContain("microphone=()");
     expect(headers.get("X-Frame-Options")).toBe("DENY");
     expect(headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
+  });
+});
+
+describe("content security policy", () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
+
+  it("lets the browser reach the production Supabase project by default", async () => {
+    const csp = (await siteHeaders()).get("Content-Security-Policy") ?? "";
+    expect(csp).toContain("connect-src 'self' https://vrmcostsvticqtyqycky.supabase.co wss://vrmcostsvticqtyqycky.supabase.co");
+  });
+
+  it("follows NEXT_PUBLIC_SUPABASE_URL, so a staging project's sign-in is not blocked", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://stagingref.supabase.co");
+    vi.resetModules();
+    const staged = (await import("../next.config")).default;
+    const site = (await staged.headers!()).find((rule) => rule.source === "/:path*")!;
+    const csp = site.headers.find((h) => h.key === "Content-Security-Policy")!.value;
+    expect(csp).toContain("connect-src 'self' https://stagingref.supabase.co wss://stagingref.supabase.co");
+    expect(csp).not.toContain("vrmcostsvticqtyqycky");
   });
 });

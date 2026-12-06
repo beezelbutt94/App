@@ -135,6 +135,10 @@ jobs:
         run: |
           set -euo pipefail
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/menu_swap_leases.sql | grep -Fx "menu swap leases: ok"
+      - name: Access hardening (blocked accounts, indexed household reads, recipes, rate-limit oracle, invites)
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/access_hardening.sql | grep -Fx "access hardening: ok"
       - name: One trial per card when two accounts claim at the same moment (two sessions)
         run: |
           set -euo pipefail
@@ -323,12 +327,19 @@ jobs:
           KOSHIYAM_KEY_ALIAS: ${{ secrets.KOSHIYAM_KEY_ALIAS }}
           KOSHIYAM_KEY_PASSWORD: ${{ secrets.KOSHIYAM_KEY_PASSWORD }}
           GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID || '703947018016-eengjvbck2hd2t2jdn6oravuku19mk3g.apps.googleusercontent.com' }}
+          # Android crash reporting (a DSN is public, not a secret). Empty builds an APK with Sentry off.
+          SENTRY_DSN: ${{ vars.ANDROID_SENTRY_DSN }}
         run: |
           set -euo pipefail
           for name in KEYSTORE_BASE64 KOSHIYAM_KEYSTORE_PASSWORD KOSHIYAM_KEY_ALIAS KOSHIYAM_KEY_PASSWORD GOOGLE_WEB_CLIENT_ID; do
             if [ -z "${!name}" ]; then echo "::error::Missing $name; see docs/APK_PUBLICATION.md. Existing download preserved."; exit 1; fi
           done
           [[ "$GOOGLE_WEB_CLIENT_ID" =~ ^[A-Za-z0-9-]+\.apps\.googleusercontent\.com$ ]]
+          if [ -z "$SENTRY_DSN" ]; then
+            echo "::warning::Repository variable ANDROID_SENTRY_DSN is empty: this APK reports no crashes (docs/SETUP.md section 7)."
+          elif ! [[ "$SENTRY_DSN" =~ ^https://[0-9a-f]+@[A-Za-z0-9.-]+/[0-9]+$ ]]; then
+            echo "::error::ANDROID_SENTRY_DSN is not a Sentry DSN (https://<key>@<host>/<project>). Existing download preserved."; exit 1
+          fi
           export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           export KOSHIYAM_KEYSTORE="$RUNNER_TEMP/koshiyam-release.jks"
           export GRADLE_USER_HOME="$RUNNER_TEMP/koshiyam-release-gradle"

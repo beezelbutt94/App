@@ -32,9 +32,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,13 +47,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import bg.koshiyam.app.R
+import bg.koshiyam.app.currentLocale
 import bg.koshiyam.app.data.AuthRepository
+import bg.koshiyam.app.data.PreferencesConflictException
 import bg.koshiyam.app.data.PreferencesRepository
 import bg.koshiyam.app.data.remote.DietGroupDto
 import bg.koshiyam.app.data.remote.PreferencesDto
 import bg.koshiyam.app.domain.Budget
+import bg.koshiyam.app.domain.Children
 import bg.koshiyam.app.domain.DietGroups
 import bg.koshiyam.app.domain.Money
+import bg.koshiyam.app.domain.PreferenceRules
 import bg.koshiyam.app.ui.components.SectionCard
 import bg.koshiyam.app.ui.components.containerFactory
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -106,6 +110,8 @@ data class OnboardingState(
     val prefs: PreferencesDto? = null,
     val saving: Boolean = false,
     val error: Boolean = false,
+    /** Another device saved the settings after this screen loaded them. */
+    val conflict: Boolean = false,
 )
 
 class OnboardingViewModel(private val auth: AuthRepository, private val repo: PreferencesRepository) : ViewModel() {
@@ -122,14 +128,18 @@ class OnboardingViewModel(private val auth: AuthRepository, private val repo: Pr
 
     fun update(transform: (PreferencesDto) -> PreferencesDto) = _state.update { s -> s.copy(prefs = s.prefs?.let(transform)) }
 
-    fun save(onDone: () -> Unit) {
+    /** [healthConsent] and [childNotice] are what the user ticked on this screen, never assumed. */
+    fun save(healthConsent: Boolean, childNotice: Boolean, locale: String, onDone: () -> Unit) {
         val prefs = _state.value.prefs
             ?.let { it.copy(dietGroups = DietGroups.normalize(it.dietGroups, it.diet, it.adults, it.children)) } ?: return
         viewModelScope.launch {
-            _state.update { it.copy(saving = true, error = false) }
-            val ok = runCatching { repo.save(prefs) }.isSuccess
-            _state.update { it.copy(saving = false, error = !ok) }
-            if (ok) onDone()
+            _state.update { it.copy(saving = true, error = false, conflict = false) }
+            val result = runCatching { repo.save(prefs, healthConsent, childNotice, locale) }
+            val conflict = result.exceptionOrNull() is PreferencesConflictException
+            _state.update { s ->
+                s.copy(saving = false, error = result.isFailure && !conflict, conflict = conflict, prefs = result.getOrNull() ?: s.prefs)
+            }
+            if (result.isSuccess) onDone()
         }
     }
 }
@@ -176,9 +186,11 @@ fun OnboardingScreen(onFinished: () -> Unit) {
     val vm: OnboardingViewModel = viewModel(factory = containerFactory { OnboardingViewModel(it.auth, it.preferences) })
     val state by vm.state.collectAsStateWithLifecycle()
     var step by rememberSaveable { mutableIntStateOf(0) }
-    var healthConsent by rememberSaveable { mutableIntStateOf(-1) } // -1 = not decided yet
+    // Explicit consent and acknowledgement: both start unticked, every time the form is opened (as on the web).
+    var healthConsent by rememberSaveable { mutableStateOf(false) }
+    var childNotice by rememberSaveable { mutableStateOf(false) }
     val prefs = state.prefs ?: return
-    LaunchedEffect(prefs.allergies.isNotEmpty()) { if (healthConsent == -1 && prefs.allergies.isNotEmpty()) healthConsent = 1 }
+    val locale = currentLocale()
     val steps = 4
 
     Column(Modifier.fillMaxSize().imePadding().padding(20.dp)) {
@@ -198,11 +210,33 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                     Text(stringResource(R.string.onb_household_title), style = MaterialTheme.typography.headlineSmall)
                     Stepper(stringResource(R.string.adults), prefs.adults, 1, 12) { n -> vm.update { it.copy(adults = n) } }
                     Stepper(stringResource(R.string.children), prefs.children, 0, 12) { n ->
-                        vm.update { it.copy(children = n, childrenAges = (it.childrenAges + List(12) { 6 }).take(n)) }
+                        vm.update {
+                            val (ages, months) = Children.resize(it.childrenAges, it.childrenMonths, n)
+                            it.copy(children = n, childrenAges = ages, childrenMonths = months)
+                        }
                     }
+                    val months = Children.aligned(prefs.childrenAges, prefs.childrenMonths)
                     prefs.childrenAges.forEachIndexed { i, age ->
                         Stepper(stringResource(R.string.child_age, i + 1), age, 0, 17) { a ->
-                            vm.update { it.copy(childrenAges = it.childrenAges.toMutableList().also { l -> l[i] = a }) }
+                            vm.update {
+                                val (ages, newMonths) = Children.withAge(it.childrenAges, it.childrenMonths, i, a)
+                                it.copy(childrenAges = ages, childrenMonths = newMonths)
+                            }
+                        }
+                        if (age == 0) {
+                            Stepper(stringResource(R.string.child_months, i + 1), months[i], 0, 11) { m ->
+                                vm.update { it.copy(childrenMonths = Children.withMonths(it.childrenAges, it.childrenMonths, i, m)) }
+                            }
+                        }
+                    }
+                    if (Children.needsLittleOnesNotice(prefs.childrenAges, prefs.childrenMonths)) {
+                        SectionCard {
+                            Text(stringResource(R.string.little_ones_title), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.little_ones_body), style = MaterialTheme.typography.bodySmall)
+                            Row(verticalAlignment = Alignment.Top) {
+                                Checkbox(checked = childNotice, onCheckedChange = { childNotice = it })
+                                Text(stringResource(R.string.little_ones_ack), style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                     MixedDietSection(prefs, vm)
@@ -222,7 +256,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                     }
                     if (prefs.allergies.isNotEmpty()) {
                         Row(verticalAlignment = Alignment.Top) {
-                            Checkbox(checked = healthConsent == 1, onCheckedChange = { healthConsent = if (it) 1 else 0 })
+                            Checkbox(checked = healthConsent, onCheckedChange = { healthConsent = it })
                             Text(stringResource(R.string.onb_health_consent), style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -268,17 +302,19 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                 }
             }
             if (state.error) Text(stringResource(R.string.error_generic), color = MaterialTheme.colorScheme.error)
+            if (state.conflict) Text(stringResource(R.string.prefs_conflict), color = MaterialTheme.colorScheme.error)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (step > 0) OutlinedButton(onClick = { step-- }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.back)) }
             val calorieOk = prefs.calorieTargetPerAdult == null || prefs.calorieTargetPerAdult in 1000..5000
             val canContinue = when (step) {
-                2 -> prefs.allergies.isEmpty() || healthConsent == 1
+                1 -> PreferenceRules.householdStepComplete(prefs.childrenAges, prefs.childrenMonths, childNotice)
+                2 -> PreferenceRules.allergiesStepComplete(prefs.allergies, healthConsent)
                 3 -> prefs.budgetEur >= 1 && calorieOk && !state.saving
                 else -> true
             }
             Button(
-                onClick = { if (step < steps - 1) step++ else vm.save(onFinished) },
+                onClick = { if (step < steps - 1) step++ else vm.save(healthConsent, childNotice, locale, onFinished) },
                 enabled = canContinue,
                 modifier = Modifier.weight(1f),
             ) { Text(stringResource(if (step < steps - 1) R.string.next else R.string.finish)) }

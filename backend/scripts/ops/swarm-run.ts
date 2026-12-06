@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
-import { assess, renderReport, allowScraperRetry, evaluateSourceCi, type Check, type Role, type Status, type Owner, type WorkflowRun } from "./swarm-core.ts";
+import { assess, legalPlaceholders, renderReport, allowScraperRetry, evaluateSourceCi, type Check, type Role, type Status, type Owner, type WorkflowRun } from "./swarm-core.ts";
 
 const SITE = "https://koshiyam.app";
 const ADMIN = "https://admin.koshiyam.app";
@@ -122,8 +122,9 @@ async function collect(): Promise<{ checks: Check[]; retryAllowed: boolean; stal
     "Review published BG/EN legal documents and dates", async () => {
       const res = await fetchUrl(SITE + "/terms");
       const body = res.ok ? await bodyLimited(res, LIMIT) : "";
-      return { status: !res.ok ? "fail" : /\[ДАТА НА СТАРТИРАНЕ\]|\[ИМЕ НА ФИРМА\]|\[.*?\]/.test(body) ? "warn" : "pass",
-        detail: "Legal HTTP " + res.status + "; placeholder detected: " + /\[ДАТА НА СТАРТИРАНЕ\]|\[ИМЕ НА ФИРМА\]/.test(body) };
+      const placeholders = legalPlaceholders(body);
+      return { status: !res.ok ? "fail" : placeholders.length ? "warn" : "pass",
+        detail: "Legal HTTP " + res.status + "; placeholders: " + (placeholders.join(", ") || "none") };
     }, "owner", true));
   push(await guard("website", "admin_login", ADMIN + "/login", "Restore administrative web deployment",
     "GET /login must return the login form", async () => {

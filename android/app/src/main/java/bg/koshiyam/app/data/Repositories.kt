@@ -26,6 +26,8 @@ import bg.koshiyam.app.data.remote.PreferencesDto
 import bg.koshiyam.app.data.remote.StoreDto
 import bg.koshiyam.app.data.remote.SubscriptionDto
 import bg.koshiyam.app.data.remote.TrialFlag
+import bg.koshiyam.app.domain.Children
+import bg.koshiyam.app.domain.PreferenceRules
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import io.github.jan.supabase.SupabaseClient
@@ -33,6 +35,7 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.IDToken
+import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
@@ -130,12 +133,88 @@ class AuthRepository(private val supabase: SupabaseClient, private val api: Back
     suspend fun signOut() = supabase.auth.signOut(io.github.jan.supabase.auth.SignOutScope.LOCAL)
 }
 
+/** Consent versions the web records for the same acts (web/app/(bg)/app/api/preferences/route.ts). */
+const val ALLERGEN_CONSENT_VERSION = "allergen-filtering-1"
+const val CHILD_MENU_NOTICE_VERSION = "child-menu-notice-1"
+
 class PreferencesRepository(private val supabase: SupabaseClient) {
     suspend fun load(userId: String): PreferencesDto? =
         supabase.from("preferences").select { filter { eq("user_id", userId) } }.decodeSingleOrNull<PreferencesDto>()
 
-    suspend fun save(prefs: PreferencesDto) {
-        supabase.from("preferences").upsert(prefs) { onConflict = "user_id" }
+    /**
+     * Saves the onboarding / settings form under the same contract as the web's preferences API:
+     * - allergies are health data: they are written only with the user's explicit consent, recorded first in
+     *   `consents` (GDPR Art. 7(1) evidence); if that record fails, nothing is saved;
+     * - a baby or toddler menu needs the adult's acknowledgement of the notice, recorded after the save;
+     * - the row is updated only while it still has the timestamp it was loaded with, so an edit made on another
+     *   device is never silently overwritten ([PreferencesConflictException]).
+     * Returns the row as saved.
+     */
+    suspend fun save(prefs: PreferencesDto, healthConsent: Boolean, childNotice: Boolean, locale: String): PreferencesDto {
+        check(PreferenceRules.allergiesStepComplete(prefs.allergies, healthConsent)) { "allergies need the user's consent" }
+        check(PreferenceRules.householdStepComplete(prefs.childrenAges, prefs.childrenMonths, childNotice)) { "child menu notice not confirmed" }
+        if (prefs.allergies.isNotEmpty()) {
+            supabase.from("consents").insert(ConsentDto(prefs.userId, "privacy", ALLERGEN_CONSENT_VERSION, locale))
+        }
+        val saved = try {
+            write(prefs, withPersonalisation = true)
+        } catch (e: RestException) {
+            // A database without the personalisation migration: keep the save working with the columns it has.
+            if (!PreferencesWrite.missingColumn(e.message) && !PreferencesWrite.missingColumn(e.description)) throw e
+            write(prefs, withPersonalisation = false)
+        }
+        if (Children.needsLittleOnesNotice(prefs.childrenAges, prefs.childrenMonths)) {
+            // Evidence that the adult read the notice; like the web, it never undoes a save that succeeded.
+            runCatching { supabase.from("consents").insert(ConsentDto(prefs.userId, "child_menu_notice", CHILD_MENU_NOTICE_VERSION, locale)) }
+                .onFailure { if (it is CancellationException) throw it }
+        }
+        return saved
+    }
+
+    private suspend fun write(prefs: PreferencesDto, withPersonalisation: Boolean): PreferencesDto {
+        val body = PreferencesWrite.body(prefs, withPersonalisation)
+        val loadedAt = prefs.updatedAt
+        return if (loadedAt != null) {
+            supabase.from("preferences").update(body) {
+                select()
+                filter {
+                    eq("user_id", prefs.userId)
+                    eq("updated_at", loadedAt)
+                }
+            }.decodeList<PreferencesDto>().firstOrNull() ?: throw PreferencesConflictException()
+        } else {
+            supabase.from("preferences").insert(JsonObject(body + ("user_id" to JsonPrimitive(prefs.userId)))) { select() }
+                .decodeSingle<PreferencesDto>()
+        }
+    }
+
+    /** The store picker's save: only the chosen stores and the (rounded) search centre, nothing else in the row. */
+    suspend fun saveStores(userId: String, storeIds: List<String>, homeLat: Double?, homeLng: Double?) {
+        val updated = supabase.from("preferences").update({
+            set("preferred_store_ids", storeIds)
+            set("home_lat", homeLat)
+            set("home_lng", homeLng)
+        }) {
+            select(Columns.list("user_id"))
+            filter { eq("user_id", userId) }
+        }.decodeList<JsonObject>()
+        check(updated.isNotEmpty()) { "no preferences row" }
+    }
+
+    /**
+     * The one-tap budget fix: only the weekly budget and/or the number of days change. Everything else in the row
+     * (allergies and their consent, the household, stores) stays exactly as the user last saved it.
+     */
+    suspend fun saveBudget(userId: String, budgetEur: Double? = null, timeframeDays: Int? = null) {
+        if (budgetEur == null && timeframeDays == null) return
+        val updated = supabase.from("preferences").update({
+            budgetEur?.let { set("budget_eur", it) }
+            timeframeDays?.let { set("timeframe_days", it) }
+        }) {
+            select(Columns.list("user_id"))
+            filter { eq("user_id", userId) }
+        }.decodeList<JsonObject>()
+        check(updated.isNotEmpty()) { "no preferences row" }
     }
 }
 

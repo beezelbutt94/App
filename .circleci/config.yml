@@ -216,6 +216,13 @@ jobs:
             [[ "$GOOGLE_WEB_CLIENT_ID" =~ ^[A-Za-z0-9-]+\.apps\.googleusercontent\.com$ ]] || {
               echo "Invalid public Google OAuth web client ID"; exit 1;
             }
+            # Android crash reporting: the public DSN comes from the context variable ANDROID_SENTRY_DSN.
+            export SENTRY_DSN="${ANDROID_SENTRY_DSN:-}"
+            if [ -z "$SENTRY_DSN" ]; then
+              echo "WARNING: ANDROID_SENTRY_DSN is empty; this APK reports no crashes."
+            elif ! [[ "$SENTRY_DSN" =~ ^https://[0-9a-f]+@[A-Za-z0-9.-]+/[0-9]+$ ]]; then
+              echo "ANDROID_SENTRY_DSN is not a Sentry DSN"; exit 1
+            fi
             export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
             for command in apksigner aapt2; do
               test -x "$ANDROID_BUILD_TOOLS/$command" || {

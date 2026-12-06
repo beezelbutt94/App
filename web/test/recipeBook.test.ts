@@ -73,6 +73,21 @@ describe("reading a recipe from a link", () => {
     expect(extractRecipe(page({ "@type": "Recipe", name: "Нечетен", recipeYield: "100", recipeIngredient: ["1 яйце"] }), "https://example.org")?.servings).toBeNull();
   });
 
+  it("reads hostile pages in linear time (no catastrophic regex backtracking)", () => {
+    const timed = (html: string) => { const t = performance.now(); extractRecipe(html, "https://example.org"); return performance.now() - t; };
+    // An opening tag that never closes, repeated: the old block regex took tens of seconds on a few hundred KB.
+    expect(timed("<script ".repeat(400_000))).toBeLessThan(1500);
+    // Tag stripping on a long run of "<" inside a valid recipe.
+    const lts = "<".repeat(400_000);
+    expect(timed(page({ "@type": "Recipe", name: lts, recipeIngredient: [lts, "1 яйце"] }))).toBeLessThan(1500);
+  });
+
+  it("still finds a recipe after other scripts and in a block with extra attributes", () => {
+    const html = `<script>var a = "<script type='application/ld+json'>";</script>` +
+      `<script id="x" type = "application/ld+json" nonce="n">${JSON.stringify({ "@type": "Recipe", name: "Боб чорба", recipeIngredient: ["300 г боб"] })}</script>`;
+    expect(extractRecipe(html, "https://example.org")?.title).toBe("Боб чорба");
+  });
+
   it("never lets the server call private or local addresses", () => {
     for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0",
       "224.0.0.1", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "::ffff:10.0.0.1"]) expect(blockedAddress(ip), ip).toBe(true);

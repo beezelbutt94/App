@@ -194,8 +194,9 @@ class StorePickerViewModel(
                 _state.update { it.withVerifiedSelection(selected, active) }
                 if (_state.value.selected != selected) return@runCatching false
                 val prefs = checkNotNull(prefsRepo.load(uid)) { "no preferences" }
-                prefsRepo.save(prefs.copy(storeIds = selected.toList(),
-                    homeLat = center?.first?.let(::round) ?: prefs.homeLat, homeLng = center?.second?.let(::round) ?: prefs.homeLng))
+                // Only the stores and the search centre change; allergies, consent and the rest stay as they are.
+                prefsRepo.saveStores(uid, selected.toList(),
+                    homeLat = center?.first?.let(::round) ?: prefs.homeLat, homeLng = center?.second?.let(::round) ?: prefs.homeLng)
                 true
             }
             _state.update { it.copy(saving = false, error = saved.isFailure) }

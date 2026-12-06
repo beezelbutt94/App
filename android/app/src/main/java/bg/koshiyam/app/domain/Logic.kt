@@ -131,6 +131,59 @@ object DietGroups {
     }
 }
 
+/**
+ * Children's ages (whole years) and months (only under one year) are stored index-aligned, as the web form, the
+ * database and the planner (backend/src/domain/household.ts) read them.
+ */
+object Children {
+    /** Age given to a child added with the stepper, until the user sets it. */
+    const val DEFAULT_AGE = 6
+
+    /** How a child eats; mirrors web/lib/onboarding.ts. Unknown months under one year count as milk only. */
+    fun stage(ageYears: Int, months: Int?): String = when {
+        ageYears >= 3 -> "child"
+        ageYears >= 1 -> "toddler"
+        months != null && months >= 6 -> "baby"
+        else -> "milk_only"
+    }
+
+    /** One month value per child, kept only for children under one year (clamped to 0..11). */
+    fun aligned(ages: List<Int>, months: List<Int>): List<Int> =
+        ages.mapIndexed { i, age -> if (age == 0) (months.getOrNull(i) ?: 0).coerceIn(0, 11) else 0 }
+
+    /** Adds children (age [DEFAULT_AGE], no months) or removes the last ones, keeping both lists aligned. */
+    fun resize(ages: List<Int>, months: List<Int>, count: Int): Pair<List<Int>, List<Int>> {
+        val newAges = (ages + List(maxOf(0, count - ages.size)) { DEFAULT_AGE }).take(count)
+        val newMonths = (aligned(ages, months) + List(maxOf(0, count - ages.size)) { 0 }).take(count)
+        return newAges to newMonths
+    }
+
+    /** A new age forgets that child's months, so a baby's months are always asked for again. */
+    fun withAge(ages: List<Int>, months: List<Int>, index: Int, age: Int): Pair<List<Int>, List<Int>> {
+        val newAges = ages.toMutableList().also { it[index] = age }
+        val newMonths = aligned(ages, months).toMutableList().also { it[index] = 0 }
+        return newAges to newMonths
+    }
+
+    fun withMonths(ages: List<Int>, months: List<Int>, index: Int, value: Int): List<Int> =
+        aligned(ages, months).toMutableList().also { it[index] = value.coerceIn(0, 11) }
+
+    /** Babies (6-11 months) and toddlers (1-2 years) get a separate menu, shown with a notice the adult confirms. */
+    fun needsLittleOnesNotice(ages: List<Int>, months: List<Int>): Boolean {
+        val m = aligned(ages, months)
+        return ages.indices.any { stage(ages[it], m[it]) in setOf("baby", "toddler") }
+    }
+}
+
+/** When an onboarding step may continue; the same rules the web form and its API enforce. */
+object PreferenceRules {
+    /** Allergies are health data (GDPR Art. 9): they are saved only with the user's own, explicit consent. */
+    fun allergiesStepComplete(allergies: List<String>, healthConsent: Boolean): Boolean = allergies.isEmpty() || healthConsent
+
+    fun householdStepComplete(ages: List<Int>, months: List<Int>, childNotice: Boolean): Boolean =
+        childNotice || !Children.needsLittleOnesNotice(ages, months)
+}
+
 object Pantry {
     private val STAPLE_CATEGORIES = setOf("pantry", "grains", "legumes")
 

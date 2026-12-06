@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
-const SUPABASE = "vrmcostsvticqtyqycky.supabase.co";
+// The Supabase project the browser talks to (lib/config.ts reads the same variable): a staging or local project
+// must be allowed by connect-src too, or every sign-in and browser query is blocked.
+const SUPABASE = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || "https://vrmcostsvticqtyqycky.supabase.co").origin;
+const SUPABASE_REALTIME = SUPABASE.replace(/^http/, "ws");
 
 // Next.js hydrates with inline scripts, so script-src keeps 'unsafe-inline'; everything else is locked to this site
 // and Supabase (admin sign-in and data). No plugins, no framing, no foreign form targets, HTTPS only.
@@ -10,7 +13,7 @@ const CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self' https://${SUPABASE} wss://${SUPABASE}`,
+  `connect-src 'self' ${SUPABASE} ${SUPABASE_REALTIME}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

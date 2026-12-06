@@ -9,6 +9,8 @@ export const metadata = { title: "Product Catalog" };
 
 export interface CatalogOperations {
   apiReady: boolean | null;
+  /** The health endpoint that apiReady was read from (follows API_BASE_URL). */
+  apiHealthUrl: string;
   pricesFresh: Record<string, boolean>;
   aiGateway: string;
   openErrors: number | null;
@@ -48,6 +50,7 @@ export default async function CatalogPage({
   const ai = health?.ai;
   const operations: CatalogOperations = {
     apiReady: typeof health?.ok === "boolean" ? health.ok : null,
+    apiHealthUrl: `${apiBaseUrl()}/api/health`,
     pricesFresh,
     aiGateway: ai && typeof ai === "object" && !Array.isArray(ai)
       && typeof (ai as Record<string, unknown>).gateway === "string"

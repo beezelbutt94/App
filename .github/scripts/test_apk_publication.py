@@ -15,6 +15,18 @@ class PublicationSafety(unittest.TestCase):
         return dict(package=publication.PACKAGE, certificateSha256=publication.CERTIFICATE,
                     versionCode=13, minSdk=26, targetSdk=35, **overrides)
 
+    def test_release_merge_does_not_start_another_publication(self):
+        generated = sorted(publication.PUBLICATION_PATHS)
+        # The documented release PR: the generated files plus the acceptance record (and release notes).
+        self.assertTrue(publication.publication_only(generated + ["docs/release/acceptance.json"]))
+        self.assertTrue(publication.publication_only(generated + ["docs/release/acceptance.json", "docs/APK_PUBLICATION.md"]))
+        self.assertTrue(publication.publication_only(generated))
+        # Anything that changes the app, and a docs-only change, still publishes a new candidate.
+        self.assertFalse(publication.publication_only(generated + ["android/app/build.gradle.kts"]))
+        self.assertFalse(publication.publication_only(generated + ["docs/release/acceptance.py"]))
+        self.assertFalse(publication.publication_only(["docs/release/acceptance.json"]))
+        self.assertFalse(publication.publication_only([]))
+
     def test_requires_increasing_version_code(self):
         for code in [12, 13]:
             candidate = self.metadata()

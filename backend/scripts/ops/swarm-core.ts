@@ -49,6 +49,16 @@ export interface SwarmReport {
 }
 
 /** Scores are computed by the independent orchestrator on a FIXED checklist. */
+/**
+ * Unfilled legal placeholders ("[ДАТА НА СТАРТИРАНЕ]", "[SUPPORT E-MAIL]") in a page's visible text: an upper-case
+ * word of four or more letters (or several words) in square brackets. Script and style blocks are skipped, because
+ * the Next.js flight data in them is full of unrelated brackets.
+ */
+export function legalPlaceholders(html: string): string[] {
+  const visible = html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, " ");
+  return [...new Set(visible.match(/\[[A-ZА-Я][A-ZА-Я0-9 -]{3,}\]/g) ?? [])];
+}
+
 export function assess(checks: Check[], commit: string, generatedAt = new Date().toISOString()): SwarmReport {
   const found = new Map<string, Check>();
   for (const check of checks) {

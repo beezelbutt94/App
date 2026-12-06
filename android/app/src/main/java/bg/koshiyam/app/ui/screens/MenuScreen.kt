@@ -116,6 +116,8 @@ class MenuViewModel(
     private val prefs: PreferencesRepository,
 ) : ViewModel() {
     val menu = menus.latestMenu.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /** The signed-in user, to tell their own menu from the household owner's. */
+    val currentUserId: String? get() = auth.userId
     private val _problem = MutableStateFlow<GenerateProblem?>(null)
     val problem = _problem.asStateFlow()
     private val _starting = MutableStateFlow(false)
@@ -187,10 +189,7 @@ class MenuViewModel(
     /** One-tap fixes offered when the budget is impossibly low. */
     fun applyBudgetFix(context: Context, budget: Double? = null, days: Int? = null) = viewModelScope.launch {
         val uid = auth.userId ?: return@launch
-        val saved = runCatching {
-            val current = prefs.load(uid) ?: return@launch
-            prefs.save(current.copy(budgetEur = budget ?: current.budgetEur, timeframeDays = days ?: current.timeframeDays))
-        }
+        val saved = runCatching { prefs.saveBudget(uid, budgetEur = budget, timeframeDays = days) }
         saved.exceptionOrNull()?.let { e ->
             if (e is CancellationException) throw e
             _problem.value = GenerateProblem.Other(e.message ?: "")
@@ -261,7 +260,7 @@ fun MenuScreen(onOpenPremium: () -> Unit) {
             else -> readyMenu(
                 m, onRegenerate = { vm.generate(context) }, swap = swap,
                 onSwap = { day, meal, reason -> vm.swapMeal(m.id, day, meal, reason) }, onDismissSwap = vm::dismissSwap,
-                onOpenPremium = onOpenPremium,
+                onOpenPremium = onOpenPremium, reportMenuId = m.idForSupportTicket(vm.currentUserId),
             )
         }
     }
@@ -274,6 +273,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.readyMenu(
     onSwap: (day: Int, mealIndex: Int, reason: String) -> Unit,
     onDismissSwap: () -> Unit,
     onOpenPremium: () -> Unit,
+    reportMenuId: String?,
 ) {
     val plan = menu.plan ?: return
     val recipes = plan.recipes.associateBy { it.id }
@@ -283,7 +283,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.readyMenu(
         Badge(stringResource(if (holiday) R.string.estimated_prices_holiday else R.string.estimated_prices), Promo)
     }
     item { SwapResult(swap, onDismissSwap, onOpenPremium) }
-    item { DayPlan(menu, recipes, swapping = swap == SwapState.Working, onSwap = onSwap) }
+    item { DayPlan(menu, recipes, swapping = swap == SwapState.Working, onSwap = onSwap, reportMenuId = reportMenuId) }
     if (plan.notes.isNotEmpty()) item {
         SectionCard {
             Text(stringResource(R.string.tips), style = MaterialTheme.typography.titleMedium)
@@ -322,6 +322,7 @@ private fun DayPlan(
     recipes: Map<String, RecipeJson>,
     swapping: Boolean,
     onSwap: (day: Int, mealIndex: Int, reason: String) -> Unit,
+    reportMenuId: String?,
 ) {
     val days = menu.plan?.days ?: return
     val today = LocalDate.now().toString()
@@ -387,7 +388,7 @@ private fun DayPlan(
         ReportIssueDialog(
             locale = currentLocale(),
             onDismiss = { reportRecipe = null },
-            initialCategory = "bad_recipe", menuId = menu.id, recipeName = name.ifBlank { null },
+            initialCategory = "bad_recipe", menuId = reportMenuId, recipeName = name.ifBlank { null },
         )
     }
 }
