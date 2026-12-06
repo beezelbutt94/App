@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mealTypesFor } from "../src/ai/agents.js";
 import { ALLERGEN_KEYWORDS, exclusionReason, findAllergenWords, validatePlanSafety } from "../src/domain/safety.js";
 import { buildGroceryList } from "../src/domain/grocery.js";
+import { macroTotalsPerPortion } from "../src/domain/nutrition.js";
 import { leftovers, type ExistingLine } from "../src/domain/swap.js";
 import type { Preferences } from "../src/domain/types.js";
 import { candidates, isProperMeal, librarySwap, planFromLibrary, type LibraryInputs } from "../src/library/planner.js";
@@ -490,4 +491,22 @@ describe("a comfortable budget never breaks a diet", () => {
     expect(validatePlanSafety(plan, CATALOG, inp.allowedIds, p)).toEqual([]);
     expect(grocery.total).toBeLessThanOrEqual(p.budgetEur);
   });
+});
+
+it("keeps seven distinct keto days within budget without leeks or pickles in the stores", () => {
+  const p = prefs({ adults: 2, days: 7, diet: "keto", budgetEur: 150 });
+  const offers = catalogOffers(id => id !== "leeks" && id !== "pickles");
+  const inp = { ...inputsFor(p, offers), startDate: "2026-12-06" };
+  const result = planFromLibrary(inp, "dec6-local-audit-001");
+  if (!result.ok) throw new Error(result.problems.join("\n"));
+  expect(result.grocery.total).toBeLessThanOrEqual(150);
+  expect(result.grocery.late).toEqual([]);
+  expect(result.grocery.missing).toEqual([]);
+  expect(new Set(result.plan.recipes.map(r => r.name)).size).toBe(21);
+  const byId = new Map(result.plan.recipes.map(r => [r.id, r]));
+  for (const day of result.plan.days) {
+    const grams = day.meals.reduce((sum, m) =>
+      sum + macroTotalsPerPortion(byId.get(m.recipeId)!, inp.ingredients)!.carbs_g, 0);
+    expect(grams).toBeLessThanOrEqual(50);
+  }
 });

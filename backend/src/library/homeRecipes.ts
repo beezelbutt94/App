@@ -254,4 +254,25 @@ export const HOME_RECIPES: LibraryRecipe[] = [
     steps: { bg: ["Сложете зелето на ивици в гърне. Разположете отгоре картофите и бутчетата, наръсете с червен пипер и долейте половин чаша вода. Печете под капак на 190°C до пълна готовност."],
       en: ["Put shredded cabbage in an ovenproof pot. Top with diced potatoes and chicken legs, sprinkle with paprika and add half a cup of water. Bake covered at 190°C until cooked through."] },
   },
+  {
+    id: "lib-bg-home-hake-walnut", name: { bg: "Хек с орехи на фурна", en: "Hake with a walnut crust" },
+    meals: ["lunch", "dinner"], protein: "fish", prepMinutes: 30, difficulty: "novice", cuisine: "bulgarian",
+    ingredients: [["hake", 215, "g"], ["walnuts", 32, "g"], ["garlic", 3, "g"], ["butter", 15, "g"], ["lemons", 20, "g"]],
+    steps: { bg: ["Сложете обезкостения хек в тава с малко вода. Смесете ситно смлените орехи с чесъна и кравето масло и притиснете върху рибата. Печете на 190°C до пълна готовност и поднесете с лимон."],
+      en: ["Place boned hake in a baking dish with a little water. Mix finely ground walnuts with garlic and butter and press onto the fish. Bake at 190°C until cooked through and serve with lemon."] },
+  },
+  {
+    id: "lib-bg-home-chicken-balls", name: { bg: "Пилешки кюфтета с кашкавал на фурна", en: "Baked chicken kyufteta with kashkaval" },
+    meals: ["lunch", "dinner"], protein: "chicken", prepMinutes: 45, difficulty: "novice", cuisine: "bulgarian",
+    ingredients: [["chicken_breast", 210, "g"], ["kashkaval", 50, "g"], ["garlic", 4, "g"], ["paprika", 2, "g"], ["sunflower_oil", 8, "ml"]],
+    steps: { bg: ["Накълцайте пилешкото съвсем ситно. Омесете с настъргания кашкавал, счукания чесън и пипера. Оформете плоски кюфтета, намажете с олиото и печете на 200°C до пълна готовност в средата."],
+      en: ["Mince the chicken finely. Mix with grated kashkaval, crushed garlic and paprika. Form flat patties, brush with oil and bake at 200°C until cooked through at the centre."] },
+  },
+  {
+    id: "lib-bg-home-pepper-pork", name: { bg: "Свински рулца със сирене и червен пипер", en: "Pork rolls with white cheese and paprika" },
+    meals: ["lunch", "dinner"], protein: "pork", prepMinutes: 45, difficulty: "novice", cuisine: "bulgarian",
+    ingredients: [["pork_neck", 180, "g"], ["white_cheese", 42, "g"], ["paprika", 2, "g"], ["black_pepper", 1, "g"], ["garlic", 3, "g"]],
+    steps: { bg: ["Начукайте тънки пържоли и поръсете с черен пипер. Завийте около натрошеното сирене с чесъна и червения пипер. Наредете със сгъвката надолу, долейте малко вода и печете под капак на 190°C до готовност на месото."],
+      en: ["Flatten thin pork steaks and sprinkle with black pepper. Roll around diced white cheese seasoned with garlic and paprika. Place seam down, add a little water and bake covered at 190°C until cooked through."] },
+  },
 ];

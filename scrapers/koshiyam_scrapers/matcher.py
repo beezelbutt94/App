@@ -47,6 +47,21 @@ _NON_STAPLE = re.compile(
     r"почиства|съдомиял|препарат|пр\s*\.\s*съд|детергент|детско меню|шампоан|паниран"
     r"|detergent|cleansing|cleaning|breaded|baby food"
 )
+_PLAIN = {
+    "apples", "bananas", "carrots", "cabbage", "cucumbers", "garlic", "lemons",
+    "lettuce", "mushrooms", "onions", "oranges", "potatoes", "pumpkin", "spinach",
+    "tomatoes", "zucchini", "frozen_peas", "peppers", "leeks", "honey", "bulgur", "dry_beans",
+}
+_PREPARED = re.compile(r"(?:^|[ .])(?:с|със|with)(?:[ .]|$)|колбас|мортадел|сланин|пуешк|свинск|пилешк|кълцан|сос |разядк|постни|чай |веро |крем |печена|сушен|торта|бисквит|ш-н|tea |sausage|lard")
+_FORM = {
+    "peppers": re.compile(r"чушк|капия|пипер|pepper"),
+    "leeks": re.compile(r"праз|leek"),
+    "honey": re.compile(r"пчелен мед|^мед(?: |$)|honey"),
+    "bulgur": re.compile(r"булгур|bulgur"),
+    "frozen_peas": re.compile(r"замразен|frozen"),
+    "pickles": re.compile(r"кисели|маринован|pickl"),
+    "dry_beans": re.compile(r"сух|dry|(?:1|0[.,]5)\s*(?:кг|kg)|(?:500|1000)\s*(?:г|g)"),
+}
 _DRY = {"dry_beans", "lentils", "chickpeas", "rice", "pasta"}
 
 
@@ -55,9 +70,13 @@ def rejected_identity(ingredient_id: str | None, raw_name: str, chain: str = "",
     if (chain, code) in _BLOCKED:
         return True
     name = unicodedata.normalize("NFKC", raw_name).casefold()
-    if not name.strip() or _NON_STAPLE.search(name):
+    if ingredient_id in _PLAIN and _PREPARED.search(name):
         return True
-    if re.search(r"баничк|баниц|banitsa", name) and (ingredient_id != "filo_pastry" or "кори за баница" not in name):
+    if ingredient_id in _FORM and not _FORM[ingredient_id].search(name):
+        return True
+    if not name.strip() or _NON_STAPLE.search(name) or re.search(r"hipp|[0-9]м\+|[0-9]\+м", name):
+        return True
+    if re.search(r"баничк|баниц|б-ца|banitsa", name) and (ingredient_id != "filo_pastry" or "кори за баница" not in name):
         return True
     if re.search(r"пюре|puree|purée", name):
         return ingredient_id != "tomato_passata" or not re.search(r"домат(?:ено)?\s+пюре|tomato\s+pur[eé]e", name)

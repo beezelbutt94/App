@@ -2,6 +2,17 @@
  * evidence of a safe allergen profile. Mirrors rejected_identity in matcher.py.
  */
 const nonStaple = /почиства|съдомиял|препарат|пр\s*\.\s*съд|детергент|детско меню|шампоан|паниран|detergent|cleansing|cleaning|breaded|baby food/;
+const plain = new Set("apples bananas carrots cabbage cucumbers garlic lemons lettuce mushrooms onions oranges potatoes pumpkin spinach tomatoes zucchini frozen_peas peppers leeks honey bulgur dry_beans".split(" "));
+const prepared = /(?:^|[ .])(?:с|със|with)(?:[ .]|$)|колбас|мортадел|сланин|пуешк|свинск|пилешк|кълцан|сос |разядк|постни|чай |веро |крем |печена|сушен|торта|бисквит|ш-н|tea |sausage|lard/;
+const form = new Map<string, RegExp>([
+  ["peppers", /чушк|капия|пипер|pepper/],
+  ["leeks", /праз|leek/],
+  ["honey", /пчелен мед|^мед(?: |$)|honey/],
+  ["bulgur", /булгур|bulgur/],
+  ["frozen_peas", /замразен|frozen/],
+  ["pickles", /кисели|маринован|pickl/],
+  ["dry_beans", /сух|dry|(?:1|0[.,]5)\s*(?:кг|kg)|(?:500|1000)\s*(?:г|g)/],
+]);
 const dry = new Set(["dry_beans", "lentils", "chickpeas", "rice", "pasta"]);
 
 // Exact product IDs remain blocked when a subsequent import shortens the label.
@@ -24,8 +35,10 @@ export function rejectedIdentity(id: unknown, rawName: unknown, productId?: unkn
   if (typeof productId === "string" && blockedProducts.has(productId.toLowerCase())) return true;
   if (typeof id !== "string" || !id.trim() || typeof rawName !== "string" || !rawName.trim()) return true;
   const name = rawName.normalize("NFKC").toLowerCase();
-  if (nonStaple.test(name)) return true;
-  if (/баничк|баниц|banitsa/.test(name) && !(id === "filo_pastry" && /кори за баница/.test(name))) return true;
+  if (nonStaple.test(name) || /hipp|[0-9]м\+|[0-9]\+м/.test(name)) return true;
+  if (plain.has(id) && prepared.test(name)) return true;
+  if (form.has(id) && !form.get(id)!.test(name)) return true;
+  if (/баничк|баниц|б-ца|banitsa/.test(name) && !(id === "filo_pastry" && /кори за баница/.test(name))) return true;
   if (/пюре|puree|purée/.test(name) &&
       !(id === "tomato_passata" && /домат(?:ено)?\s+пюре|tomato\s+pur[eé]e/.test(name))) return true;
   return dry.has(id) && /варен|консерв|cooked|boiled|canned/.test(name);
@@ -36,16 +49,16 @@ export function rejectedIdentity(id: unknown, rawName: unknown, productId?: unkn
  * Release each pair only after verifying a clean aggregate rebuild. Direct,
  * non-rejected store offers remain usable. */
 const suspect: Record<string, string> = {
-  billa: "bananas beef_stew carrots dry_beans frankfurters frozen_peas pasta rice spinach white_cheese",
-  cba: "bananas beef_stew canned_tomatoes carrots pumpkin salmon zucchini",
-  fantastico: "bananas carrots cottage_cheese frankfurters frozen_mixed_veg frozen_peas oats pasta pumpkin rice salmon spinach white_cheese zucchini",
-  kaufland: "apples bananas carrots chicken_breast chickpeas dry_beans frozen_peas ham kashkaval pasta pumpkin rice salmon salt sunflower_oil white_cheese",
-  kome: "bananas beef_stew carrots cottage_cheese cream frozen_peas pasta pumpkin rice salmon white_cheese zucchini",
-  lidl: "bananas lemons",
-  metro: "lemons",
-  minimart: "frankfurters spinach",
-  patsoni: "bananas beef_stew carrots frozen_peas peppers pumpkin rice salmon spinach white_cheese zucchini",
-  tmarket: "pumpkin spinach white_cheese",
+  billa: "bananas beef_stew carrots dry_beans frankfurters frozen_peas hake honey pasta rice salmon spinach white_cheese",
+  cba: "bananas beef_stew canned_tomatoes carrots dry_beans frozen_peas honey pumpkin salmon zucchini",
+  fantastico: "apples bananas carrots cottage_cheese dry_beans frankfurters frozen_mixed_veg frozen_peas honey oats pasta pumpkin rice salmon spinach tomatoes white_cheese zucchini",
+  kaufland: "apples bananas bulgur cabbage carrots chicken_breast chickpeas dry_beans frozen_peas ham honey kashkaval leeks oranges pasta peppers pickles potatoes pumpkin rice salmon salt sunflower_oil tomatoes white_cheese zucchini",
+  kome: "apples bananas beef_stew carrots cottage_cheese cream dry_beans frozen_peas honey pasta potatoes pumpkin rice salmon white_cheese zucchini",
+  lidl: "bananas dry_beans frozen_peas lemons peppers pickles pumpkin salmon",
+  metro: "bananas dry_beans frozen_peas lemons",
+  minimart: "dry_beans frankfurters frozen_peas honey spinach tomatoes",
+  patsoni: "apples bananas beef_stew carrots dry_beans frozen_peas honey lemons peppers pumpkin rice salmon spinach white_cheese zucchini",
+  tmarket: "apples frozen_peas pumpkin spinach white_cheese",
 };
 const held = new Set(Object.entries(suspect).flatMap(([chain, ids]) => ids.split(" ").map(id => chain + ":" + id)));
 

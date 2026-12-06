@@ -72,3 +72,18 @@ it("preserves plain tomato purée, dry beans and filo sheets", () => {
   expect(rejectedIdentity("filo_pastry", "София Мел финни кори 470г")).toBe(false);
   expect(rejectedIdentity("carrots", "")).toBe(true);
 });
+
+it.each([
+  ["peppers","Мортадела с чушка 600 г."],
+  ["peppers","Мегдана Лионски колбас с чушка 900г"],
+  ["leeks","КЕН Сланина с праз ~180г, вакуум кг"],
+  ["bulgur","HippOrganic булгур,зеленч,пуешко12м+250г"],
+  ["honey","25ГР. ЧАЙ GT ЛАЙКА, МЕД И ВАНИЛИЯ"],
+  ["tomatoes","K-Bio Кълцани домати с лук и чесън 400г"],
+  ["pickles","Корнишони на кг"],
+  ["frozen_peas","Зелен грах 680гр.Каликонс"],
+  ["dry_beans","KLC Бял боб 850мл/530 г"],
+  ["white_cheese","БЕЛЛА 120ГР СЕЛСКА ВИТА Б-ЦА СИРЕНЕ 40БР"],
+] as const)("rejects the ambiguous %s item observed during the city replays", (id, name) => {
+  expect(rejectedIdentity(id, name)).toBe(true);
+});

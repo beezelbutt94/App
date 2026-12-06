@@ -45,3 +45,19 @@ def test_conflicting_observations_do_not_reinstate_a_prepared_product():
     for rows in ([row, mixed], [mixed, row]):
         assert not build_batch(rows, matcher, {"new": ("carrots", 1, "kg", "manual")}).prices
     assert matcher.match("Доматено пюре 500г").ingredient.id == "tomato_passata"
+
+
+@pytest.mark.parametrize(("ingredient", "label"), [
+    ("peppers", "Мортадела с чушка 600 г."),
+    ("peppers", "Мегдана Лионски колбас с чушка 900г"),
+    ("leeks", "КЕН Сланина с праз ~180г, вакуум кг"),
+    ("bulgur", "HippOrganic булгур,зеленч,пуешко12м+250г"),
+    ("honey", "25ГР. ЧАЙ GT ЛАЙКА, МЕД И ВАНИЛИЯ"),
+    ("tomatoes", "K-Bio Кълцани домати с лук и чесън 400г"),
+    ("pickles", "Корнишони на кг"),
+    ("frozen_peas", "Зелен грах 680гр.Каликонс"),
+    ("dry_beans", "KLC Бял боб 850мл/530 г"),
+    ("white_cheese", "БЕЛЛА 120ГР СЕЛСКА ВИТА Б-ЦА СИРЕНЕ 40БР"),
+])
+def test_block_ambiguous_product_forms_from_city_baskets(ingredient, label):
+    assert rejected_identity(ingredient, label)
