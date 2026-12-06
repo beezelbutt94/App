@@ -2,7 +2,8 @@
  * Cache only records authorised for the current user; wipe on logout/account switch.
  * v2 added `outbox`: grocery ticks made without a connection, sent when the app is next online.
  * v3 encrypts every menu, grocery list and pointer record with a per-account key (offlineCrypto.ts) and drops
- * anything an earlier version stored unencrypted. The outbox holds only item ids and a ticked flag. */
+ * older snapshots. The outbox holds identifiers, a timestamp and a checked flag.
+ * v4 keeps valid unsent v2/v3 checks for the first matching account and discards unbound snapshots. */
 import type { CheckChange } from "@/lib/shoppingSync";
 import { generateOfflineKey, open, recordContext, seal, type Sealed } from "@/lib/offlineCrypto";
 export type OfflineStore = "prices" | "recipes" | "menus" | "groceries" | "meta";
@@ -18,6 +19,28 @@ const KEYS="keys";
 export const LIFECYCLE="__offline_lifecycle__";
 const STORES:OfflineStore[]=["prices","recipes","menus","groceries","meta"];
 const ALL_STORES:string[]=[...STORES,OUTBOX,KEYS];
+const LEGACY_CHECK="unclaimed";
+const uuid=(id:unknown)=>typeof id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+
+/** During upgrade keep only the original check fields, never legacy payloads.
+ * No random lease generation can match LEGACY_CHECK. On first activation, bind
+ * only the signed-in account's checks atomically with the lease. The server
+ * still verifies expectedUser and access to each item when the queue is sent. */
+function migrateChecks(store:IDBObjectStore, lease?:OfflineLease) {
+ const request=store.openCursor();
+ request.onsuccess=()=>{
+  const cursor=request.result;
+  if(!cursor)return;
+  const {id,menuId,userId,checked,at,generation}=cursor.value as OutboxRecord;
+  const eligible=lease ? generation===LEGACY_CHECK&&userId===lease.userId : generation===undefined;
+  if(eligible&&uuid(id)&&uuid(menuId)&&uuid(userId)&&typeof checked==="boolean"&&
+     Number.isSafeInteger(at)&&at>=0&&Number.isFinite(new Date(at).getTime())){
+   cursor.update({id,menuId,userId,checked,at,generation:lease?.generation??LEGACY_CHECK} satisfies OutboxRecord);
+  }else cursor.delete();
+  cursor.continue();
+ };
+}
+
 function notifyLifecycle(){if(typeof BroadcastChannel!=="undefined"){
  const channel=new BroadcastChannel("koshiyam-offline-lifecycle");channel.postMessage("changed");channel.close();
 }}
@@ -33,8 +56,14 @@ export function openOfflineDb(): Promise<IDBDatabase> {
     s.createIndex("userId","userId");
     if(store!==OUTBOX&&store!==KEYS)s.createIndex("expiresAt","expiresAt");
    }
-   // Earlier cached records are not bound to an authenticated session lease.
-   if(event.oldVersion>0&&event.oldVersion<4) for(const store of ALL_STORES) req.transaction!.objectStore(store).clear();
+   if(event.oldVersion>0&&event.oldVersion<4) {
+    const upgrade=req.transaction!;
+    for(const name of ALL_STORES) {
+     const store=upgrade.objectStore(name);
+     if(name===OUTBOX&&event.oldVersion>=2)migrateChecks(store);
+     else store.clear();
+    }
+   }
   };
   req.onsuccess=()=>{if(blocked){req.result.close();return;}req.result.onversionchange=()=>req.result.close();resolve(req.result);};
   req.onerror=()=>reject(req.error);
@@ -66,8 +95,12 @@ export async function activateOfflineUser(userId:string,sessionId:string,expecte
   }
   const revoked=[...(state?.revoked??[])];
   if(state?.active&&!revoked.includes(state.active.sessionKey))revoked.push(state.active.sessionKey);
-  for(const name of ALL_STORES)tx.objectStore(name).clear();
   const lease={userId,sessionId,sessionKey:hashed,generation:crypto.randomUUID()};
+  for(const name of ALL_STORES){
+   const store=tx.objectStore(name);
+   if(name===OUTBOX&&!state)migrateChecks(store,lease);
+   else store.clear();
+  }
   keys.put({userId:LIFECYCLE,active:lease,revision:lease.generation,revoked} satisfies Lifecycle);
   await complete;notifyLifecycle();return lease;
  }finally{db.close();}

@@ -1,0 +1,33 @@
+name: KZP public catalogue audit
+
+# Deliberate, read-only review. No scheduled calls or database credentials.
+on:
+  workflow_dispatch:
+    inputs:
+      day:
+        description: Published KZP archive date (YYYY-MM-DD)
+        required: true
+        type: string
+  push:
+    branches: ['fix/koshiyam-pwa-20261206']
+    paths: ['.github/workflows/kzp-name-audit.yml', 'scrapers/tools/kzp_name_audit.py']
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[audit-kzp]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults: {run: {working-directory: scrapers}}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: {python-version: "3.12"}
+      - run: pip install -e .
+      - name: Compare named Kaufland items across public outlet reports
+        env:
+          ARCHIVE_DAY: ${{ inputs.day || '2026-12-04' }}
+        run: python tools/kzp_name_audit.py "$ARCHIVE_DAY"
