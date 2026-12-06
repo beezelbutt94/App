@@ -103,7 +103,7 @@ export function Landing({lang}:{lang:Lang}){
    <div className="ks-confidence-icon"><KoIcon name="shield" size={32}/></div><div><span className="ks-eyebrow">{lang==="bg"?"ПРОЗРАЧНОСТ":"TRANSPARENCY"}</span><h2>{t.helpTitle}</h2><p>{t.helpBody}</p><a href={lang === "en" ? "/en/guides" : "/guides"}>{t.helpLink}<KoIcon name="arrow" size={17}/></a></div>
  </div></div></section>
  <section className="ks-section"><div className="ks-content-width"><h2>{lang==="bg"?"Планирай пазаруването за седмицата":"Plan your weekly shop"}</h2><p>{lang==="bg"?"Отвори актуалните брошури и провери датите на офертите.":"Browse current flyers and check the offer dates."}</p><a className="btn" href={lang==="bg"?"/broshuri":"/en/brochures"}>{lang==="bg"?"Виж седмичните брошури":"View weekly flyers"}</a>
-   {lang === "en" && <p><a href="/en/guides/weekly-meal-plan-for-four">See the weekly meal plan for four and its shopping list</a></p>}
+   {lang === "bg" ? <p><a href="/guides/sedmichno-menyu-za-semeystvo">Виж примерното седмично меню за четирима и списъка с продукти</a></p> : <p><a href="/en/guides/weekly-meal-plan-for-four">See the weekly meal plan for four and its shopping list</a></p>}
  </div></section>
  <section className="ks-section" id="pricing"><div className="ks-content-width">
   <div className="ks-section-head"><div><span className="ks-eyebrow">{lang==="bg"?"ЦЕНИ":"PRICING"}</span><h2>{t.plansTitle}</h2><p>{t.free}</p></div></div>

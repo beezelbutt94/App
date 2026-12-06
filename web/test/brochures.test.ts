@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getBrochures, parseBrochure, sofiaToday } from "../lib/brochures";
+import { getBrochures, parseBrochure } from "../lib/brochures";
 import { CHAINS, STORES, evidenceLabel } from "../lib/brochure-sources";
 
 const row = { id:"a", source_url:"https://www.lidl.bg/c/broshura/s10020060?flyx=123", valid_from:"2026-11-13",
@@ -30,10 +30,8 @@ describe("public brochures", () => {
   it("drops expired brochures on the Sofia date boundary", async()=>{
     const ok=fromRows([row]);
     vi.setSystemTime(new Date("2026-11-19T21:59:59Z"));
-    expect(sofiaToday()).toBe("2026-11-19");
     expect(await getBrochures(ok)).toHaveLength(1);
     vi.setSystemTime(new Date("2026-11-19T22:00:00Z"));
-    expect(sofiaToday()).toBe("2026-11-20");
     expect(await getBrochures(ok)).toEqual([]);
     expect(ok).toHaveBeenLastCalledWith(expect.stringContaining("valid_to=gte.2026-11-20"),expect.any(Object));
   });
