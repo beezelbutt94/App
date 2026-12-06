@@ -193,6 +193,15 @@ jobs:
           echo "Synthetic CI backup/restore drill passed; NOT a production backup."
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with: { python-version: "3.12" }
+      - name: Validate optional proposals on fresh and restored databases
+        run: |
+          set -euo pipefail
+          for DB in koshiyam_test koshiyam_restored_ci; do
+            PGDATABASE="$DB" psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/monthly_menu_reservation.sql | grep -Fx 'monthly menu reservation: ok'
+            PGDATABASE="$DB" psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/tests/atomic_swap.sql
+            PGDATABASE="$DB" psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/family_pack_preview.sql | grep -Fx 'family pack preview: ok'
+            echo "Optional contracts validated and rolled back on $DB"
+          done
       - name: Scraper writes against the migrated schema
         working-directory: scrapers
         env: { KOSHIYAM_TEST_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/koshiyam_test", TEST_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/koshiyam_test" }

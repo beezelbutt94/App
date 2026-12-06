@@ -1,3 +1,4 @@
+import { assertIsolatedPreview } from "./preview.js";
 import { z } from "zod";
 import { requireDashboardAdmin, type DashboardAdmin } from "./adminAuth.js";
 import { financeSummary, inRange, toCents, toEurCents, type LedgerRow, type TaxSettings } from "./adminFinance.js";
@@ -43,7 +44,7 @@ export const adminDashboard = handle(async (request) => {
 
 
 const UserId = z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
-const Role = z.enum(["tester", "moderator"]);
+const Role = z.enum(["tester", "moderator", "family_pack"]);
 const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => Number.isFinite(Date.parse(`${d}T00:00:00Z`)), "invalid date");
 const Rate = z.number().min(0).max(100).nullable();
 
@@ -213,6 +214,18 @@ export const adminFinance = handle(async (request) => {
 export const adminAction = handle(async (request) => {
   const admin = await requireDashboardAdmin(request);
   const body = await readJson(request, Action);
+  if ((body.action === "grant_role" || body.action === "revoke_role") && body.role === "family_pack") {
+    // Never accept a founder request for this gated role on production.
+    // Keep revocation available when the pilot has been disabled in the same QA branch.
+    if (process.env.VERCEL_ENV !== "preview" ||
+        (body.action === "grant_role" && process.env.FAMILY_PACK_PILOT !== "enabled")) {
+      throw new HttpError(404, "pilot_disabled", "Operator pilot unavailable");
+    }
+    assertIsolatedPreview(process.env);
+    if (body.action === "grant_role" && (!body.days || body.days > 7)) {
+      throw new HttpError(400, "invalid_request", "QA operator grants must expire within seven days.");
+    }
+  }
   const database = db();
   if ("user_id" in body) {
     await userAction(admin, body);
