@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import TransientToast from "./TransientToast";
 import { quantityReview, filterGroceryItems, type GroceryQuantity } from "@/lib/groceryReview";
 import priceStyles from "./GroceryPrice.module.css";
-import { priceCoverage } from "@/lib/groceryPriceCoverage";
+import { priceCoverage, priceTotals } from "@/lib/groceryPriceCoverage";
 import {formatPurchaseQuantity,groupByShoppingSection} from "@/lib/groceryPresentation";
 
 export type GroceryReviewItem = GroceryQuantity & {
@@ -22,6 +22,7 @@ const eur = (value: number) => Number.isFinite(Number(value))
 
 /** Source category is not a live freshness check. Never display statistical baseline as a shop price. */
 export function shownPrice(item: GroceryReviewItem): string {
+  if (!Number.isFinite(item.cost_eur) || item.cost_eur <= 0) return "—";
   return item.price_source === "kzp_open_data" || item.price_source === "scraper"
     ? eur(item.cost_eur) : "—";
 }
@@ -41,6 +42,7 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
   const dismissToast = useCallback(() => setToast(null), []);
   const purchased = items.filter(item => item.checked).length;
   const coverage = useMemo(() => priceCoverage(items), [items]);
+  const totals = useMemo(() => priceTotals(items), [items]);
   const unconfirmedPrices = coverage.estimatedCount + coverage.unknownCount;
   const warnings = useMemo(() => items.filter(item => quantityReview(item) !== null).length, [items]);
   const visible = useMemo(() => filterGroceryItems(items, { query, remainingOnly, reviewOnly }),
@@ -56,6 +58,7 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
         <strong className="num">{purchased} / {items.length}</strong>
         <span>отбелязани като купени</span>
       </div>
+      <p>За заредените продукти · по записани цени {eur(totals.recorded / 100)} · по оценки {eur(totals.estimated / 100)} · без цена {totals.unknown}</p>
       <progress max={Math.max(items.length, 1)} value={purchased} aria-label="Напредък на покупките" />
       {warnings > 0 && <p className="grocery-warning-summary" role="status">
         {warnings} {warnings === 1 ? "продукт изисква" : "продукта изискват"} проверка на количеството.

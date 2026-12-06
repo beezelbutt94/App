@@ -29,10 +29,10 @@ export default async function AccountPage({ searchParams }: Props) {
   const activeRoles = (roles.data ?? []).filter((r) => !r.expires_at || Date.parse(r.expires_at) > now).map((r) => String(r.role));
   const billing = query.billing === "success" || query.billing === "cancelled" || query.billing === "portal" ? query.billing : null;
 
-  return <AppShell lang="bg"><div className="wrap" style={{ paddingTop: 32, paddingBottom: 64 }}>
+  return <AppShell lang="bg" userId={user.id}><div className="wrap" style={{ paddingTop: 32, paddingBottom: 64 }}>
     <p><Link href="/app">← Моят ден</Link></p>
     <h1>Профил и абонамент</h1>
-    <AccountSettings email={user.email ?? ""} pendingEmail={user.new_email ?? null} hasPassword={providers.includes("email")}
+    <AccountSettings userId={user.id} email={user.email ?? ""} pendingEmail={user.new_email ?? null} hasPassword={providers.includes("email")}
       usesGoogle={providers.includes("google")} subscription={subscriptionView(subscription.data as SubscriptionRow | null, now)}
       subscriptionUnavailable={Boolean(subscription.error)} premium={premium.data === true} roles={activeRoles} billing={billing} />
   </div></AppShell>;

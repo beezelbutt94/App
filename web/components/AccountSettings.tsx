@@ -6,6 +6,8 @@ import { useMemo, useState, type FormEvent } from "react";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 import { DELETE_WORD, PLANS, euro, type PlanCode, type SubscriptionView } from "@/lib/billingPlans";
 import { isStrongPassword } from "@/lib/passwordPolicy";
+import { clearPrivateOfflineSession } from "@/lib/offlineSession";
+import OfflineSignOut from "./OfflineSignOut";
 
 type Feedback = { kind: "ok" | "error"; text: string } | null;
 const date = (iso: string | null) => (iso ? new Intl.DateTimeFormat("bg-BG", { dateStyle: "long", timeZone: "Europe/Sofia" }).format(new Date(iso)) : "—");
@@ -24,7 +26,8 @@ async function accountRequest(body: Record<string, unknown>): Promise<{ ok: bool
   } catch { return { ok: false, data: { error: "Няма връзка. Опитай отново." } }; }
 }
 
-export default function AccountSettings({ email, pendingEmail, hasPassword, usesGoogle, subscription, subscriptionUnavailable, premium, roles, billing }: {
+export default function AccountSettings({ userId, email, pendingEmail, hasPassword, usesGoogle, subscription, subscriptionUnavailable, premium, roles, billing }: {
+  userId: string;
   email: string; pendingEmail: string | null; hasPassword: boolean; usesGoogle: boolean; subscription: SubscriptionView;
   subscriptionUnavailable: boolean; premium: boolean; roles: string[]; billing: "success" | "cancelled" | "portal" | null;
 }) {
@@ -90,8 +93,8 @@ export default function AccountSettings({ email, pendingEmail, hasPassword, uses
   const [startNow, setStartNow] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [billingFeedback, setBillingFeedback] = useState<Feedback>(
-    billing === "success" ? { kind: "ok", text: "Плащането е прието. Абонаментът се активира до минута; обнови страницата, ако още не се вижда." }
-      : billing === "cancelled" ? { kind: "error", text: "Плащането беше отказано и нищо не е таксувано." } : null);
+    billing === "success" || billing === "cancelled"
+      ? { kind: "ok", text: "Върна се от страницата за плащане. Провери статуса на абонамента по-долу или презареди след минута." } : null);
   async function openStripe(action: "checkout" | "portal") {
     setBusy(action); setBillingFeedback(null);
     const { ok, data } = await accountRequest(action === "checkout" ? { action, plan, immediate_start_consent: startNow } : { action });
@@ -118,7 +121,11 @@ export default function AccountSettings({ email, pendingEmail, hasPassword, uses
     event.preventDefault();
     setBusy("delete"); setDeleteFeedback(null);
     const { ok, data } = await accountRequest({ action: "delete", confirm: word.trim() });
-    if (ok && data.deleted === true) { window.location.assign("/"); return; }
+    if (ok && data.deleted === true) {
+      // Server deletion cannot remove this browser's encrypted menus, outbox or device key.
+      await clearPrivateOfflineSession().catch(() => undefined);
+      window.location.assign("/"); return;
+    }
     setDeleteFeedback({ kind: "error", text: typeof data.error === "string" ? data.error : "Профилът не може да бъде изтрит в момента." });
     setBusy(null);
   }
@@ -205,7 +212,7 @@ export default function AccountSettings({ email, pendingEmail, hasPassword, uses
 
     <section className="card account-card" aria-labelledby="account-signout">
       <h2 id="account-signout">Изход</h2>
-      <form action="/app/sign-out" method="post"><button className="btn secondary" type="submit">Излез от този браузър</button></form>
+      <OfflineSignOut userId={userId} label="Излез от този браузър" />
     </section>
 
     <section className="card account-card danger-zone" aria-labelledby="account-delete">

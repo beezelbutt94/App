@@ -10,7 +10,7 @@ import { pinMealToBook } from "../../recipes/actions";
 import { todayInSofia } from "@/lib/todayOverview";
 import { formatMenuDay, planNotes, projectLittleOnes, projectWeek } from "@/lib/mealPlanView";
 import { sessionClient } from "@/lib/supabase";
-import { priceCoverage } from "@/lib/groceryPriceCoverage";
+import { priceCoverage, reconciledCost } from "@/lib/groceryPriceCoverage";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Седмично меню | КоШиЯм" };
@@ -60,6 +60,7 @@ export default async function MenuDetails({ params, searchParams }: Props) {
     .eq("menu_id", menu.id).order("display_name").limit(501);
   if (groceryError) throw new Error("Unable to load grocery list");
   const coverage = priceCoverage(items ?? []);
+  const total = items && items.length <= 500 ? reconciledCost(items, menu.total_cost_eur) : null;
   // Only the person who generated the menu may change it; household members see it read-only.
   const owner = menu.user_id === user.id && menu.status === "ready";
   const bookRows = owner ? (await db.from("personal_recipe_drafts").select("*").eq("owner_id", user.id).order("created_at", { ascending: false }).limit(200)).data ?? [] : [];
@@ -76,12 +77,17 @@ export default async function MenuDetails({ params, searchParams }: Props) {
           price_data_stale:menu.price_data_stale,safety_check_passed:menu.safety_check_passed}}
           groceries={items ?? []}/> }
       {notice && NOTICES[notice] && <p role={notice === "pinned" ? "status" : "alert"} className={notice === "pinned" ? "note" : "alert"}>{NOTICES[notice]}</p>}
-      <p>Период: {menu.days} дни · Бюджет: {eur(menu.budget_eur)} · {coverage.hasUnverified ? "Прогнозна кошница" : "Изчислена кошница"}: {eur(menu.total_cost_eur)}</p>
+      <p>Период: {menu.days} дни · Бюджет: {eur(menu.budget_eur)} · {coverage.hasUnverified ? "Прогнозна кошница" : "Изчислена кошница"}: {total === null ? "Няма надеждна обща сума" : eur(total)}</p>
+      <p className="note">Провери етикетите на конкретните опаковки и актуалните ограничения на домакинството. Запазеното меню може да е създадено с предишни настройки.</p>
       {coverage.hasUnverified && <p className="alert" role="status">Кошницата включва {coverage.estimatedCount} прогнозни и {coverage.unknownCount} непотвърдени цени. Общата стойност не е гарантирана цена на касата.</p>}
       {(!menu.safety_check_passed || menu.price_data_stale) &&
         <p className="alert" role="status">Провери актуалните цени и всички алергени. Менюто няма потвърдена безопасност или съдържа остарели цени.</p>}
       <nav className="no-print" aria-label="Експорт на меню">
-        <a href={`/app/menus/${id}/export`} className="btn secondary">Изтегли покупки като CSV</a>
+        <a href={`/app/menus/${id}/export`} className="btn secondary">Изтегли покупки за Excel (.xlsx)</a>
+        <details className="no-print"><summary>Други формати за изтегляне</summary>
+          <p><a href={`/app/menus/${id}/export?format=csv`}>CSV (UTF-8, запетая)</a></p>
+          <p><a href={`/app/menus/${id}/export?format=csv&delimiter=semicolon`}>CSV (UTF-8, точка и запетая)</a></p>
+        </details>
         <PrintMenuButton />
       </nav>
       <section className="block" id="week-details">
@@ -153,4 +159,3 @@ export default async function MenuDetails({ params, searchParams }: Props) {
     </div>
   </AppShell>;
 }
-

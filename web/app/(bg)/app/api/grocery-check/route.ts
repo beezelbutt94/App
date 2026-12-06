@@ -15,6 +15,8 @@ export async function POST(request: Request) {
   let body: unknown;
   try { body = await limitedJson(request); }
   catch { return Response.json({ error: "Невалидна заявка." }, { status: 400, headers: noStore }); }
+  if (!body || typeof body !== "object" || !("expectedUser" in body) || body.expectedUser !== user.id)
+    return Response.json({ error: "Активният профил е променен." }, {status: 409, headers: noStore});
   const parsed = parseCheckBatch(body);
   if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400, headers: noStore });
 

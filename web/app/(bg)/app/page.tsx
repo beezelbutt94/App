@@ -9,7 +9,7 @@ import TodayOverview from "@/components/TodayOverview";
 import AppOverviewNav from "@/components/AppOverviewNav";
 import { todayInSofia, chooseRelevantMenu } from "@/lib/todayOverview";
 import { sessionClient } from "@/lib/supabase";
-import { priceCoverage } from "@/lib/groceryPriceCoverage";
+import { priceCoverage, reconciledCost } from "@/lib/groceryPriceCoverage";
 import { canShowFirstFreePlan } from "@/lib/menuUi";
 
 export const dynamic = "force-dynamic";
@@ -93,7 +93,7 @@ export default async function MyMenus() {
         ? <p className="alert" role="status">Не успяхме да заредим подробностите за дневното меню. Записаните менюта остават достъпни по-долу.</p>
         : <TodayOverview menuId={latestReady.id} startDate={latestReady.start_date}
             plan={planRecord.data.plan} today={today} budgetEur={latestReady.budget_eur}
-            totalCostEur={latestReady.total_cost_eur} priceDataStale={latestReady.price_data_stale}
+            totalCostEur={groceries.length < 100 ? reconciledCost(groceries, latestReady.total_cost_eur) : null} priceDataStale={latestReady.price_data_stale}
             safetyCheckPassed={latestReady.safety_check_passed} hasEstimatedPrices={coverage.hasUnverified} />)}
       {latestReady && <section className="block" id="shopping-list">
         <h2>Списък за покупки · {latestReady.start_date}</h2>
@@ -109,7 +109,7 @@ export default async function MyMenus() {
           : <div className="grid3">
             {list.map((menu) => <article className="card" key={menu.id}>
               <h3>{menu.start_date} · {menu.days} дни</h3>
-              {menu.status === "ready" && <p><Link href={`/app/menus/${menu.id}`}>Цялата седмица · печат · CSV</Link></p>}
+              {menu.status === "ready" && <p><Link href={`/app/menus/${menu.id}`}>Цялата седмица · печат · Excel и CSV</Link></p>}
               <p><strong>{statusLabel(menu.status)}</strong></p>
               <p>Бюджет: {euro(menu.budget_eur)}</p>
               <p>Прогнозна цена на кошницата: {euro(menu.total_cost_eur)}</p>
@@ -123,4 +123,3 @@ export default async function MyMenus() {
     </div>
   </AppShell>;
 }
-

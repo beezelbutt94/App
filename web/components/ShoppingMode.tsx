@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { pendingChecks, queueCheck } from "@/lib/offlineDb";
+import { currentOfflineLease, invalidateOfflineLease, pendingChecks, queueCheck } from "@/lib/offlineDb";
 import { flushChecks } from "@/lib/shoppingClient";
 import { aisleSections, applyPending, shoppingProgress, verifiedSaving, type ShoppingItem } from "@/lib/shoppingSync";
 import { formatPurchaseQuantity } from "@/lib/groceryPresentation";
@@ -74,11 +74,18 @@ export default function ShoppingMode({ userId, menuId, items, stores }: {
     } catch {
       // No local storage (private browsing): the tick can only be kept if it reaches the server right now.
       setStorage(false);
+      const lease = await currentOfflineLease(userId).catch(() => null);
       const saved = await fetch("/app/api/grocery-check", {
         method: "POST", credentials: "same-origin", cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ changes: [{ id: item.id, checked }] }),
-      }).then((r) => r.ok, () => false);
+        body: JSON.stringify({ expectedUser: userId, changes: [{ id: item.id, checked }] }),
+      }).then(async (r) => {
+        if (r.status === 401 || r.status === 409) {
+          if (lease) await invalidateOfflineLease(lease).catch(() => undefined);
+          if (alive.current) setState("signed_out");
+        }
+        return r.ok;
+      }, () => false);
       if (!saved && alive.current) setList((current) => current.map((x) => (x.id === item.id ? { ...x, checked: !checked } : x)));
     }
   }
