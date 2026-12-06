@@ -57,7 +57,6 @@ describe("admin email-link callback (login CSRF)", () => {
     expect(html).toContain('action="/admin/auth/callback"');
     expect(html).toContain(`value="${HASH}"`);
     expect(page.headers.get("cache-control")).toBe("no-store");
-    expect(page.headers.get("content-security-policy")).toContain("form-action 'self'");
   });
 
   it("signs an administrator in after a same-origin POST that carries the matching token", async () => {

@@ -21,6 +21,10 @@ const CONTENT_SECURITY_POLICY = [
   "upgrade-insecure-requests",
 ].join("; ");
 
+// The admin email sign-in confirmation page is one form with inline styles: no scripts, no fetches, no framing.
+const CONFIRMATION_CONTENT_SECURITY_POLICY =
+  "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+
 const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(self)";
 
 const config: NextConfig = {
@@ -49,6 +53,16 @@ const config: NextConfig = {
           // Geolocation is allowed for this site only: onboarding's "near me" store search calls
           // navigator.geolocation, which an empty allowlist would always deny.
           { key: "Permissions-Policy", value: PERMISSIONS_POLICY },
+        ],
+      },
+      {
+        // After the site-wide rule, so these replace its values: headers set here win over a route handler's own,
+        // which is why the confirmation page's stricter policy lives in this file and not in the route.
+        source: "/admin/auth/callback",
+        headers: [
+          { key: "Content-Security-Policy", value: CONFIRMATION_CONTENT_SECURITY_POLICY },
+          // The link's one-time token is in the address; never send it on as a referrer.
+          { key: "Referrer-Policy", value: "no-referrer" },
         ],
       },
       {

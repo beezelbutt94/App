@@ -62,12 +62,11 @@ a{margin-left:1rem;color:#226a45}p{line-height:1.5}</style>
 <button type="submit">Confirm and continue</button>
 <a href="/admin/login">Cancel</a>
 </form></main></body></html>`;
+  // The page's script-free content security policy and no-referrer rule are set for this path in next.config.ts:
+  // headers configured there replace any set on this response.
   return new NextResponse(body, { status: 200, headers: {
     "content-type": "text/html; charset=utf-8",
     "cache-control": "no-store",
-    "referrer-policy": "no-referrer",
-    "x-content-type-options": "nosniff",
-    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   } });
 }
 

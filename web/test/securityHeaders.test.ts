@@ -29,6 +29,22 @@ describe("site-wide security headers", () => {
   });
 });
 
+describe("admin email sign-in confirmation page", () => {
+  it("gets a script-free policy and sends no referrer, set after the site-wide rule so it takes effect", async () => {
+    const rules = await config.headers!();
+    const site = rules.findIndex((rule) => rule.source === "/:path*");
+    const page = rules.findIndex((rule) => rule.source === "/admin/auth/callback");
+    expect(page).toBeGreaterThan(site);
+    const headers = new Map(rules[page].headers.map((h) => [h.key, h.value]));
+    const csp = headers.get("Content-Security-Policy") ?? "";
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).toContain("form-action 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).not.toContain("script-src");
+    expect(headers.get("Referrer-Policy")).toBe("no-referrer");
+  });
+});
+
 describe("content security policy", () => {
   afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
 
