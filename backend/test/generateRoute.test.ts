@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   updates: [] as { table: string; values: Record<string, unknown>; filters: unknown[][] }[],
   inflight: 0,
+  countErrors: {} as { inflight?: { message: string }; today?: { message: string } },
+  inserts: [] as string[],
   background: [] as Promise<unknown>[],
   deadline: vi.fn(),
   plan: vi.fn(),
@@ -32,7 +34,7 @@ vi.mock("../src/supabase.js", () => {
       q[op] = (...a: unknown[]) => { filters.push([op, ...a]); return q; };
     }
     q.update = (v: Record<string, unknown>) => { values = v; return q; };
-    q.insert = () => q;
+    q.insert = () => { state.inserts.push(table); return q; };
     q.then = (resolve: (v: unknown) => unknown) => {
       if (values) state.updates.push({ table, values, filters });
       const head = filters.some((f) => f[0] === "select" && (f[2] as { head?: boolean } | undefined)?.head);
@@ -40,7 +42,10 @@ vi.mock("../src/supabase.js", () => {
       if (table === "profiles") return Promise.resolve({ data: { free_plans_used: 0 }, error: null }).then(resolve);
       if (table === "app_admins") return Promise.resolve({ data: null, error: null }).then(resolve);
       if (filters.some((f) => f[0] === "insert")) return Promise.resolve({ data: { id: "m-new" }, error: null }).then(resolve);
-      if (head) return Promise.resolve({ count: inflight ? state.inflight : 0, error: null }).then(resolve);
+      if (head) {
+        const error = (inflight ? state.countErrors.inflight : state.countErrors.today) ?? null;
+        return Promise.resolve({ count: error ? null : inflight ? state.inflight : 0, error }).then(resolve);
+      }
       if (table === "menus" && filters.some((f) => f[0] === "limit")) return Promise.resolve({ data: [{ id: "m-new" }], error: null }).then(resolve);
       if (table === "menus" && !values) return Promise.resolve({ data: { id: "m-new" }, error: null }).then(resolve);
       return Promise.resolve({ data: [], error: null }).then(resolve);
@@ -65,6 +70,8 @@ beforeEach(() => {
   state.updates.length = 0;
   state.background.length = 0;
   state.inflight = 0;
+  state.countErrors = {};
+  state.inserts.length = 0;
   state.deadline.mockReset();
   state.plan.mockReset();
 });
@@ -95,5 +102,23 @@ describe("menu generation that the platform stopped", () => {
     const failed = state.updates.filter((u) => u.table === "menus" && u.values.status === "failed").at(-1)!;
     expect(JSON.parse(failed.values.error as string)).toMatchObject({ code: "ai_failed" });
     expect(failed.filters).toContainEqual(["eq", "id", "m-new"]);
+  });
+});
+
+describe("generation limits that could not be read", () => {
+  it("starts a plan when both counts are read and under the limits", async () => {
+    state.plan.mockResolvedValue(undefined);
+    expect((await generate()).status).toBe(202);
+    expect(state.inserts).toContain("menus");
+    await Promise.allSettled(state.background);
+  });
+
+  it.each(["inflight", "today"] as const)("refuses to plan when the %s count fails, instead of reading it as zero", async (which) => {
+    state.countErrors = { [which]: { message: "statement timeout" } };
+    const response = await generate();
+    expect(response.status).toBe(500);
+    expect(state.inserts).not.toContain("menus");
+    expect(state.plan).not.toHaveBeenCalled();
+    expect(state.background).toEqual([]);
   });
 });

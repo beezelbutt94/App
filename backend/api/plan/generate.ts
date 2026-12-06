@@ -65,6 +65,10 @@ export const POST = handle(async (request) => {
   if (!premium && freeUsed >= 1) {
     throw new HttpError(402, "subscription_required", "Your free plan has been used. Subscribe to generate more.");
   }
+  // A count that could not be read is a failed check, never "none": one plan at a time and the daily limit fail closed.
+  if (inflightRes.error || todayRes.error) {
+    throw new Error(`generation limits check: ${(inflightRes.error ?? todayRes.error)!.message}`);
+  }
   if ((inflightRes.count ?? 0) > 0) throw new HttpError(409, "already_generating", "A plan is already being generated");
   if (generationQuotaExceeded(todayRes.count ?? 0, isAppAdmin)) {
     throw new HttpError(429, "rate_limited", `Daily plan limit of ${DAILY_GENERATION_LIMIT} reached, try again tomorrow`);

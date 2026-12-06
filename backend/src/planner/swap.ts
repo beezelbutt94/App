@@ -6,7 +6,7 @@
 import { bookRecipe, type BookEntry } from "../domain/bookRecipe.js";
 import { draftReplacement } from "../ai/agents.js";
 import { AiError } from "../ai/client.js";
-import { addDays, bestUnitPrices } from "../domain/grocery.js";
+import { addDays, bestUnitPrices, withFreezeNote } from "../domain/grocery.js";
 import { atHome, withPantry } from "../domain/pantry.js";
 import { effectiveAllergies, validatePlanSafety } from "../domain/safety.js";
 import { withoutAllergenProducts } from "../domain/productChecks.js";
@@ -208,6 +208,24 @@ const nameFn = (ingredients: Awaited<ReturnType<typeof loadIngredients>>, locale
   return i ? (locale === "bg" ? i.nameBg : i.nameEn) : id;
 };
 
+/** menus.plan after a swap: the new recipes and days, and the freezer note rebuilt for what now waits past its fridge life. */
+export function swappedStoredPlan(
+  stored: StoredPlan, next: ReturnType<typeof applySwap>, freeze: readonly string[], startDate: string, portions: number,
+  ingredients: Awaited<ReturnType<typeof loadIngredients>>, name: (ingredientId: string) => string, locale: "bg" | "en",
+  cookFirst: (date: string) => string[],
+) {
+  return {
+    ...stored,
+    // The swap is accepted on the freezer rule, so the instruction to freeze must reach the household with it.
+    notes: withFreezeNote(stored.notes ?? [], freeze, name, locale),
+    recipes: next.recipes.map((r) => storedRecipe(r, name, portions, ingredients)),
+    days: next.days.map((d) => {
+      const date = addDays(startDate, d.day);
+      return { day: d.day, date, meals: d.meals.map((m) => ({ meal_type: m.mealType, recipe_id: m.recipeId })), cook_first: cookFirst(date) };
+    }),
+  };
+}
+
 async function saveSwap(
   menu: MenuRow, req: SwapRequest, locale: "bg" | "en", ingredients: Awaited<ReturnType<typeof loadIngredients>>,
   recipe: Recipe, rejected: Recipe, next: ReturnType<typeof applySwap>, reconciled: ReturnType<typeof reconcileGrocery>,
@@ -278,14 +296,7 @@ async function saveSwap(
   };
   const cookFirst = (date: string) =>
     rows.filter((r) => r.risk === "high" && r.cook_by === date).map((r) => name(r.ingredient_id));
-  const storedPlan = {
-    ...menu.plan,
-    recipes: next.recipes.map((r) => storedRecipe(r, name, portions, ingredients)),
-    days: next.days.map((d) => {
-      const date = addDays(menu.start_date, d.day);
-      return { day: d.day, date, meals: d.meals.map((m) => ({ meal_type: m.mealType, recipe_id: m.recipeId })), cook_first: cookFirst(date) };
-    }),
-  };
+  const storedPlan = swappedStoredPlan(menu.plan, next, reconciled.freeze, menu.start_date, portions, ingredients, name, locale, cookFirst);
   must(await db().from("menus").update({
     plan: storedPlan, total_cost_eur: total, regular_cost_eur: regularTotal, savings_eur: round2(regularTotal - total),
     cost_breakdown: costBreakdown,

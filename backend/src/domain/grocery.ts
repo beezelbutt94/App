@@ -414,11 +414,30 @@ export function consolidateStores(
   return { grocery, offers };
 }
 
+// How the freezer note starts in each language; a saved plan's note is recognised by it when a swap rebuilds it.
+const FREEZE_NOTE_START = { bg: "Замрази в деня на пазаруване:", en: "Freeze on shopping day:" } as const;
+const isFreezeNote = (note: string) => note.startsWith(FREEZE_NOTE_START.bg) || note.startsWith(FREEZE_NOTE_START.en);
+const freezeNote = (items: string[], locale: "bg" | "en") => locale === "bg"
+  ? `${FREEZE_NOTE_START.bg} ${items.join(", ")}. Размрази в хладилника вечерта преди ястието.`
+  : `${FREEZE_NOTE_START.en} ${items.join(", ")}. Thaw it in the fridge the evening before the meal.`;
+
 /** One note naming the meat and fish to put in the freezer on shopping day. */
 export function freezeNotes(grocery: Pick<GroceryResult, "lines">, name: (ingredientId: string) => string, locale: "bg" | "en"): string[] {
   const items = [...new Set(grocery.lines.filter((l) => l.freezeBy).map((l) => name(l.ingredientId)))];
-  if (!items.length) return [];
-  return [locale === "bg"
-    ? `Замрази в деня на пазаруване: ${items.join(", ")}. Размрази в хладилника вечерта преди ястието.`
-    : `Freeze on shopping day: ${items.join(", ")}. Thaw it in the fridge the evening before the meal.`];
+  return items.length ? [freezeNote(items, locale)] : [];
+}
+
+/**
+ * A saved plan's notes with the freezer note rebuilt for the meat and fish that now wait past their fridge life.
+ * A swap changes which those are: the note keeps its place, appears when it was missing, and goes when nothing waits.
+ */
+export function withFreezeNote(
+  notes: readonly string[], ingredientIds: readonly string[], name: (ingredientId: string) => string, locale: "bg" | "en",
+): string[] {
+  const at = notes.findIndex(isFreezeNote);
+  const rest = notes.filter((note) => !isFreezeNote(note));
+  const items = [...new Set(ingredientIds.map(name))];
+  if (!items.length) return rest;
+  const note = freezeNote(items, locale);
+  return at < 0 ? [...rest, note] : [...rest.slice(0, at), note, ...rest.slice(at)];
 }

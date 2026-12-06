@@ -37,6 +37,28 @@ async function expireOtherSessions(customer: string, keep: string): Promise<void
   }
 }
 
+/**
+ * A Checkout Session that can still be paid. Stripe answers a repeated idempotency key with the response it stored the
+ * first time, so the session it hands back may since have been expired by a later request (another plan, or the same
+ * plan started from the other client). The stored copy is never trusted: the live status is read, and a dead session is
+ * replaced under a key derived from it, so a double tap still collapses into one session.
+ */
+async function payableSession(params: Stripe.Checkout.SessionCreateParams, key: string): Promise<Stripe.Checkout.Session> {
+  let idempotencyKey = key;
+  // Each hop is one earlier plan switch inside the same ten minutes; five covers ten switches back and forth.
+  for (let hop = 0; hop < 5; hop++) {
+    const created = await stripe().checkout.sessions.create(params, { idempotencyKey });
+    const live = await stripe().checkout.sessions.retrieve(created.id);
+    if (live.status === "open" && live.url) return live;
+    if (live.status === "complete") {
+      // Paid a moment ago in another tab; the webhook records the subscription. Never sell a second one.
+      throw new HttpError(409, "already_subscribed", "You already have an active subscription");
+    }
+    idempotencyKey = `${key}-after-${live.id}`;
+  }
+  throw new HttpError(503, "billing_unavailable", "Payments are temporarily unavailable. Please try again later.");
+}
+
 export const POST = handle(async (request) => {
   const user = await requireUser(request);
   const body = await readJson(request, Body);
@@ -110,13 +132,10 @@ export const POST = handle(async (request) => {
   const key = `checkout-${user.id}-${body.plan}-${trial ? "trial" : "paid"}-${body.client}-${bucket}`;
   let session: Stripe.Checkout.Session;
   try {
-    session = await stripe().checkout.sessions.create(
-      params,
-      { idempotencyKey: `${key}-tos` },
-    );
+    session = await payableSession(params, `${key}-tos`);
   } catch (err) {
     // Missing provider configuration is a launch blocker, never permission to remove required consent.
-    if (!(err instanceof Error && /terms of service/i.test(err.message))) throw err;
+    if (err instanceof HttpError || !(err instanceof Error && /terms of service/i.test(err.message))) throw err;
     throw new HttpError(503, "billing_not_configured", "Payments are not available yet.");
   }
   await expireOtherSessions(customer, session.id);

@@ -129,6 +129,8 @@ export interface Reconciled {
   add: GroceryLine[]; // extra packs for the new recipe
   missing: string[];
   late: { ingredientId: string; day: number; cookBy: string }[];
+  /** Meat and fish the swapped plan keeps past their fridge life: the household must freeze them on shopping day. */
+  freeze: string[];
   total: number;
   extraCost: number;
 }
@@ -150,6 +152,7 @@ export function reconcileGrocery(
   const add: GroceryLine[] = [];
   const missing: string[] = [];
   const late: Reconciled["late"] = [];
+  const freeze = new Set<string>();
 
   for (const need of needs) {
     if (atHome.has(need.ingredientId)) continue; // already in the pantry
@@ -158,6 +161,8 @@ export function reconcileGrocery(
     // The same rule as the shopping list (fresh meat and fish frozen on shopping day keep the whole trip).
     const { cookBy, freezeBy, late: spoils } = freshness(ing, tripStart, need.lastDay, startDate);
     if (spoils) late.push(spoils);
+    // Also for packs already on the list: a swap can move a meal that uses them to a later day.
+    if (freezeBy) freeze.add(ing.id);
     const extra = need.quantity - (bought.get(key(need.ingredientId, need.trip)) ?? 0);
     if (extra <= EPS) continue;
     const choice = chooseOffer(extra, offersForShoppingDate(offersByIngredient.get(need.ingredientId) ?? [],
@@ -191,7 +196,7 @@ export function reconcileGrocery(
   const drop = existing.filter((l) => !keep.includes(l));
   const extraCost = round2(add.reduce((s, l) => s + l.cost, 0));
   const total = round2(keep.reduce((s, l) => s + l.cost, 0) + extraCost);
-  return { keep, drop, add, missing, late, total, extraCost };
+  return { keep, drop, add, missing, late, freeze: [...freeze], total, extraCost };
 }
 
 /** Does the replacement honour why the user rejected the meal? Returns feedback for the Chef. */

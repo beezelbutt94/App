@@ -60,6 +60,63 @@ describe("the Stripe catalog follows the advertised prices", () => {
     expect(deactivated).toHaveBeenCalledWith("price_monthly_2500", { active: false });
   });
 
+  it("gives a changed-back price a new idempotency key, so Stripe does not answer with the retired price", async () => {
+    // Stripe as it behaves: a repeated idempotency key returns the first response and does nothing.
+    const byKey = new Map<string, Price>();
+    const active = new Map(prices);
+    const retired: string[] = [];
+    let n = 0;
+    const replaying = {
+      ...fake,
+      prices: {
+        list: async ({ lookup_keys }: { lookup_keys: string[] }) => ({ data: active.has(lookup_keys[0]!) ? [active.get(lookup_keys[0]!)!] : [] }),
+        create: async (params: { lookup_key: string; unit_amount: number; recurring: { interval: string } }, options: { idempotencyKey: string }) => {
+          const stored = byKey.get(options.idempotencyKey);
+          if (stored) return stored;
+          const price = { id: `price_${++n}`, unit_amount: params.unit_amount, currency: "eur",
+            recurring: { interval: params.recurring.interval, interval_count: 1 }, product: "prod_1" };
+          byKey.set(options.idempotencyKey, price);
+          active.set(params.lookup_key, price);
+          return price;
+        },
+        update: async (id: string) => {
+          retired.push(id);
+          for (const [key, price] of active) if (price.id === id) active.delete(key);
+          return {};
+        },
+      },
+    } as unknown as Stripe;
+    const key = PLANS.monthly.lookupKey;
+    const plans = PLANS as unknown as Record<string, { amountCents: number }>;
+    const advertised = PLANS.monthly.amountCents;
+    try {
+      active.delete(key);
+      await ensureCatalog(replaying); // first price at the advertised amount
+      const first = active.get(key)!.id;
+      plans.monthly!.amountCents = advertised + 500;
+      await ensureCatalog(replaying); // the price goes up
+      const raised = active.get(key)!.id;
+      plans.monthly!.amountCents = advertised;
+      await ensureCatalog(replaying); // and back, inside Stripe's idempotency window
+      const current = active.get(key);
+      expect(current).toMatchObject({ unit_amount: advertised });
+      expect([first, raised]).not.toContain(current!.id);
+      expect(retired).toEqual([first, raised]);
+    } finally {
+      plans.monthly!.amountCents = advertised;
+    }
+  });
+
+  it("retires nothing when Stripe shows no active successor for the lookup key", async () => {
+    prices.set(PLANS.monthly.lookupKey, priceFor("monthly", 2500));
+    const stale = {
+      ...fake,
+      prices: { ...fake.prices, create: async () => priceFor("monthly") }, // answers, but the lookup key never moves
+    } as unknown as Stripe;
+    await expect(ensureCatalog(stale)).rejects.toThrow(/nothing was retired/);
+    expect(deactivated).not.toHaveBeenCalled();
+  });
+
   it("creates a missing price", async () => {
     prices.delete(PLANS.weekly.lookupKey);
     await ensureCatalog(fake);

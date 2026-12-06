@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applySwap, freshRecipeId, leftovers, planFromStored, reasonProblems, reconcileGrocery, withoutSlot, type ExistingLine,
 } from "../src/domain/swap.js";
-import { buildGroceryList } from "../src/domain/grocery.js";
+import { buildGroceryList, freezeNotes, withFreezeNote } from "../src/domain/grocery.js";
 import type { PlanDraft, Recipe } from "../src/domain/types.js";
 import { ingredients, offer } from "./fixtures.js";
 
@@ -118,5 +118,56 @@ describe("freshness after a swap", () => {
     const added = reconciled.add.find((l) => l.ingredientId === "chicken_breast")!;
     expect(added.cookBy).toBe(chicken.cookBy);
     expect(added.freezeBy).toBe(chicken.freezeBy);
+  });
+
+  it("names every meat the swapped plan keeps past its fridge life, bought now or already on the list", () => {
+    expect(reconcileGrocery(chickenPlan, [], ingredients(), chickenOffers, 1, "2026-11-02", true).freeze).toEqual(["chicken_breast"]);
+    // The chicken is already on the list (nothing to add), and the swap moved its meal to day 3: it still must be frozen.
+    const bought: ExistingLine[] = [
+      { id: "g-rice", ingredientId: "rice", trip: 0, packs: 1, packSize: 1, cost: 2.5, regularCost: 2.5, checked: false },
+      { id: "g-chicken", ingredientId: "chicken_breast", trip: 0, packs: 1, packSize: 0.5, cost: 5, regularCost: 5, checked: true },
+    ];
+    const kept = reconcileGrocery(chickenPlan, bought, ingredients(), chickenOffers, 1, "2026-11-02", true);
+    expect(kept.add).toEqual([]);
+    expect(kept.freeze).toEqual(["chicken_breast"]);
+    // Cooked within its fridge life, or already at home: nothing to freeze.
+    const early = { ...chickenPlan, days: chickenPlan.days.map((d) => ({ ...d, meals: [{ mealType: "dinner" as const, recipeId: d.day === 1 ? "chicken" : "rice" }] })) };
+    expect(reconcileGrocery(early, [], ingredients(), chickenOffers, 1, "2026-11-02", true).freeze).toEqual([]);
+    expect(reconcileGrocery(chickenPlan, [], ingredients(), chickenOffers, 1, "2026-11-02", true, new Set(["chicken_breast"])).freeze).toEqual([]);
+  });
+});
+
+describe("the freezer note of a swapped plan", () => {
+  const name = (id: string) => ({ chicken_breast: "пилешко филе", trout: "пъстърва" })[id] ?? id;
+  const budget = "Бюджетът е спазен.";
+  const prices = "Цените са от тази седмица.";
+
+  it("is the note a new plan would get for the same shopping list", () => {
+    const fromList = freezeNotes({ lines: [{ ingredientId: "chicken_breast", freezeBy: "2026-11-03" }] } as never, name, "bg");
+    expect(withFreezeNote([], ["chicken_breast"], name, "bg")).toEqual(fromList);
+    expect(fromList[0]).toBe("Замрази в деня на пазаруване: пилешко филе. Размрази в хладилника вечерта преди ястието.");
+  });
+
+  it("appears when the swap brings in meat that waits past its fridge life", () => {
+    expect(withFreezeNote([budget], ["chicken_breast"], name, "bg")).toEqual([
+      budget, "Замрази в деня на пазаруване: пилешко филе. Размрази в хладилника вечерта преди ястието.",
+    ]);
+  });
+
+  it("is rewritten in place when what must be frozen changes, in either language", () => {
+    const before = [budget, "Замрази в деня на пазаруване: пъстърва. Размрази в хладилника вечерта преди ястието.", prices];
+    expect(withFreezeNote(before, ["chicken_breast", "trout", "chicken_breast"], name, "bg")).toEqual([
+      budget, "Замрази в деня на пазаруване: пилешко филе, пъстърва. Размрази в хладилника вечерта преди ястието.", prices,
+    ]);
+    const english = ["Freeze on shopping day: trout. Thaw it in the fridge the evening before the meal."];
+    expect(withFreezeNote(english, ["chicken_breast"], (id) => id, "en")).toEqual([
+      "Freeze on shopping day: chicken_breast. Thaw it in the fridge the evening before the meal.",
+    ]);
+  });
+
+  it("goes away when the swap removes the last thing to freeze, and leaves the other notes alone", () => {
+    const before = [budget, "Замрази в деня на пазаруване: пъстърва. Размрази в хладилника вечерта преди ястието.", prices];
+    expect(withFreezeNote(before, [], name, "bg")).toEqual([budget, prices]);
+    expect(withFreezeNote([budget, prices], [], name, "bg")).toEqual([budget, prices]);
   });
 });

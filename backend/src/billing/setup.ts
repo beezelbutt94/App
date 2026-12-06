@@ -59,8 +59,16 @@ export async function ensureCatalog(stripe: Stripe): Promise<void> {
         tax_behavior: "inclusive",
         nickname: `КоШиЯм ${code}`,
       },
-      { idempotencyKey: `koshiyam-price-${plan.lookupKey}-${plan.amountCents}-${plan.interval}` },
+      // The price being replaced is part of the key: a price changed and changed back within a day would otherwise
+      // get the stored answer of the first creation (a price retired since) and no new price at all.
+      { idempotencyKey: `koshiyam-price-${plan.lookupKey}-${plan.amountCents}-${plan.interval}-replaces-${outdated?.id ?? "none"}` },
     );
+    // Stripe's answer can be a stored copy, so the old price is retired only after a live read shows its successor.
+    const live = (await stripe.prices.list({ lookup_keys: [plan.lookupKey], active: true, limit: 1 })).data[0];
+    if (!live || live.id === outdated?.id || !matchesPlan(live, plan)) {
+      throw new Error(`Stripe has no active ${code} price of ${plan.amountCents} cents per ${plan.interval} under ` +
+        `${plan.lookupKey}; nothing was retired. Run the setup again.`);
+    }
     // Existing subscribers keep the price they signed up for; new checkouts can no longer select the old one.
     if (outdated) await stripe.prices.update(outdated.id, { active: false });
   }
