@@ -23,7 +23,7 @@ export async function commitSwap(args: {
   const { data, error } = await db().rpc("commit_meal_swap_v1", args);
   if (error?.code === "PT409") throw new HttpError(409, "swap_conflict", "Menu, cart or preferences changed. Reload before retrying.");
   if (error?.code === "PT402") throw new HttpError(402, "subscription_required", "Menu swap limit reached.");
-  if (error?.code === "PT429") throw new HttpError(429, "rate_limited", "Swap limit reached.");
+  if (error?.code === "PT429") throw new HttpError(429, error.message === "Menu limit reached" ? "swap_limit" : "rate_limited", "Swap limit reached.");
   if (error || typeof data !== "number" || !Number.isInteger(data) || data < 0 || data >= 20) throw unavailable();
   return data;
 }

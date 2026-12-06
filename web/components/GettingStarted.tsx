@@ -43,7 +43,7 @@ export function GettingStarted({ lang }: { lang: Lang }) {
       <h2 id="download-title">{c.title}</h2>
       <p>{c.intro}</p>
       <div className="platform-actions">
-        <a className="btn" href="/app">{c.web}</a>
+        <a className="btn" href={lang === "en" ? "/en/app/login" : "/app"}>{c.web}</a>
         <a className="btn secondary" href={lang === "en" ? "/en/download" : "/download"}>{c.install}</a>
       </div>
     </section>

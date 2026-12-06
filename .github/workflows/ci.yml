@@ -71,6 +71,8 @@ jobs:
       - run: npm audit --audit-level=moderate
       - run: npm test
       - run: npm run build   # also type-checks
+      - name: Smoke test the built public PWA and reject unbound accounts
+        run: node scripts/smoke-public-pwa.mjs
 
   scrapers:
     runs-on: ubuntu-latest

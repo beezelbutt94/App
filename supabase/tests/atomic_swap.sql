@@ -13,6 +13,21 @@ on conflict(id) do nothing;
 insert into public.preferences(user_id,budget_eur) values ('00000000-0000-0000-0000-00000000ff11',10);
 insert into public.menus(id,user_id,start_date,days,budget_eur,household_portions,status,plan)
 values ('00000000-0000-0000-0000-00000000ff12','00000000-0000-0000-0000-00000000ff11',current_date,1,10,1,'ready','{}');
+-- Emulate missing effective rights in a synthetic fixture only. Neither
+-- this revocation nor the following narrow grant survives the rollback.
+revoke execute on function public.has_active_subscription(uuid) from public,service_role;
+set local role service_role;
+do $$ begin
+  begin
+    perform public.meal_swap_token_v1('00000000-0000-0000-0000-00000000ff11',
+      '00000000-0000-0000-0000-00000000ff12');
+    raise exception 'Preflight ignored missing subscription privilege';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'Swap subscription check unavailable' then raise; end if;
+  end;
+end $$;
+reset role;
+grant execute on function public.has_active_subscription(uuid) to service_role;
 set local role service_role;
 do $$
 declare

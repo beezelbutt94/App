@@ -7,6 +7,9 @@ const REASONS = ["too_difficult", "too_expensive", "dislike_taste"];
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: noStore });
 const MESSAGES: Record<string, string> = {
   unverified_product_labels: productLabelsPending,
+  swap_conflict: "Менюто, списъкът или предпочитанията са променени. Обнови страницата и провери текущото ястие.",
+  swap_unavailable: "Няма потвърждение за смяната. Обнови менюто и го провери, преди да опиташ отново.",
+  invalid_product_identity: "Продукт не съответства на съставката. Прегледай списъка за покупки.",
   subscription_required: "Безплатното меню има 3 смени. С абонамент получаваш повече.",
   swap_limit: "Достигнат е лимитът на смени за това меню.",
   rate_limited: "Достигнат е дневният лимит на смени. Опитай утре.",
@@ -37,13 +40,19 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(110000), cache: "no-store",
     });
     const body = await response.json().catch(() => null) as { error?: { code?: string; details?: { problems?: unknown } }; recipe?: { name?: string }; swaps_left?: number } | null;
-    if (response.ok) return reply({ name: body?.recipe?.name ?? "", swaps_left: body?.swaps_left ?? null });
+    if (response.ok) {
+      if (typeof body?.recipe?.name !== "string" || !body.recipe.name.trim() ||
+          typeof body.swaps_left !== "number" || !Number.isInteger(body.swaps_left) || body.swaps_left < 0) {
+        return reply({ error: MESSAGES.swap_unavailable }, 503);
+      }
+      return reply({ name: body.recipe.name, swaps_left: body.swaps_left });
+    }
     const code = body?.error?.code ?? "";
     if (code === "swap_failed") {
       const problems = Array.isArray(body?.error?.details?.problems) ? (body!.error!.details!.problems as unknown[]).filter((p): p is string => typeof p === "string").slice(0, 3) : [];
       return reply({ error: book ? "Тази рецепта не може да замени ястието (алергени, режим, бюджет, наличност в магазините или свежест)." :
         "Няма подходящо ястие за тази смяна при твоите ограничения и бюджет.", problems }, 422);
     }
-    return reply({ error: MESSAGES[code] ?? "Смяната не може да се направи в момента. Опитай отново." }, response.status >= 500 ? 503 : response.status);
+    return reply({ error: Object.hasOwn(MESSAGES, code) ? MESSAGES[code] : MESSAGES.swap_unavailable }, response.status >= 500 ? 503 : response.status);
   } catch { return reply({ error: "Няма връзка с услугата. Обнови страницата, преди да опиташ отново." }, 503); }
 }

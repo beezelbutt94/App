@@ -3,15 +3,21 @@
 -- if another writer later restores the original values. It is a conflict guard,
 -- not authorization. Both functions are invoker-rights and service-role only.
 create or replace function public.meal_swap_token_v1(p_user uuid, p_menu uuid)
-returns text language sql stable security invoker set search_path = pg_catalog as $$
-  select encode(sha256(convert_to(jsonb_build_array(m.id, m.xmin::text, m.ctid::text, p.xmin::text, p.ctid::text,
+returns text language plpgsql stable security invoker set search_path = pg_catalog as $$
+begin
+  -- Check the dependency with the caller's real rights before any planner
+  -- work. This proposal never changes privileges on existing functions.
+  if not has_function_privilege(current_user, 'public.has_active_subscription(uuid)', 'execute') then
+    raise exception using errcode='42501', message='Swap subscription check unavailable';
+  end if;
+  return (select encode(sha256(convert_to(jsonb_build_array(m.id, m.xmin::text, m.ctid::text, p.xmin::text, p.ctid::text,
     (select jsonb_agg(jsonb_build_array(g.id,g.xmin::text,g.ctid::text) order by g.id)
      from public.grocery_items g where g.menu_id=m.id),
     (select max(s.id) from public.menu_swaps s where s.menu_id=m.id)
   )::text,'UTF8')), 'hex')
   from public.menus m join public.preferences p on p.user_id=m.user_id
-  where m.id=p_menu and m.user_id=p_user and m.status='ready'
-$$;
+  where m.id=p_menu and m.user_id=p_user and m.status='ready');
+end $$;
 revoke all on function public.meal_swap_token_v1(uuid,uuid) from public, anon, authenticated;
 grant execute on function public.meal_swap_token_v1(uuid,uuid) to service_role;
 

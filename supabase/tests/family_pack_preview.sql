@@ -1,9 +1,13 @@
 -- Disposable PostgreSQL 17 only. auth.jwt is the simulated token context for the CI stub.
 \set ON_ERROR_STOP on
 begin;
-create function auth.jwt() returns jsonb language sql stable as $$
-  select nullif(current_setting('request.jwt.claims', true), '')::jsonb;
-$$;
+do $setup$ begin
+  if to_regprocedure('auth.jwt()') is null then
+    execute $fn$create function auth.jwt() returns jsonb language sql stable as $$
+      select nullif(current_setting('request.jwt.claims', true), '')::jsonb;
+    $$$fn$;
+  end if;
+end $setup$;
 \ir ../optional/family_pack_preview.sql
 savepoint pack_base;
 
@@ -207,6 +211,14 @@ begin
 end;
 $$;
 
+insert into public.user_roles (user_id, role, expires_at) values
+  ('92bbbbbb-0000-4000-8000-000000000001','family_pack',now()-interval '1 minute');
+set local role authenticated;
+do $$ begin
+  if public.can_operate_family_pack() then raise exception 'expired role permitted'; end if;
+end $$;
+reset role;
+delete from public.user_roles where user_id = '92bbbbbb-0000-4000-8000-000000000001' and role = 'family_pack';
 -- Restore the staff grant but remove the session. The stale token must still be rejected.
 insert into public.user_roles (user_id, role) values ('92bbbbbb-0000-4000-8000-000000000001','family_pack');
 delete from auth.sessions where id = '92bbbbbb-0000-4000-8000-000000000011';
