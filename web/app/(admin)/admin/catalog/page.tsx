@@ -1,3 +1,4 @@
+import { API_BASE_URL, WEB_MODE } from "@/lib/config";
 import { requireAdmin } from "@/lib/admin";
 import { loadDashboard } from "@/lib/dashboard";
 import { loadCatalog } from "@/lib/catalogData";
@@ -32,9 +33,9 @@ export default async function CatalogPage({
   await requireAdmin();
   const [catalog, health, version, provider, dashboard] = await Promise.all([
     loadCatalog(await searchParams),
-    publicJson("https://api.koshiyam.app/api/health"),
-    publicJson("https://api.koshiyam.app/api/version"),
-    publicJson("https://admin.koshiyam.app/admin/auth/provider"),
+    publicJson(API_BASE_URL + "/api/health"),
+    publicJson(API_BASE_URL + "/api/version"),
+    WEB_MODE === "production" ? publicJson("https://admin.koshiyam.app/admin/auth/provider") : null,
     loadDashboard().catch(() => null),
   ]);
   const fresh = health?.price_data_fresh;

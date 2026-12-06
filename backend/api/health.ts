@@ -1,5 +1,6 @@
-/** GET /api/health — liveness, data freshness per chain and whether the AI can answer (used by uptime monitoring). */
+/** GET /api/health — liveness, data freshness per chain and explicit limits of readiness checks. */
 import {pairDevice} from "../src/devicePairing.js";
+import { priceSignals } from "../src/priceSignals.js";
 import { gatewayStatus, providers } from "../src/ai/client.js";
 import { env } from "../src/env.js";
 import { json } from "../src/http.js";
@@ -53,11 +54,21 @@ export async function GET(request: Request): Promise<Response> {
     Promise.all(chains.map((c) => db().rpc("chain_data_fresh", { p_chain: c, p_max_age_hours: 48 }))),
     gatewayStatus(),
   ]);
+  const flags = Object.fromEntries(chains.map((c, i) => [c, fresh[i]?.data === true && !fresh[i]?.error]));
+  const status = priceSignals(flags, chains.filter((_, i) => fresh[i]?.error || typeof fresh[i]?.data !== "boolean"));
   return json({
     ok: true,
     time: new Date().toISOString(),
-    price_data_fresh: Object.fromEntries(chains.map((c, i) => [c, fresh[i]?.data === true])),
-    ai: { providers: providers(), gateway },
+    price_data_fresh: flags,
+    // ok measures liveness only. A chain signal cannot establish per-store
+    // coverage, and a positive balance cannot establish model permission.
+    readiness: {
+      price_signals: status.fresh ? "fresh_by_chain" : "degraded",
+      price_checks_unavailable: status.missing,
+      store_coverage: "unverified",
+      normalization: process.env.AI_NORMALIZATION_ENABLED === "1" ? "enabled_unverified" : "disabled",
+    },
+    ai: { providers: providers(), gateway, model_access: "unverified" },
     planner: { mode: env().PLANNER, library_recipes: LIBRARY.length },
   });
 }
@@ -68,4 +79,3 @@ export function POST(request: Request): Promise<Response> {
   if (isStoreMatch(request)) return matchStore(request);
   return new URL(request.url).searchParams.get("admin") === "board" ? boardAdmin(request) : adminAction(request);
 }
-

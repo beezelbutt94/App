@@ -5,7 +5,7 @@
   "regions": [
     "fra1"
   ],
-  "ignoreCommand": "B=$VERCEL_GIT_PREVIOUS_SHA; git cat-file -e \"$B^{commit}\" 2>/dev/null || B=HEAD^; git cat-file -e \"$B^{commit}\" 2>/dev/null || exit 1; git diff --quiet \"$B\" HEAD -- .",
+  "ignoreCommand": "node scripts/ignore-unchanged-build.mjs",
   "outputDirectory": "public",
   "rewrites": [
     {

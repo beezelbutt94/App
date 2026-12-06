@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { requireAdmin } from "./admin";
+import { adminApiOrigin } from "./deployment";
 import { sessionClient } from "./supabase";
 
 export interface BoardDraft { id: string; kind: "cmo" | "ceo"; title: string; body: string; sources: {url: string; title?: string}[];
@@ -20,15 +21,14 @@ export async function boardRequest(body?: Record<string, unknown>): Promise<Boar
   const { data, error } = await client.auth.getSession();
   if (error || !data.session?.access_token) throw new Error("Administrator session expired");
   const path = "/api/health?admin=board", method = body ? "POST" : "GET";
-  const base = new URL(process.env.ADMIN_API_BASE_URL || "https://api.koshiyam.app");
+  const base = adminApiOrigin();
   // Credentials never follow redirects or go to an environment-supplied arbitrary origin.
-  if (base.origin !== "https://api.koshiyam.app") throw new Error("Unexpected administrator API origin");
   const raw = body ? JSON.stringify(body) : "";
   const stamp = String(Date.now()), nonce = randomUUID();
   const authorization = `Bearer ${data.session.access_token}`;
   const hash = (s: string) => createHash("sha256").update(s).digest("hex");
   const canonical = [method, path, stamp, nonce, hash(authorization), hash(raw)].join("\n");
-  const response = await fetch(`${base.origin}${path}`, { method, cache: "no-store", redirect: "error",
+  const response = await fetch(`${base}${path}`, { method, cache: "no-store", redirect: "error",
     signal: AbortSignal.timeout(body?.action === "draft_trend" || body?.action === "analyse_operations" ? 120_000 : 15_000),
     headers: { authorization, "content-type": "application/json", "x-board-time": stamp, "x-board-nonce": nonce,
       "x-board-signature": createHmac("sha256", key).update(canonical).digest("hex") },

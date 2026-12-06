@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
+import { priceSignals } from "../../src/priceSignals.ts";
 import { assess, renderReport, allowScraperRetry, evaluateSourceCi, landingStatus, legalStatus, type Check, type Role, type Status, type Owner, type WorkflowRun } from "./swarm-core.ts";
 
 const SITE = "https://koshiyam.app";
@@ -162,9 +163,11 @@ async function collect(): Promise<{ checks: Check[]; retryAllowed: boolean; stal
     apiGood ? "Production health reports ok=true" : "API health could not be verified",
     API + "/api/health", "Restore API deployment and database access", "GET /api/health returns ok=true", "agent", true));
   const gateway = str(obj(health?.ai).gateway);
-  push(check("api", "ai_gateway", gateway === "ready" ? "pass" : gateway ? "warn" : "unknown",
-    gateway ? "Gateway status: " + gateway : "AI gateway result unavailable",
-    API + "/api/health", "Keep library planner available; restore AI credit/credentials before enabling AI-only mode",
+  const plannerMode = str(obj(health?.planner).mode);
+  const noAiNeeded = plannerMode === "library" && obj(health?.readiness).normalization === "disabled";
+  push(check("api", "ai_gateway", noAiNeeded ? "pass" : !gateway || plannerMode === "ai" ? "unknown" : "warn",
+    noAiNeeded ? "Library-only planner and AI normalization disabled. Model access untested." : gateway ? "Gateway credit: " + (gateway === "ready" ? "available" : gateway) + ". Model access unverified." : "AI gateway result unavailable",
+    API + "/api/health", "Keep library planner available and check model permission only if AI use is approved",
     "Gateway readiness and a controlled menu test", "owner", false));
   push(await guard("api", "planner", API + "/api/plan/generate", "Disable anonymous menu generation; enforce authorization",
     "Anonymous POST /api/plan/generate must return 401", async () => {
@@ -175,10 +178,10 @@ async function collect(): Promise<{ checks: Check[]; retryAllowed: boolean; stal
     }, "agent", true));
 
   const freshness = obj(health?.price_data_fresh);
-  const entries = Object.entries(freshness).filter(([, v]) => typeof v === "boolean");
-  const staleChains = entries.filter(([, fresh]) => fresh === false).map(([name]) => name);
-  push(check("data", "price_freshness", !entries.length ? "unknown" : staleChains.length ? "warn" : "pass",
-    entries.length ? entries.length + " chains checked; stale: " + (staleChains.join(", ") || "none") : "No freshness measurements",
+  const signals = priceSignals(freshness, obj(health?.readiness).price_checks_unavailable);
+  const staleChains = signals.stale;
+  push(check("data", "price_freshness", signals.missing.length ? "unknown" : staleChains.length ? "warn" : "pass",
+    "Chain freshness only. Unverified: " + (signals.missing.join(", ") || "none") + ". Stale: " + (staleChains.join(", ") || "none"),
     API + "/api/health", "Check the last ingestion log and price rows; run the existing pipeline only when safe",
     "All expected chains report fresh with sample price provenance", "agent", true));
   const recipes = num(obj(health?.planner).library_recipes);

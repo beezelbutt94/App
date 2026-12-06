@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
-const SUPABASE = "vrmcostsvticqtyqycky.supabase.co";
+import { deployment } from "./lib/deployment";
+
+const target = deployment(process.env);
+const SUPABASE = new URL(target.db).hostname;
 
 // Next.js hydrates with inline scripts, so script-src keeps 'unsafe-inline'; everything else is locked to this site
 // and Supabase (admin sign-in and data). No plugins, no framing, no foreign form targets, HTTPS only.
@@ -10,7 +13,7 @@ const CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self' https://${SUPABASE} wss://${SUPABASE}`,
+  target.mode === "public" ? "connect-src 'self'" : `connect-src 'self' https://${SUPABASE} wss://${SUPABASE}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -20,6 +23,11 @@ const CONTENT_SECURITY_POLICY = [
 
 const config: NextConfig = {
   poweredByHeader: false,
+  env: {
+    KSY_PUBLIC_MODE: target.mode,
+    KSY_PUBLIC_API_ORIGIN: target.api,
+    KSY_PUBLIC_DB_ORIGIN: target.db,
+  },
   // One branded 404 for unmatched URLs: the site has several root layouts (bg, en, admin), so no single not-found.
   experimental: { globalNotFound: true },
   async headers() {
@@ -43,6 +51,12 @@ const config: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
+      },
+      // The last matching rule wins. Keep geolocation available across SPA
+      // transitions within /app, limited to this origin and browser consent.
+      {
+        source: "/app/:path*",
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" }],
       },
       {
         source: "/download/:file*.apk",

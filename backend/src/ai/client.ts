@@ -32,10 +32,10 @@ export function providers(e: { AI_PROVIDER: "auto" | "anthropic" | "gateway"; AN
 }
 
 /**
- * Whether Vercel AI Gateway can serve calls (for /api/health): signed in, and the team has gateway credit.
+ * A positive balance says nothing about authorization for the configured model.
  * Reads the credit balance (a free call); the amount itself is not exposed.
  */
-export async function gatewayStatus(fetcher: typeof fetch = fetch): Promise<"ready" | "no_credit" | "no_sign_in" | "error"> {
+export async function gatewayStatus(fetcher: typeof fetch = fetch): Promise<"credit_available" | "no_credit" | "no_sign_in" | "error"> {
   const token = env().AI_GATEWAY_API_KEY ?? (await getVercelOidcToken().catch(() => ""));
   if (!token) return "no_sign_in";
   try {
@@ -45,7 +45,7 @@ export async function gatewayStatus(fetcher: typeof fetch = fetch): Promise<"rea
     if (res.status === 401 || res.status === 403) return "no_sign_in";
     if (!res.ok) return "error";
     const body = (await res.json()) as { balance?: string };
-    return Number(body.balance ?? 0) > 0 ? "ready" : "no_credit";
+    return Number(body.balance ?? 0) > 0 ? "credit_available" : "no_credit";
   } catch {
     return "error";
   }
