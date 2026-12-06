@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applySwap, freshRecipeId, leftovers, planFromStored, reasonProblems, reconcileGrocery, withoutSlot, type ExistingLine,
 } from "../src/domain/swap.js";
+import { buildGroceryList } from "../src/domain/grocery.js";
 import type { PlanDraft, Recipe } from "../src/domain/types.js";
 import { ingredients, offer } from "./fixtures.js";
 
@@ -91,5 +92,31 @@ describe("recipe swap", () => {
     expect(reasonProblems("too_expensive", old, easy, 10, 9.5)).toEqual([]);
     expect(reasonProblems("too_expensive", old, easy, 10, 12)[0]).toMatch(/more expensive/);
     expect(reasonProblems("dislike_taste", old, { ...old, id: "pie-s1" }, 10, 10)[0]).toMatch(/rejected/);
+  });
+});
+
+describe("freshness after a swap", () => {
+  // Chicken (fridge life 2 days) on day 3 of the trip: frozen on shopping day, as the original shopping list plans it.
+  const chickenPlan: PlanDraft = {
+    recipes: [
+      recipe({ id: "rice", ingredients: [{ ingredientId: "rice", quantityPerPortion: 100, unit: "g" }] }),
+      recipe({ id: "chicken", ingredients: [{ ingredientId: "chicken_breast", quantityPerPortion: 200, unit: "g" }] }),
+    ],
+    days: [0, 1, 2, 3].map((day) => ({ day, meals: [{ mealType: "dinner" as const, recipeId: day === 3 ? "chicken" : "rice" }] })),
+    notes: [],
+  };
+  const chickenOffers = new Map([...offers, ["chicken_breast", [offer({ ingredientId: "chicken_breast", packSize: 0.5, price: 5 })]]]);
+
+  it("agrees with the shopping list on what is late and when to freeze", () => {
+    const list = buildGroceryList(chickenPlan, ingredients(), chickenOffers, 1, "2026-11-02", true);
+    expect(list.late).toEqual([]);
+    const chicken = list.lines.find((l) => l.ingredientId === "chicken_breast")!;
+    expect(chicken.freezeBy).toBe("2026-11-03");
+    // The same plan, reconciled against a list without the chicken: nothing is late, and the added line says freeze it.
+    const reconciled = reconcileGrocery(chickenPlan, [], ingredients(), chickenOffers, 1, "2026-11-02", true);
+    expect(reconciled.late).toEqual(list.late);
+    const added = reconciled.add.find((l) => l.ingredientId === "chicken_breast")!;
+    expect(added.cookBy).toBe(chicken.cookBy);
+    expect(added.freezeBy).toBe(chicken.freezeBy);
   });
 });

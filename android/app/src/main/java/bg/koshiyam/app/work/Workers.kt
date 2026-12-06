@@ -164,7 +164,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             val before = container.database.menus().latestOnce()
             val menu = container.menus.refresh()
             when {
-                menu?.status == "generating" && runAttemptCount < 10 -> Result.retry()
+                menu?.isGenerating() == true && runAttemptCount < 10 -> Result.retry()
                 menu?.status == "ready" && before?.status == "generating" && before.id == menu.id -> {
                     notify(
                         applicationContext, 2,

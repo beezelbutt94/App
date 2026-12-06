@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from .allergens import allergens_beyond
 from .catalog_data import GLOBAL_EXCLUDE, INGREDIENTS, Ingredient
 
 # Latin letters that look Cyrillic; retailer data often mixes them ("Kaшкавал", "OHT").
@@ -40,7 +41,8 @@ class IngredientMatcher:
     """Longest-alias-wins substring matcher with per-ingredient and global exclusions.
 
     Aliases are matched on word starts so that "лук" matches "жълт лук кг" but not
-    "клуб". Ambiguous or unknown names return None and are left for the AI structurer.
+    "клуб". Ambiguous or unknown names, and names that declare an allergen the matched
+    ingredient does not carry, return None and are left for the AI structurer.
     """
 
     def __init__(self, ingredients: list[Ingredient] | None = None) -> None:
@@ -77,4 +79,8 @@ class IngredientMatcher:
             key = (pos, -len(alias))
             if best is None or key < best[:2]:
                 best = (*key, Match(ing, alias.strip()))
+        # A name that declares an allergen its ingredient does not carry ("Панирано пилешко филе", "Мед с лешници")
+        # is a different product: filed under the plain ingredient it would reach households avoiding that allergen.
+        if best and allergens_beyond(raw_name, best[2].ingredient):
+            return None
         return best[2] if best else None

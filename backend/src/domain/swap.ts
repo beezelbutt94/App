@@ -7,7 +7,7 @@
  * list, but only if the user has not ticked them off as bought.
  */
 import { difficultyRank } from "./culinary.js";
-import { addDays, chooseOffer, computeNeeds, offersForShoppingDate, TRIP_LENGTH_DAYS, type GroceryLine } from "./grocery.js";
+import { addDays, chooseOffer, computeNeeds, freshness, offersForShoppingDate, TRIP_LENGTH_DAYS, type GroceryLine } from "./grocery.js";
 import {
   effectivePrice, type Cuisine, type Diet, type Difficulty, type Ingredient, type MealType, type Offer, type PlanDraft, type Recipe,
   type RecipeUnit,
@@ -155,10 +155,9 @@ export function reconcileGrocery(
     if (atHome.has(need.ingredientId)) continue; // already in the pantry
     const ing = ingredients.get(need.ingredientId)!;
     const tripStart = need.trip * TRIP_LENGTH_DAYS;
-    const cookByOffset = ing.perishability === "stable" ? null : tripStart + ing.shelfLifeDays - 1;
-    if (cookByOffset !== null && need.lastDay > cookByOffset) {
-      late.push({ ingredientId: ing.id, day: need.lastDay, cookBy: addDays(startDate, cookByOffset) });
-    }
+    // The same rule as the shopping list (fresh meat and fish frozen on shopping day keep the whole trip).
+    const { cookBy, freezeBy, late: spoils } = freshness(ing, tripStart, need.lastDay, startDate);
+    if (spoils) late.push(spoils);
     const extra = need.quantity - (bought.get(key(need.ingredientId, need.trip)) ?? 0);
     if (extra <= EPS) continue;
     const choice = chooseOffer(extra, offersForShoppingDate(offersByIngredient.get(need.ingredientId) ?? [],
@@ -181,7 +180,8 @@ export function reconcileGrocery(
       regularCost: round2(choice.packs * choice.offer.price),
       isPromo: choice.offer.promoPrice !== null && choice.offer.promoPrice < choice.offer.price,
       risk: ing.perishability,
-      cookBy: cookByOffset === null ? null : addDays(startDate, Math.min(cookByOffset, need.lastDay)),
+      cookBy,
+      ...(freezeBy ? { freezeBy } : {}),
       leftover: choice.packs * choice.offer.packSize - extra,
       priceSource: choice.offer.source,
     });

@@ -114,8 +114,12 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
    **Root Directory `scrapers`** (it picks up `Dockerfile` and `railway.json`).
 2. Variable `DATABASE_URL` = the Supabase session-pooler string from step 2.5. Optional:
    `FOCUS_EKATTE` (default `10135`, Varna — those stores are geocoded first), `SCRAPER_PROXY_URL`.
-3. The cron runs at 01:30 and 13:30 UTC. Trigger the first run manually; the admin dashboard's
-   *Scrapers* table (or `select * from scraper_runs order by id desc`) shows the result.
+   The image ingests the official sources (`SCRAPER_SOURCES=kzp,kaufland,billa`, as the GitHub runner's default);
+   switch to `SCRAPER_SOURCES=tinyfish` (with `TINYFISH_API_KEY` and a separate `TINYFISH_INGEST_SECRET`) only
+   after the TinyFish rollout in `docs/PRICE_PIPELINE_AUDIT.md`.
+3. The cron runs daily at 00:00 UTC (`scrapers/railway.json`). Schedule either Railway or the GitHub workflow
+   `scrapers.yml`, not both. Trigger the first run manually; the admin dashboard's *Scrapers* table (or
+   `select * from scraper_runs order by id desc`) shows the result.
 4. **BILLA**: its price list host forbids crawlers. Ask BILLA Bulgaria for written permission (or a
    data feed); only then set `BILLA_SCRAPE_PERMITTED=1`. Until then BILLA stores use estimated prices.
 

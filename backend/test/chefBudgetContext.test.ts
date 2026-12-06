@@ -28,4 +28,15 @@ describe("the recipe model receives real financial and nutrition context", () =>
     expect(sent.system).toContain("400 g fruit");
     expect(sent.system).toContain("never subtract their value from checkout spend");
   });
+
+  it("drops the model's tips that name the household's allergens before they reach the menu", async () => {
+    const { draftMenu } = await import("../src/ai/agents.js");
+    const ingredients = catalog();
+    const offers = new Map([["rice", [offer({ ingredientId: "rice", packSize: 1, price: 2 })]]]);
+    call.mockResolvedValue({ recipes: [], days: [], notes: ["За Никулден опитайте печен шаран.", "Сварете ориза наведнъж за два дни."] });
+    const draft = await draftMenu({ prefs: prefs({ days: 1, mealsPerDay: 1, allergies: ["fish"] }), portions: 2,
+      ingredients: [ingredients.get("rice")!], prices: bestUnitPrices(offers, true),
+      guidance: [], dailyKcalPerAdult: 2200, feedback: [], offersByIngredient: offers });
+    expect(draft.notes).toEqual(["Сварете ориза наведнъж за два дни."]);
+  });
 });

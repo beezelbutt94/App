@@ -51,7 +51,8 @@ unmapped, so fewer ingredients have a real price.
 | `ANTHROPIC_API_KEY` | Vercel (koshiyam-api), sensitive | `/api/cron/normalize` | Products are mapped by rules only (about 25%). |
 | `TINYFISH_API_KEY` | Vercel (koshiyam-api), sensitive | `backend/src/onlineSearch.ts` (the in-app "check online") | That feature is off. It is not on the nightly price path. |
 
-**Alternative runner:** [scrapers/railway.json](../scrapers/railway.json) runs the same command on Railway. Only one of
+**Alternative runner:** [scrapers/railway.json](../scrapers/railway.json) runs the same sources on Railway (the
+[Dockerfile](../scrapers/Dockerfile) sets `SCRAPER_SOURCES=kzp,kaufland,billa`, the "legacy" default). Only one of
 the two should be scheduled.
 
 **Not on the price path:** [maintenance.yml](../.github/workflows/maintenance.yml) uses

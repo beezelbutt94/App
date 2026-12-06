@@ -29,6 +29,23 @@ export const freezable = (ing: Pick<Ingredient, "category" | "perishability">) =
 export const usableDays = (ing: Pick<Ingredient, "category" | "perishability" | "shelfLifeDays">) =>
   freezable(ing) ? Math.max(ing.shelfLifeDays, FREEZER_DAYS) : ing.shelfLifeDays;
 
+/**
+ * When an ingredient bought at the start of a trip must be eaten (or frozen), for a need whose last day is `lastDay`.
+ * The one rule for the shopping list and for a swapped menu's additions, so both agree on what is late.
+ */
+export function freshness(ing: Ingredient, tripStart: number, lastDay: number, startDate: string):
+  { cookBy: string | null; freezeBy: string | null; late: { ingredientId: string; day: number; cookBy: string } | null } {
+  if (ing.perishability === "stable") return { cookBy: null, freezeBy: null, late: null };
+  const freshOffset = tripStart + ing.shelfLifeDays - 1;
+  const cookByOffset = tripStart + usableDays(ing) - 1;
+  return {
+    // Highly perishable items must be cooked by the last day they are used (never later than spoilage).
+    cookBy: addDays(startDate, Math.min(cookByOffset, lastDay)),
+    freezeBy: lastDay > freshOffset && freezable(ing) ? addDays(startDate, freshOffset) : null,
+    late: lastDay > cookByOffset ? { ingredientId: ing.id, day: lastDay, cookBy: addDays(startDate, cookByOffset) } : null,
+  };
+}
+
 /** Stable items are bought once on the first trip; perishables on the trip that covers the meal. */
 export function tripFor(ing: Ingredient, day: number, totalDays: number): number {
   const lastsWholePlan = ing.perishability === "stable" || ing.shelfLifeDays >= totalDays + 2;
@@ -249,12 +266,8 @@ export function buildGroceryList(
       missing.push(need.ingredientId);
       continue;
     }
-    const freshOffset = ing.perishability === "stable" ? null : tripStart + ing.shelfLifeDays - 1;
-    const cookByOffset = ing.perishability === "stable" ? null : tripStart + usableDays(ing) - 1;
-    const freezeBy = freshOffset !== null && need.lastDay > freshOffset && freezable(ing) ? addDays(startDate, freshOffset) : null;
-    if (cookByOffset !== null && need.lastDay > cookByOffset) {
-      late.push({ ingredientId: ing.id, day: need.lastDay, cookBy: addDays(startDate, cookByOffset) });
-    }
+    const { cookBy, freezeBy, late: spoils } = freshness(ing, tripStart, need.lastDay, startDate);
+    if (spoils) late.push(spoils);
     const unitPrice = effectivePrice(choice.offer);
     lines.push({
       ingredientId: ing.id,
@@ -269,8 +282,7 @@ export function buildGroceryList(
       regularCost: round2(choice.packs * choice.offer.price),
       isPromo: choice.offer.promoPrice !== null && choice.offer.promoPrice < choice.offer.price,
       risk: ing.perishability,
-      // Highly perishable items must be cooked by the last day they are used (never later than spoilage).
-      cookBy: cookByOffset === null ? null : addDays(startDate, Math.min(cookByOffset, need.lastDay)),
+      cookBy,
       ...(freezeBy ? { freezeBy } : {}),
       leftover: choice.packs * choice.offer.packSize - quantityNeeded,
       priceSource: choice.offer.source,
@@ -294,6 +306,8 @@ export function upgradeQuality(
   reserveShare = 0.05,
 ): GroceryResult & { upgrades: number } {
   const lines = result.lines.map((l) => ({ ...l }));
+  // Only the shops already on the list: a slightly better product is not worth a trip to one more shop.
+  const shops = new Set(lines.map((l) => storeKey(l.offer)));
   const limit = budget * (1 - reserveShare);
   let total = lines.reduce((s, l) => s + l.cost, 0);
   let upgrades = 0;
@@ -302,7 +316,8 @@ export function upgradeQuality(
     lines.forEach((line, index) => {
       const currentQ = line.offer.qualityScore ?? 50;
       for (const o of offersByIngredient.get(line.ingredientId) ?? []) {
-        if (!validOffer(o) || !offerValidOnDate(o, line.shopOn) || o.lowQuality || (o.qualityScore ?? 50) <= currentQ) continue;
+        if (!validOffer(o) || !offerValidOnDate(o, line.shopOn) || o.lowQuality || (o.qualityScore ?? 50) <= currentQ ||
+          !shops.has(storeKey(o))) continue;
         // Reuse the initial basket's pack guard: a premium item cannot force a wholesale sack.
         const selected = chooseOffer(line.quantityNeeded, [o], false, line.baseUnit);
         if (!selected) continue;

@@ -1,5 +1,8 @@
 package bg.koshiyam.app.data.remote
 
+import java.time.Duration
+import java.time.Instant
+import java.time.OffsetDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -178,7 +181,21 @@ data class MenuDto(
     @SerialName("price_data_stale") val priceDataStale: Boolean = false,
     val error: String? = null,
     @SerialName("created_at") val createdAt: String,
-)
+) {
+    /**
+     * Still being generated. A run cannot outlive the API function (5 minutes), so a menu still "generating" ten
+     * minutes after it was created was stopped mid-run: it is shown as failed, with "try again", not as a spinner.
+     */
+    fun isGenerating(now: Instant = Instant.now()): Boolean {
+        if (status != "generating") return false
+        val started = runCatching { OffsetDateTime.parse(createdAt).toInstant() }.getOrNull() ?: return true
+        return started.isAfter(now.minus(STALE_GENERATING))
+    }
+
+    companion object {
+        val STALE_GENERATING: Duration = Duration.ofMinutes(10)
+    }
+}
 
 @Serializable
 data class GroceryItemDto(

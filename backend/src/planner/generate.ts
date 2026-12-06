@@ -12,6 +12,7 @@ import { eggQuantityProblems, menuVarietyProblems, hasCompleteNutrition, nutriti
 import { atHome, withPantry } from "../domain/pantry.js";
 import { excessiveProduceProblems } from "../domain/produceQuantity.js";
 import { dietsAllowing, effectiveAllergies, validatePlanSafety } from "../domain/safety.js";
+import { withoutAllergenProducts } from "../domain/productChecks.js";
 import { recentPublicHoliday } from "../domain/season.js";
 import { loyaltyColumn, weighedColumns, type Ingredient, type PlanDraft, type Preferences, type Recipe } from "../domain/types.js";
 import { env } from "../env.js";
@@ -51,7 +52,10 @@ export async function loadInputs(prefs: Preferences, startDate: string, userId?:
     loadOffers(stores, startDate),
     userId ? loadSwapLessons(userId) : Promise.resolve([]),
   ]);
-  return { prefs, startDate, stores, ingredients, offers: withEstimates(offers, ingredients, stores), swapLessons };
+  // A product is filed under one ingredient, but its name can say more ("хляб с орехи"): never send an allergic
+  // household to buy it. Ingredients left without a product get an estimated price like any other.
+  const safeOffers = withoutAllergenProducts(offers, ingredients, effectiveAllergies(prefs));
+  return { prefs, startDate, stores, ingredients, offers: withEstimates(safeOffers, ingredients, stores), swapLessons };
 }
 
 /** The ingredients this household may use at all, decided by code (not by the AI). */
@@ -142,15 +146,22 @@ export async function generatePlan(
     }
   }
 
-  const logistics = await expertAdvice("logistics", {locale: prefs.locale, days: prefs.days,
+  // The logistics and finance advice is optional context for the Chef: a refused, invalid or late answer is skipped.
+  const advise = (role: "logistics" | "financist", facts: Record<string, unknown>) => expertAdvice(role, facts, owner)
+    .catch((err: unknown) => {
+      if (!(err instanceof AiError) || err.reason === "unavailable") throw err;
+      console.warn(`${role} advice skipped: ${err.reason}`);
+      return [] as string[];
+    });
+  const logistics = await advise("logistics", {locale: prefs.locale, days: prefs.days,
     selected_store_count: inputs.stores.length, shopping_interval_days: 7,
     confirmed_pantry_ingredient_ids: prefs.pantry ?? [], pantry_quantities: "unknown",
-    short_life_window_hours: 48}, owner);
+    short_life_window_hours: 48});
   const review = await reviewNutrition(prefs, codeAllowed, allergenNames, owner);
-  const economics = await expertAdvice("financist", {locale: prefs.locale, budget_eur: prefs.budgetEur,
+  const economics = await advise("financist", {locale: prefs.locale, budget_eur: prefs.budgetEur,
     minimum_estimate_eur: feasibility.estimatedMinimumEur, reserve_fraction: 0.1,
     basket_status: "pending Chef quantities; final SQL audit is mandatory",
-    currency: "EUR", reference_bgn_rate: 1.95583}, owner);
+    currency: "EUR", reference_bgn_rate: 1.95583});
   review.guidance.push(...logistics, ...economics);
   const aiExcluded = new Set(review.exclude.map((e) => e.ingredientId));
   const allowed = codeAllowed.filter((i) => !aiExcluded.has(i.id));
@@ -176,6 +187,7 @@ export async function generatePlan(
         offersByIngredient: inputs.offers.byIngredient });
     } catch (err) {
       if (err instanceof AiError) {
+        if (err.reason === "timeout") throw new PlanningError("ai_failed", "Menu generation ran out of time");
         lastProblem = new PlanningError("ai_failed", `Menu generation failed: ${err.message}`);
         feedback = err.reason === "truncated" ? ["Your answer was too long. Reuse recipes and keep steps short."] : [];
         continue;

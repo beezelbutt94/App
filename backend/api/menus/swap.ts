@@ -7,6 +7,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { withAiDeadline } from "../../src/ai/client.js";
 import { HttpError, handle, json, readJson } from "../../src/http.js";
 import { PlanningError } from "../../src/planner/generate.js";
 import { swapMeal } from "../../src/planner/swap.js";
@@ -53,6 +54,7 @@ async function legacyLimits(menuId: string, userId: string, premium: boolean, li
 }
 
 export const POST = handle(async (request) => {
+  const started = Date.now();
   const user = await requireUser(request);
   const body = await readJson(request, Body);
 
@@ -77,10 +79,11 @@ export const POST = handle(async (request) => {
   }
 
   try {
-    const result = await swapMeal({
+    // AI calls stop 20 s before the platform would stop the function, so the lease is released and the user told.
+    const result = await withAiDeadline(started + (config.maxDuration - 20) * 1000, () => swapMeal({
       userId: user.id, menuId: body.menu_id, day: body.day, mealIndex: body.meal_index, reason: body.reason, today: sofiaToday(),
       ...(body.source === "book" ? { draftId: body.draft_id } : {}),
-    });
+    }));
     const used = await db().from("menu_swaps").select("id", { count: "exact", head: true })
       .eq("menu_id", body.menu_id).eq("user_id", user.id);
     return json({

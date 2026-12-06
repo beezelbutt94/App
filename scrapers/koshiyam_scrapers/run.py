@@ -199,16 +199,22 @@ def run(sources: list[str], dry_run: bool = False, *, kaufland_only: bool = Fals
         log.info("Kaufland glitch prices quarantined: %d", quarantined)
         db.close()
     elif db:
-        # TinyFish-only mode does not silently fall back to other scraping platforms. Existing verified
-        # store/place IDs remain intact; optional official Google Places maintenance is a separate job.
-        if "tinyfish" not in sources:
-            locate_stores(db)
-        quarantined = db.quarantine_glitch_prices()
-        if quarantined:
-            log.warning("quarantined %d glitch prices (>80%% below their 30-day average)", quarantined)
-        refreshed, pruned = db.refresh_baselines_and_prune()
-        log.info("baseline prices refreshed: %d, old prices pruned: %d", refreshed, pruned)
-        db.close()
+        try:
+            # Price safety first: a glitch price must be quarantined even when the store mapping below runs long.
+            quarantined = db.quarantine_glitch_prices()
+            if quarantined:
+                log.warning("quarantined %d glitch prices (>80%% below their 30-day average)", quarantined)
+            refreshed, pruned = db.refresh_baselines_and_prune()
+            log.info("baseline prices refreshed: %d, old prices pruned: %d", refreshed, pruned)
+            # TinyFish-only mode does not silently fall back to other scraping platforms. Existing verified
+            # store/place IDs remain intact; optional official Google Places maintenance is a separate job.
+            if "tinyfish" not in sources:
+                try:
+                    locate_stores(db)
+                except Exception:  # best effort: stores keep their last known location
+                    log.exception("store mapping failed; prices are already stored and checked")
+        finally:
+            db.close()
     return 1 if failures else 0
 
 

@@ -8,7 +8,8 @@ import { draftReplacement } from "../ai/agents.js";
 import { AiError } from "../ai/client.js";
 import { addDays, bestUnitPrices } from "../domain/grocery.js";
 import { atHome, withPantry } from "../domain/pantry.js";
-import { validatePlanSafety } from "../domain/safety.js";
+import { effectiveAllergies, validatePlanSafety } from "../domain/safety.js";
+import { withoutAllergenProducts } from "../domain/productChecks.js";
 import {
   applySwap, freshRecipeId, leftovers, planFromStored, reasonProblems, reconcileGrocery, withoutSlot,
   type ExistingLine, type StoredPlan, type SwapReason,
@@ -89,7 +90,7 @@ export async function swapMeal(req: SwapRequest) {
     db().from("grocery_items").select(GROCERY_COLUMNS).eq("menu_id", menu.id),
   ]);
   const ingredients = shortLifeIngredients(rawIngredients);
-  const offers = withEstimates(liveOffers, ingredients, stores);
+  const offers = withEstimates(withoutAllergenProducts(liveOffers, ingredients, effectiveAllergies(prefs)), ingredients, stores);
   const grocery = must(rows, "load grocery list") as GroceryRow[];
   const existing: ExistingLine[] = grocery.map((r) => ({
     id: r.id, ingredientId: r.ingredient_id, trip: r.trip, packs: r.packs, packSize: packSizeOf(r, menu.cost_breakdown),
@@ -165,6 +166,7 @@ export async function swapMeal(req: SwapRequest) {
       });
     } catch (err) {
       if (!(err instanceof AiError)) throw err;
+      if (err.reason === "timeout") throw new PlanningError("ai_failed", "The swap ran out of time; try again");
       lastProblem = new PlanningError("ai_failed", `Swap failed: ${err.message}`);
       feedback = [];
       continue;

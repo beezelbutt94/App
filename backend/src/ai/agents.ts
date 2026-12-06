@@ -17,7 +17,7 @@ import { seasonalContext } from "../domain/season.js";
 import { dietPortions } from "../domain/household.js";
 import { chooseOffer } from "../domain/grocery.js";
 import { effectivePrice, type Offer } from "../domain/types.js";
-import { dietsAllowing, exclusionReason } from "../domain/safety.js";
+import { dietsAllowing, exclusionReason, modelNotes } from "../domain/safety.js";
 import { adultCarbCeiling } from "../domain/planningQuality.js";
 import type { AddOn, Diet } from "../domain/types.js";
 
@@ -354,7 +354,8 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
       addOns: toAddOns((r as { add_ons?: RawAddOn[] }).add_ons, groups),
     })),
     days: out.days.map((d) => ({ day: d.day, meals: d.meals.map((m) => ({ mealType: m.meal_type, recipeId: m.recipe_id })) })),
-    notes: out.notes,
+    // Free-text tips are not covered by the recipe checks: drop any that names an allergen or an excluded food.
+    notes: modelNotes(out.notes, prefs),
   };
 }
 

@@ -1,6 +1,7 @@
 // PR-001: immutable original run evidence, deterministic candidate quarantine.\n// Never write directly to public.products/prices or mark an allergen safe.
 // Secret: TINYFISH_INGEST_SECRET (separate from TinyFish API key).
 import { createClient } from "npm:@supabase/supabase-js@2.49.10";
+import { isCalendarDate } from "./dates.ts";
 
 const cors = { "content-type": "application/json", "cache-control": "no-store" };
 const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: cors });
@@ -77,10 +78,10 @@ Deno.serve(async (req) => {
           Math.abs(i.promo_price_eur * 100 - Math.round(i.promo_price_eur * 100)) > 1e-7)
         return respond(422, { error: "invalid_promotion_price" });
     }
-    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
     for (const field of ["valid_from", "valid_to"] as const) {
       const value = i[field];
-      if (value !== undefined && value !== null && (typeof value !== "string" || !datePattern.test(value)))
+      // A real day only: "2026-11-31" would make Postgres abort the whole run (SQLSTATE 22008).
+      if (value !== undefined && value !== null && !isCalendarDate(value))
         return respond(422, { error: "invalid_promotion_date" });
     }
     if (seen.has(i.external_code)) return respond(422, { error: "duplicate_external_code" });
@@ -102,7 +103,7 @@ Deno.serve(async (req) => {
     p_payload_sha256: hash,
   });
   if (error?.code === "23505") return respond(409, { error: "run_id_conflict", run_id: runId });
-  if (error && ["22023", "22P02", "22007"].includes(error.code ?? ""))
+  if (error && ["22023", "22P02", "22007", "22008"].includes(error.code ?? ""))
     return respond(422, { error: "invalid_run" });
   if (error) return respond(503, { error: "ingestion_unavailable" });
   if (!result || typeof result !== "object") return respond(503, { error: "invalid_ingestion_result" });

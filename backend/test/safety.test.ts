@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exclusionReason, findAllergenWords, validatePlanSafety } from "../src/domain/safety.js";
+import { exclusionReason, findAllergenWords, modelNotes, validatePlanSafety } from "../src/domain/safety.js";
 import type { PlanDraft } from "../src/domain/types.js";
 import { ING, ingredients, prefs } from "./fixtures.js";
 
@@ -42,6 +42,54 @@ describe("allergy safety net", () => {
     expect(findAllergenWords("Пилешки крака с ориз", ["crustaceans"])).toEqual([]);
     expect(findAllergenWords("Салата с раци", ["crustaceans"])).toHaveLength(1);
     expect(findAllergenWords("Spaghetti with BUTTER", ["milk", "gluten"]).map((h) => h.allergen).sort()).toEqual(["gluten", "milk"]);
+  });
+
+  it("knows the common Bulgarian and English words for nuts, fish, gluten and dairy foods", () => {
+    const found = (text: string, allergen: string) => findAllergenWords(text, [allergen]).length > 0;
+    for (const text of ["Поръсете с ядки по желание", "Шепа печени ядки", "Sprinkle with mixed nuts", "A handful of nuts"])
+      expect(found(text, "nuts"), text).toBe(true);
+    for (const text of ["Печен шаран с лимон", "Пъстърва на скара", "Треска на фурна", "Baked carp", "Grilled trout", "Cod with lemon"])
+      expect(found(text, "fish"), text).toBe(true);
+    for (const text of ["Козунак за закуска", "Тутманик", "Погача с масло"]) expect(found(text, "gluten"), text).toBe(true);
+    for (const text of ["Айрян към обяда", "Чаша кефир", "A glass of kefir"]) expect(found(text, "milk"), text).toBe(true);
+  });
+
+  it("reads breaded foods and breakfast cereals as gluten", () => {
+    for (const name of ["Панирано пилешко филе 500г", "Кашкавал пане 400г", "Хрупкави мюсли с мед", "Корнфлейкс с мед 375г",
+      "Гранола с плодове", "Breaded chicken", "Muesli bar"]) {
+      expect(findAllergenWords(name, ["gluten"]).length, name).toBeGreaterThan(0);
+    }
+    expect(findAllergenWords("Панелна чиния", ["gluten"])).toEqual([]);
+  });
+
+  it("reads plural nut names as nuts", () => {
+    for (const name of ["Мед с лешници 250г", "Шам фъстъци печени", "Орехи 200г", "Бадеми сурови"]) {
+      expect(findAllergenWords(name, ["nuts"]).length, name).toBeGreaterThan(0);
+    }
+  });
+
+  it("does not read oat flakes, spreads or codes as nuts or fish", () => {
+    for (const text of ["Овесени ядки с мляко", "Смелете овесените ядки", "Филии с разядка от извара"])
+      expect(findAllergenWords(text, ["nuts"]), text).toEqual([]);
+    expect(findAllergenWords("Овесени ядки с мляко", ["gluten"]).length).toBeGreaterThan(0);
+    expect(findAllergenWords("Enter the code on the pack", ["fish"])).toEqual([]);
+    expect(findAllergenWords("Nutrition is estimated", ["nuts"])).toEqual([]);
+  });
+});
+
+describe("tips written by the model", () => {
+  it("are dropped when they mention a household allergen or an excluded food, and kept otherwise", () => {
+    const tips = ["За Никулден опитайте печен шаран.", "Поръсете салатата с ядки.", "Сгответе боба наведнъж за два дни.",
+      "Добавете гъби към яхнията."];
+    expect(modelNotes(tips, prefs({ allergies: ["fish", "nuts"], excludedIngredients: ["гъби"] }))).toEqual(["Сгответе боба наведнъж за два дни."]);
+    expect(modelNotes(tips, prefs())).toEqual(tips);
+  });
+
+  it("drop a gluten-free household's bread tips and keep at most five short tips", () => {
+    expect(modelNotes(["Хлябът от вчера става за попара."], prefs({ diet: "gluten_free" }))).toEqual([]);
+    const many = Array.from({ length: 8 }, (_, i) => `Съвет ${i + 1}.`);
+    expect(modelNotes(many, prefs())).toEqual(many.slice(0, 5));
+    expect(modelNotes(["", "   ", "x".repeat(600)], prefs())).toEqual([]);
   });
 });
 

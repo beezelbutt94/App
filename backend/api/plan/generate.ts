@@ -13,12 +13,16 @@ import { checkFeasibility, generatePlan, loadInputs, PlanningError, savePlan } f
 import { householdPortions } from "../../src/domain/household.js";
 import { db, must, requireUser } from "../../src/supabase.js";
 import { householdOwnerOf } from "../../src/householdAccess.js";
-import { aiUnavailable } from "../../src/ai/client.js";
+import { aiUnavailable, withAiDeadline } from "../../src/ai/client.js";
 import { reportError } from "../../src/observability.js";
 import { generationQuotaExceeded, DAILY_GENERATION_LIMIT } from "../../src/planner/quota.js";
 import { runBoardPlan } from "../../src/board/controller.js";
 
 export const config = { maxDuration: 300 };
+/** AI work stops this long before the platform stops the function, leaving time to save the menu or its failure. */
+const SAVE_MARGIN_MS = 60_000;
+/** A run cannot outlive the function, so a menu still "generating" after this long was stopped mid-run. */
+const STALE_GENERATING_MS = 10 * 60_000;
 
 const FREE_PLAN_DAYS = 3;
 
@@ -29,6 +33,7 @@ function sofiaToday(): string {
 }
 
 export const POST = handle(async (request) => {
+  const started = Date.now();
   const user = await requireUser(request);
   const body = await readJson(request, Body);
   if (await householdOwnerOf(user.id)) {
@@ -37,11 +42,19 @@ export const POST = handle(async (request) => {
   const prefs = await loadPreferences(user.id);
   if (!prefs) throw new HttpError(409, "onboarding_incomplete", "Complete onboarding first");
 
+  // A run the platform stopped (crash, out of memory) left its menu "generating": record it as failed, so the apps
+  // stop waiting for it and the household can plan again.
+  const { error: staleError } = await db().from("menus").update({
+    status: "failed",
+    error: JSON.stringify({ code: "internal", message: "Generation did not finish", details: null }),
+  }).eq("user_id", user.id).eq("status", "generating").lt("created_at", new Date(started - STALE_GENERATING_MS).toISOString());
+  if (staleError) await reportError(staleError, { route: "plan/generate:stale", userId: user.id });
+
   const [subRes, profileRes, inflightRes, todayRes, adminRes] = await Promise.all([
     db().rpc("has_active_subscription", { uid: user.id }),
     db().from("profiles").select("free_plans_used").eq("id", user.id).single(),
     db().from("menus").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "generating")
-      .gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString()),
+      .gte("created_at", new Date(started - STALE_GENERATING_MS).toISOString()),
     db().from("menus").select("id", { count: "exact", head: true }).eq("user_id", user.id)
       .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString()),
     db().from("app_admins").select("user_id").eq("user_id", user.id).maybeSingle(),
@@ -89,7 +102,7 @@ export const POST = handle(async (request) => {
   // proceeds; the others are removed, so parallel calls cannot buy extra free plans or extra AI spend.
   const racing = must(
     await db().from("menus").select("id").eq("user_id", user.id).eq("status", "generating")
-      .gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString())
+      .gte("created_at", new Date(started - STALE_GENERATING_MS).toISOString())
       .order("created_at", { ascending: true }).order("id", { ascending: true }).limit(1),
     "check concurrent generation",
   ) as { id: string }[];
@@ -98,16 +111,17 @@ export const POST = handle(async (request) => {
     throw new HttpError(409, "already_generating", "A plan is already being generated");
   }
 
-  waitUntil(runGeneration(menu.id, user.id, inputs, premium));
+  waitUntil(runGeneration(menu.id, user.id, inputs, premium, started + config.maxDuration * 1000 - SAVE_MARGIN_MS));
   return json({ menu_id: menu.id, status: "generating", days: prefs.days, free_plan: !premium }, 202);
 });
 
-async function runGeneration(menuId: string, userId: string, inputs: Awaited<ReturnType<typeof loadInputs>>, premium: boolean) {
+async function runGeneration(menuId: string, userId: string, inputs: Awaited<ReturnType<typeof loadInputs>>, premium: boolean,
+  deadline: number) {
   try {
     const allergens = must(await db().from("allergens").select("code, name_en, name_bg"), "allergens") as
       { code: string; name_en: string; name_bg: string }[];
     const names = new Map(allergens.map((a) => [a.code, inputs.prefs.locale === "bg" ? a.name_bg : a.name_en]));
-    const result = await runBoardPlan(inputs, names, { userId, menuId });
+    const result = await withAiDeadline(deadline, () => runBoardPlan(inputs, names, { userId, menuId }));
     await savePlan(menuId, userId, inputs, result);
   } catch (err) {
     const planning = err instanceof PlanningError ? err : null;

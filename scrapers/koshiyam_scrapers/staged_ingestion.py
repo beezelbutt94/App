@@ -29,8 +29,15 @@ def _endpoint() -> str | None:
 
 
 def _iso(value: object) -> str | None:
-    # Never infer publication dates not actually present in a source result.
-    return value if isinstance(value, str) and ISO_DATE.fullmatch(value) else None
+    # Never infer publication dates not actually present in a source result, and never forward a day that does not
+    # exist ("2026-11-31"): the intake would refuse the chain's whole run for it.
+    if not isinstance(value, str) or not ISO_DATE.fullmatch(value):
+        return None
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return None
+    return value
 
 
 def candidate_items(chain: str, raw: object, today: date) -> list[dict]:
@@ -127,7 +134,7 @@ def run_staged(*, dry_run: bool = False, today: date | None = None) -> int:
                     chain, ack.get("state"), len(items), ack.get("quarantined", "unknown"))
                 if not items:
                     failed += 1  # empty provider results never count as healthy ingestion
-            except (httpx.HTTPError, ValueError, TypeError):
+            except (httpx.HTTPError, ValueError, TypeError, AttributeError):
                 log.error("Staging unavailable for %s", chain)
                 failed += 1
     return 1 if failed else 0

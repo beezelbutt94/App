@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assembleOffers, nationalMedians, REFERENCE_PRICES, staleChainsOf, withEstimates } from "../src/planner/data.js";
+import { chooseOffer } from "../src/domain/grocery.js";
 import { weighedColumns } from "../src/domain/types.js";
 import { allergyNotes, priceNotes } from "../src/planner/generate.js";
 import { ingredients, offer, prefs } from "./fixtures.js";
@@ -37,6 +38,21 @@ describe("offers for stale chains", () => {
       "Няма цени за: BILLA Варна. Списъкът за пазаруване е само от другите избрани магазини.",
     ]);
     expect(priceNotes({ prefs: prefs(), offers: { ...set, storesWithoutPrices: [] } })).toEqual([]);
+  });
+
+  it("buys a stale chain's baseline-priced kg goods by weight and its piece goods by the piece", () => {
+    const stale = assembleOffers(stores, [], ["kaufland"], [
+      { chain_code: "kaufland", ingredient_id: "rice", avg_price_per_unit: 28 },
+      { chain_code: "kaufland", ingredient_id: "eggs", avg_price_per_unit: 0.3 },
+    ]);
+    const priced = withEstimates(stale, ingredients(), stores);
+    // 6 g of a 28 EUR/kg ingredient: the minimum weighed 100 g (2.80 EUR), not a whole kilogram (28 EUR).
+    const rice = chooseOffer(0.006, priced.byIngredient.get("rice")!, false, "kg")!;
+    expect(rice.offer.source).toBe("baseline");
+    expect(rice.packs * rice.offer.price).toBeCloseTo(2.8, 2);
+    const eggs = chooseOffer(3, priced.byIngredient.get("eggs")!, false, "pc")!;
+    expect(eggs.offer.soldByWeight).toBeFalsy();
+    expect(eggs.packs).toBe(3);
   });
 });
 

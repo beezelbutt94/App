@@ -180,7 +180,7 @@ class MenuViewModel(
         repeat(40) {
             delay(5_000)
             val m = runCatching { menus.refresh() }.getOrNull()
-            if (m != null && m.status != "generating") return
+            if (m != null && !m.isGenerating()) return
         }
     }
 
@@ -234,7 +234,7 @@ fun MenuScreen(onOpenPremium: () -> Unit) {
 
         val m = menu
         when {
-            starting || m?.status == "generating" -> item { GeneratingCard() }
+            starting || m?.isGenerating() == true -> item { GeneratingCard() }
             m == null -> item {
                 SectionCard {
                     Text(stringResource(R.string.no_plan_yet), style = MaterialTheme.typography.bodyLarge)
@@ -242,7 +242,8 @@ fun MenuScreen(onOpenPremium: () -> Unit) {
                     Button(onClick = { vm.generate(context) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.generate_plan)) }
                 }
             }
-            m.status == "failed" -> item {
+            // A "generating" menu that is no longer generating was stopped mid-run: it failed on our side.
+            m.status == "failed" || m.status == "generating" -> item {
                 val err = m.error?.let { runCatching { AppJson.decodeFromString(MenuError.serializer(), it) }.getOrNull() }
                 SectionCard {
                     // The planning codes say why no safe menu fits; the rest are our side, not the user's budget.
