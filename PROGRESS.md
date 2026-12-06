@@ -2,6 +2,22 @@
 
 > **Current remaining-work index (5 Nov 2026):** [docs/OPEN_WORK_2026-11-05.md](docs/OPEN_WORK_2026-11-05.md). This file includes historical status statements; use [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) and [docs/release/acceptance.json](docs/release/acceptance.json) for release decisions. Do not interpret an [x] in historical entries as current deployment or acceptance.
 
+## 6 December 2026 — owner-requested conflict cleanup
+
+- [x] Verified all 32 open PRs against current declared bases: 10 actual text conflicts, not 26.
+- [x] Refreshed #296, #294, #292, #312 and #301 with ordinary main merges and normal pushes;
+  preserved their histories, draft/visual gates, founder checks and source-evidence regressions.
+  Web tests/builds/types pass on all five; #301 has 658 passing backend tests. Isolated SQL:
+  #292 55 migrations/14 suites; #301 57 migrations/16 suites. No hosted schema or price writes.
+- [x] Verified #333/#335's source is already included by shipped #336; #334 still has unique backend
+  source-ingestion work and must not be discarded. Full path-by-path reasoning and exact updated
+  heads: [docs/CONFLICT_CLEANUP_2026-12-06.md](docs/CONFLICT_CLEANUP_2026-12-06.md).
+- [~] Regenerated #289's pinned maintenance-action update from current main with explicit default
+  permission mode, preserving the prior tool boundary. All 531 backend tests and types pass.
+- [!] #340 awaits active-worker ownership confirmation; #317 retains conflicting design intent and
+  owner visual review. #342 permission expansion and independent #339/#338/#305 safety/QA branches
+  are untouched. No PR merge, force push, APK publication or production promotion was performed.
+
 Read this first when resuming work. One line per requirement from the owner's directives, updated as
 work lands. Status:
 
