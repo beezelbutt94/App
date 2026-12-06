@@ -29,3 +29,8 @@ skip_nonce_check = false
 # No user JWT is sent by the nightly worker; Supabase otherwise rejects before the handler runs.
 [functions.tinyfish-ingest]
 verify_jwt = false
+
+# Stripe sends no Supabase JWT; the handler verifies every request with the Stripe signature instead.
+# Without this a routine `supabase functions deploy` would make the gateway reject every Stripe event.
+[functions.stripe-webhook]
+verify_jwt = false

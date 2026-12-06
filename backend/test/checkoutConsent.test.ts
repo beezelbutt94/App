@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createSession, ensureBilling, ensureCustomer, priceIdFor, rpc, from, config } = vi.hoisted(() => ({
-  createSession: vi.fn(), ensureBilling: vi.fn(), ensureCustomer: vi.fn(), priceIdFor: vi.fn(),
+const { createSession, listSessions, expireSession, ensureBilling, ensureCustomer, priceIdFor, rpc, from, config } = vi.hoisted(() => ({
+  createSession: vi.fn(), listSessions: vi.fn(), expireSession: vi.fn(), ensureBilling: vi.fn(), ensureCustomer: vi.fn(), priceIdFor: vi.fn(),
   rpc: vi.fn(), from: vi.fn(),
   config: { PUBLIC_BASE_URL: "https://api.example.com", STRIPE_REQUIRE_TOS: "1" },
 }));
@@ -10,7 +10,7 @@ vi.mock("../src/observability.js", () => ({ reportError: vi.fn() }));
 vi.mock("../src/billing/stripe.js", () => ({
   PLANS: { monthly: { amountCents: 2000 } }, TRIAL_DAYS: 7,
   ensureBilling, ensureCustomer, priceIdFor,
-  stripe: () => ({ checkout: { sessions: { create: createSession } } }),
+  stripe: () => ({ checkout: { sessions: { create: createSession, list: listSessions, expire: expireSession } } }),
 }));
 vi.mock("../src/supabase.js", () => ({
   requireUser: async () => ({ id: "user-1", email: "user@example.com" }),
@@ -29,11 +29,42 @@ beforeEach(() => {
   vi.clearAllMocks();
   config.STRIPE_REQUIRE_TOS = "1";
   createSession.mockReset().mockResolvedValue(session);
+  listSessions.mockReset().mockResolvedValue({ data: [] });
+  expireSession.mockReset().mockResolvedValue({});
   ensureBilling.mockResolvedValue(undefined);
   ensureCustomer.mockResolvedValue("cus_fixture");
   priceIdFor.mockResolvedValue("price_fixture");
   rpc.mockResolvedValue({ data: true, error: null });
   from.mockReturnValue({ select: () => ({ eq: () => ({ in: async () => ({ data: [], error: null }) }) }) });
+});
+
+describe("Checkout against duplicate subscriptions and trial farming", () => {
+  it("offers a trial with cards only and keeps the session payable for 31 to 41 minutes", async () => {
+    const before = Math.floor(Date.now() / 1000);
+    expect((await POST(request())).status).toBe(200);
+    const params = createSession.mock.calls[0]![0] as { payment_method_types?: string[]; expires_at: number };
+    expect(params.payment_method_types).toEqual(["card"]);
+    expect(params.expires_at - before).toBeGreaterThanOrEqual(31 * 60 - 1);
+    expect(params.expires_at - before).toBeLessThanOrEqual(41 * 60 + 1);
+  });
+
+  it("leaves the payment methods open when no trial is offered", async () => {
+    rpc.mockResolvedValue({ data: false, error: null });
+    expect((await POST(request())).status).toBe(200);
+    expect(createSession.mock.calls[0]![0]).not.toHaveProperty("payment_method_types");
+  });
+
+  it("expires the customer's older open sessions but not the one it returns", async () => {
+    listSessions.mockResolvedValue({ data: [{ id: "cs_old_web" }, { id: session.id }, { id: "cs_old_app" }] });
+    expect((await POST(request())).status).toBe(200);
+    expect(listSessions).toHaveBeenCalledWith({ customer: "cus_fixture", status: "open", limit: 20 });
+    expect(expireSession.mock.calls.map((c) => c[0])).toEqual(["cs_old_web", "cs_old_app"]);
+  });
+
+  it("still returns the new session when expiring the old ones fails", async () => {
+    listSessions.mockRejectedValue(new Error("stripe unavailable"));
+    expect((await POST(request())).status).toBe(200);
+  });
 });
 
 describe("Checkout required consent", () => {

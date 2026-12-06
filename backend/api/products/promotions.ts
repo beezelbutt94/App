@@ -6,6 +6,9 @@ import { HttpError, handle, json } from "../../src/http.js";
 import { db, must, requireUser } from "../../src/supabase.js";
 import { safePromoSnapshot, type PromotionRow } from "../../src/domain/promoSnapshot.js";
 
+// Any canonical uuid (stores.id is a Postgres uuid, so its version nibble is not guaranteed).
+const STORE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function sofiaToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(new Date());
 }
@@ -17,9 +20,8 @@ export const POST = handle(async (request) => {
     "load selected stores",
   ) as { preferred_store_ids?: unknown } | null;
   const ids = prefs?.preferred_store_ids;
-  const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{12}$/i;
   if (ids == null) return json({ items: [], as_of: sofiaToday() });
-  if (!Array.isArray(ids) || ids.length > 3 || ids.some((s) => typeof s !== "string" || !uuid.test(s))) {
+  if (!Array.isArray(ids) || ids.length > 3 || ids.some((s) => typeof s !== "string" || !STORE_ID.test(s))) {
     throw new HttpError(409, "invalid_store_preferences", "Choose valid stores before syncing promotions");
   }
   if (!ids.length) return json({ items: [], as_of: sofiaToday() });

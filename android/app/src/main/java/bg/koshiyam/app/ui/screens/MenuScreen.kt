@@ -445,6 +445,7 @@ private fun SwapResult(state: SwapState, onDismiss: () -> Unit, onOpenPremium: (
                 when (state.code) {
                     "subscription_required" -> stringResource(R.string.swap_limit_free)
                     "swap_limit", "rate_limited" -> stringResource(R.string.swap_limit)
+                    "swap_in_progress" -> stringResource(R.string.swap_in_progress)
                     else -> stringResource(R.string.swap_failed)
                 },
                 color = MaterialTheme.colorScheme.error,

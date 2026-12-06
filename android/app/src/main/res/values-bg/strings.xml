@@ -236,6 +236,7 @@
     <string name="swap_failed">Не намерихме заместител, който да пасва на бюджета и ограниченията ви. Опитайте с друга причина.</string>
     <string name="swap_limit">Използвахте всички смени за това меню.</string>
     <string name="swap_limit_free">Безплатният план включва 3 смени на меню. Абонирайте се за повече.</string>
+    <string name="swap_in_progress">Вече се сменя друго ястие от това меню. Изчакайте да завърши и опитайте отново.</string>
     <string name="choose_city">Или изберете град</string>
     <string name="city">Град</string>
     <string name="send">Изпрати</string>

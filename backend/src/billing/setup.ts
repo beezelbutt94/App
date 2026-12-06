@@ -18,14 +18,26 @@ export function webhookUrlFor(supabaseUrl: string): string {
   return `${supabaseUrl.replace(/\/$/, "")}/functions/v1/stripe-webhook`;
 }
 
-/** The product and one price per plan (found by lookup key, created when missing). Idempotent. */
+type Plan = (typeof PLANS)[keyof typeof PLANS];
+
+/** Whether a Stripe price charges exactly what the plan advertises. */
+const matchesPlan = (price: Stripe.Price, plan: Plan) =>
+  price.unit_amount === plan.amountCents && price.currency === "eur" && price.recurring?.interval === plan.interval &&
+  (price.recurring?.interval_count ?? 1) === 1;
+
+/**
+ * The product and one price per plan, found by lookup key. A missing price is created; a price whose amount or interval
+ * no longer matches PLANS is replaced (the new price takes over the lookup key, the old one is deactivated), so
+ * checkout always charges what the app and the website show. Idempotent.
+ */
 export async function ensureCatalog(stripe: Stripe): Promise<void> {
-  const missing: [string, (typeof PLANS)[keyof typeof PLANS]][] = [];
+  const changes: [string, Plan, Stripe.Price | undefined][] = [];
   for (const [code, plan] of Object.entries(PLANS)) {
     const found = await stripe.prices.list({ lookup_keys: [plan.lookupKey], active: true, limit: 1 });
-    if (!found.data[0]) missing.push([code, plan]);
+    const current = found.data[0];
+    if (!current || !matchesPlan(current, plan)) changes.push([code, plan, current]);
   }
-  if (!missing.length) return;
+  if (!changes.length) return;
   const existing = await stripe.products.search({ query: "metadata['app']:'koshiyam'" });
   const product = existing.data[0] ?? (await stripe.products.create(
     {
@@ -35,7 +47,7 @@ export async function ensureCatalog(stripe: Stripe): Promise<void> {
     },
     { idempotencyKey: "koshiyam-product-v1" },
   ));
-  for (const [code, plan] of missing) {
+  for (const [code, plan, outdated] of changes) {
     await stripe.prices.create(
       {
         product: product.id,
@@ -47,8 +59,10 @@ export async function ensureCatalog(stripe: Stripe): Promise<void> {
         tax_behavior: "inclusive",
         nickname: `КоШиЯм ${code}`,
       },
-      { idempotencyKey: `koshiyam-price-${plan.lookupKey}-${plan.amountCents}` },
+      { idempotencyKey: `koshiyam-price-${plan.lookupKey}-${plan.amountCents}-${plan.interval}` },
     );
+    // Existing subscribers keep the price they signed up for; new checkouts can no longer select the old one.
+    if (outdated) await stripe.prices.update(outdated.id, { active: false });
   }
 }
 
@@ -74,10 +88,8 @@ export async function ensureWebhook(stripe: Stripe, url: string): Promise<{ id: 
   return { id: created.id, secret: created.secret };
 }
 
-/** A default customer-portal configuration (a new Stripe account has none, and the portal refuses to open). */
-export async function ensurePortal(stripe: Stripe): Promise<void> {
-  const defaults = await stripe.billingPortal.configurations.list({ is_default: true, active: true, limit: 1 });
-  if (defaults.data[0]) return;
+/** The current price of every plan, with their product (after ensureCatalog). */
+async function currentPrices(stripe: Stripe): Promise<{ product?: string; prices: string[] }> {
   const prices: string[] = [];
   let product: string | undefined;
   for (const plan of Object.values(PLANS)) {
@@ -88,6 +100,29 @@ export async function ensurePortal(stripe: Stripe): Promise<void> {
       product = typeof price.product === "string" ? price.product : price.product.id;
     }
   }
+  return { product, prices };
+}
+
+/**
+ * A default customer-portal configuration (a new Stripe account has none, and the portal refuses to open). When one
+ * exists, its plan switcher is kept pointing at the current prices, so the portal never sells a retired price.
+ */
+export async function ensurePortal(stripe: Stripe): Promise<void> {
+  const { product, prices } = await currentPrices(stripe);
+  const update = product && prices.length > 1
+    ? { enabled: true, default_allowed_updates: ["price" as const], products: [{ product, prices }] }
+    : undefined;
+  const defaults = await stripe.billingPortal.configurations.list({ is_default: true, active: true, limit: 1 });
+  const current = defaults.data[0];
+  if (current) {
+    const offered = current.features.subscription_update.enabled
+      ? current.features.subscription_update.products?.flatMap((p) => p.prices) ?? []
+      : null;
+    if (update && offered && [...offered].sort().join() !== [...prices].sort().join()) {
+      await stripe.billingPortal.configurations.update(current.id, { features: { subscription_update: update } });
+    }
+    return;
+  }
   await stripe.billingPortal.configurations.create(
     {
       features: {
@@ -95,9 +130,7 @@ export async function ensurePortal(stripe: Stripe): Promise<void> {
         payment_method_update: { enabled: true },
         customer_update: { enabled: true, allowed_updates: ["email"] },
         subscription_cancel: { enabled: true, mode: "at_period_end" },
-        ...(product && prices.length > 1
-          ? { subscription_update: { enabled: true, default_allowed_updates: ["price"], products: [{ product, prices }] } }
-          : {}),
+        ...(update ? { subscription_update: update } : {}),
       },
     },
     { idempotencyKey: `koshiyam-portal-${prices.join("-")}` },

@@ -8,6 +8,19 @@ describe("brochure validity", () => {
     expect(parseValidity("13.11.2026 – 19.11.2026", "2026-11-13")).toEqual({ validFrom: "2026-11-13", validTo: "2026-11-19" });
     expect(parseValidity("29.12 - 04.01.2027", "2026-12-29")).toEqual({ validFrom: "2026-12-29", validTo: "2027-01-04" });
   });
+  it("dates a window without a year the way it reads on the day, across New Year", () => {
+    // Read in late December, a window into January is this December to next January (not last year's, expired).
+    expect(parseValidity("29.12 - 04.01", "2026-12-30")).toEqual({ validFrom: "2026-12-29", validTo: "2027-01-04" });
+    // Read in early January, the same window began last December.
+    expect(parseValidity("29.12 - 04.01", "2027-01-02")).toEqual({ validFrom: "2026-12-29", validTo: "2027-01-04" });
+    // A December window read on 2 January is last December's (expired), not next December's.
+    expect(parseValidity("22.12 - 28.12", "2027-01-02")).toEqual({ validFrom: "2026-12-22", validTo: "2026-12-28" });
+    // A start year without an end year carries into January.
+    expect(parseValidity("29.12.2026 - 04.01", "2026-12-28")).toEqual({ validFrom: "2026-12-29", validTo: "2027-01-04" });
+    const hits = [{ url: "https://www.lidl.bg/c/broshura/s10008123", title: "Брошура 29.12 - 04.01", snippet: "" }];
+    expect(pickBrochures(hits, "lidl", "2026-12-30")).toHaveLength(1);
+  });
+
   it("rejects impossible or season-long windows and text without dates", () => {
     expect(parseValidity("31.02 - 05.03.2026", "2026-02-20")).toBeNull();
     expect(parseValidity("01.09 - 31.12.2026", "2026-11-13")).toBeNull();

@@ -248,6 +248,7 @@
     <string name="swap_failed">We could not find a replacement that fits your budget and restrictions. Try another reason.</string>
     <string name="swap_limit">You have used all swaps for this menu.</string>
     <string name="swap_limit_free">The free plan includes 3 swaps per menu. Subscribe for more.</string>
+    <string name="swap_in_progress">Another meal of this menu is being swapped. Wait for it to finish and try again.</string>
     <string name="choose_city">Or choose a city</string>
     <string name="city">City</string>
     <string name="send">Send</string>

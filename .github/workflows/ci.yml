@@ -131,6 +131,14 @@ jobs:
         run: |
           set -euo pipefail
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/founder_roles_finance.sql | grep -Fx "founder roles finance: ok"
+      - name: Menu swap leases (one swap per menu at a time, limits counted under the claim)
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/menu_swap_leases.sql | grep -Fx "menu swap leases: ok"
+      - name: One trial per card when two accounts claim at the same moment (two sessions)
+        run: |
+          set -euo pipefail
+          PGHOST=localhost PGUSER=postgres bash supabase/tests/claim_trial_race.sh | grep -Fx "claim trial race: ok"
       - name: Blog posts and topic queue (public reads published only, founder publishes, audited)
         run: |
           set -euo pipefail

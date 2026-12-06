@@ -34,18 +34,41 @@ const iso = (y: number, m: number, d: number) => {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d ? `${y}-${pad(m)}-${pad(d)}` : null;
 };
 
+/** Days between `today` and a window: 0 when the window contains it. */
+const distanceDays = (today: string, from: string, to: string) =>
+  today < from ? (Date.parse(from) - Date.parse(today)) / 86_400_000
+    : today > to ? (Date.parse(today) - Date.parse(to)) / 86_400_000 : 0;
+
+/** The years of a window's two ends: as written where the text gives them; otherwise the placement nearest `today`. */
+function windowYears(m1: number, m2: number, start: number | null, end: number | null, today: string): [number, number] {
+  const crosses = m1 > m2; // "29.12 - 04.01" ends in the next year
+  if (start !== null && end !== null) return [start, end];
+  if (end !== null) return [crosses ? end - 1 : end, end];
+  if (start !== null) return [start, crosses ? start + 1 : start];
+  // No year at all: read on 30 Dec, "29.12 - 04.01" is this December to next January; read on 2 Jan, it is last
+  // December to this January, and "22.12 - 28.12" is last December (expired), not next December.
+  const year = Number(today.slice(0, 4));
+  let best: [number, number] = [year, crosses ? year + 1 : year];
+  let bestDistance = Infinity;
+  for (const base of [year - 1, year, year + 1]) {
+    const years: [number, number] = [base, crosses ? base + 1 : base];
+    const from = `${years[0]}-${pad(m1)}-01`, to = `${years[1]}-${pad(m2)}-28`;
+    const distance = distanceDays(today, from, to);
+    if (distance < bestDistance) [best, bestDistance] = [years, distance];
+  }
+  return best;
+}
+
 /**
  * The validity window in a brochure title or text: "13.11 - 19.11.2026", "от 13.11. до 19.11.", "13.11.2026 – 19.11.2026".
- * The year comes from the end date, else from `today`; a window may cross New Year. Windows longer than 45 days are
- * rejected (that is a catalogue for the season, not a weekly brochure, or a misread).
+ * Years come from the text where it gives them, else from `today` (nearest placement); a window may cross New Year.
+ * Windows longer than 45 days are rejected (that is a catalogue for the season, not a weekly brochure, or a misread).
  */
 export function parseValidity(text: string, today: string): { validFrom: string; validTo: string } | null {
   const re = /(\d{1,2})\.(\d{1,2})\.?(?:(\d{4})\s*(?:г\.?)?)?\s*(?:-|–|—|до)\s*(\d{1,2})\.(\d{1,2})\.?(?:(\d{4}))?/g;
-  const year = Number(today.slice(0, 4));
   for (const m of text.matchAll(re)) {
     const [d1, m1, d2, m2] = [m[1], m[2], m[4], m[5]].map(Number) as [number, number, number, number];
-    const y2 = m[6] ? Number(m[6]) : m[3] ? Number(m[3]) : year;
-    const y1 = m[3] ? Number(m[3]) : m1 > m2 ? y2 - 1 : y2;
+    const [y1, y2] = windowYears(m1, m2, m[3] ? Number(m[3]) : null, m[6] ? Number(m[6]) : null, today);
     const from = iso(y1, m1, d1), to = iso(y2, m2, d2);
     if (!from || !to || to < from) continue;
     const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;

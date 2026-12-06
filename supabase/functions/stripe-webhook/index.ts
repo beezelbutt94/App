@@ -46,6 +46,17 @@ const store: Store = {
     const { data } = await db.from("profiles").select("id").eq("stripe_customer_id", customerId).maybeSingle();
     return data?.id ?? null;
   },
+  async userExists(userId) {
+    const { data, error } = await db.from("profiles").select("id").eq("id", userId).maybeSingle();
+    if (error) throw new Error(`profiles: ${error.message}`);
+    return !!data;
+  },
+  async liveSubscriptions(userId) {
+    const { data, error } = await db.from("subscriptions").select("stripe_subscription_id")
+      .eq("user_id", userId).in("status", ["active", "trialing", "past_due"]);
+    if (error) throw new Error(`subscriptions: ${error.message}`);
+    return (data ?? []).map((r: { stripe_subscription_id: string }) => r.stripe_subscription_id);
+  },
   async getSubscription(subscriptionId) {
     const { data } = await db.from("subscriptions").select("*").eq("stripe_subscription_id", subscriptionId).maybeSingle();
     return (data as SubscriptionRow | null) ?? null;

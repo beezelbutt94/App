@@ -1,6 +1,7 @@
 import { requireAdmin } from "@/lib/admin";
 import { loadDashboard } from "@/lib/dashboard";
 import { loadCatalog } from "@/lib/catalogData";
+import { apiBaseUrl } from "@/lib/config";
 import CatalogWorkspace from "./CatalogWorkspace";
 
 export const dynamic = "force-dynamic";
@@ -32,8 +33,8 @@ export default async function CatalogPage({
   await requireAdmin();
   const [catalog, health, version, provider, dashboard] = await Promise.all([
     loadCatalog(await searchParams),
-    publicJson("https://api.koshiyam.app/api/health"),
-    publicJson("https://api.koshiyam.app/api/version"),
+    publicJson(`${apiBaseUrl()}/api/health`),
+    publicJson(`${apiBaseUrl()}/api/version`),
     publicJson("https://admin.koshiyam.app/admin/auth/provider"),
     loadDashboard().catch(() => null),
   ]);
