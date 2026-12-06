@@ -4,7 +4,7 @@ export interface PersonRow {
   id: string; email: string | null; display_name: string | null; created_at: string; free_plans_used: number;
   is_founder: boolean; is_admin: boolean;
   blocked: { reason: string | null; blocked_at: string } | null;
-  roles: { role: "tester" | "moderator"; expires_at: string | null; active: boolean }[];
+  roles: { role: "tester" | "moderator" | "family_pack"; expires_at: string | null; active: boolean }[];
   subscription: { plan: string; status: string; current_period_end: string | null } | null;
 }
 export interface PeoplePage { page: number; page_size: number; total: number; query: string; users: PersonRow[] }

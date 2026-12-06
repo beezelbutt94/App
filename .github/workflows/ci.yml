@@ -109,6 +109,10 @@ jobs:
         run: |
           set -euo pipefail
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/family_pack_interest.sql | grep -Fx "family pack interest: ok"
+      - name: Family pack operator role revocation and audited withdrawal
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/family_pack_operator.sql | grep -Fx "family pack operator: ok"
       - name: Household sharing (access rules and invite codes)
         run: |
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/household_sharing.sql | grep -q "household sharing: ok"
