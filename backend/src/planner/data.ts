@@ -220,13 +220,30 @@ export type OfferRow = Record<string, unknown>;
 // Retailer feeds can misclassify lemon-scented dish detergent as fresh lemons.
 const dishDetergentLabel = /(?:^|[^\p{L}])(?:пр\s*\.\s*съд\s*\.|препарат\s+за\s+(?:миене\s+на\s+)?съдове(?!\p{L}))/iu;
 
-function isDishDetergent(row: OfferRow): boolean {
-  return typeof row.raw_name === "string" && dishDetergentLabel.test(row.raw_name);
+// Confirmed production catalogue rows: prepared purée sold as plain carrots or pasta.
+const rejectedCompositePackIds = new Set([
+  "791147a0-a031-429a-a9a5-ccb3ac252093",
+  "810f4dd9-9011-4e88-85d4-e9bd29723efb",
+  "a7869966-754a-4c1c-a19e-e101a1b2bee9",
+  "bf6608b2-0add-46a3-aa22-f2b1ad53dae4",
+  "45ba7826-7e55-4998-beab-81fe14c321f8",
+]);
+const pureeLabel = /(?:^|[^\p{L}])(?:пюре|pur[eé]e)(?!\p{L})/iu;
+const fishLabel = /(?:^|[^\p{L}])(?:сьомга|salmon|риба\s+тон|tuna)(?!\p{L})/iu;
+
+function rejectedRetailOffer(row: OfferRow): boolean {
+  if (typeof row.product_id === "string" && rejectedCompositePackIds.has(row.product_id)) return true;
+  if (typeof row.raw_name !== "string") return false;
+  const name = row.raw_name.normalize("NFKC");
+  if (dishDetergentLabel.test(name)) return true;
+  // Catch re-imported versions with a different product ID. This is a deny rule, not label verification.
+  return (row.ingredient_id === "carrots" || row.ingredient_id === "pasta")
+    && pureeLabel.test(name) && fishLabel.test(name);
 }
 
 /** Chains to treat as stale: no successful scrape within the window, or no price valid on the planning day. */
 export function staleChainsOf(chains: string[], scrapedRecently: boolean[], rows: OfferRow[]): string[] {
-  const current = new Set(rows.filter((r) => !isDishDetergent(r)).map((r) => r.chain_code as string));
+  const current = new Set(rows.filter((r) => !rejectedRetailOffer(r)).map((r) => r.chain_code as string));
   return chains.filter((c, i) => !scrapedRecently[i] || !current.has(c));
 }
 export interface BaselineRow { ingredient_id: string; chain_code: string; avg_price_per_unit: number }
@@ -262,7 +279,7 @@ export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChain
   const push = (o: Offer) => byIngredient.set(o.ingredientId, [...(byIngredient.get(o.ingredientId) ?? []), o]);
   const covered = new Set<string>(); // "chain:ingredient" with a real offer
   for (const r of rows) {
-    if (isDishDetergent(r)) continue;
+    if (rejectedRetailOffer(r)) continue;
     // Reject invalid price and pack data before it can affect grocery totals or suppress a baseline.
     const packSize = Number(r.pack_size);
     const price = Number(r.price_eur);
