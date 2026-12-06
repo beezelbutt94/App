@@ -1,3 +1,4 @@
+import { displayedUserConflict, accountChanged } from "@/lib/displayedUser";
 import { productLabelsPending } from "@/lib/retailLabelMessage";
 import { API_BASE_URL } from "@/lib/config";
 import { limitedJson, noStore, sameOrigin, userApi } from "@/lib/userApi";
@@ -6,6 +7,7 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-
 const REASONS = ["too_difficult", "too_expensive", "dislike_taste"];
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: noStore });
 const MESSAGES: Record<string, string> = {
+  account_changed: accountChanged,
   unverified_product_labels: productLabelsPending,
   swap_client_outdated: "Обнови приложението, за да смениш ястието.",
   swap_retry_unavailable: "За тази версия повторната заявка е недостъпна. Обнови менюто и провери ястието.",
@@ -25,6 +27,8 @@ export async function POST(request: Request) {
   if (!sameOrigin(request)) return reply({ error: "Невалиден източник." }, 403);
   const { db, user } = await userApi();
   if (!user) return reply({ error: "Влез отново." }, 401);
+  const conflict = displayedUserConflict(request, user.id);
+  if (conflict) return conflict;
   let raw: Record<string, unknown>;
   try { raw = await limitedJson(request) as Record<string, unknown>; } catch { return reply({ error: "Невалидна заявка." }, 400); }
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return reply({ error: "Невалидна заявка." }, 400);
@@ -43,7 +47,7 @@ export async function POST(request: Request) {
   if (!session) return reply({ error: "Влез отново." }, 401);
   try {
     const response = await fetch(`${API_BASE_URL}/api/menus/swap`, {
-      method: retry ? "PUT" : "POST", redirect: "error", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+      method: retry ? "PUT" : "POST", redirect: "error", headers: { "x-koshiyam-user": user.id, Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ menu_id: raw.menu_id, day, meal_index: mealIndex, reason: raw.reason, source: book ? "book" : "generated",
         ...(identified ? { request_id: raw.request_id, expected_recipe_id: raw.expected_recipe_id } : {}),
         ...(book ? { draft_id: raw.draft_id } : {}) }),

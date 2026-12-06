@@ -22,7 +22,7 @@ describe("PESHETS LTD registered operator legal disclosures", () => {
       expect(html).toContain("11");
       expect(html).toContain("36");
       expect(findLegalPlaceholders(html)).toEqual([]);
-      expect(unresolvedFields).toEqual(["support", "privacy", "phone", "effectiveDate", "dpo"]);
+      expect(unresolvedFields).toEqual(["support", "privacy", "effectiveDate", "dpo"]);
     });
   }
 

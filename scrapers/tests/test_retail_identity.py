@@ -25,6 +25,45 @@ CASES = [
     ("kome", "260434", "carrots", "BIO пюре HIPP морков, картоф, дива сьомга 190гр"),
     ("kome", "264320", "pasta", "пюре Plasmon бебешка паста с риба тон и зеленчуци 7+м 200гр"),
     ("lidl", "7210322", "lemons", "Универс.почистващи кърпи с лимон"),
+    ("billa", "38902673", "pasta", "ASTERA XTREME МИКРОГРАН.ПАСТА 75 МЛ"),
+    ("billa", "38918737", "pasta", "ASTERA ПАСТА VITAMIN 3 110ГР"),
+    ("billa", "38924246", "pasta", "ASTERA HOMEOPATHICA KIDS 4+ ПАСТА 50МЛ"),
+    ("billa", "38928168", "pasta", "SENSODYNE ADVANCE CLEAN 75МЛ ПАСТА ЗА ЗЪ"),
+    ("billa", "38950073", "pasta", "SENSODYNE JUNIOR 6-12Г. 50МЛ ПАСТА"),
+    ("cba", "822603", "carrots", "ПЮРЕ БЕБЕЛАН ЯБЪЛКИ КАЙСИИ МОРКОВИ И ВИТ С 4М 190ГР"),
+    ("fantastico", "030682", "lemons", "КЪРПИ ВЛАЖНИ HANKIES ТРАВЕЛ ЛИМОН 15 БР ПЛЪТНИ"),
+    ("fantastico", "030816", "lemons", "КЪРПИЧКИ ВЛАЖНИ HANKIES ЛИМОН 72 БР"),
+    ("fantastico", "034517", "lemons", "КЪРПИ ВЛАЖНИ АНТИБАКТ. HANKIES ЛИМОН 4X15 БР"),
+    ("fantastico", "049194", "lemons", "КЪРПИ ВЛАЖНИ АНТИБАКТ. HANKIES XL ЛИМОН 15 БР"),
+    ("fantastico", "049195", "lemons", "КЪРПИ ВЛАЖНИ АНТИБАКТ. HANKIES XL ЛИМОН 4Х15 БР"),
+    ("kaufland", "00010285", "pasta", "Sensodyne паста Repair&Protect 75мл"),
+    ("kaufland", "00013697", "pasta", "Sensodyne паста Repair&Protect избелв.75"),
+    ("kaufland", "00027206", "pasta", "Sensodyne паста Complete protection 75мл"),
+    ("kaufland", "00028610", "pasta", "Astera паста Homeopathica Natural 75 мл"),
+    ("kaufland", "00028611", "pasta", "Astera паста Homeopathica Whitening 75 м"),
+    ("kaufland", "00028612", "pasta", "Astera паста Homeopathica Sensitive 75 м"),
+    ("kaufland", "00028615", "pasta", "Astera паста Homeopathica Kids 0+ 50 мл"),
+    ("kaufland", "00041036", "pasta", "Astera паста Homeopathica Kids4+50мл"),
+    ("kaufland", "00076864", "pasta", "Astera Parodont паста Black Sea Lye 75"),
+    ("kaufland", "00092553", "pasta", "Astera паста Microgranules Neon 75мл"),
+    ("kaufland", "00107554", "pasta", "Astera паста Microgranules Carbon 75 мл"),
+    ("kaufland", "00112741", "pasta", "Sensodyne паста NourishHealthyWhite 75мл"),
+    ("kaufland", "01004287", "peppers", "Традиция Постни чушки с боб от нашата витрина"),
+    ("kaufland", "04300891", "pumpkin", "Hipp BIO пюре тиква и пуйка 4мес. 190 гр"),
+    ("kaufland", "04803240", "pasta", "Astera паста Microgranules 75 мл"),
+    ("kaufland", "20326637", "tomatoes", "K-Bio Кълцани домати с лук и чесън 400г"),
+    ("kaufland", "20349069", "peppers", "Мегдана Лионски колбас с чушка 900г"),
+    ("kaufland", "20615078", "rice", "K-Bio пюре зеленч.,ориз, пуешко250г 12м+"),
+    ("kaufland", "20664205", "pasta", "AsteraNaturalKids паста Strawberry0+50мл"),
+    ("kaufland", "20664206", "pasta", "Astera Natural паста Tea Tree+Mint 75 мл"),
+    ("kaufland", "20664412", "pasta", "Astera Natural паста Charcoal+Mint 75 мл"),
+    ("kaufland", "20671758", "honey", "Ginger + чай с джиндж., мед, лимон 30г"),
+    ("kaufland", "20751161", "pasta", "SensodyneJunior паста Pronamel6-12г.50мл"),
+    ("kaufland", "20771319", "pasta", "Sensodyne Kids паста Pronamel 2-6г. 50мл"),
+    ("kaufland", "20817596", "pasta", "Sensodyne паста Complete Whitening 75 мл"),
+    ("kaufland", "20837132", "bulgur", "HippOrganic булгур,зеленч,пуешко12м+250г"),
+    ("metro", "341714001001", "bananas", "190Г БЕБЕЛАН П МАН БАНАН 4+М"),
+    ("tmarket", "1093509", "pasta", "Паста SENSODYNE ADVANCE CLEAN 75мл"),
 ]
 
 
@@ -72,3 +111,10 @@ def test_conflicting_observations_do_not_reinstate_a_prepared_product():
 ])
 def test_block_ambiguous_product_forms_from_city_baskets(ingredient, label):
     assert rejected_identity(ingredient, label)
+
+
+def test_liquid_volumes_do_not_establish_produce_weights():
+    assert rejected_identity("lemons", "Лимон 0,75л")
+    assert rejected_identity("apples", "Apple 330ml")
+    assert rejected_identity("lemons", "FROSCH Лимон")
+    assert not rejected_identity("lemons", "Лимони 750 г")

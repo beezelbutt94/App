@@ -37,7 +37,7 @@ export function findLegalPlaceholders(markdown: string): string[] {
 
 
 // Public operator facts only. Populate after verifying mailbox delivery, phone ownership
-// and the effective date. Null means unknown. Set dpo to "not-appointed" only if confirmed.
+// and publication. Null means unknown. Set dpo to "not-appointed" only if confirmed.
 export interface LegalContacts {
   support: string | null;
   privacy: string | null;
@@ -45,8 +45,23 @@ export interface LegalContacts {
   effectiveDate: string | null;
   dpo: string | null;
 }
+// Once the approved policy set is published, pin its first publication time
+// from the deployment record in UTC. Rebuilds never reset the effective date.
+const firstPublishedAtUtc: string | null = null;
+export function firstPublicationDate(utc: string | null): string | null {
+  if (!utc || !/^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(utc)) return null;
+  const instant = new Date(utc);
+  if (!Number.isFinite(instant.getTime()) || instant.toISOString().slice(0, 19) !== utc.slice(0, 19))
+    return null;
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: "Europe/Sofia", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(instant);
+  return ["year", "month", "day"].map(k => parts.find(p => p.type === k)!.value).join("-");
+}
+
 export const operatorContacts: Readonly<LegalContacts> = {
-  support: null, privacy: null, phone: null, effectiveDate: null, dpo: null,
+  support: null, privacy: null, phone: "+359897903231",
+  effectiveDate: firstPublicationDate(firstPublishedAtUtc), dpo: null,
 };
 
 // Record a digest only after review of both documents and all published operator facts.
@@ -59,11 +74,14 @@ const validEmail = (v: string | null) => !!v &&
 const validDay = (v: string | null) => !!v && /^20\d\d-\d\d-\d\d$/.test(v) &&
   Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
 
+export const validBusinessPhone = (phone: string | null) =>
+  /^\+[1-9]\d{7,14}$/.test(phone ?? "");
+
 function missingContacts(c: LegalContacts): (keyof LegalContacts)[] {
   const missing: (keyof LegalContacts)[] = [];
   if (!validEmail(c.support)) missing.push("support");
   if (!validEmail(c.privacy)) missing.push("privacy");
-  if (!/^\+[1-9]\d{7,14}$/.test(c.phone ?? "")) missing.push("phone");
+  if (!validBusinessPhone(c.phone)) missing.push("phone");
   if (!validDay(c.effectiveDate)) missing.push("effectiveDate");
   if (c.dpo !== "not-appointed" && !validEmail(c.dpo)) missing.push("dpo");
   return missing;

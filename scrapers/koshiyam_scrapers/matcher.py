@@ -46,11 +46,51 @@ _BLOCKED = {
     ("kome", "260434"),
     ("kome", "264320"),
     ("lidl", "7210322"),
+    ("billa", "38902673"),
+    ("billa", "38918737"),
+    ("billa", "38924246"),
+    ("billa", "38928168"),
+    ("billa", "38950073"),
+    ("cba", "822603"),
+    ("fantastico", "030682"),
+    ("fantastico", "030816"),
+    ("fantastico", "034517"),
+    ("fantastico", "049194"),
+    ("fantastico", "049195"),
+    ("kaufland", "00010285"),
+    ("kaufland", "00013697"),
+    ("kaufland", "00027206"),
+    ("kaufland", "00028610"),
+    ("kaufland", "00028611"),
+    ("kaufland", "00028612"),
+    ("kaufland", "00028615"),
+    ("kaufland", "00041036"),
+    ("kaufland", "00076864"),
+    ("kaufland", "00092553"),
+    ("kaufland", "00107554"),
+    ("kaufland", "00112741"),
+    ("kaufland", "01004287"),
+    ("kaufland", "04300891"),
+    ("kaufland", "04803240"),
+    ("kaufland", "20326637"),
+    ("kaufland", "20349069"),
+    ("kaufland", "20615078"),
+    ("kaufland", "20664205"),
+    ("kaufland", "20664206"),
+    ("kaufland", "20664412"),
+    ("kaufland", "20671758"),
+    ("kaufland", "20751161"),
+    ("kaufland", "20771319"),
+    ("kaufland", "20817596"),
+    ("kaufland", "20837132"),
+    ("metro", "341714001001"),
+    ("tmarket", "1093509"),
 }
 _NON_STAPLE = re.compile(
     r"почиства|съдомиял|препарат|пр\s*\.\s*съд|детергент|детско меню|шампоан|паниран"
-    r"|detergent|cleansing|cleaning|breaded|baby food|кърпи|салфетк|hankies|wipes|astera|астера|sensodyne|dental|elmex|par[оo]dont|whitening|oral.b|зъб|toothpaste|colgate|aquafresh"
+    r"|detergent|cleansing|cleaning|breaded|baby food|кърпи|салфетк|hankies|frosch|бебелан|plasmon|wipes|astera|астера|sensodyne|dental|elmex|par[оo]dont|whitening|oral.b|зъб|toothpaste|colgate|aquafresh"
 )
+_FRESH = {"oranges", "onions", "peppers", "cucumbers", "potatoes", "bananas", "lemons", "carrots", "apples"}
 _PLAIN = {
     "apples", "bananas", "carrots", "cabbage", "cucumbers", "garlic", "lemons",
     "lettuce", "mushrooms", "onions", "oranges", "potatoes", "pumpkin", "spinach",
@@ -76,6 +116,8 @@ def rejected_identity(ingredient_id: str | None, raw_name: str, chain: str = "",
         return True
     name = unicodedata.normalize("NFKC", raw_name).casefold()
     if ingredient_id == "pasta" and _PASTE.search(name):
+        return True
+    if ingredient_id in _FRESH and re.search(r"[0-9]\s*(?:ml|мл|l|л)(?![a-zа-я])", name):
         return True
     if ingredient_id in _PLAIN and _PREPARED.search(name):
         return True

@@ -8,16 +8,12 @@ on:
         description: Published KZP archive date (YYYY-MM-DD)
         required: true
         type: string
-  push:
-    branches: ['fix/koshiyam-pwa-20261206']
-    paths: ['.github/workflows/kzp-name-audit.yml', 'scrapers/tools/kzp_name_audit.py']
 
 permissions:
   contents: read
 
 jobs:
   review:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[audit-kzp]')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults: {run: {working-directory: scrapers}}
@@ -29,5 +25,5 @@ jobs:
       - run: pip install -e .
       - name: Compare named Kaufland items across public outlet reports
         env:
-          ARCHIVE_DAY: ${{ inputs.day || '2026-12-04' }}
+          ARCHIVE_DAY: ${{ inputs.day }}
         run: python tools/kzp_name_audit.py "$ARCHIVE_DAY"

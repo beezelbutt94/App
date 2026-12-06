@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {title:"Домакинство, наличности и магазини | КоШиЯм"};
 type P = {searchParams:Promise<{city?:string;notice?:string;page?:string}>};
 const notices:Record<string,string>={
+  account_changed:"Активният профил е променен. Презареди страницата и провери профила си.",
   saved:"Промяната е запазена в профила ти.",
   invalid:"Избраната стойност е невалидна или не е налична.",
   unavailable:"Настройките не са достъпни. Презареди страницата и опитай отново.",
@@ -20,10 +21,11 @@ const notices:Record<string,string>={
   limit:"Избран е максималният брой продукти или магазини.",
 };
 
-function StockAction({kind,operation,id,label}:{
-  kind:"pantry"|"store";operation:"add"|"remove";id:string;label:string;
+function StockAction({userId,kind,operation,id,label}:{
+  userId:string;kind:"pantry"|"store";operation:"add"|"remove";id:string;label:string;
 }) {
   return <form action={changeHouseholdStock}>
+    <input type="hidden" name="expectedUser" value={userId}/>
     <input type="hidden" name="kind" value={kind}/>
     <input type="hidden" name="operation" value={operation}/>
     <input type="hidden" name="id" value={id}/>
@@ -75,7 +77,7 @@ export default async function PreferencesPage({searchParams}:P) {
       </section>
       <section className="block" id="pantry"><h2>Налични продукти вкъщи</h2>
         {stable.error?<p role="alert">Каталогът със съставки не е достъпен.</p>:
-         <PantryPicker
+         <PantryPicker key={user.id} userId={user.id}
            selected={pantry.map(id=>pantryNames.get(id)??{id,name_bg:id,category:null})}
            available={available}/>}
       </section>
@@ -88,12 +90,12 @@ export default async function PreferencesPage({searchParams}:P) {
         {(selectedStores.error||cityStores.error)&&<p role="alert">Неуспешно зареждане на магазини.</p>}
         <ul className="ks-guide-grid">{storeOptions.map(s=><li key={s.id} className="ks-guide-card">
           {s.chain_code} — {s.name} ({[s.city, s.address].filter(Boolean).join(", ") || "без адрес"}){" "}
-          <StockAction kind="store" operation={chosen.includes(s.id)?"remove":"add"} id={s.id}
+          <StockAction userId={user.id} kind="store" operation={chosen.includes(s.id)?"remove":"add"} id={s.id}
             label={chosen.includes(s.id)?"Премахни":"Избери"}/>
         </li>)}</ul>
         <ul>{missingSelected.map(id=><li key={id} className="card">
           Неактивен или недостъпен магазин: {id}{" "}
-          <StockAction kind="store" operation="remove" id={id} label="Премахни"/>
+          <StockAction userId={user.id} kind="store" operation="remove" id={id} label="Премахни"/>
         </li>)}</ul>
         {city.length >= 2 && !cityStores.error && <nav aria-label="Страници с магазини" className="actions-inline">
           {page > 0 && <Link href={pageHref(page - 1)}>Предишни магазини</Link>}

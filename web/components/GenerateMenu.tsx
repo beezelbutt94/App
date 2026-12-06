@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 
 const shareUrl = "https://koshiyam.app/?utm_source=member_share&utm_medium=referral";
 
-export default function GenerateMenu({ pendingId = null, freeAvailable = false }: {
+export default function GenerateMenu({ userId, pendingId = null, freeAvailable = false }: {
+  userId: string;
   pendingId?: string | null;
   freeAvailable?: boolean;
 }) {
@@ -76,7 +77,7 @@ export default function GenerateMenu({ pendingId = null, freeAvailable = false }
       }
       // Keep the request ID after transport errors so a retry cannot spend another monthly slot.
       attempt.current ??= crypto.randomUUID();
-      const headers: Record<string,string> = { "x-menu-request": attempt.current };
+      const headers: Record<string,string> = { "x-koshiyam-user": userId, "x-menu-request": attempt.current };
       if (shared) headers["x-menu-shared"] = "yes";
       const r = await fetch("/app/api/generate", {
         method: "POST", headers, signal: AbortSignal.timeout(25000),

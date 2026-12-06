@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CHILD_FOODS, childStage, diets, directionsUrl, goals, stageHints, styles, type ChildStage } from "@/lib/onboarding";
 
@@ -22,10 +22,12 @@ const defaults: PreferenceChoices = {
 const STEPS = ["Домакинство", "Цел и хранене", "Алергии и изключения", "Магазини и бюджет"];
 const isTofu = (text: string) => ["тофу", "tofu"].includes(text.trim().toLowerCase());
 
-export default function Onboarding({ initial, allergens, selectedStores, foods, first }: {
+export default function Onboarding({ userId, initial, allergens, selectedStores, foods, first }: {
+  userId: string;
   initial: Partial<PreferenceChoices> | null; allergens: { code: string; name_bg: string }[]; selectedStores: Store[]; foods: {id: string; name_bg: string}[] | null; first: boolean;
 }) {
   const router = useRouter();
+  const attempt = useRef<string | null>(null);
   const [values, setValues] = useState<PreferenceChoices>(() => {
     const known = Object.fromEntries(Object.entries(initial ?? {}).filter(([, v]) => v !== null && v !== undefined));
     const v = { ...defaults, ...known } as PreferenceChoices;
@@ -125,7 +127,7 @@ export default function Onboarding({ initial, allergens, selectedStores, foods, 
     try {
       if (!saved) {
         const r = await fetch("/app/api/preferences", {
-          method: "POST", headers: { "Content-Type": "application/json" },
+          method: "POST", headers: { "Content-Type": "application/json", "x-koshiyam-user": userId },
           body: JSON.stringify({ ...values, preferred_ingredients: favoritesEdited ? values.preferred_ingredients : undefined, health_consent: consent, child_menu_notice: childNotice, expected_updated_at: values.updated_at }),
         });
         const b = await r.json();
@@ -135,7 +137,12 @@ export default function Onboarding({ initial, allergens, selectedStores, foods, 
         if (b.personalisation_saved === false) setNotice("Основните настройки са запазени. Целта, видът меню и детските настройки ще се включат след обновяване на системата.");
       }
       if (first) {
-        const r = await fetch("/app/api/generate", { method: "POST" });
+        // Keep the account displayed before the save even if the browser session changed.
+        attempt.current ??= crypto.randomUUID();
+        const r = await fetch("/app/api/generate", {
+          method: "POST", headers: { "x-koshiyam-user": userId, "x-menu-request": attempt.current },
+        });
+        if (!r.ok && r.status < 500 && r.status !== 408) attempt.current = null;
         const b = await r.json();
         if (!r.ok) throw Error(b.error);
       }

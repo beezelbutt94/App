@@ -29,7 +29,7 @@ vi.mock("@/lib/userApi", async (original) => {
 import { POST } from "../app/(bg)/app/api/preferences/route";
 
 const request = (extra: object) => new Request("https://koshiyam.app/app/api/preferences", {
-  method: "POST", headers: { origin: "https://koshiyam.app", "content-type": "application/json" },
+  method: "POST", headers: { "x-koshiyam-user":"own", origin: "https://koshiyam.app", "content-type": "application/json" },
   body: JSON.stringify({ diet: "omnivore", budget_eur: 60, timeframe_days: 3, household_adults: 1, household_children: 0,
     children_ages: [], allergies: [], preferred_store_ids: [data.store], excluded_ingredients: [], meals_per_day: 3,
     expected_updated_at: "revision", ...extra }),

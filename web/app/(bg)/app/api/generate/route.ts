@@ -1,3 +1,4 @@
+import { displayedUserConflict, accountChanged } from "@/lib/displayedUser";
 import { API_BASE_URL } from "@/lib/config";
 import { productLabelsPending } from "@/lib/retailLabelMessage";
 import { noStore, sameOrigin, userApi } from "@/lib/userApi";
@@ -16,6 +17,8 @@ export async function POST(request: Request) {
   if (!sameOrigin(request)) return reply({ error: "Невалиден източник." }, 403);
   const { db, user } = await userApi();
   if (!user) return reply({ error: "Влез отново." }, 401);
+  const conflict = displayedUserConflict(request, user.id);
+  if (conflict) return conflict;
   const { data: { session } } = await db.auth.getSession();
   if (!session) return reply({ error: "Влез отново." }, 401);
 
@@ -25,6 +28,7 @@ export async function POST(request: Request) {
     return reply({ error: "Невалидна заявка." }, 400);
   }
   const headers: Record<string, string> = {
+    "x-koshiyam-user": user.id,
     Authorization: `Bearer ${session.access_token}`,
     "Content-Type": "application/json",
   };
@@ -41,6 +45,7 @@ export async function POST(request: Request) {
       return reply({ menu_id: body.menu_id, status: "generating" }, 202);
     }
     const code = body?.error?.code;
+    if (code === "account_changed") return reply({ error: accountChanged, code }, 409);
     if (code === "unverified_product_labels") return reply({ error: productLabelsPending, code }, 409);
     if (response.status === 402 && code === "share_reward_available") {
       return reply({ error: "Сподели КоШиЯм за още едно меню този месец.", code }, 402);

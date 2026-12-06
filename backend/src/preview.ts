@@ -5,6 +5,7 @@ const previewApi = [
   "https://koshiyam-api-git-fix-koshiyam-pwa-20261206-bigar1234-7811.vercel.app",
 ];
 const previewWeb = [
+  "https://koshiyam-web-git-fix-backend-npm-script-approval-bigar1234-7811.vercel.app",
   "https://koshiyam-36vd9k85g-bigar1234-7811.vercel.app",
   "https://koshiyam-web-git-fix-koshiyam-pwa-20261206-bigar1234-7811.vercel.app",
 ];

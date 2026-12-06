@@ -15,7 +15,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllGlobals(); });
-function mount() { GenerateMenu({ pendingId: "pending-menu" }); return m.effects[1]!() as () => void; }
+function mount() { GenerateMenu({ userId: "own", pendingId: "pending-menu" }); return m.effects[1]!() as () => void; }
 const stalled = (_url: string, options: RequestInit) => new Promise<Response>((_resolve, reject) => {
   options.signal!.addEventListener("abort", () => reject(options.signal!.reason), { once: true });
 });

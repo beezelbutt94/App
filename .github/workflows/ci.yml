@@ -52,6 +52,8 @@ jobs:
         with: { node-version: 24, cache: npm, cache-dependency-path: backend/package-lock.json }
       - run: npm ci
       - run: npm audit --audit-level=moderate
+      - name: Verify the same product checks protect saved and new purchases
+        run: cmp src/domain/retailIdentity.ts ../web/lib/retailIdentity.ts
       - run: npm run typecheck
       - name: Verify recipe importer dry-run without credentials
         run: |

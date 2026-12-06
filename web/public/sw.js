@@ -1,5 +1,5 @@
 /* Offline document is static and contains no personalised HTML. Private data stays in IndexedDB. */
-const CACHE="koshiyam-offline-shell-v7";
+const CACHE="koshiyam-offline-shell-v8";
 const STATIC="koshiyam-static-v2";
 self.addEventListener("install",event=>event.waitUntil(
  caches.open(CACHE).then(cache=>cache.add(new Request("/offline.html",{cache:"reload"}))).then(()=>self.skipWaiting())));

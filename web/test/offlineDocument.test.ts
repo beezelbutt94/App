@@ -28,7 +28,7 @@ async function render() {
 async function seed() {
   const lease = await activateOfflineUser("a", "session-a");
   await saveSnapshot(lease, { id: "menu", start_date: "2026-11-26", safety_check_passed: true, plan: { days: [], recipes: [] } } as Parameters<typeof saveSnapshot>[1],
-    [{ id: "item", display_name: "Apples", checked: false, quantity_needed: 1, unit: "kg", packs: 1, category: "produce" } as { id: string; checked: boolean }]);
+    [{ id: "item", display_name: "Apples", identity_screen: "v1", checked: false, quantity_needed: 1, unit: "kg", packs: 1, category: "produce" } as { id: string; checked: boolean }]);
 }
 describe("shipped offline document lease enforcement", () => {
   it("decrypts the authorized snapshot and persists a tick under its current generation", async () => {
@@ -51,7 +51,7 @@ describe("shipped offline document lease enforcement", () => {
 it("two open offline checklists keep both changes across reload; a new account sees neither list nor ticks", async () => {
   const lease = await activateOfflineUser("a","session-a");
   const rows = [
-    {id:"one",checked:false,display_name:"Milk"}, {id:"two",checked:false,display_name:"Rice"},
+    {id:"one",checked:false,display_name:"Milk",identity_screen:"v1"}, {id:"two",checked:false,display_name:"Rice",identity_screen:"v1"},
   ];
   await saveSnapshot(lease, {id:"menu", safety_check_passed:true}, rows);
   const p1 = await render(), p2 = await render();
@@ -63,4 +63,18 @@ it("two open offline checklists keep both changes across reload; a new account s
   await activateOfflineUser("b","session-b");
   expect((await render()).nodes.filter(n=>n.tag==="input")).toHaveLength(0);
   expect(await pendingChecks("b")).toEqual([]);
+});
+
+it.each([undefined, "review"])("never recommends an unscreened or rejected offline purchase (%s)", async identity_screen => {
+  const lease = await activateOfflineUser("a", "session-a");
+  const rows = [{ id:"bad",checked:true,display_name:"Пюре",price_source:"scraper",cost_eur:33,identity_screen }];
+  const menu = { id: "menu", safety_check_passed: true, total_cost_eur: 33 };
+  await saveSnapshot(lease, menu, rows);
+  const page = await render();
+  const text = page.nodes.map(n => n.textContent).join(" ");
+  expect(text).toContain("Пюре");
+  expect(text).toContain("Не купувай");
+  expect(text).not.toContain("33,00");
+  expect(text).not.toContain("Записана каталожна цена");
+  expect(page.nodes.filter(n => n.tag === "input")).toHaveLength(0);
 });

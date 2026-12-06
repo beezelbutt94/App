@@ -1,3 +1,4 @@
+import { screenPurchases, reviewSource, basketWarning } from "@/lib/savedPurchases";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -55,11 +56,13 @@ export default async function MenuDetails({ params, searchParams }: Props) {
   const days = menu.status === "ready" ? projectWeek(menu.plan) : [];
   const little = menu.status === "ready" ? projectLittleOnes(menu.plan) : [];
   const notes = menu.status === "ready" ? planNotes(menu.plan) : [];
-  const { data: items, error: groceryError } = await db.from("grocery_items")
-    .select("id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source,category")
+  const { data: savedItems, error: groceryError } = await db.from("grocery_items")
+    .select("id,ingredient_id,product_id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source,category")
     .eq("menu_id", menu.id).order("display_name").limit(501);
   if (groceryError) throw new Error("Unable to load grocery list");
-  const coverage = priceCoverage(items ?? []);
+  const items = screenPurchases(savedItems ?? []);
+  const purchaseReview = items.some(item => item.price_source === reviewSource);
+  const coverage = priceCoverage(items);
   const total = items && items.length <= 500 ? reconciledCost(items, menu.total_cost_eur) : null;
   // Only the person who generated the menu may change it; household members see it read-only.
   const owner = menu.user_id === user.id && menu.status === "ready";
@@ -73,7 +76,7 @@ export default async function MenuDetails({ params, searchParams }: Props) {
       <h1>Меню от {formatMenuDay(menu.start_date)}</h1>
       {menu.status === "ready" && menu.safety_check_passed && (items ?? []).length <= 500 &&
         <OfflineSnapshotWriter userId={user.id} menu={{id:menu.id,start_date:menu.start_date,days:menu.days,
-          plan:menu.plan,budget_eur:menu.budget_eur,total_cost_eur:menu.total_cost_eur,
+          plan:menu.plan,budget_eur:menu.budget_eur,total_cost_eur:total,
           price_data_stale:menu.price_data_stale,safety_check_passed:menu.safety_check_passed}}
           groceries={items ?? []}/> }
       {notice && NOTICES[notice] && <p role={notice === "pinned" ? "status" : "alert"} className={notice === "pinned" ? "note" : "alert"}>{NOTICES[notice]}</p>}
@@ -82,12 +85,16 @@ export default async function MenuDetails({ params, searchParams }: Props) {
       {coverage.hasUnverified && <p className="alert" role="status">Кошницата включва {coverage.estimatedCount} прогнозни и {coverage.unknownCount} непотвърдени цени. Общата стойност не е гарантирана цена на касата.</p>}
       {(!menu.safety_check_passed || menu.price_data_stale) &&
         <p className="alert" role="status">Провери актуалните цени и всички алергени. Менюто няма потвърдена безопасност или съдържа остарели цени.</p>}
+      <p className="note">Запазеното меню не потвърждава състава на всяка опаковка. Провери етикета и предупрежденията за алергени преди покупка.</p>
+      {purchaseReview && <p role="alert" className="alert">{basketWarning}</p>}
       <nav className="no-print" aria-label="Експорт на меню">
+        {!purchaseReview && <>
         <a href={`/app/menus/${id}/export`} className="btn secondary">Изтегли покупки за Excel (.xlsx)</a>
         <details className="no-print"><summary>Други формати за изтегляне</summary>
           <p><a href={`/app/menus/${id}/export?format=csv`}>CSV (UTF-8, запетая)</a></p>
           <p><a href={`/app/menus/${id}/export?format=csv&delimiter=semicolon`}>CSV (UTF-8, точка и запетая)</a></p>
         </details>
+        </>}
         <PrintMenuButton />
       </nav>
       <section className="block" id="week-details">
@@ -115,7 +122,7 @@ export default async function MenuDetails({ params, searchParams }: Props) {
                 {meal.steps.length > 0 && <ol>{meal.steps.map((s, j) => <li key={j}>{s}</li>)}</ol>}
                 {meal.culinaryReference && <p><a href={meal.culinaryReference} rel="noreferrer">Кулинарен източник</a></p>}
                 {meal.recipeId && <div className="account-actions no-print">
-                  {owner && <MealSwap menuId={menu.id} recipeId={meal.recipeId} day={day.day} mealIndex={i} title={meal.title} book={book} />}
+                  {owner && <MealSwap key={`${user.id}:${menu.id}`} userId={user.id} menuId={menu.id} recipeId={meal.recipeId} day={day.day} mealIndex={i} title={meal.title} book={book} />}
                   <form action={pinMealToBook}><input type="hidden" name="menu_id" value={menu.id} /><input type="hidden" name="recipe_id" value={meal.recipeId} /><button type="submit" className="btn secondary">Запази в книгата</button></form>
                 </div>}
                 </div>

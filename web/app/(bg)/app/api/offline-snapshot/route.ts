@@ -1,3 +1,5 @@
+import { screenPurchases } from "@/lib/savedPurchases";
+import { reconciledCost } from "@/lib/groceryPriceCoverage";
 import {userApi,noStore} from "@/lib/userApi";
 /** Signed-in, RLS-scoped payload; no service role or public caching. Three small statements per call. */
 export async function GET(){
@@ -10,7 +12,7 @@ export async function GET(){
  const menu=menus?.[0];
  if(!menu)return Response.json({userId:user.id,menu:null,groceries:[],stores:{}},{headers:noStore});
  const {data:groceries,error:ge}=await db.from("grocery_items")
-  .select("id,display_name,quantity_needed,unit,packs,cost_eur,regular_cost_eur,is_promo,checked,price_source,category,store_id")
+  .select("id,ingredient_id,product_id,display_name,quantity_needed,unit,packs,cost_eur,regular_cost_eur,is_promo,checked,price_source,category,store_id")
   .eq("menu_id",menu.id).order("display_name").limit(501);
  if(ge || (groceries??[]).length>500)return Response.json({error:"Incomplete shopping list"},{status:503,headers:noStore});
  // Shop names for the "buy at" label; a failed lookup only drops the label, never the list.
@@ -20,5 +22,7 @@ export async function GET(){
   const {data:rows}=await db.from("stores").select("id,name").in("id",storeIds);
   for(const row of rows??[])stores[row.id as string]=row.name as string;
  }
- return Response.json({userId:user.id,menu,groceries:groceries??[],stores},{headers:noStore});
+ const list=screenPurchases(groceries??[]);
+ const checkedMenu={...menu,total_cost_eur:reconciledCost(list,menu.total_cost_eur)};
+ return Response.json({userId:user.id,menu:checkedMenu,groceries:list,stores},{headers:noStore});
 }

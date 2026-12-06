@@ -1,3 +1,4 @@
+import { needsPurchaseReview, basketWarning } from "@/lib/savedPurchases";
 import { NextResponse, type NextRequest } from "next/server";
 import { groceryCsv, type ExportLine } from "@/lib/mealPlanView";
 import { checkedExportLines, groceryWorkbook } from "@/lib/groceryWorkbook";
@@ -29,10 +30,11 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   if (!menu) return unavailable("Not found", 404);
 
   const { data, error, count } = await db.from("grocery_items")
-    .select("display_name,quantity_needed,unit,packs,cost_eur,checked,price_source", { count: "exact" })
+    .select("ingredient_id,product_id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source", { count: "exact" })
     .eq("menu_id", id).order("display_name").range(0, 500);
   if (error || data === null || count === null) return unavailable("Export unavailable", 503);
   if (count > data.length) return unavailable("Too many grocery items for a complete export", 422);
+  if (data.some(needsPurchaseReview)) return unavailable(basketWarning, 422);
   let file: string | Uint8Array<ArrayBuffer>;
   try {
     const lines = checkedExportLines(data as ExportLine[]);

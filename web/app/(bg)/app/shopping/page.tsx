@@ -1,3 +1,4 @@
+import { screenPurchases } from "@/lib/savedPurchases";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -22,10 +23,10 @@ export default async function ShoppingPage() {
   const menu = menus?.[0];
   const { data: items, error: itemError } = menu
     ? await db.from("grocery_items")
-        .select("id,menu_id,display_name,quantity_needed,unit,packs,cost_eur,regular_cost_eur,is_promo,price_source,checked,category,store_id")
+        .select("id,menu_id,ingredient_id,product_id,display_name,quantity_needed,unit,packs,cost_eur,regular_cost_eur,is_promo,price_source,checked,category,store_id")
         .eq("menu_id", menu.id).order("display_name").limit(501)
     : { data: [], error: null };
-  const list = (items ?? []).slice(0, 500);
+  const list = screenPurchases((items ?? []).slice(0, 500));
   // Shop names for the "buy at" label. A failed lookup only drops the label.
   const storeIds = [...new Set(list.map((item) => item.store_id).filter((id): id is string => typeof id === "string"))];
   const stores: Record<string, string> = {};

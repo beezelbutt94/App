@@ -28,7 +28,7 @@ export default async function OnboardingPage() {
   const error = prefs.error || allergens.error || profile.error || stores.error;
   return <AppShell userId={user.id}><div className="wrap">
     {error ? <p role="alert">Настройките не могат да се заредят. Презареди страницата, преди да продължиш.</p>
-      : <Onboarding initial={initial} allergens={allergens.data ?? []} selectedStores={stores.data ?? []} foods={foods.error ? null : foods.data ?? []}
+      : <Onboarding key={user.id} userId={user.id} initial={initial} allergens={allergens.data ?? []} selectedStores={stores.data ?? []} foods={foods.error ? null : foods.data ?? []}
           first={profile.data?.free_plans_used === 0 && needsOnboarding(initial)} />}
   </div></AppShell>;
 }

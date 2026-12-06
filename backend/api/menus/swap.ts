@@ -35,6 +35,9 @@ const sofiaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/So
 
 export const POST = handle(async (request) => {
   const user = await requireUser(request);
+  // The web proxy sends its verified account. Direct clients use the bearer alone.
+  const displayed = request.headers.get("x-koshiyam-user");
+  if (displayed !== null && displayed !== user.id) throw new HttpError(409, "account_changed", "Reload the app and check the active account.");
   const body = await readJson(request, Body);
 
   const receipt = swapReceipt(body, request.method === "PUT");

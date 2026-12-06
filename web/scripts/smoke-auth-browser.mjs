@@ -66,7 +66,7 @@ function simulateAuth(db, key) {
 // Run inside the actual hydrated page. Use native form events so validation,
 // React, the Supabase client, dialog focus and Next routing all take part.
 async function exercise(lang, t, invalid, unavailable) {
-  const page = document.querySelector(".ks-login-page");
+  let page = document.querySelector(".ks-login-page");
   const path = lang === "en" ? "/en/app/login" : "/app/login";
   const email = "auth-smoke@example.invalid";
   const { calls } = window.fixture;
@@ -79,28 +79,41 @@ async function exercise(lang, t, invalid, unavailable) {
     }
     assert(false, msg);
   };
-  const input = (name, value) => {
+  const input = async (name, value) => {
     const field = el("#web-" + name);
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, value);
     field.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise(done => setTimeout(done, 0));
+    assert(el("#web-" + name).value === value, "field did not accept " + name);
   };
   const click = label => {
     const button = Array.from(page.querySelectorAll("button")).find(b => b.textContent === label);
     assert(button && !button.disabled && button.getClientRects().length, "missing button " + label);
     button.click();
   };
-  const alert = text => check(() => el('[role="alert"]')?.textContent === text, "expected localized alert");
+  const alert = text => check(() => el('[role="alert"]')?.textContent === text, "missing alert: " + text);
+  // HTML and the Next router can both be present before React hydrates the
+  // Suspense boundary. Confirm that a harmless toggle works before typing.
+  await check(() => {
+    page = document.querySelector(".ks-login-page");
+    if (!page || !el("#web-password")) return false;
+    if (el("#web-password").type === "text") return true;
+    el("button[aria-pressed]")?.click();
+    return false;
+  }, "password visibility toggle did not hydrate");
+  click(t.hidePassword);
+  await check(() => el("#web-password").type === "password", "hide password");
   assert(document.documentElement.scrollWidth <= innerWidth, "horizontal overflow");
   if (lang === "en") click(t.signupLink);
   await check(() => el("#web-name") && el("h1").textContent === t.headingRegister, "registration form");
-  input("name", "  Test Person  ");
-  input("nickname", "Tester");
-  input("email", email);
-  input("password", "weakpassword");
+  await input("name", "  Test Person  ");
+  await input("nickname", "Tester");
+  await input("email", email);
+  await input("password", "weakpassword");
   click(t.submitRegister);
   await alert(t.weakPassword);
   assert(!calls.length, "weak password reached auth");
-  input("password", "Example9!" + crypto.randomUUID());
+  await input("password", "Example9!" + crypto.randomUUID());
   click(t.showPassword);
   await check(() => el("#web-password").type === "text", "show password");
   click(t.submitRegister);
@@ -114,18 +127,18 @@ async function exercise(lang, t, invalid, unavailable) {
   assert(!page.innerText.includes("private provider detail"), "account status leaked");
   click(t.confirmationDismiss);
   await check(() => !location.search && !el("dialog").open && document.activeElement === el("#web-email"), "dismiss modal");
-  input("email", "");
+  await input("email", "");
   click(t.forgot);
   await alert(t.resetEmailRequired);
   assert(calls.length === 1, "empty email reached auth");
-  input("email", email);
+  await input("email", email);
   click(t.forgot);
   await check(() => el('[role="status"]')?.textContent === t.resetSuccess, "reset message");
   const reset = calls[1];
   const target = new URL(reset.redirect);
   assert(reset.path === "recover" && reset.email === email && target.origin === location.origin &&
     target.pathname === "/app/auth/callback" && target.searchParams.get("next") === path.replace("login", "password-reset"), "reset callback");
-  input("password", "wrong");
+  await input("password", "wrong");
   click(t.submitLogin);
   await alert(invalid);
   assert(!page.innerText.includes("private provider detail"), "provider detail leaked");

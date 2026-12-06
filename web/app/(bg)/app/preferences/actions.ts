@@ -11,6 +11,7 @@ export async function changeHouseholdStock(form: FormData) {
   const db = await sessionClient();
   const {data:{user},error:authError} = await db.auth.getUser();
   if (!user || authError) redirect("/app/login");
+  if (form.get("expectedUser") !== user.id) redirect("/app/preferences?notice=account_changed");
   const kind = String(form.get("kind") ?? "");
   const op = String(form.get("operation") ?? "");
   const id = String(form.get("id") ?? "");

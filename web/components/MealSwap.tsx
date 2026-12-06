@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 
 export type BookOption = { id: string; title: string };
 
-export default function MealSwap({ menuId, recipeId, day, mealIndex, title, book }: { menuId: string; recipeId: string; day: number; mealIndex: number; title: string; book: BookOption[] }) {
+export default function MealSwap({ userId, menuId, recipeId, day, mealIndex, title, book }: { userId: string; menuId: string; recipeId: string; day: number; mealIndex: number; title: string; book: BookOption[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("dislike_taste");
@@ -28,7 +28,7 @@ export default function MealSwap({ menuId, recipeId, day, mealIndex, title, book
       });
       setPending(body);
       const r = await fetch("/app/api/swap", {
-        method: pending ? "PUT" : "POST", headers: { "Content-Type": "application/json" },
+        method: pending ? "PUT" : "POST", headers: { "Content-Type": "application/json", "x-koshiyam-user": userId },
         signal: AbortSignal.timeout(120000), redirect: "error", body,
       });
       const b = await r.json();

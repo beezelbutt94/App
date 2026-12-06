@@ -4,7 +4,7 @@ const m = vi.hoisted(() => ({ user: vi.fn(), menu: vi.fn(), lines: vi.fn(), from
 vi.mock("@/lib/supabase", () => ({ sessionClient: async () => ({ auth: { getUser: m.user }, from: m.from }) }));
 import { GET } from "../app/(bg)/app/menus/[id]/export/route";
 const id = "f96cb398-9527-4f90-a90b-c170492f5701";
-const row = { display_name: "Домати; червени", quantity_needed: 0.5, unit: "kg", packs: 1, cost_eur: 2.5,
+const row = { ingredient_id: "tomatoes", product_id: null, display_name: "Домати; червени", quantity_needed: 0.5, unit: "kg", packs: 1, cost_eur: 2.5,
   checked: false, price_source: "baseline" };
 const request = (query = "") => GET(new NextRequest(`https://qa.example.test/app/menus/${id}/export${query}`), {
   params: Promise.resolve({ id }),
@@ -29,6 +29,13 @@ describe("private grocery downloads", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect([...new Uint8Array(await response.arrayBuffer()).slice(0, 2)]).toEqual([0x50, 0x4b]);
+  });
+  it.each(["?format=xlsx", "?format=csv", "?format=csv&delimiter=semicolon"])("refuses mismatched saved products in %s", async query => {
+    m.lines.mockResolvedValue({ data: [row, { ...row, ingredient_id: "carrots", display_name: "ПЮРЕ БЕБЕЛАН ЯБЪЛКИ КАЙСИИ МОРКОВИ И ВИТ С 4М 190ГР" }], error: null, count: 2 });
+    const response = await request(query);
+    expect(response.status).toBe(422);
+    expect(response.headers.has("content-disposition")).toBe(false);
+    expect(await response.text()).toContain("Не ги купувай");
   });
   it("retains explicit UTF-8 CSV with its BOM and safe quoted Bulgarian text", async () => {
     const response = await request("?format=csv");

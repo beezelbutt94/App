@@ -5,6 +5,7 @@ import { currentOfflineLease, invalidateOfflineLease, pendingChecks, queueCheck 
 import { flushChecks } from "@/lib/shoppingClient";
 import { aisleSections, applyPending, shoppingProgress, verifiedSaving, type ShoppingItem } from "@/lib/shoppingSync";
 import { formatPurchaseQuantity } from "@/lib/groceryPresentation";
+import { purchaseWarning, basketWarning, reviewSource } from "@/lib/savedPurchases";
 import { shownPrice } from "./GroceryReviewList";
 
 const eur = (value: number) => new Intl.NumberFormat("bg-BG", { style: "currency", currency: "EUR" }).format(value);
@@ -90,8 +91,9 @@ export default function ShoppingMode({ userId, menuId, items, stores }: {
     }
   }
 
-  const progress = useMemo(() => shoppingProgress(list), [list]);
-  const sections = useMemo(() => aisleSections(hideDone ? list.filter((item) => !item.checked) : list), [list, hideDone]);
+  const purchaseReview = list.some(item => item.price_source === reviewSource);
+  const progress = useMemo(() => shoppingProgress(list.filter(item => item.price_source !== reviewSource)), [list]);
+  const sections = useMemo(() => aisleSections(hideDone ? list.filter((item) => !item.checked || item.price_source === reviewSource) : list), [list, hideDone]);
   const status = !online ? `Без връзка — ${waiting ? `${waiting} отметки чакат` : "отметките се пазят на това устройство"}`
     : state === "signed_out" ? "Влез отново, за да запишем отметките в профила"
     : state === "sending" ? "Записваме отметките…"
@@ -112,12 +114,18 @@ export default function ShoppingMode({ userId, menuId, items, stores }: {
       </div>
     </div>
     {!storage && <p className="alert" role="status">Това устройство не позволява локално запазване. Отметките се записват само при връзка с интернет.</p>}
-    {progress.total > 0 && progress.done === progress.total &&
+    {purchaseReview && <p className="alert" role="alert">{basketWarning}</p>}
+    {!purchaseReview && progress.total > 0 && progress.done === progress.total &&
       <p className="card shop-done" role="status">Всичко е в кошницата. Приятно готвене!</p>}
     {sections.map((section) => <section key={section.code} className="shop-aisle" aria-labelledby={`aisle-${section.code}`}>
       <h2 id={`aisle-${section.code}`}>{section.label}
-        <small>{section.remaining ? `остават ${section.remaining}` : "готово"}</small></h2>
+        <small>{section.items.some(i => i.price_source === reviewSource) ? "за проверка" : section.remaining ? `остават ${section.remaining}` : "готово"}</small></h2>
       <ul>{section.items.map((item) => {
+        if (item.price_source === reviewSource) return <li className="alert" key={item.id}>
+          <strong>{item.display_name}</strong>
+          <p>{purchaseWarning}</p>
+          {item.checked && <p>Има запазена отметка. Провери опаковката преди употреба.</p>}
+        </li>;
         const saving = verifiedSaving(item);
         const store = item.store_id ? stores[item.store_id] : undefined;
         return <li key={item.id}>

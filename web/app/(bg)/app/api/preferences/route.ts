@@ -1,3 +1,4 @@
+import { displayedUserConflict } from "@/lib/displayedUser";
 import { noStore, sameOrigin, userApi, limitedJson } from "@/lib/userApi";
 import { PERSONALISATION_COLUMNS, childStage, validatePreferences } from "@/lib/onboarding";
 
@@ -9,6 +10,8 @@ export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "Невалиден източник." }, { status: 403, headers: noStore });
   const { db, user } = await userApi();
   if (!user) return Response.json({ error: "Влез отново." }, { status: 401, headers: noStore });
+  const conflict = displayedUserConflict(request, user.id);
+  if (conflict) return conflict;
   try {
     const raw = await limitedJson(request) as Record<string, unknown>;
     const { data: allergens, error: ae } = await db.from("allergens").select("code");

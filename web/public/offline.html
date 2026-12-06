@@ -117,7 +117,10 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
  if(!active||!sameLease(await get("keys","__offline_lifecycle__")))throw Error("Offline session ended");
  el.replaceChildren();
 
- const amounts=items.map(i=>price(i)!=="—"||i.price_source==="baseline"&&Number.isFinite(i.cost_eur)&&i.cost_eur>0?Math.round(i.cost_eur*100):null);
+ const screened=i=>i.identity_screen==="v1"&&i.price_source!=="identity_review";
+ const eligible=items.filter(screened);
+ if(eligible.length!==items.length)node("p","Има продукти за проверка. Не ги купувай по този списък. Отвори менюто с интернет.",el).className="warn";
+ const amounts=items.map(i=>!screened(i)?null:price(i)!=="—"||i.price_source==="baseline"&&Number.isFinite(i.cost_eur)&&i.cost_eur>0?Math.round(i.cost_eur*100):null);
  const cents=amounts.reduce((sum,value)=>sum+(value??0),0);
  const complete=items.length>0&&amounts.every(v=>v!==null)&&Number.isFinite(menu.total_cost_eur)&&Math.round(menu.total_cost_eur*100)===cents;
  node("p",(items.some(i=>i.price_source==="baseline")?"Прогнозна кошница: ":"Изчислена кошница: ")+(complete?
@@ -125,10 +128,10 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
 
  const bar=node("div",undefined,el);bar.className="bar";
  const count=node("strong","",bar);const waiting=node("small","",bar);
- const progress=node("progress",undefined,bar);progress.max=Math.max(items.length,1);
+ const progress=node("progress",undefined,bar);progress.max=Math.max(eligible.length,1);
  async function refreshBar(){
-  count.textContent=items.filter(i=>i.checked).length+" / "+items.length+" ";
-  progress.value=items.filter(i=>i.checked).length;
+  count.textContent=eligible.filter(i=>i.checked).length+" / "+eligible.length+" ";
+  progress.value=eligible.filter(i=>i.checked).length;
   if(!canQueue){waiting.textContent="само за преглед";return}
   const queued=await wait(db.transaction("outbox","readonly").objectStore("outbox").index("userId").count(IDBKeyRange.only(userId)));
   waiting.textContent=queued?queued+" отметки чакат запис в профила":"няма чакащи отметки";
@@ -139,7 +142,7 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
   for(;;){
    const prior=await get("groceries",menuId);
    const latest=await unseal("groceries",prior);
-   if(!latest.some(x=>x.id===item.id))throw Error("Item changed");
+   if(!latest.some(x=>x.id===item.id&&screened(x)))throw Error("Item changed");
    const next=latest.map(x=>x.id===item.id?Object.assign({},x,{checked}):x);
    const enc=await sealed("groceries",menuId,next);
    const tx=db.transaction(["groceries","outbox","keys"],"readwrite"),complete=done(tx);
@@ -167,6 +170,7 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
   if(active&&sameLease(await get("keys","__offline_lifecycle__")))window.location.replace("/app/shopping");
  });
  node("h2","Списък за покупки · меню от "+menu.start_date,el);
+ node("p","Запазеният списък не потвърждава състава на опаковките. Провери етикетите и предупрежденията за алергени.",el);
  if(!menu.safety_check_passed||menu.price_data_stale)node("p","ВНИМАНИЕ: ограниченията или цените изискват повторна проверка.",el).className="warn";
  if(!canQueue)node("p","Отвори приложението веднъж с интернет, за да можеш да отмяташ и без връзка.",el).className="warn";
  const rank=new Map(AISLES.map((a,i)=>[a[0],i]));
@@ -176,9 +180,17 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
  for(const [i,group] of [...groups].sort((a,b)=>a[0]-b[0])){
   const sec=node("section",undefined,el);const head=node("h3",AISLES[i][1],sec);
   const left=node("small","",head);
-  const tally=()=>{const n=group.filter(x=>!x.checked).length;left.textContent=n?"остават "+n:"готово"};tally();
+  const tally=()=>{const n=group.filter(x=>!x.checked).length;left.textContent=group.some(i=>!screened(i))?"за проверка":n?"остават "+n:"готово"};tally();
   const list=node("ul",undefined,sec);
   for(const item of group.sort((a,b)=>String(a.display_name).localeCompare(String(b.display_name),"bg"))){
+   if(!screened(item)){
+    const warning=node("li",undefined,list);
+    node("b",item.display_name,warning);
+    node("p",item.identity_screen==="review"
+     ?"Не купувай и не използвай този продукт за рецептата. Не можем да потвърдим, че е подходящата храна."
+     :"Не купувай по този стар запис. Обнови списъка при връзка с интернет.",warning).className="warn";
+    continue;
+   }
    const row=node("label",undefined,node("li",undefined,list));if(item.checked)row.className="done";
    const box=node("input",undefined,row);box.type="checkbox";box.checked=Boolean(item.checked);box.disabled=!canQueue;
    const main=node("div",undefined,row);node("b",item.display_name,main);
