@@ -118,6 +118,8 @@ export function buildRecipeImportPlan(
         meal_types: [...row.meals], cuisine: row.cuisine, difficulty: row.difficulty,
         servings: 1, prep_minutes: row.prepMinutes, cook_minutes: 0,
         metadata: { source: "legacy_library", source_sha256, primary_protein: row.protein,
+          ...(row.culinaryReference ? { culinary_reference: row.culinaryReference, instruction_author: "KoShiYam" } : {}),
+          ...(row.retailLabelReview ? { retail_label_review: row.retailLabelReview } : {}),
           requires_editorial_review: true },
         published_at: null,
       },

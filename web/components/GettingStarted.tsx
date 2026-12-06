@@ -48,7 +48,7 @@ export function GettingStarted({ lang }: { lang: Lang }) {
       <p>{c.intro}</p>
       <div className="platform-actions">
         <a className="btn" href="/app">{c.web}</a>{" "}
-        <a className="btn secondary" href="/app/login">{c.signIn}</a>
+        <a className="btn secondary" href={lang === "en" ? "/en/app/login" : "/app/login"}>{c.signIn}</a>
       </div>
       <ol className="install-steps card">
         {c.steps.map(([title, body]) => <li key={title}>

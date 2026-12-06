@@ -5,7 +5,7 @@ import { SiteShell } from "@/components/SiteShell";
 export const metadata: Metadata = {
   title: "Примерно седмично меню за четирима със списък за пазаруване",
   description: "Седем вечери от българската кухня, ориентировъчни количества за четири порции и общ списък с продукти за седмицата.",
-  alternates: { canonical: "/guides/sedmichno-menyu-za-semeystvo" },
+  alternates: { canonical: "/guides/sedmichno-menyu-za-semeystvo", languages: { bg: "/guides/sedmichno-menyu-za-semeystvo", en: "/en/guides/weekly-meal-plan-for-four" } },
 };
 
 const dinners = [
@@ -55,7 +55,7 @@ const dinners = [
 
 export default function FamilyDinnerGuide() {
   return (
-    <SiteShell lang="bg">
+    <SiteShell lang="bg" alternate="/en/guides/weekly-meal-plan-for-four">
       <article>
         <header className="ks-article-hero">
           <div className="ks-article-width">

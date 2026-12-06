@@ -30,7 +30,8 @@ describe("download page", () => {
     const html = renderToStaticMarkup(createElement(GettingStarted, { lang }));
     expect(html).toContain('id="download"');
     expect(html).toContain('<a class="btn" href="/app">');
-    expect(html).toContain('href="/app/login"');
+    expect(html).toContain(`href="${lang === "en" ? "/en/app/login" : "/app/login"}"`);
+    if (lang === "en") expect(html).not.toContain('href="/app/login"');
     expect(html).not.toContain(APK_URL);
   });
 });
