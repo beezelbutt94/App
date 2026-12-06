@@ -14,6 +14,7 @@ from datetime import date
 import httpx
 
 from . import tinyfish
+from .clock import sofia_today
 from .http import PoliteClient
 from .sources import deals
 
@@ -74,7 +75,7 @@ def run_staged(*, dry_run: bool = False, today: date | None = None) -> int:
     if not dry_run and (not destination or len(secret) < 32):
         log.error("PR-001 requires pinned Supabase receiver and TINYFISH_INGEST_SECRET before scraping")
         return 2
-    today = today or date.today()
+    today = today or sofia_today()
     started: dict[str, str] = {}
     failed = 0
     with PoliteClient() as browser, tinyfish.TinyFish(key) as agent:

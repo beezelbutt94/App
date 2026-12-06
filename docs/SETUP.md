@@ -74,18 +74,22 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
 **API — `koshiyam-api`**
 1. *Add New → Project* → import `beezelbutt94/App`, **Root Directory `backend`** (region `fra1`
    comes from `vercel.json`).
-2. Environment variables (Production + Preview) from `backend/.env.example`: `SUPABASE_URL`,
-   `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `STRIPE_SECRET_KEY`,
-   `PUBLIC_BASE_URL=https://api.koshiyam.app`, `CRON_SECRET` (any long random string),
-   `APP_DEEP_LINK=koshiyam://billing`, optionally `SENTRY_DSN`. Mark secrets as *Sensitive*.
+2. Environment variables (Production + Preview) from `backend/.env.example`. Required: `SUPABASE_URL`,
+   `SUPABASE_SECRET_KEY` (or the legacy `SUPABASE_SERVICE_ROLE_KEY`), `PUBLIC_BASE_URL=https://api.koshiyam.app`,
+   `CRON_SECRET` (at least 16 random characters). Billing: `STRIPE_SECRET_KEY`, `STRIPE_REQUIRE_TOS=1`,
+   `APP_DEEP_LINK=koshiyam://billing`, `WEB_APP_URL=https://koshiyam.app`. Optional: AI (`ANTHROPIC_API_KEY` or the
+   AI Gateway), feature switches, `BOARD_BRIDGE_SECRET`, `TINYFISH_API_KEY`, `SENTRY_DSN` — each is explained in the
+   template. Mark secrets as *Sensitive*. A missing required value makes every endpoint answer
+   `Invalid server configuration: <names>`.
 3. Deploy, then open `https://<deployment>/api/health` — it should return `{"ok": true, ...}`.
 
 **Website + admin — `koshiyam-web`**
 1. *Add New → Project* → the same repository, **Root Directory `web`** (framework: Next.js).
-2. Environment variables from `web/.env.example`: `SUPABASE_SERVICE_ROLE_KEY` (Sensitive),
-   `ADMIN_EMAILS=bigar1234@gmail.com` (comma-separated), optionally `STRIPE_SECRET_KEY` (a
-   restricted key with read access to Charges is enough) and `NEXT_PUBLIC_PLAY_STORE_URL` once the
-   app is listed. The Supabase URL and public anon key have built-in defaults.
+2. Environment variables from `web/.env.example`: `API_BASE_URL=https://api.koshiyam.app`,
+   `BOARD_BRIDGE_SECRET` (Sensitive, production only, same value as the API's) and `NEXT_PUBLIC_PLAY_STORE_URL`
+   once the app is listed. The Supabase URL and public anon key have built-in defaults. **Never** give the website
+   the Supabase service-role key: it forwards the signed-in user's own session to the API. The dashboard is
+   founder-only in code; `ADMIN_EMAILS` and a website `STRIPE_SECRET_KEY` are not read.
 3. Deploy and check `https://<deployment>/`, `/terms` and `/admin` (preview hosts may open `/admin`).
 
 ## 5. Domains (Vercel-managed `koshiyam.app`)
@@ -102,7 +106,7 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
    Update Android API/website defaults and certificate-pin monitoring in the next accepted signed APK.
 5. Vercel environment settings: API `PUBLIC_BASE_URL=https://api.koshiyam.app` and
    `APP_DOWNLOAD_URL=https://koshiyam.app/download/koshiyam.apk`; web
-   `ADMIN_API_BASE_URL=https://api.koshiyam.app`. Redeploy reviewed code to apply changes.
+   `API_BASE_URL=https://api.koshiyam.app` (the older name `ADMIN_API_BASE_URL` still works). Redeploy reviewed code to apply changes.
 
 ## 6. Railway (price scrapers)
 

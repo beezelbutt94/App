@@ -1,4 +1,4 @@
-import { API_BASE_URL } from "@/lib/config";
+import { apiBaseUrl } from "@/lib/config";
 import { parseAccountAction, safeStripeUrl, type AccountAction } from "@/lib/billingPlans";
 import { limitedJson, noStore, sameOrigin, userApi } from "@/lib/userApi";
 
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
 
   const target = upstream(action);
   try {
-    const response = await fetch(`${API_BASE_URL}${target.path}`, {
+    const response = await fetch(`${apiBaseUrl()}${target.path}`, {
       method: "POST", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
       body: JSON.stringify(target.body), signal: AbortSignal.timeout(20000), cache: "no-store",
     });

@@ -23,6 +23,7 @@ from dataclasses import replace
 from datetime import date, timedelta
 from functools import lru_cache
 
+from ..clock import sofia_today
 from ..db import StoreRow
 from ..geo import EKATTE_CITIES
 from ..http import PoliteClient
@@ -172,7 +173,7 @@ def parse_archive(archive: bytes, day: date, chains: set[str]) -> Iterator[RawOf
 def fetch(client: PoliteClient, chains: set[str], day: date | None = None,
           max_lookback_days: int = 3) -> tuple[date, Iterator[RawOffer]]:
     """Download the newest available archive (yesterday's, or up to `max_lookback_days` back)."""
-    start = day or (date.today() - timedelta(days=1))
+    start = day or (sofia_today() - timedelta(days=1))
     last_error: Exception | None = None
     for back in range(max_lookback_days + 1):
         d = start - timedelta(days=back)

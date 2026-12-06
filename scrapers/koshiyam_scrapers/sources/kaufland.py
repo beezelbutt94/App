@@ -17,6 +17,7 @@ from functools import lru_cache
 
 from bs4 import BeautifulSoup
 
+from ..clock import sofia_today
 from ..db import StoreRow
 from ..http import PoliteClient, fetch_rendered
 from ..models import RawOffer
@@ -252,7 +253,7 @@ def parse_offers(html: str, today: date, *, store: StoreRow | None = None) -> li
 
 
 def fetch(client: PoliteClient, today: date | None = None, *, stores: list[StoreRow] | None = None) -> Iterator[RawOffer]:
-    today = today or date.today()
+    today = today or sofia_today()
     store_by_id = {s.external_id: s for s in (fetch_stores(client) if stores is None else stores)}
     if not set(FLYER_STORES).issubset(store_by_id):
         raise LayoutChanged("Kaufland store finder is missing a requested flyer store")

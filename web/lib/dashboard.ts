@@ -1,3 +1,4 @@
+import { apiBaseUrl } from "./config";
 import { sessionClient } from "./supabase";
 
 export interface Metrics {
@@ -85,7 +86,7 @@ export async function adminApi(path: string, body?: Record<string, unknown>): Pr
   const { data, error } = await client.auth.getSession();
   if (error || !data.session?.access_token) throw new Error("Your administrator session expired. Please sign in again.");
 
-  const base = (process.env.ADMIN_API_BASE_URL || "https://api.koshiyam.app").replace(new RegExp("/$"), "");
+  const base = apiBaseUrl();
   const response = await fetch(`${base}${path}`, {
     method: body ? "POST" : "GET",
     headers: {

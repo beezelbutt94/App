@@ -18,6 +18,8 @@ const CONTENT_SECURITY_POLICY = [
   "upgrade-insecure-requests",
 ].join("; ");
 
+const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(self)";
+
 const config: NextConfig = {
   poweredByHeader: false,
   // One branded 404 for unmatched URLs: the site has several root layouts (bg, en, admin), so no single not-found.
@@ -41,7 +43,9 @@ const config: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          // Geolocation is allowed for this site only: onboarding's "near me" store search calls
+          // navigator.geolocation, which an empty allowlist would always deny.
+          { key: "Permissions-Policy", value: PERMISSIONS_POLICY },
         ],
       },
       {
