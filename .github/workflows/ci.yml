@@ -143,6 +143,10 @@ jobs:
         run: |
           set -euo pipefail
           PGHOST=localhost PGUSER=postgres bash supabase/tests/claim_trial_race.sh | grep -Fx "claim trial race: ok"
+      - name: Nobody becomes a member who owns a household when two joins overlap (two sessions)
+        run: |
+          set -euo pipefail
+          PGHOST=localhost PGUSER=postgres bash supabase/tests/join_household_race.sh | grep -Fx "join household race: ok"
       - name: Blog posts and topic queue (public reads published only, founder publishes, audited)
         run: |
           set -euo pipefail
@@ -180,6 +184,9 @@ jobs:
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -Atc "SELECT to_regclass('public.recipes') IS NULL AND to_regclass('public.recipe_versions') IS NULL AND to_regclass('public.recipe_catalog_changes') IS NULL AND to_regclass('public.recipe_version_approvals') IS NULL" | grep -Fx t
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261105090000_recipe_catalog_v1.sql
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261105091000_recipe_catalog_publisher.sql
+          # The unmodified catalog file recreates the broken recipes read policy: the recovery applies its fix again.
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261206101000_recipes_published_read.sql
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/access_hardening.sql | grep -Fx "access hardening: ok"
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog.sql | grep -Fx "recipe catalog: ok"
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_publisher.sql | grep -Fx "recipe publisher: ok"
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_security.sql | grep -Fx "recipe catalog security: ok"

@@ -200,15 +200,20 @@ const alreadyRefunded = (err: unknown) => {
   return code === "charge_already_refunded";
 };
 
-/** Refund one paid invoice in full, once (the key is shared with every other path that refunds it). */
-async function refundInvoice(stripe: StripeApi, invoiceId: string, userId: string, policy: string): Promise<number> {
+/**
+ * Refund one paid invoice in full, once. Every path that refunds an invoice shares the key AND sends the same request:
+ * Stripe rejects a reused key whose parameters differ, which would fail the webhook on every retry.
+ * Returns the cents refunded now (0 when the charge was already refunded), or null when the invoice has no card
+ * payment to refund.
+ */
+async function refundInvoice(stripe: StripeApi, invoiceId: string, userId: string): Promise<number | null> {
   const payments = await stripe.invoicePayments.list({ invoice: invoiceId, limit: 10 });
   const paid = payments.data.find((p) => p.status === "paid" && p.payment.type === "payment_intent");
   const paymentIntent = idOf(paid?.payment.payment_intent);
-  if (!paymentIntent) return 0;
+  if (!paymentIntent) return null;
   try {
     const refund = await stripe.refunds.create(
-      { payment_intent: paymentIntent, reason: "requested_by_customer", metadata: { policy, user_id: userId } },
+      { payment_intent: paymentIntent, reason: "requested_by_customer", metadata: { user_id: userId } },
       { idempotencyKey: `refund-${invoiceId}` },
     );
     return refund.amount;
@@ -241,7 +246,10 @@ export async function applyRefundWindow(
   // The initial payment and every later payment on this subscription (access ends now, so none of it is used).
   const later = (await chargedInvoices(stripe, sub)).filter((i) => i.id !== initial.invoiceId && paidAtMs(i) >= initial.paidAt);
   for (const invoiceId of [initial.invoiceId, ...later.map((i) => i.id)]) {
-    await refundInvoice(stripe, invoiceId, row.user_id, "48h");
+    const refunded = await refundInvoice(stripe, invoiceId, row.user_id);
+    // The initial payment has nothing to refund (settled outside the card flow): no money went back, so the
+    // subscription is not cut short and no refund is recorded.
+    if (refunded === null && invoiceId === initial.invoiceId) return "no_payment";
   }
   if (sub.status !== "canceled") {
     await stripe.subscriptions.cancel(sub.id, { prorate: false, invoice_now: false }, { idempotencyKey: `cancel-now-${sub.id}` });
@@ -297,12 +305,14 @@ const LIVE = new Set(["active", "trialing", "past_due"]);
  * One live subscription per person. When the user already has an older live subscription, this one is a duplicate
  * (for example an old Checkout tab completed after a newer purchase): cancel it now and refund what it charged.
  * Both deliveries agree on which one is older (Stripe's created time, then id), so the older one is always kept.
+ * The refund is recorded on the duplicate's row, so its own "deleted" event does not refund it a second time.
  */
 export async function enforceSingleSubscription(
   stripe: StripeApi,
   store: Store,
   sub: StripeSubscription,
   row: SubscriptionRow,
+  now: number,
 ): Promise<"single" | "duplicate_cancelled"> {
   const others = (await store.liveSubscriptions(row.user_id)).filter((id) => id !== sub.id);
   let older = false;
@@ -314,7 +324,11 @@ export async function enforceSingleSubscription(
   if (sub.status !== "canceled") {
     await stripe.subscriptions.cancel(sub.id, { prorate: false, invoice_now: false }, { idempotencyKey: `cancel-duplicate-${sub.id}` });
   }
-  for (const invoice of await chargedInvoices(stripe, sub)) await refundInvoice(stripe, invoice.id, row.user_id, "duplicate");
+  let refunded = false;
+  for (const invoice of await chargedInvoices(stripe, sub)) {
+    if ((await refundInvoice(stripe, invoice.id, row.user_id)) !== null) refunded = true;
+  }
+  if (refunded) await store.upsertSubscription({ ...row, refunded_at: row.refunded_at ?? new Date(now).toISOString() });
   return "duplicate_cancelled";
 }
 
@@ -329,7 +343,7 @@ export async function handleEvent(stripe: StripeApi, store: Store, event: Stripe
       const subscription = idOf(obj.subscription as string | { id: string } | null);
       if (obj.mode === "subscription" && subscription) {
         const synced = await syncSubscription(stripe, store, subscription);
-        if (synced.stored && (await enforceSingleSubscription(stripe, store, synced.sub, synced.row)) === "duplicate_cancelled") {
+        if (synced.stored && (await enforceSingleSubscription(stripe, store, synced.sub, synced.row, now)) === "duplicate_cancelled") {
           await syncSubscription(stripe, store, subscription);
         }
       }
@@ -346,7 +360,7 @@ export async function handleEvent(stripe: StripeApi, store: Store, event: Stripe
         });
         if (!synced.stored) {
           await applyRefundWindow(stripe, store, synced.sub, synced.row, now, false);
-        } else if ((await enforceSingleSubscription(stripe, store, synced.sub, synced.row)) === "duplicate_cancelled") {
+        } else if ((await enforceSingleSubscription(stripe, store, synced.sub, synced.row, now)) === "duplicate_cancelled") {
           await syncSubscription(stripe, store, subId);
         }
       }
@@ -374,7 +388,7 @@ export async function handleEvent(stripe: StripeApi, store: Store, event: Stripe
         break;
       }
       if (event.type === "customer.subscription.created") {
-        if ((await enforceSingleSubscription(stripe, store, sub, row)) === "duplicate_cancelled") {
+        if ((await enforceSingleSubscription(stripe, store, sub, row, now)) === "duplicate_cancelled") {
           await syncSubscription(stripe, store, sub.id);
           break;
         }

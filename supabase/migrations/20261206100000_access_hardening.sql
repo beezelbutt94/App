@@ -3,7 +3,8 @@
 --   1. A blocked account loses its roles and can no longer write community, staff-facing or profile data, even
 --      with an access token issued before the block (it stays valid for up to an hour).
 --   2. Menus and shopping lists are read through an index instead of a per-row function call.
---   3. Published recipes are readable by signed-in users, as the grants intend.
+--   3. (Published recipes: see 20261206101000_recipes_published_read.sql, a file of its own because the recipe
+--      catalog is installed out of order and that fix has to be applied again after it.)
 --   4. The forum rate limit no longer tells one user about another user's activity.
 --   5. An invite cannot make someone the owner of a household while they are a member of another one.
 
@@ -71,19 +72,6 @@ create policy grocery_items_check_household on public.grocery_items
   using (user_id = any ((select public.my_household_owner_ids())::uuid[]))
   with check (user_id = any ((select public.my_household_owner_ids())::uuid[]));
 
--- ---------------------------------------------------------------------------------------- 3. published recipes
--- The original policy compared recipe_versions.recipe_id with recipe_versions.id (the unqualified "id"), so no recipe
--- was ever visible. Skipped where the recipe catalog has not been installed yet.
-do $recipes$
-begin
-  if to_regclass('public.recipes') is not null and to_regclass('public.recipe_versions') is not null then
-    drop policy if exists recipes_published_read on public.recipes;
-    create policy recipes_published_read on public.recipes for select to authenticated using (
-      exists (select 1 from public.recipe_versions rv where rv.recipe_id = recipes.id and rv.published_at is not null)
-    );
-  end if;
-end $recipes$;
-
 -- ------------------------------------------------------------------------------------------- 4. forum rate limit
 -- The trigger runs before row level security. A signed-in user writing a row for someone else is refused first, so
 -- the "rate limited" answer can no longer reveal how much that person posted or reported in the last hour.
@@ -133,10 +121,21 @@ language plpgsql volatile security definer set search_path = public as $$
 declare
   me uuid := auth.uid();
   inv public.household_invites;
+  code_owner uuid;
+  person_lock int;
 begin
   if me is null then
     raise exception 'sign in first' using errcode = '28000';
   end if;
+  -- Joins that involve the same person run one after another. Without this, A could join C while B is still joining
+  -- A: each check below would read the other join as not having happened, and A would end up a member who owns a
+  -- household. The joiner and the inviter are locked in one fixed order (by key), so two joins cannot deadlock.
+  select owner_id into code_owner from public.household_invites where code = upper(btrim(p_code));
+  for person_lock in
+    select distinct pg_catalog.hashtext(p::text) from unnest(array[me, code_owner]) p where p is not null order by 1
+  loop
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('household_join'), person_lock);
+  end loop;
   select * into inv from public.household_invites
    where code = upper(btrim(p_code)) for update;
   if not found or inv.used_by is not null or inv.expires_at < now() then
