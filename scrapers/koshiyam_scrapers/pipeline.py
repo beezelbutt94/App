@@ -11,7 +11,7 @@ from statistics import median
 from .catalog_data import by_id
 from .db import PriceRow, ProductRow, StoreRow
 from .geo import city_for
-from .matcher import IngredientMatcher
+from .matcher import IngredientMatcher, rejected_identity
 from .models import RawOffer
 from .normalize import assess_quality, parse_pack_size
 
@@ -83,6 +83,15 @@ def build_batch(offers: Iterable[RawOffer], matcher: IngredientMatcher,
         pkey = (offer.chain, offer.product_code)
         if pkey not in batch.products:
             batch.products[pkey] = _product_for(offer, matcher, known.get(offer.product_code))
+    # Screen every distinct observation, including those with a reused code,
+    # before unit-price medians and writes. A veto invalidates the whole batch
+    # identity, even if a different branch supplied a shorter name first.
+    for chain, code, name in {(o.chain, o.product_code, o.name) for o in offers}:
+        p = batch.products[(chain, code)]
+        if rejected_identity(p.ingredient_id, name, chain, code):
+            p.ingredient_id, p.pack_size, p.pack_unit = None, None, None
+            p.is_low_quality = True
+            p.low_quality_reason = "Rejected retail ingredient identity"
     _reject_unit_price_outliers(batch, offers)
 
     for offer in offers:

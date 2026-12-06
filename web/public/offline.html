@@ -14,10 +14,11 @@ label.done{background:#eef3ee}label.done b{text-decoration:line-through;color:#5
 .warn{color:#8d4316}small{color:#526255}
 a.btn{display:inline-block;background:#165a38;color:#fff;border-radius:10px;padding:11px 14px;text-decoration:none;font-weight:650}
 details summary{cursor:pointer;font-weight:650;min-height:44px;display:flex;align-items:center}
-.days li{margin:4px 0}
+.days li{margin:4px 0}img.wallet{display:block;width:100%;background:white;image-rendering:pixelated}
 </style></head><body><header><h1>КоШиЯм</h1><strong id="net">Без връзка</strong></header>
-<p>Това е последното меню, запазено на това устройство. Отметките се пазят тук и се записват в профила, когато отвориш приложението с интернет. Цените и промоциите може да са остарели.</p>
+<p id="help">Това е последното меню, запазено на това устройство. Отметките се пазят тук и се записват в профила, когато отвориш приложението с интернет. Цените и промоциите може да са остарели.</p>
 <p id="back" hidden><a class="btn" href="/app/shopping">Има връзка — отвори приложението и запиши отметките</a></p>
+<p><a href="/app/cards">Карти</a> · <a href="/app/shopping">Покупки</a></p>
 <main id="content"><p>Зареждане на локалното меню…</p></main><script>
 "use strict";
 const DB="koshiyam-offline-v1";
@@ -25,6 +26,8 @@ const AISLES=[["produce","Плодове и зеленчуци"],["bakery","Пе
 const MEALS={breakfast:"Закуска",lunch:"Обяд",dinner:"Вечеря",snack:"Междинно хранене"};
 const VERIFIED=["kzp_open_data","scraper"];
 const el=document.getElementById("content");
+const walletMode=window.location?.pathname==="/app/cards"||(window.location?.pathname==="/offline.html"&&window.location.hash==="#wallet");
+if(walletMode)document.getElementById("help").textContent="Тук се показват само картите, изрично запазени на това устройство през последните 24 часа.";
 const node=(tag,text,parent)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);parent.append(e);return e};
 const wait=request=>new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)});
 const done=tx=>new Promise((resolve,reject)=>{tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)});
@@ -50,12 +53,12 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
  let active=true;
  db.onversionchange=()=>{active=false;db.close();el.replaceChildren();node("p","Приложението е обновено. Отвори го отново с интернет.",el)};
  const get=(store,id)=>wait(db.transaction(store,"readonly").objectStore(store).get(id));
- const current=await get("meta","current");
+ const current=await get("meta",walletMode?"wallet":"current");
  if(!current||current.expiresAt<Date.now()||!current.enc)throw Error("No current snapshot");
  const userId=current.userId;
  const lease=(await get("keys","__offline_lifecycle__"))?.active;
  if(!lease||lease.userId!==userId||current.generation!==lease.generation)throw Error("Offline session ended");
- const sameLease=state=>state&&state.active&&state.active.userId===userId&&state.active.generation===lease.generation&&state.active.sessionId===lease.sessionId;
+ const sameLease=state=>state&&(!walletMode||state.walletRevision===current.walletRevision)&&state.active&&state.active.userId===userId&&state.active.generation===lease.generation&&state.active.sessionId===lease.sessionId;
  const lifecycle=typeof BroadcastChannel!=="undefined"?new BroadcastChannel("koshiyam-offline-lifecycle"):null;
  async function recheck(){
   if(!active)return;
@@ -84,6 +87,22 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
   return {iv,data};
  };
  const pointer=await unseal("meta",current);
+ if(walletMode){
+  if(!Array.isArray(pointer)||pointer.length>20||!pointer.length||!current.walletRevision)throw Error("Missing wallet");
+  if(!sameLease(await get("keys","__offline_lifecycle__"))||!active||Date.now()>=current.expiresAt)throw Error("Session ended");
+  el.replaceChildren();
+  node("h2","Карти за отстъпки",el);
+  for(const [index,card] of pointer.entries()){
+   if(typeof card.png!=="string"||card.png.length>349528||!/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(card.png))throw Error("Invalid barcode");
+   const section=node("details",undefined,el);
+   node("summary",String(card.chain)+" · Карта "+(index+1),section);
+   const image=node("img",undefined,section);
+   image.alt="Код за сканиране";image.className="wallet";
+   image.src="data:image/png;base64,"+card.png;
+  }
+  window.setTimeout(recheck,Math.max(0,current.expiresAt-Date.now()));
+  return;
+ }
  const menuId=pointer.menuId,stores=pointer.stores||{};
  const menu=await unseal("menus",await get("menus",menuId));
  const basketRecord=await get("groceries",menuId);
@@ -185,5 +204,5 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
   for(const meal of day.meals||[]){const r=byRecipe.get(meal.recipe_id);
    node("li",(MEALS[meal.meal_type]||"Хранене")+": "+((r&&r.name)||"Рецепта"),ul)}}
  node("small","Информацията е записана локално. Не използвай остарели промоции като потвърдени цени.",el);
-})().catch(()=>{el.replaceChildren();node("p","Няма запазено офлайн меню на това устройство. Отвори готово меню веднъж с интернет, за да го запазиш.",el)});
+})().catch(()=>{el.replaceChildren();node("p",walletMode?"Няма запазени офлайн карти с валиден срок. Отвори картите с интернет.":"Няма запазено офлайн меню на това устройство. Отвори готово меню веднъж с интернет, за да го запазиш.",el)});
 </script></body></html>

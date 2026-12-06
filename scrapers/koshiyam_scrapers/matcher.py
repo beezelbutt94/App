@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from .catalog_data import GLOBAL_EXCLUDE, INGREDIENTS, Ingredient
@@ -23,6 +24,44 @@ def _norm(text: str) -> str:
     text = " ".join(_fix_homoglyphs(w) for w in text.split())
     text = re.sub(r"[^\w\s%/]", " ", text)
     return f" {' '.join(text.split())} "
+
+
+
+# Production mismatches from 6 December 2026. Block the retailer code
+# even if a later label drops the composite or non-food description.
+_BLOCKED = {
+    ("billa", "38950959"),
+    ("fantastico", "123531"),
+    ("kaufland", "00087686"),
+    ("kaufland", "00088295"),
+    ("kaufland", "0dea977b27d61f91"),
+    ("kaufland", "20614511"),
+    ("kaufland", "20614533"),
+    ("kaufland", "20727140"),
+    ("kaufland", "flyer:20605300"),
+    ("kome", "260434"),
+    ("kome", "264320"),
+    ("lidl", "7210322"),
+}
+_NON_STAPLE = re.compile(
+    r"почиства|съдомиял|препарат|пр\s*\.\s*съд|детергент|детско меню|шампоан|паниран"
+    r"|detergent|cleansing|cleaning|breaded|baby food"
+)
+_DRY = {"dry_beans", "lentils", "chickpeas", "rice", "pasta"}
+
+
+def rejected_identity(ingredient_id: str | None, raw_name: str, chain: str = "", code: str = "") -> bool:
+    """Identical veto for dictionary, cached AI and manual mappings."""
+    if (chain, code) in _BLOCKED:
+        return True
+    name = unicodedata.normalize("NFKC", raw_name).casefold()
+    if not name.strip() or _NON_STAPLE.search(name):
+        return True
+    if re.search(r"баничк|баниц|banitsa", name) and (ingredient_id != "filo_pastry" or "кори за баница" not in name):
+        return True
+    if re.search(r"пюре|puree|purée", name):
+        return ingredient_id != "tomato_passata" or not re.search(r"домат(?:ено)?\s+пюре|tomato\s+pur[eé]e", name)
+    return ingredient_id in _DRY and re.search(r"варен|консерв|cooked|boiled|canned", name) is not None
 
 
 def _matches_exclusion(name: str, term: str) -> bool:
@@ -63,7 +102,7 @@ class IngredientMatcher:
         label = " ".join(raw_name.casefold().split())
         retail = self._retail.get((chain, source, code, label))
         if retail is not None:
-            return Match(retail, label)
+            return None if rejected_identity(retail.id, raw_name, chain, code) else Match(retail, label)
         name = _norm(raw_name)
         if any(_matches_exclusion(name, w) for w in self._global_exclude):
             return None
@@ -77,4 +116,6 @@ class IngredientMatcher:
             key = (pos, -len(alias))
             if best is None or key < best[:2]:
                 best = (*key, Match(ing, alias.strip()))
-        return best[2] if best else None
+        if not best or rejected_identity(best[2].ingredient.id, raw_name, chain, code):
+            return None
+        return best[2]

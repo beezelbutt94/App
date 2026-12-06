@@ -8,7 +8,7 @@ import {
 import { adultCalorieTarget, householdPortions } from "../domain/household.js";
 import { auditSavedGroceryCoverage } from "../domain/groceryCoverageAudit.js";
 import { macrosPerPortion } from "../domain/nutrition.js";
-import { eggQuantityProblems, menuVarietyProblems, hasCompleteNutrition, nutritionFeedback, planningAdvice, recalculatePlanCalories } from "../domain/planningQuality.js";
+import { eggQuantityProblems, menuPolicyProblems, hasCompleteNutrition, nutritionFeedback, planningAdvice, recalculatePlanCalories } from "../domain/planningQuality.js";
 import { atHome, withPantry } from "../domain/pantry.js";
 import { excessiveProduceProblems } from "../domain/produceQuantity.js";
 import { dietsAllowing, effectiveAllergies, validatePlanSafety } from "../domain/safety.js";
@@ -21,6 +21,9 @@ import { db, must } from "../supabase.js";
 import { loadIngredients, loadOffers, loadStores, loadSwapLessons, withEstimates, type StoreInfo } from "./data.js";
 import type { FinanceAudit } from "../board/controller.js";
 import { expertAdvice } from "../board/experts.js";
+
+import { assertReviewedBasket, labelHold, reviewedInventory } from "./labelInventory.js";
+import { needsPackLabels } from "../domain/retailLabels.js";
 
 export const MAX_ATTEMPTS = 3;
 
@@ -51,7 +54,7 @@ export async function loadInputs(prefs: Preferences, startDate: string, userId?:
     loadOffers(stores, startDate),
     userId ? loadSwapLessons(userId) : Promise.resolve([]),
   ]);
-  return { prefs, startDate, stores, ingredients, offers: withEstimates(offers, ingredients, stores), swapLessons };
+  return reviewedInventory({ prefs, startDate, stores, ingredients, offers: withEstimates(offers, ingredients, stores), swapLessons });
 }
 
 /** The ingredients this household may use at all, decided by code (not by the AI). */
@@ -67,6 +70,7 @@ export function checkFeasibility(inputs: PlanInputs): { feasibility: Feasibility
   const chefPrices = withPantry(prices, atHome(inputs.prefs, inputs.ingredients));
   const allowed = allowedIngredients(inputs, chefPrices);
   if (allowed.length < 8) {
+    if (needsPackLabels(inputs.prefs)) throw labelHold(inputs.prefs);
     throw new PlanningError("no_prices", "Not enough priced ingredients for these stores and restrictions yet", {
       allowed: allowed.length,
     });
@@ -122,16 +126,17 @@ export async function generatePlan(
   allergenNames: Map<string, string>,
   owner: { userId?: string; menuId?: string } = {},
 ): Promise<PlanResult> {
+  inputs = reviewedInventory(inputs);
   const { prefs } = inputs;
   const { feasibility, prices, allowed: codeAllowed } = checkFeasibility(inputs);
 
-  const mode = env().PLANNER;
+  const mode = needsPackLabels(prefs) ? "library" : env().PLANNER;
   if (mode !== "ai") {
     const library = planFromLibrary({ prefs, startDate: inputs.startDate, ingredients: inputs.ingredients,
       offersByIngredient: inputs.offers.byIngredient, prices, allowedIds: new Set(codeAllowed.map((i) => i.id)) },
       owner.menuId ?? randomUUID());
     if (library.ok) {
-      const problems = [...structureFeedback(library.plan, prefs), ...excessiveProduceProblems(library.plan, householdPortions(prefs)), ...(prefs.children > 0 && prefs.budgetEur >= 200 && prefs.budgetEur / (prefs.days * householdPortions(prefs)) >= 7 ? menuVarietyProblems(library.plan) : [])];
+      const problems = [...structureFeedback(library.plan, prefs), ...excessiveProduceProblems(library.plan, householdPortions(prefs)), ...menuPolicyProblems(library.plan)];
       if (problems.length) throw new PlanningError("ai_failed", "Generated menu has an incomplete timeframe", { problems });
       return { plan: library.plan, grocery: finalList(library.plan, inputs), attempts: 1, guidance: [], feasibility, source: "library" };
     }
@@ -177,7 +182,7 @@ export async function generatePlan(
     } catch (err) {
       if (err instanceof AiError) {
         lastProblem = new PlanningError("ai_failed", `Menu generation failed: ${err.message}`);
-        feedback = err.reason === "truncated" ? ["Your answer was too long. Reuse recipes and keep steps short."] : [];
+        feedback = err.reason === "truncated" ? ["Your answer was too long. Use distinct Bulgarian dishes and keep steps short."] : [];
         continue;
       }
       throw err;
@@ -205,7 +210,7 @@ export async function generatePlan(
     const plan = frontLoadPerishables(recalculatePlanCalories(draft, inputs.ingredients), inputs.ingredients);
     const grocery = buildGroceryList(plan, inputs.ingredients, inputs.offers.byIngredient, portions, inputs.startDate,
       prefs.avoidLowQuality, atHome(prefs, inputs.ingredients));
-    const problems: string[] = [...nutritionFeedback(plan, prefs, inputs.ingredients), ...eggQuantityProblems(plan, portions), ...excessiveProduceProblems(plan, portions), ...(prefs.children > 0 && prefs.budgetEur >= 200 && prefs.budgetEur / (prefs.days * portions) >= 7 ? menuVarietyProblems(plan) : [])];
+    const problems: string[] = [...nutritionFeedback(plan, prefs, inputs.ingredients), ...eggQuantityProblems(plan, portions), ...excessiveProduceProblems(plan, portions), ...menuPolicyProblems(plan)];
     if (grocery.missing.length) problems.push(`These ingredients cannot be bought in the chosen stores: ${grocery.missing.join(", ")}.`);
     for (const l of grocery.late) {
       problems.push(`${l.ingredientId} is used on day ${l.day} but spoils by ${l.cookBy}; use it earlier in the week or drop it.`);
@@ -229,12 +234,15 @@ export async function generatePlan(
  * the budget allows (upgradeQuality), only from the shops still on the list.
  */
 export function finalList(plan: PlanDraft, inputs: Pick<PlanInputs, "prefs" | "startDate" | "ingredients" | "offers">): GroceryResult {
+  inputs = reviewedInventory(inputs);
   const { prefs } = inputs;
   const { grocery, offers } = consolidateStores(plan, inputs.ingredients, inputs.offers.byIngredient, householdPortions(prefs),
     inputs.startDate, prefs.avoidLowQuality, atHome(prefs, inputs.ingredients), prefs.budgetEur);
   // Optional product upgrades must not spend the household's entire price-change reserve, and a household that
   // asked for a lower bill keeps the cheapest list.
-  return prefs.avoidLowQuality && prefs.menuGoal !== "save_money" ? upgradeQuality(grocery, offers, prefs.budgetEur, 0.1) : grocery;
+  const result = prefs.avoidLowQuality && prefs.menuGoal !== "save_money" ? upgradeQuality(grocery, offers, prefs.budgetEur, 0.1) : grocery;
+  assertReviewedBasket(inputs, plan, result);
+  return result;
 }
 
 /** A recipe in the shape stored in menus.plan (also used by the swap engine). */
@@ -292,23 +300,23 @@ export function priceNotes(inputs: Pick<PlanInputs, "prefs" | "offers">, estimat
   return notes;
 }
 
-/**
- * Households with allergies are reminded to read labels: products carry no "may contain traces" data, so the
- * app checks ingredients and recipes, never cross-contamination.
- */
+/** Product formulations can change after the recorded review. */
 export function allergyNotes(prefs: Preferences): string[] {
   if (!effectiveAllergies(prefs).length) return [];
   return [prefs.locale === "bg"
-    ? "Менюто е без съставки с вашите алергени, но приложението не знае за следи от тях в продуктите. Проверявайте етикета за „може да съдържа следи от…“."
-    : "The menu has no ingredients with your allergens, but the app cannot know about traces in products. Check labels for \"may contain traces of…\"."];
+    ? "Преди покупка сверете точната опаковка и предупрежденията „може да съдържа следи“. При променен етикет не използвайте продукта."
+    : "Before buying, check the exact pack and any ‘may contain traces’ statement. Do not use a product whose declaration has changed."];
 }
 
 /** Persist a finished plan: the menu row (plan + transparent cost breakdown) and its grocery list. */
 export async function savePlan(menuId: string, userId: string, inputs: PlanInputs, result: PlanResult): Promise<void> {
+  inputs = reviewedInventory(inputs);
   const { prefs, startDate, stores, ingredients } = inputs;
   const { plan, grocery } = result;
+  assertReviewedBasket(inputs, plan, grocery);
   const portions = householdPortions(prefs);
-  const problems = [...structureFeedback(plan, prefs), ...eggQuantityProblems(plan, portions),
+  const problems = [...structureFeedback(plan, prefs), ...menuPolicyProblems(plan), ...eggQuantityProblems(plan, portions),
+    ...validatePlanSafety(plan, ingredients, new Set(ingredients.keys()), prefs).map(v => v.detail),
     ...littleMenuProblems(plan.little, ingredients, prefs),
     ...auditSavedGroceryCoverage(plan, ingredients, portions, grocery, atHome(prefs, ingredients))];
   if (problems.length) throw new PlanningError("ai_failed", "Cannot save an incomplete menu", { problems });
@@ -326,6 +334,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
   const estimatedLines = grocery.lines.filter((l) => l.offer.source === "baseline");
   const costBreakdown = {
     numeric_audit: result.financeAudit ?? null,
+    ...(needsPackLabels(prefs) ? { reviewed_pack_allergies: effectiveAllergies(prefs).sort() } : {}),
     budget_eur: prefs.budgetEur,
     total_eur: grocery.total,
     regular_total_eur: grocery.regularTotal,
@@ -417,7 +426,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
         generation_attempts: result.attempts,
         error: null,
       })
-      .eq("id", menuId),
+      .eq("id", menuId).eq("user_id", userId).eq("status", "generating").select("id").single(),
     "save menu",
   );
 }

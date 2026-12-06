@@ -73,7 +73,17 @@ class Database:
             role = cur.fetchone()
         self.conn.rollback()
         if role != ("koshiyam_scraper", False, False):
-            raise PermissionError("TinyFish ingestion requires the restricted koshiyam_scraper database role")
+            raise PermissionError("Ingestion requires the restricted koshiyam_scraper database role")
+
+    def check_storage(self) -> None:
+        """Early warning only. Never delete history or stop a run based on a quota estimate."""
+        with self.conn.cursor() as cur:
+            cur.execute("select pg_database_size(current_database()), pg_total_relation_size('public.prices')")
+            total, prices = cur.fetchone()
+        self.conn.rollback()
+        log.info("Database size: %d bytes, prices including indexes: %d bytes", total, prices)
+        if total >= 450_000_000:
+            print("::warning::Database near or above the Free size allowance. Check billed usage and disk/WAL headroom.")
 
     # --- runs -----------------------------------------------------------------------------
     def start_run(self, source: str, chain: str | None) -> int:
@@ -347,9 +357,18 @@ class Database:
                       normalized_at = coalesce(public.products.normalized_at, excluded.normalized_at)
                 -- A reused numeric Kaufland code must never rename an existing
                 -- product (including one whose manual/AI match is protected).
-                where excluded.chain_code <> 'kaufland' or excluded.external_code !~ '^[0-9]+$'
+                where (excluded.chain_code <> 'kaufland' or excluded.external_code !~ '^[0-9]+$'
                    or lower(btrim(regexp_replace(public.products.raw_name, '[[:space:]]+', ' ', 'g')))
-                    = lower(btrim(regexp_replace(excluded.raw_name, '[[:space:]]+', ' ', 'g')))
+                    = lower(btrim(regexp_replace(excluded.raw_name, '[[:space:]]+', ' ', 'g'))))
+                  and (public.products.raw_name, public.products.image_url, public.products.ingredient_id,
+                       public.products.pack_size, public.products.pack_unit, public.products.sold_by_weight,
+                       public.products.quality_score, public.products.is_low_quality, public.products.low_quality_reason,
+                       public.products.normalized_by)
+                  is distinct from
+                      (excluded.raw_name, coalesce(excluded.image_url, public.products.image_url),
+                       excluded.ingredient_id, excluded.pack_size, excluded.pack_unit, excluded.sold_by_weight,
+                       excluded.quality_score, excluded.is_low_quality or public.products.is_low_quality,
+                       coalesce(excluded.low_quality_reason, public.products.low_quality_reason), excluded.normalized_by)
                 """
             )
             count = cur.rowcount

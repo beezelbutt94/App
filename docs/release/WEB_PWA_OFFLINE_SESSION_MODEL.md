@@ -1,15 +1,24 @@
-# Web PWA offline session model
+# Web PWA offline data
 
-IndexedDB schema v4 binds menu, grocery and pointer records to a foreground account/session lease. Encryption remains AES-256-GCM with non-extractable per-account device keys and record/account additional authenticated data. This protects stored records; it does not protect a device/browser profile that an attacker can already use or scripts running in the app's origin.
+An authenticated page associates its local copies with one account and one Supabase session. The browser SDK provides this cache identity. The server checks authentication and row access independently. Menu, grocery and pointer records use AES-256-GCM with a non-extractable key and account/record binding. The queue stores item IDs, timestamps and checkbox state. A user or script with access to this browser profile can use the key.
 
-An authenticated page prepares account isolation before network requests, including an account with no menu. It obtains the current session identity through the Supabase browser SDK; this is local cache bookkeeping, not an authorization substitute. Server reads and writes retain Auth/RLS checks. A new account or session removes the previous device snapshot and keys.
+IndexedDB v4 drops pre-v4 device records, including unsent grocery ticks. Those records lack session binding. Before rollout, ask users to reconnect and sync their old clients. Server records are unchanged. Users can download ready menus again online. Grocery updates from old clients without an expected account ID are refused. Reload old tabs to resume sync.
 
-Each asynchronous write captures one lease. Key creation and final record/outbox writes check its generation in the same transaction as the mutation. Logout deletes content, queued ticks and crypto keys and revokes the lease in one transaction. A delayed encryption, key generation or response cannot use the old lease to recreate content. Stale acknowledgements cannot settle a later generation's tick. The static offline page applies the same transaction guard; lifecycle notifications remove its displayed snapshot when another tab signs out or switches accounts.
+## Privacy checks
 
-Only non-secret SHA-256 session revocation markers remain after cleanup, until browser site data is cleared. No access/refresh token, email, allergy or menu is stored in those markers. They prevent an old mounted tab from reactivating the session it held before logout. A new sign-in has a new session identity. Account deletion and completed password recovery also invoke cleanup. Denied IndexedDB must not prevent server-side sign-out.
+- Foreground checks reconcile session changes on pages without menus. Logout, completed password recovery and confirmed account deletion request local cleanup. Sign-out continues if IndexedDB is unavailable. Verify cleanup before sharing a device.
+- Logout removes content, the queue and device keys together. A random revision and SHA-256 hashes of ended session identifiers remain to prevent old tabs from restoring those sessions. No access or refresh token is stored in IndexedDB.
+- Key creation, encrypted writes and queued changes check the captured session generation in the write transaction. Authentication failures invalidate that generation. Delayed rejections and acknowledgements cannot erase a successor's data.
+- The offline document rechecks access after decryption, on lifecycle broadcasts, on focus and after page restoration. A disconnected device cannot discover a server-side revocation until it reconnects. Keep devices locked.
 
-The v3 to v4 upgrade discards old device caches that lack lease metadata. No server/customer records are deleted. Ready menus can be saved again online. The worker shell version changes so the lease-aware offline document is fetched on update.
+## Offline cards in QA
 
-Verification uses in-memory IndexedDB with real Web Crypto, controlled delayed operations, actual component handlers and execution of the shipped offline script with DOM boundary doubles. These checks do not establish persistent browser storage, installed standalone mode, old-tab update delivery, mobile layout or real network reconnect acceptance. Those remain browser release gates.
+Set `KOSHIYAM_OFFLINE_WALLET=1` in an isolated Vercel Preview or a local development environment. The production gate refuses offline exports. Existing authenticated online barcodes stay available.
 
-References: [MDN IndexedDB transaction lifetime](https://developer.mozilla.org/en-US/docs/Web/API/IDBTransaction), [Supabase session semantics](https://supabase.com/docs/guides/auth/sessions).
+A user can explicitly save or remove all static cards on one device. The server requires the expected account and queries that owner's records. It generates PNG copies without printed card numbers. The client rejects SVG, redirects and invalid PNG signatures. It seals card IDs, retailer names and rasters in one expiring record. A person who can scan the raster can recover its code. Dynamic codes and activated coupons still require the retailer's app.
+
+The offline page renders cards only in its wallet view. Access expires after 24 hours by device clock. Expiry blocks rendering and is not a guarantee of immediate physical erasure. Card IDs are checked when the online wallet opens again. Membership changes discard the saved wallet. Removal advances a revision that blocks outstanding downloads from restoring deleted copies. Application logout clears the key.
+
+## Required acceptance
+
+Run the regression suites with synthetic accounts, in-memory IndexedDB and Web Crypto. Separately verify installed PWA updates, old tabs, a blocked upgrade, offline reload and reconnect, account switching, logout, expired sessions and server-side revocation on real devices. Confirm the browser back button cannot reveal the previous user's snapshot. Verify opt-in, QR and linear scanning, expiry, removal and failed download on isolated Preview before any production wallet decision.

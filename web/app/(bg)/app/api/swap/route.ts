@@ -1,3 +1,4 @@
+import { productLabelsPending } from "@/lib/retailLabelMessage";
 import { API_BASE_URL } from "@/lib/config";
 import { limitedJson, noStore, sameOrigin, userApi } from "@/lib/userApi";
 
@@ -5,6 +6,7 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-
 const REASONS = ["too_difficult", "too_expensive", "dislike_taste"];
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: noStore });
 const MESSAGES: Record<string, string> = {
+  unverified_product_labels: productLabelsPending,
   subscription_required: "Безплатното меню има 3 смени. С абонамент получаваш повече.",
   swap_limit: "Достигнат е лимитът на смени за това меню.",
   rate_limited: "Достигнат е дневният лимит на смени. Опитай утре.",
@@ -29,7 +31,7 @@ export async function POST(request: Request) {
   if (!session) return reply({ error: "Влез отново." }, 401);
   try {
     const response = await fetch(`${API_BASE_URL}/api/menus/swap`, {
-      method: "POST", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+      method: "POST", redirect: "error", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ menu_id: raw.menu_id, day, meal_index: mealIndex, reason: raw.reason, source: book ? "book" : "generated",
         ...(book ? { draft_id: raw.draft_id } : {}) }),
       signal: AbortSignal.timeout(110000), cache: "no-store",

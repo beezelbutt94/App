@@ -9,13 +9,16 @@ import { waitUntil } from "@vercel/functions";
 import { z } from "zod";
 import { HttpError, handle, json, readJson } from "../../src/http.js";
 import { loadPreferences } from "../../src/planner/data.js";
-import { checkFeasibility, generatePlan, loadInputs, PlanningError, savePlan } from "../../src/planner/generate.js";
+import { checkFeasibility, loadInputs, PlanningError, savePlan } from "../../src/planner/generate.js";
 import { householdPortions } from "../../src/domain/household.js";
 import { db, must, requireUser } from "../../src/supabase.js";
 import { householdOwnerOf } from "../../src/householdAccess.js";
 import { aiUnavailable } from "../../src/ai/client.js";
 import { reportError } from "../../src/observability.js";
 import { generationQuotaExceeded, DAILY_GENERATION_LIMIT } from "../../src/planner/quota.js";
+import { requireLabelService } from "../../src/planner/labelInventory.js";
+import { needsPackLabels } from "../../src/domain/retailLabels.js";
+import { monthlyAllowance, reserveMonthlyMenu } from "../../src/planner/menuAllowance.js";
 import { runBoardPlan } from "../../src/board/controller.js";
 
 export const config = { maxDuration: 300 };
@@ -37,32 +40,47 @@ export const POST = handle(async (request) => {
   const prefs = await loadPreferences(user.id);
   if (!prefs) throw new HttpError(409, "onboarding_incomplete", "Complete onboarding first");
 
-  const [subRes, profileRes, inflightRes, todayRes, adminRes] = await Promise.all([
-    db().rpc("has_active_subscription", { uid: user.id }),
-    db().from("profiles").select("free_plans_used").eq("id", user.id).single(),
-    db().from("menus").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "generating")
-      .gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString()),
-    db().from("menus").select("id", { count: "exact", head: true }).eq("user_id", user.id)
-      .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString()),
-    db().from("app_admins").select("user_id").eq("user_id", user.id).maybeSingle(),
-  ]);
-  const premium = must(subRes, "subscription check") === true;
-  const isAppAdmin = must(adminRes, "app admin grant") !== null;
-  const freeUsed = (must(profileRes, "profile") as { free_plans_used: number }).free_plans_used;
-  if (!premium && freeUsed >= 1) {
-    throw new HttpError(402, "subscription_required", "Your free plan has been used. Subscribe to generate more.");
+  requireLabelService(prefs);
+
+  const allowance = monthlyAllowance(user.id);
+  let premium: boolean;
+  if (allowance) {
+    // Only needed to size the request. The atomic reservation checks the subscription again.
+    premium = must(await db().rpc("has_active_subscription", { uid: user.id }), "subscription check") === true;
+  } else {
+    const [subRes, profileRes, inflightRes, todayRes, adminRes] = await Promise.all([
+      db().rpc("has_active_subscription", { uid: user.id }),
+      db().from("profiles").select("free_plans_used").eq("id", user.id).single(),
+      db().from("menus").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "generating")
+        .gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString()),
+      db().from("menus").select("id", { count: "exact", head: true }).eq("user_id", user.id)
+        .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString()),
+      db().from("app_admins").select("user_id").eq("user_id", user.id).maybeSingle(),
+    ]);
+    premium = must(subRes, "subscription check") === true;
+    const isAppAdmin = must(adminRes, "app admin grant") !== null;
+    const freeUsed = (must(profileRes, "profile") as { free_plans_used: number }).free_plans_used;
+    if (!premium && freeUsed >= 1) {
+      throw new HttpError(402, "subscription_required", "Your free plan has been used. Subscribe to generate more.");
+    }
+    if (inflightRes.error || todayRes.error || inflightRes.count == null || todayRes.count == null) {
+      throw new HttpError(503, "allowance_unavailable", "Could not verify menu limits.");
+    }
+    if (inflightRes.count > 0) throw new HttpError(409, "already_generating", "A plan is already being generated");
+    if (generationQuotaExceeded(todayRes.count, isAppAdmin)) {
+      throw new HttpError(429, "rate_limited", `Daily plan limit of ${DAILY_GENERATION_LIMIT} reached, try again tomorrow`);
+    }
   }
-  if ((inflightRes.count ?? 0) > 0) throw new HttpError(409, "already_generating", "A plan is already being generated");
-  if (generationQuotaExceeded(todayRes.count ?? 0, isAppAdmin)) {
-    throw new HttpError(429, "rate_limited", `Daily plan limit of ${DAILY_GENERATION_LIMIT} reached, try again tomorrow`);
-  }
-  if (!premium) prefs.days = Math.min(prefs.days, FREE_PLAN_DAYS);
+  if (!premium) prefs.days = Math.min(prefs.days, allowance?.maxFreeDays ?? FREE_PLAN_DAYS);
 
   const startDate = body.start_date ?? sofiaToday();
   let inputs;
+  let reviewedResult: Awaited<ReturnType<typeof runBoardPlan>> | undefined;
   try {
     inputs = await loadInputs(prefs, startDate, user.id);
     checkFeasibility(inputs);
+    // Prove the whole label-restricted, code-only menu before creating a row counted by the daily quota.
+    if (needsPackLabels(prefs)) reviewedResult = await runBoardPlan(inputs, new Map());
   } catch (err) {
     if (err instanceof PlanningError) {
       const status = err.code === "budget_too_low" ? 422 : 409;
@@ -71,17 +89,23 @@ export const POST = handle(async (request) => {
     throw err;
   }
 
+  const draft = {
+    start_date: startDate,
+    days: prefs.days,
+    budget_eur: prefs.budgetEur,
+    store_ids: prefs.storeIds,
+    household_portions: householdPortions(prefs),
+    locale: prefs.locale,
+  };
+  if (allowance) {
+    const reserved = await reserveMonthlyMenu(request, user.id, allowance.tester, draft);
+    // Retrying the same key returns the original row without starting a second worker.
+    if (reserved.created) waitUntil(runGeneration(reserved.id, user.id, inputs, false, reviewedResult));
+    return json({ menu_id: reserved.id, status: "generating", days: prefs.days, free_plan: !premium }, 202);
+  }
+
   const menu = must(
-    await db().from("menus").insert({
-      user_id: user.id,
-      status: "generating",
-      start_date: startDate,
-      days: prefs.days,
-      budget_eur: prefs.budgetEur,
-      store_ids: prefs.storeIds,
-      household_portions: householdPortions(prefs),
-      locale: prefs.locale,
-    }).select("id").single(),
+    await db().from("menus").insert({ ...draft, user_id: user.id, status: "generating" }).select("id").single(),
     "create menu",
   ) as { id: string };
 
@@ -98,16 +122,16 @@ export const POST = handle(async (request) => {
     throw new HttpError(409, "already_generating", "A plan is already being generated");
   }
 
-  waitUntil(runGeneration(menu.id, user.id, inputs, premium));
+  waitUntil(runGeneration(menu.id, user.id, inputs, !premium, reviewedResult));
   return json({ menu_id: menu.id, status: "generating", days: prefs.days, free_plan: !premium }, 202);
 });
 
-async function runGeneration(menuId: string, userId: string, inputs: Awaited<ReturnType<typeof loadInputs>>, premium: boolean) {
+async function runGeneration(menuId: string, userId: string, inputs: Awaited<ReturnType<typeof loadInputs>>, countLegacyFree: boolean, reviewedResult?: Awaited<ReturnType<typeof runBoardPlan>>) {
   try {
     const allergens = must(await db().from("allergens").select("code, name_en, name_bg"), "allergens") as
       { code: string; name_en: string; name_bg: string }[];
     const names = new Map(allergens.map((a) => [a.code, inputs.prefs.locale === "bg" ? a.name_bg : a.name_en]));
-    const result = await runBoardPlan(inputs, names, { userId, menuId });
+    const result = reviewedResult ?? await runBoardPlan(inputs, names, { userId, menuId });
     await savePlan(menuId, userId, inputs, result);
   } catch (err) {
     const planning = err instanceof PlanningError ? err : null;
@@ -116,13 +140,13 @@ async function runGeneration(menuId: string, userId: string, inputs: Awaited<Ret
     const { error } = await db().from("menus").update({
       status: "failed",
       error: JSON.stringify({ code, message: planning?.message ?? "Generation failed", details: planning?.details ?? null }),
-    }).eq("id", menuId);
+    }).eq("id", menuId).eq("status", "generating");
     // The app polls this row: if it cannot be marked failed, it stays "generating" until the 10-minute guard.
     if (error) await reportError(error, { route: "plan/generate:mark-failed", userId, extra: { menuId } });
     return;
   }
   // The plan is saved and shown either way; a failed count would hand out another free plan, so it is reported.
-  if (!premium) {
+  if (countLegacyFree) {
     const { error } = await db().rpc("increment_free_plans_used", { uid: userId });
     if (error) await reportError(error, { route: "plan/generate:free-count", userId, extra: { menuId } });
   }

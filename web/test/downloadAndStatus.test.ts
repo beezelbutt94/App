@@ -8,17 +8,15 @@ import { adminUrl } from "../components/FounderAdminLink";
 import { APK_SHA256, APK_URL } from "../lib/download";
 
 describe("download page", () => {
-  it("offers the signed APK with version, checksum and a QR code, in both languages", async () => {
-    const bg = renderToStaticMarkup(await DownloadPage({ lang: "bg" }));
-    expect(bg).toContain(`href="${APK_URL}"`);
-    expect(bg).toContain("Изтегли за Android");
-    expect(bg).toContain(APK_SHA256);
-    expect(bg).toContain('src="data:image/svg+xml;utf8,');
-    const en = renderToStaticMarkup(await DownloadPage({ lang: "en" }));
-    expect(en).toContain("Download for Android");
-    expect(en).toContain('href="/app"');
+  it.each(["bg", "en"] as const)("explains browser installation in %s", (lang) => {
+    const html = renderToStaticMarkup(createElement(DownloadPage, { lang }));
+    expect(html).toContain('href="/app"');
+    expect(html).toContain("Safari");
+    expect(html).toContain("Chrome");
+    expect(html).not.toContain(APK_URL);
+    expect(html).not.toMatch(/\.apk|Google Play/);
   });
-  it("puts a download button in every page header", () => {
+  it("links the install guide from both headers", () => {
     const header = (lang: "bg" | "en") => renderToStaticMarkup(createElement(SiteShell, { lang, children: null })).match(/<a[^>]*ks-header-download[^>]*>/)?.[0] ?? "";
     expect(header("bg")).toContain('href="/download"');
     expect(header("en")).toContain('href="/en/download"');
@@ -42,6 +40,10 @@ describe("status pages and admin link", () => {
 });
 
 describe("generated APK facts", () => {
+  it("retains the versioned direct URL and matching checksum for existing clients", () => {
+    expect(APK_SHA256).toMatch(/^[a-f0-9]{64}$/);
+    expect(APK_URL).toBe(`/download/koshiyam.apk?v=${APK_SHA256}`);
+  });
   it("keeps lib/download.ts to the constants the APK publication script writes", async () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync(new URL("../lib/download.ts", import.meta.url), "utf8");

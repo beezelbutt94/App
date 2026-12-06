@@ -11,7 +11,9 @@ self.addEventListener("fetch",event=>{
  if(r.method!=="GET"||u.origin!==self.location.origin)return;
  // Do not cache authenticated HTML, personalised APIs, auth redirects or session endpoints.
  if(r.mode==="navigate"){
-  event.respondWith(fetch(r).catch(()=>caches.match("/offline.html")));
+  // Never expose a cached list on a failed navigation to sign-in, public or admin pages.
+  if (["/app","/app/shopping","/app/menus","/app/cards","/offline.html"].includes(u.pathname)||u.pathname.startsWith("/app/menus/"))
+    event.respondWith(fetch(r).catch(()=>caches.match("/offline.html")));
   return;
  }
  if(u.pathname.startsWith("/_next/static/")){

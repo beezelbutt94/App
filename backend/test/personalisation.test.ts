@@ -41,6 +41,34 @@ const uses = (plan: PlanDraft, ...ids: string[]) => plan.recipes.some((r) => r.i
 // These tests plan whole weeks (up to 17 per test); a busy CI machine needs more than the 5 s default.
 const WEEK_TIMEOUT = 30_000;
 
+describe("saved favorite ingredients", { timeout: WEEK_TIMEOUT }, () => {
+  const countMeals = (plan: PlanDraft, ingredientId: string) => {
+    const recipes = new Map(plan.recipes.map((recipe) => [recipe.id, recipe]));
+    return plan.days.flatMap((day) => day.meals).filter((meal) =>
+      recipes.get(meal.recipeId)?.ingredients.some((item) => item.ingredientId === ingredientId)).length;
+  };
+
+  it("serves a favorite more often while keeping the same weekly euro budget", () => {
+    const base = prefs({ budgetEur: 160 });
+    const plain = week(base).plan;
+    const favorite = week({ ...base, preferredIngredients: ["mushrooms"] });
+    expect(countMeals(favorite.plan, "mushrooms")).toBeGreaterThan(countMeals(plain, "mushrooms"));
+    expect(favorite.grocery.total).toBeLessThanOrEqual(base.budgetEur);
+  });
+
+  it("keeps excluded, allergenic, unavailable and unknown favorites out of the eligible dishes", () => {
+    const p = prefs({ preferredIngredients: ["mushrooms", "eggs", "salmon", "missing_food"], excludedIngredients: ["mushrooms"], allergies: ["eggs"] });
+    const pool = candidates(inputsFor(p, catalogOffers((id) => id !== "salmon")), "lunch");
+    expect(pool.length).toBeGreaterThan(0);
+    expect(pool.some((candidate) => candidate.hasFavorite)).toBe(false);
+  });
+
+  it("preserves the previous menu for a profile without favorites or with retired catalog IDs", () => {
+    const base = prefs({ days: 3, budgetEur: 80 });
+    expect(week({ ...base, preferredIngredients: ["retired_id"] }).plan).toEqual(week(base).plan);
+  });
+});
+
 describe("menu goals", { timeout: WEEK_TIMEOUT }, () => {
   it("sizes adult portions by the goal unless the household set its own number", () => {
     expect(adultCalorieTarget({ calorieTargetPerAdult: null })).toBe(2200);
@@ -114,12 +142,15 @@ describe("menu styles", { timeout: WEEK_TIMEOUT }, () => {
 });
 
 describe("tofu", () => {
-  it("stays out of an omnivore menu unless the household opts in", () => {
+  it("stays out of every diet unless the household opts in", () => {
     const tofu = CATALOG.get("tofu")!;
     expect(exclusionReason(tofu, prefs())).toBe("excluded_by_default");
     expect(exclusionReason(tofu, prefs({ allowTofu: true }))).toBeNull();
-    expect(exclusionReason(tofu, prefs({ diet: "vegan" }))).toBeNull();
-    expect(exclusionReason(tofu, prefs({ diet: "vegetarian" }))).toBeNull();
+    expect(exclusionReason(tofu, prefs({ diet: "vegan" }))).toBe("excluded_by_default");
+    expect(exclusionReason(tofu, prefs({ diet: "vegan", allowTofu: true }))).toBeNull();
+    expect(exclusionReason(tofu, prefs({ diet: "vegetarian" }))).toBe("excluded_by_default");
+    expect(exclusionReason(tofu, prefs({ diet: "vegetarian", allowTofu: false }))).toBe("excluded_by_default");
+    expect(exclusionReason(tofu, prefs({ diet: "vegetarian", allowTofu: true }))).toBeNull();
     // An opt-in never overrides an allergy or an explicit exclusion.
     expect(exclusionReason(tofu, prefs({ allowTofu: true, allergies: ["soy"] }))).toBe("allergen:soy");
     expect(exclusionReason(tofu, prefs({ allowTofu: true, excludedIngredients: ["тофу"] }))).toBe("excluded_by_user");

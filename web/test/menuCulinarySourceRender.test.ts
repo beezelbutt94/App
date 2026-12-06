@@ -33,7 +33,7 @@ describe("expanded meal details", () => {
       },
     });
     const html = renderToStaticMarkup(await MenuDetails({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }));
-    const cards = html.match(/<details\b[\s\S]*?<\/details>/g) ?? [];
+    const cards = html.match(/<details class="recipe-meal"[\s\S]*?<\/details>/g) ?? [];
     expect(cards).toHaveLength(3);
     const [summary, body] = cards[0]!.split("</summary>");
     expect(summary).toContain('dateTime="PT25M"');

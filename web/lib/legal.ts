@@ -34,9 +34,22 @@ export function findLegalPlaceholders(markdown: string): string[] {
   return [...found];
 }
 
+// Add a policy only after both language versions have been reviewed.
+// Filling the placeholders alone must never publish a draft for indexing.
+const INDEXABLE_DOCS: readonly LegalSlug[] = ["disclaimer"];
+
+function readLegal(lang: Lang, slug: LegalSlug): Promise<string> {
+  return readFile(path.join(process.cwd(), "content", "legal", lang, `${LEGAL_DOCS[slug].file}.md`), "utf8");
+}
+
+export async function indexableLegalPair(slug: LegalSlug): Promise<boolean> {
+  if (!INDEXABLE_DOCS.includes(slug)) return false;
+  const pair = await Promise.all([readLegal("bg", slug), readLegal("en", slug)]);
+  return pair.every(text => text.trim().length > 0 && findLegalPlaceholders(text).length === 0);
+}
+
 export async function renderLegal(lang: Lang, slug: LegalSlug): Promise<{ title: string; html: string; unresolvedFields: string[] }> {
-  const file = path.join(process.cwd(), "content", "legal", lang, `${LEGAL_DOCS[slug].file}.md`);
-  const markdown = await readFile(file, "utf8");
+  const markdown = await readLegal(lang, slug);
   const title = markdown.match(/^#\s+(.+)$/m)?.[1] ?? LEGAL_DOCS[slug][lang];
   return { title, html: await marked.parse(markdown), unresolvedFields: findLegalPlaceholders(markdown) };
 }

@@ -8,6 +8,8 @@
 import { z } from "zod";
 import { HttpError, handle, json, readJson } from "../../src/http.js";
 import { PlanningError } from "../../src/planner/generate.js";
+import { loadPreferences } from "../../src/planner/data.js";
+import { requireLabelService } from "../../src/planner/labelInventory.js";
 import { swapMeal } from "../../src/planner/swap.js";
 import { db, must, requireUser } from "../../src/supabase.js";
 
@@ -32,12 +34,18 @@ export const POST = handle(async (request) => {
   const user = await requireUser(request);
   const body = await readJson(request, Body);
 
+  const prefs = await loadPreferences(user.id);
+  if (prefs) requireLabelService(prefs);
+
   const [subRes, perMenuRes, todayRes] = await Promise.all([
     db().rpc("has_active_subscription", { uid: user.id }),
     db().from("menu_swaps").select("id", { count: "exact", head: true }).eq("menu_id", body.menu_id).eq("user_id", user.id),
     db().from("menu_swaps").select("id", { count: "exact", head: true }).eq("user_id", user.id)
       .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString()),
   ]);
+  if (perMenuRes.error || todayRes.error || !Number.isInteger(perMenuRes.count) || !Number.isInteger(todayRes.count)) {
+    throw new HttpError(503, "swap_unavailable", "Could not verify remaining swaps.");
+  }
   const premium = must(subRes, "subscription check") === true;
   const limit = premium ? SWAPS_PER_MENU.premium : SWAPS_PER_MENU.free;
   if ((perMenuRes.count ?? 0) >= limit) {
@@ -56,7 +64,7 @@ export const POST = handle(async (request) => {
       recipe: result.recipe,
       extra_cost_eur: result.extraCostEur,
       total_cost_eur: result.totalCostEur,
-      swaps_left: limit - (perMenuRes.count ?? 0) - 1,
+      swaps_left: result.swapsLeft ?? (limit - (perMenuRes.count ?? 0) - 1),
     });
   } catch (err) {
     if (err instanceof PlanningError) throw new HttpError(422, "swap_failed", err.message, err.details);

@@ -9,7 +9,7 @@ export type OfflineStore = "prices" | "recipes" | "menus" | "groceries" | "meta"
 export type OfflineRecord = { id:string; userId:string; version:number; expiresAt:number; payload:unknown };
 type StoredRecord = { id:string; userId:string; version:number; expiresAt:number; enc:Sealed; generation:string };
 export type OfflineLease = { userId:string; sessionId:string; sessionKey:string; generation:string };
-type Lifecycle = {userId:typeof LIFECYCLE;active:OfflineLease|null;revoked:string[];revision?:string};
+type Lifecycle = {userId:typeof LIFECYCLE;active:OfflineLease|null;revoked:string[];revision?:string;walletRevision?:string};
 export type OutboxRecord = CheckChange & { userId:string; generation?:string };
 export const OFFLINE_DB_NAME="koshiyam-offline-v1";
 export const OFFLINE_DB_VERSION=4;
@@ -96,9 +96,19 @@ export async function invalidateOfflineLease(lease:OfflineLease,endSession=true)
   const tx=db.transaction(ALL_STORES,"readwrite"),complete=done(tx),keys=tx.objectStore(KEYS);
   const state=await result(keys.get(LIFECYCLE)) as Lifecycle|undefined;
   if(!state||!matches(state,lease)){await complete;return;}
-  const revoked=endSession?[...new Set([...state.revoked,lease.sessionKey])]:state.revoked;
-  for(const name of ALL_STORES)tx.objectStore(name).clear();
-  keys.put({userId:LIFECYCLE,active:null,revision:crypto.randomUUID(),revoked} satisfies Lifecycle);
+  const revision=crypto.randomUUID();
+  if(!endSession) {
+   // RLS can withdraw a menu without withdrawing an independently opted-in wallet.
+   const wallet=await result(tx.objectStore("meta").get("wallet")) as StoredRecord|undefined;
+   for(const name of ALL_STORES)if(name!==KEYS)tx.objectStore(name).clear();
+   if(wallet?.generation===lease.generation && wallet.expiresAt>Date.now())
+    tx.objectStore("meta").put({...wallet,generation:revision});
+   keys.put({...state,revision,active:{...lease,generation:revision}} satisfies Lifecycle);
+  }else{
+   const revoked=[...new Set([...state.revoked,lease.sessionKey])];
+   for(const name of ALL_STORES)tx.objectStore(name).clear();
+   keys.put({userId:LIFECYCLE,active:null,revision,revoked} satisfies Lifecycle);
+  }
   await complete;
   notifyLifecycle();
  }finally{db.close();}
@@ -241,5 +251,36 @@ export async function settleChecks(sent:readonly Pick<OutboxRecord,"id"|"at"|"ge
    read.onsuccess=()=>{const row=read.result as OutboxRecord|undefined;if(row?.at===s.at&&row.generation===s.generation)store.delete(s.id);};
   }
   await done(tx);
+ }finally{db.close();}
+}
+
+/** Capture the wallet revision before a fetch; an intervening removal also advances the revision. */
+export async function walletRevision(lease:OfflineLease):Promise<string|null>{
+ const db=await openOfflineDb();
+ try {
+  const state=await result(db.transaction(KEYS,"readonly").objectStore(KEYS).get(LIFECYCLE)) as Lifecycle|undefined;
+  if(!matches(state,lease))throw Error("Offline session changed");
+  return state?.walletRevision??null;
+ }finally{db.close();}
+}
+
+export async function updateWallet(lease:OfflineLease,expected:string|null,payload:unknown[]|null){
+ const db=await openOfflineDb();
+ try {
+  const record=payload?await sealRecord(db,"meta",{
+    id:"wallet",userId:lease.userId,version:1,expiresAt:Date.now()+86400000,payload,
+  },lease):null;
+  const revision=crypto.randomUUID();
+  await checkedWrite(db,["meta"],lease,tx=>{
+   const keys=tx.objectStore(KEYS), read=keys.get(LIFECYCLE);
+   read.onsuccess=()=>{
+    const state=read.result as Lifecycle;
+    if((state.walletRevision??null)!==expected){tx.abort();return;}
+    keys.put({...state,walletRevision:revision});
+    if(record)tx.objectStore("meta").put({...record,walletRevision:revision});
+    else tx.objectStore("meta").delete("wallet");
+   };
+  });
+  notifyLifecycle();
  }finally{db.close();}
 }

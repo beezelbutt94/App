@@ -1,3 +1,4 @@
+import { rejectedIdentity } from "./retailIdentity.js";
 /**
  * Deterministic grocery maths: quantities, pack rounding, cheapest-offer selection, shopping
  * trips, expiration routing ("cook by") and the transparent cost breakdown shown in the app.
@@ -36,31 +37,46 @@ export function tripFor(ing: Ingredient, day: number, totalDays: number): number
 }
 
 /**
- * Expiration routing: inside each shopping trip, reorder days so the ones that use the most
- * perishable ingredients come first. Whole days move together, so every day stays a coherent
- * menu. Clearance meat and fresh dairy end up in the first 24-48 hours after shopping.
+ * Route whole days within a weekly trip. A food that cannot be frozen takes precedence
+ * over a shorter fridge date on meat that the shopping list explicitly routes to the freezer.
  */
 export function frontLoadPerishables(plan: PlanDraft, ingredients: Map<string, Ingredient>): PlanDraft {
-  const recipes = new Map(plan.recipes.map((r) => [r.id, r]));
-  const urgency = (dayIndex: number): number => {
-    const day = plan.days[dayIndex];
-    let min = Number.POSITIVE_INFINITY;
-    for (const meal of day?.meals ?? []) {
-      for (const item of recipes.get(meal.recipeId)?.ingredients ?? []) {
+  const recipes = new Map(plan.recipes.map(r => [r.id, r]));
+  const urgency = (day: PlanDraft["days"][number]) => {
+    let deadline = Infinity, fridge = Infinity;
+    for (const meal of day.meals) {
+      const recipe = recipes.get(meal.recipeId);
+      if (!recipe) continue;
+      for (const item of [...recipe.ingredients, ...(recipe.addOns ?? []).flatMap(a => a.ingredients)]) {
         const ing = ingredients.get(item.ingredientId);
-        if (ing && ing.perishability !== "stable") min = Math.min(min, ing.shelfLifeDays);
+        if (!ing || ing.perishability === "stable") continue;
+        deadline = Math.min(deadline, usableDays(ing));
+        fridge = Math.min(fridge, ing.shelfLifeDays);
       }
     }
-    return min;
+    return { deadline, fridge };
   };
   const ordered = [...plan.days].sort((a, b) => a.day - b.day);
   const out: PlanDraft["days"] = [];
   for (let start = 0; start < ordered.length; start += TRIP_LENGTH_DAYS) {
-    const window = ordered.slice(start, start + TRIP_LENGTH_DAYS).map((d, i) => ({ d, i, u: urgency(plan.days.indexOf(d)) }));
-    window.sort((a, b) => a.u - b.u || a.i - b.i);
+    const window = ordered.slice(start, start + TRIP_LENGTH_DAYS).map((d, i) => ({ d, i, ...urgency(d) }));
+    window.sort((a, b) => a.deadline - b.deadline || a.fridge - b.fridge || a.i - b.i);
     window.forEach((w, k) => out.push({ ...w.d, day: start + k }));
   }
-  return { ...plan, days: out };
+  const candidate = { ...plan, days: out };
+  // Match shopping-list deadlines, including children's menus and household add-ons.
+  // Keep the original order if the heuristic introduces a new late item or makes its last use later.
+  const lateUses = (p: PlanDraft) => new Map(computeNeeds(p, ingredients, 1).flatMap(n => {
+    const ing = ingredients.get(n.ingredientId)!;
+    return ing.perishability !== "stable" && n.lastDay >= n.trip * TRIP_LENGTH_DAYS + usableDays(ing)
+      ? [[n.trip + ":" + n.ingredientId, n.lastDay] as const] : [];
+  }));
+  const after = lateUses(candidate);
+  if (after.size) {
+    const before = lateUses(plan);
+    for (const [key, last] of after) if (last > (before.get(key) ?? -1)) return plan;
+  }
+  return candidate;
 }
 
 export interface Need {
@@ -129,7 +145,7 @@ export interface GroceryLine {
 }
 
 function validOffer(o: Offer): boolean {
-  return Number.isFinite(o.packSize) && o.packSize > 0 && Number.isFinite(o.price) && o.price > 0 &&
+  return !rejectedIdentity(o.ingredientId, o.name, o.productId) && Number.isFinite(o.packSize) && o.packSize > 0 && Number.isFinite(o.price) && o.price > 0 &&
     (o.promoPrice === null || (Number.isFinite(o.promoPrice) && o.promoPrice > 0 && o.promoPrice <= o.price));
 }
 
