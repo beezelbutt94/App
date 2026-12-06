@@ -51,7 +51,7 @@ export function GettingStarted({ lang }: { lang: Lang }) {
       <p>{c.intro}</p>
       <div className="platform-actions">
         <a className="btn secondary" href="/app">{c.web}</a>{" "}
-        <a className="btn secondary" href="/app/login">{c.signIn}</a>
+        <a className="btn secondary" href={lang === "en" ? "/en/app/login" : "/app/login"}>{c.signIn}</a>
       </div>
       <a className="btn" href={PLAY_URL || APK_URL} download={PLAY_URL ? undefined : true}>{c.download}</a>
       {!PLAY_URL && <p className="note">{c.version} · APK</p>}

@@ -16,6 +16,9 @@
 name: Nightly prices
 
 on:
+  push:
+    branches: [main]
+    paths: ["scrapers/koshiyam_scrapers/sources/kaufland.py"]
   schedule:
     - cron: "0 0 * * *"  # 02:00 in Sofia during winter time (EET), 03:00 during summer time
   workflow_dispatch:
@@ -25,7 +28,7 @@ on:
         required: true
         default: configured
         type: choice
-        options: [configured, tinyfish, legacy]
+        options: [configured, tinyfish, legacy, kaufland]
       dry_run:
         description: "Parse and map without database writes (provider usage still applies)"
         required: true
@@ -64,7 +67,7 @@ jobs:
       # Explicit migration switch: current schedule keeps its existing sources until the owner provisions
       # a dedicated TinyFish key and verifies the restricted DATABASE_URL. Never silently fall back on error.
       PRICE_INGESTION_PROVIDER: ${{ vars.PRICE_INGESTION_PROVIDER || 'legacy' }}
-      MANUAL_INGESTION_PROVIDER: ${{ github.event.inputs.provider || 'configured' }}
+      MANUAL_INGESTION_PROVIDER: ${{ github.event_name == 'push' && 'kaufland' || github.event.inputs.provider || 'configured' }}
       INGESTION_DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
     steps:
       - name: Check configuration
@@ -75,6 +78,9 @@ jobs:
           if [ "$MANUAL_INGESTION_PROVIDER" != 'configured' ]; then
             provider="$MANUAL_INGESTION_PROVIDER"
           fi
+          if [ "$provider" = 'kaufland' ] && [ "$INGESTION_DRY_RUN" != 'true' ] && [ "$GITHUB_REF" != 'refs/heads/main' ]; then
+            echo "::error::Run the Kaufland writer on main or select dry run"; exit 2
+          fi
           case "$provider" in
             tinyfish)
               if [ -z "$TINYFISH_API_KEY" ]; then
@@ -84,7 +90,7 @@ jobs:
                 echo "::error::Missing separate TINYFISH_INGEST_SECRET for staged ingestion"; exit 2
               fi
               ;;
-            legacy)
+            legacy|kaufland)
               if [ "$INGESTION_DRY_RUN" != 'true' ] && [ -z "$DATABASE_URL" ]; then
                 echo "::error::Missing restricted DATABASE_URL for official/legacy price ingestion"; exit 2
               fi
@@ -109,6 +115,7 @@ jobs:
           case "$ingestion_provider" in
             tinyfish) ingestion_args=(--sources tinyfish) ;;
             legacy) ingestion_args=(--sources kzp,kaufland,billa) ;;
+            kaufland) ingestion_args=(--kaufland-only) ;;
             *) echo '::error::PRICE_INGESTION_PROVIDER must be tinyfish or legacy'; exit 2 ;;
           esac
           if [ "$INGESTION_DRY_RUN" = 'true' ]; then ingestion_args+=(--dry-run); fi

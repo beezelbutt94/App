@@ -6,10 +6,26 @@ import { BlogArticle } from "../components/BlogArticle";
 import { FOOD_CATEGORIES, matchesQuery, parsePost, relatedPosts, safeSourceUrl, seedPosts, type BlogPost } from "../lib/blog";
 import { SEED_POSTS } from "../content/blog/seed";
 
-const render = (section: "maintenance" | "tricks" | "food", category: keyof typeof FOOD_CATEGORIES | null = null, lang: "bg" | "en" = "bg") =>
+const render = (section: "all" | "maintenance" | "tricks" | "food", category: keyof typeof FOOD_CATEGORIES | null = null, lang: "bg" | "en" = "bg") =>
   renderToStaticMarkup(createElement(BlogHome, { lang, section, category, posts: seedPosts(lang), updates: [] }));
 
 describe("blog sections", () => {
+  it.each(["bg", "en"] as const)("links every published %s article from the unfiltered server-rendered index", (lang) => {
+    const html = render("all", null, lang);
+    const base = lang === "en" ? "/en/blog" : "/blog";
+    const links = [...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map((match) => match[1]);
+    const posts = seedPosts(lang);
+    expect(new Set(posts.map((p) => p.section)).size).toBe(3);
+    for (const p of posts) expect(links.filter((url) => url === base + "/" + p.slug)).toHaveLength(1);
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(html).toContain(lang === "bg" ? "Всички статии" : "All articles");
+    expect(links.includes("/guides/sedmichno-menyu-za-semeystvo")).toBe(lang === "bg");
+  });
+  it("keeps the maintenance view separate from the article index", () => {
+    const html = render("maintenance");
+    expect(html).not.toContain('href="/blog/kak-da-razpoznaem-presni-yaitsa"');
+    expect(html).toContain('href="/blog"');
+  });
   it("links the three sections with real hrefs so they work without JavaScript", () => {
     const page = render("maintenance");
     expect(page).toContain('href="/blog?section=maintenance"');

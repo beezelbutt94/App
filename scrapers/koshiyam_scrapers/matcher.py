@@ -17,6 +17,8 @@ def _fix_homoglyphs(word: str) -> str:
 
 
 def _norm(text: str) -> str:
+    # KZP sometimes concatenates a Latin brand with the capitalised Bulgarian product name.
+    text = re.sub(r"(?<=[a-z])(?=[А-Я])", " ", text)
     text = text.lower().replace("ё", "е")
     text = " ".join(_fix_homoglyphs(w) for w in text.split())
     text = re.sub(r"[^\w\s%/]", " ", text)
@@ -43,16 +45,25 @@ class IngredientMatcher:
 
     def __init__(self, ingredients: list[Ingredient] | None = None) -> None:
         self._entries: list[tuple[str, Ingredient]] = []
+        self._retail: dict[tuple[str, str, str, str], Ingredient] = {}
         for ing in ingredients or INGREDIENTS:
+            if ing.retail_identities is not None:
+                for chain, source, code, label in ing.retail_identities:
+                    self._retail[(chain, source, code, " ".join(label.casefold().split()))] = ing
+                continue
             for alias in dict.fromkeys([*ing.aliases, ing.name_bg.lower(), ing.name_en.lower()]):
                 self._entries.append((_norm(alias).rstrip(), ing))
         # Longer aliases first: "кайма смес" must beat "кайма".
         self._entries.sort(key=lambda e: len(e[0]), reverse=True)
         self._global_exclude = [_norm(w).strip() for w in GLOBAL_EXCLUDE]
 
-    def match(self, raw_name: str) -> Match | None:
+    def match(self, raw_name: str, *, chain: str = "", source: str = "", code: str = "") -> Match | None:
         """Pick the alias that appears earliest in the name (Bulgarian product names lead with the
         head noun: "Кашкавал от краве мляко" is cheese, not milk); ties go to the longest alias."""
+        label = " ".join(raw_name.casefold().split())
+        retail = self._retail.get((chain, source, code, label))
+        if retail is not None:
+            return Match(retail, label)
         name = _norm(raw_name)
         if any(_matches_exclusion(name, w) for w in self._global_exclude):
             return None
@@ -67,4 +78,3 @@ class IngredientMatcher:
             if best is None or key < best[:2]:
                 best = (*key, Match(ing, alias.strip()))
         return best[2] if best else None
-
