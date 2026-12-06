@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { marked } from "marked";
@@ -34,22 +35,67 @@ export function findLegalPlaceholders(markdown: string): string[] {
   return [...found];
 }
 
-// Add a policy only after both language versions have been reviewed.
-// Filling the placeholders alone must never publish a draft for indexing.
-const INDEXABLE_DOCS: readonly LegalSlug[] = ["disclaimer"];
 
-function readLegal(lang: Lang, slug: LegalSlug): Promise<string> {
-  return readFile(path.join(process.cwd(), "content", "legal", lang, `${LEGAL_DOCS[slug].file}.md`), "utf8");
+// Public operator facts only. Populate after verifying mailbox delivery, phone ownership
+// and the effective date. Null means unknown. Set dpo to "not-appointed" only if confirmed.
+export interface LegalContacts {
+  support: string | null;
+  privacy: string | null;
+  phone: string | null;
+  effectiveDate: string | null;
+  dpo: string | null;
+}
+export const operatorContacts: Readonly<LegalContacts> = {
+  support: null, privacy: null, phone: null, effectiveDate: null, dpo: null,
+};
+
+// Record a digest only after review of both documents and all published operator facts.
+// A later edit invalidates the pair for public approval and indexing.
+const approvedPairDigests: Partial<Record<LegalSlug, string>> = {};
+
+const validEmail = (v: string | null) => !!v &&
+  /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(v) &&
+  !/(?:@|\.)(?:example\.(?:com|net|org)|example|invalid|test|localhost)$/i.test(v);
+const validDay = (v: string | null) => !!v && /^20\d\d-\d\d-\d\d$/.test(v) &&
+  Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
+
+function missingContacts(c: LegalContacts): (keyof LegalContacts)[] {
+  const missing: (keyof LegalContacts)[] = [];
+  if (!validEmail(c.support)) missing.push("support");
+  if (!validEmail(c.privacy)) missing.push("privacy");
+  if (!/^\+[1-9]\d{7,14}$/.test(c.phone ?? "")) missing.push("phone");
+  if (!validDay(c.effectiveDate)) missing.push("effectiveDate");
+  if (c.dpo !== "not-appointed" && !validEmail(c.dpo)) missing.push("dpo");
+  return missing;
+}
+
+export function assessLegalPair(slug: LegalSlug, bg: string, en: string, contacts: LegalContacts,
+                                approvedDigest: string | undefined) {
+  const digest = createHash("sha256").update(JSON.stringify([slug, bg, en, contacts])).digest("hex");
+  const usable = [bg, en].every(text =>
+    /^#\s+\S/m.test(text) && !findLegalPlaceholders(text).length &&
+    !/template prepared|шаблон, изготвен|\[square brackets\]|\[квадратни скоби\]/i.test(text));
+  // The health notice is informational. It is not an operator contract.
+  const missing = slug === "disclaimer" ? [] : missingContacts(contacts);
+  const index = usable && (slug === "disclaimer" || (missing.length === 0 && approvedDigest === digest));
+  return { digest, usable, index, missing };
+}
+
+async function readPair(slug: LegalSlug) {
+  const read = (lang: Lang) => readFile(path.join(process.cwd(), "content", "legal", lang,
+    LEGAL_DOCS[slug].file + ".md"), "utf8");
+  const [bg, en] = await Promise.all([read("bg"), read("en")]);
+  return { bg, en, ...assessLegalPair(slug, bg, en, operatorContacts, approvedPairDigests[slug]) };
 }
 
 export async function indexableLegalPair(slug: LegalSlug): Promise<boolean> {
-  if (!INDEXABLE_DOCS.includes(slug)) return false;
-  const pair = await Promise.all([readLegal("bg", slug), readLegal("en", slug)]);
-  return pair.every(text => text.trim().length > 0 && findLegalPlaceholders(text).length === 0);
+  return (await readPair(slug)).index;
 }
 
-export async function renderLegal(lang: Lang, slug: LegalSlug): Promise<{ title: string; html: string; unresolvedFields: string[] }> {
-  const markdown = await readLegal(lang, slug);
+export async function renderLegal(lang: Lang, slug: LegalSlug) {
+  const pair = await readPair(slug);
+  if (!pair.usable) throw new Error("Unfinished legal source: " + slug);
+  const markdown = pair[lang];
   const title = markdown.match(/^#\s+(.+)$/m)?.[1] ?? LEGAL_DOCS[slug][lang];
-  return { title, html: await marked.parse(markdown), unresolvedFields: findLegalPlaceholders(markdown) };
+  return { title, html: await marked.parse(markdown), index: pair.index, unresolvedFields: pair.missing };
 }

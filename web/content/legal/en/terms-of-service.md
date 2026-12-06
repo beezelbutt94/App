@@ -1,12 +1,10 @@
 # КоШиЯм — Terms of Service and End-User Licence
 
-**Version 1.2 · effective [DATE OF LAUNCH]**
-
-> Template prepared for the КоШиЯм app. Items in [square brackets] must be completed, and the full text should be reviewed by a lawyer qualified in Bulgarian and EU consumer law before launch.
+**Version 1.2**
 
 ## 1. Acceptance of terms
 
-The КоШиЯм mobile application and related services (the "App" or "Service") are operated via **koshiyam.app** by **ПЕШЕЦ ЕООД (PESHETS LTD)**, UIC/EIK **208456762**, registered office **9000 Varna, Vladislav Varnenchik district, Vladislav Varnenchik residential area, block 11, entrance 12, floor 9, apartment 36**, Bulgaria, e-mail **[SUPPORT E-MAIL]**, phone **[PHONE]** ("we", "us").
+The KoShiYam web application and related services (the "App" or "Service") are operated via **koshiyam.app** by **ПЕШЕЦ ЕООД (PESHETS LTD)**, UIC/EIK **208456762**, registered office **9000 Varna, Vladislav Varnenchik district, Vladislav Varnenchik residential area, block 11, entrance 12, floor 9, apartment 36**, Bulgaria ("we", "us").
 
 By downloading or using the App you agree to these terms and to the [End-User Licence Agreement](/en/eula). If you do not agree, do not use the App.
 
@@ -16,14 +14,14 @@ Supervisory authority for consumer protection: Commission for Consumer Protectio
 
 КоШиЯм creates meal plans and grocery lists for a budget and timeframe you choose, using current prices and promotions of supermarkets near you (such as Lidl, Kaufland, BILLA, T Market, Fantastico, CBA and METRO). The Service:
 
-- suggests menus and recipes generated with the help of artificial intelligence (AI);
-- removes ingredients that contain the allergens and diet exclusions you declare, using an automated check that runs on every plan;
+- suggests dishes from a recipe library and may also use artificial intelligence (AI).
+- checks declared restrictions. If you declare an allergy and we lack verified labels for the exact products, we cannot suggest a plan or meal swap.
 - prefers better-quality products (fewer additives, no imitation products) when your budget allows;
 - estimates the cost of the grocery list and the savings from promotions.
 
 ## 3. No medical advice; health and allergy disclaimer
 
-The App generates meal plans by automated data processing and artificial intelligence. **The App is not a medical professional, nutritionist or dietitian.**
+The App generates meal plans by automated data processing that may include AI. **The App is not a medical professional, nutritionist or dietitian.**
 
 - **Allergies.** You can declare allergies and diet restrictions, and every plan is checked against them. However, cross-contamination in factories, changed recipes and errors in supermarket data can occur. **You are responsible for checking the physical ingredient label of every product before buying and eating it.**
 - **Food safety.** "Cook by" and expiry warnings are estimates based on typical shelf lives and promotional data. Follow the dates printed on the products and standard food-safety practice for storing and cooking perishable food.
@@ -82,6 +80,6 @@ We may update the Service. We may change these terms for valid reasons (legal ch
 
 ## 12. Complaints, law and disputes
 
-Contact us first at **[SUPPORT E-MAIL]**; we reply within 14 days. You may also turn to the Commission for Consumer Protection or the conciliation committees under the Consumer Protection Act. These terms are governed by Bulgarian law; the mandatory consumer protections of your EU country of residence still apply. Disputes go to the competent Bulgarian court, without prejudice to your right as a consumer to sue in your home courts.
+You can write to us at the address below. We reply within 14 days. You may also turn to the Commission for Consumer Protection or the conciliation committees under the Consumer Protection Act. These terms are governed by Bulgarian law; the mandatory consumer protections of your EU country of residence still apply. Disputes go to the competent Bulgarian court, without prejudice to your right as a consumer to sue in your home courts.
 
-**ПЕШЕЦ ЕООД (PESHETS LTD)**, **9000 Varna, Vladislav Varnenchik district, Vladislav Varnenchik residential area, block 11, entrance 12, floor 9, apartment 36, Bulgaria**, **[SUPPORT E-MAIL]** · koshiyam.app
+**ПЕШЕЦ ЕООД (PESHETS LTD)**, **9000 Varna, Vladislav Varnenchik district, Vladislav Varnenchik residential area, block 11, entrance 12, floor 9, apartment 36, Bulgaria** · koshiyam.app

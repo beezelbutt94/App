@@ -40,3 +40,20 @@ it("does not hide an unpriced branch behind another branch of the same chain", (
   const offers = assembleOffers([store, other], [{ ...item, store_id: store.id }], [], []);
   expect(offers.storesWithoutPrices).toEqual([other.name]);
 });
+
+it("supplements sparse direct prices without duplicating or mutating a direct quote", async () => {
+  const direct = { ...item, store_id: store.id, source: "scraper", price_eur: 2 };
+  const next = { ...item, product_id: "other-pack" };
+  db.mockReturnValue({
+    from: (table: string) => ({ select: () => table === "stores"
+      ? { eq: vi.fn().mockReturnThis(), limit: () => ({ data: [alias] }) } : { data: [] } }),
+    rpc: (name: string, params: {p_store_ids: string[]}) => name === "chain_data_fresh" ? { data: true } :
+      { order: () => ({ limit: () => ({ data: params.p_store_ids[0] === "report"
+        ? [item, next, next, { ...item, product_id: null }] : [direct] }) }) },
+  });
+  const rice = (await loadOffers([store], "2026-12-06")).byIngredient.get("rice");
+  expect(rice).toEqual([
+    expect.objectContaining({ storeId: "retailer", productId: "pack", source: "scraper" }),
+    expect.objectContaining({ storeId: "retailer", productId: "other-pack", source: "kzp_open_data" }),
+  ]);
+});

@@ -7,6 +7,8 @@ const REASONS = ["too_difficult", "too_expensive", "dislike_taste"];
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: noStore });
 const MESSAGES: Record<string, string> = {
   unverified_product_labels: productLabelsPending,
+  swap_client_outdated: "Обнови приложението, за да смениш ястието.",
+  swap_retry_unavailable: "За тази версия повторната заявка е недостъпна. Обнови менюто и провери ястието.",
   swap_conflict: "Менюто, списъкът или предпочитанията са променени. Обнови страницата и провери текущото ястие.",
   swap_unavailable: "Няма потвърждение за смяната. Обнови менюто и го провери, преди да опиташ отново.",
   invalid_product_identity: "Продукт не съответства на съставката. Прегледай списъка за покупки.",
@@ -25,6 +27,13 @@ export async function POST(request: Request) {
   if (!user) return reply({ error: "Влез отново." }, 401);
   let raw: Record<string, unknown>;
   try { raw = await limitedJson(request) as Record<string, unknown>; } catch { return reply({ error: "Невалидна заявка." }, 400); }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return reply({ error: "Невалидна заявка." }, 400);
+  const retry = request.method === "PUT";
+  const identified = retry || raw.request_id !== undefined || raw.expected_recipe_id !== undefined;
+  if (identified && (typeof raw.request_id !== "string" || !uuid.test(raw.request_id) ||
+      typeof raw.expected_recipe_id !== "string" || !raw.expected_recipe_id || raw.expected_recipe_id.length > 250)) {
+    return reply({ error: MESSAGES.swap_client_outdated }, 400);
+  }
   const day = Number(raw.day), mealIndex = Number(raw.meal_index);
   const book = raw.source === "book";
   if (typeof raw.menu_id !== "string" || !uuid.test(raw.menu_id) || !Number.isInteger(day) || day < 0 || day > 30 ||
@@ -34,13 +43,18 @@ export async function POST(request: Request) {
   if (!session) return reply({ error: "Влез отново." }, 401);
   try {
     const response = await fetch(`${API_BASE_URL}/api/menus/swap`, {
-      method: "POST", redirect: "error", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+      method: retry ? "PUT" : "POST", redirect: "error", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ menu_id: raw.menu_id, day, meal_index: mealIndex, reason: raw.reason, source: book ? "book" : "generated",
+        ...(identified ? { request_id: raw.request_id, expected_recipe_id: raw.expected_recipe_id } : {}),
         ...(book ? { draft_id: raw.draft_id } : {}) }),
       signal: AbortSignal.timeout(110000), cache: "no-store",
     });
-    const body = await response.json().catch(() => null) as { error?: { code?: string; details?: { problems?: unknown } }; recipe?: { name?: string }; swaps_left?: number } | null;
+    const body = await response.json().catch(() => null) as { replayed?: boolean; menu_id?: string; request_id?: string; error?: { code?: string; details?: { problems?: unknown } }; recipe?: { name?: string }; swaps_left?: number } | null;
     if (response.ok) {
+      if (body?.replayed === true) {
+        return identified && body.menu_id === raw.menu_id && body.request_id === raw.request_id
+          ? reply({ replayed: true }) : reply({ error: MESSAGES.swap_unavailable }, 503);
+      }
       if (typeof body?.recipe?.name !== "string" || !body.recipe.name.trim() ||
           typeof body.swaps_left !== "number" || !Number.isInteger(body.swaps_left) || body.swaps_left < 0) {
         return reply({ error: MESSAGES.swap_unavailable }, 503);
@@ -56,3 +70,5 @@ export async function POST(request: Request) {
     return reply({ error: Object.hasOwn(MESSAGES, code) ? MESSAGES[code] : MESSAGES.swap_unavailable }, response.status >= 500 ? 503 : response.status);
   } catch { return reply({ error: "Няма връзка с услугата. Обнови страницата, преди да опиташ отново." }, 503); }
 }
+
+export const PUT = POST;

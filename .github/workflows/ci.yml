@@ -73,6 +73,8 @@ jobs:
       - run: npm run build   # also type-checks
       - name: Smoke test the built public PWA and reject unbound accounts
         run: node scripts/smoke-public-pwa.mjs
+      - name: Exercise localized signup and recovery in Chrome with isolated test responses
+        run: node scripts/smoke-auth-browser.mjs
 
   scrapers:
     runs-on: ubuntu-latest
@@ -188,6 +190,7 @@ jobs:
           test -s "$backup"
           PGDATABASE=postgres createdb -h localhost -U postgres -T template0 koshiyam_restored_ci
           docker exec -i -e PGPASSWORD=postgres "$POSTGRES_CONTAINER_ID" pg_restore -U postgres -d koshiyam_restored_ci --no-owner --exit-on-error < "$backup"
+          bash supabase/tests/check_restore.sh
           PGDATABASE=koshiyam_restored_ci psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/ingredient_seed.sql | grep -Fx "ingredient seed: ok"
           PGDATABASE=koshiyam_restored_ci psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog.sql | grep -Fx "recipe catalog: ok"
           PGDATABASE=koshiyam_restored_ci psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_publisher.sql | grep -Fx "recipe publisher: ok"
@@ -201,6 +204,8 @@ jobs:
           for DB in koshiyam_test koshiyam_restored_ci; do
             PGDATABASE="$DB" psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/monthly_menu_reservation.sql | grep -Fx 'monthly menu reservation: ok'
             PGDATABASE="$DB" psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/tests/atomic_swap.sql
+            PGDATABASE="$DB" psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/browser_link_qa.sql | grep -Fx 'browser link: ok'
+            PGDATABASE="$DB" psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/grain_reconciliation.sql | grep -Fx 'grain reconciliation: ok'
             PGDATABASE="$DB" psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/family_pack_preview.sql | grep -Fx 'family pack preview: ok'
             echo "Optional contracts validated and rolled back on $DB"
           done

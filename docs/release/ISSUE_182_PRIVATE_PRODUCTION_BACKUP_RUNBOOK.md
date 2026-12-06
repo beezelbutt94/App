@@ -51,6 +51,23 @@ Record metadata only (never passwords): export UTC time, source project ref, Pos
 6. Prove an independent operator can locate the encrypted archive, decrypt it, and restore it successfully; record measured recovery time (RTO), actual recovery point (RPO), failures and mitigations. If any step fails, **NO-GO** and do not schedule production DDL.
 7. Dispose of the restored PII-bearing environment under privacy policy; record deletion and backup retention separately.
 
+## Compare application data on isolated PostgreSQL 17 copies
+
+CI runs `supabase/tests/check_restore.sh` on disposable fixtures. This checks the restored copy before running any further tests against it. It deliberately changes data, RLS and permissions in rolled-back transactions. Never run the shell script on a private backup or hosted database.
+
+On a private recovery host, the SQL file alone can compare two trusted, offline copies derived from the same recovery point. Use a separate trusted reference, such as a consistent source snapshot. Two restores of the same incomplete archive cannot prove the export is complete. The query scans every application table and sorts hashes. Allow local memory and encrypted temporary disk space. Keep the results private. No live service needs to stop for this comparison.
+
+1. Verify the database names, host, local port and access controls on the isolated host. Remove any connection redirection overrides from the environment. Use a local role permitted to view every application row. On each copy run the following, replacing `offline_copy` with the verified local database name.
+
+   ```sh
+   psql -h 127.0.0.1 -p 5432 -d offline_copy -XqAt -v ON_ERROR_STOP=1 \
+     -c "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" \
+     -f supabase/tests/restore_signature.sql -c ROLLBACK
+   ```
+
+2. Require a successful exit and exactly one pair of 64-character hex values. Compare both values privately before applying migrations. Fail the recovery check if either differs. The first covers public schema definitions, row security and grants. The second covers the contents of ordinary public tables, including duplicates. Both include the migration ledger if present. A role subject to row security fails the query instead of silently checking a subset.
+3. Compare the list of expected objects separately. Managed Auth and Storage, role memberships, extensions, sequence positions, non-public schemas and external services need independent checks. Capture scope, elapsed time and pass or fail. Do not publish row data or the signatures.
+
 ## Mandatory evidence (metadata only)
 
 | Field | Current value |

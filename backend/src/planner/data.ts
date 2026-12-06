@@ -208,15 +208,25 @@ export function billaReportId(store: StoreInfo): string | null {
 async function offersForBranch(store: StoreInfo, day: string): Promise<OfferRow[]> {
   const direct = await loadStoreOffers(store.id, day);
   const expected = billaReportId(store);
-  if (direct.length || !expected) return direct;
+  if (!expected) return direct;
   const aliases = must(await db().from("stores").select("id, city, external_id")
     .eq("chain_code", "billa").eq("is_active", true).eq("external_id", expected).limit(2), "lookup BILLA branch");
   if (!aliases || aliases.length !== 1) return direct;
   const alias = aliases[0]!;
   if (alias.city !== store.city || alias.external_id !== expected || alias.id === store.id) return direct;
   const reported = await loadStoreOffers(alias.id, day);
-  return reported.filter(row => row.source === "kzp_open_data" && row.chain_code === "billa" && row.store_id === alias.id)
-    .map(row => ({ ...row, store_id: store.id }));
+  // A handful of direct offers must not hide all other products from the
+  // same verified outlet. Keep one quote per product, preferring the direct
+  // record on overlap. Never merge card prices or validity across sources.
+  const seen = new Set(direct.map(row => row.product_id));
+  const merged = [...direct];
+  for (const row of reported) {
+    if (row.source !== "kzp_open_data" || row.chain_code !== "billa" || row.store_id !== alias.id ||
+        typeof row.product_id !== "string" || !row.product_id || seen.has(row.product_id)) continue;
+    seen.add(row.product_id);
+    merged.push({ ...row, store_id: store.id });
+  }
+  return merged;
 }
 
 /**

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import DevicePairing from "@/components/DevicePairing";
+import BrowserLink from "@/components/BrowserLink";
+import { browserLinkEnabled } from "@/lib/browserLinkGate";
 import PantryPicker from "@/components/PantryPicker";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -101,6 +103,8 @@ export default async function PreferencesPage({searchParams}:P) {
         <p className="note">Избраните магазини остават видими на всяка страница. Промените важат за следващото меню.</p>
       </section>
     </>}
+    {browserLinkEnabled() && <BrowserLink key={user.id} />}
+
     <details>
       <summary>Свързване с вече инсталирано Android приложение</summary>
       <p>Кодът работи само в отделното приложение за Android. Сравни го лично на собствените си устройства.</p>

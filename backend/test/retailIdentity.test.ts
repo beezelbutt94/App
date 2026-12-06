@@ -8,6 +8,10 @@ const offer = (ingredient: string, name: string, product = "control"): OfferRow 
   source: "scraper",
 });
 const cases = [
+  ["lemons", "БИО 750МЛ ПР.СЪД.FROSCH ЛИМОН", "914e5fea-d9d0-4619-9769-765fdd658067"],
+  ["pasta", "Маслинoва паста натурална,тенекия 4 кг", "fb7c8602-005e-4f2c-911d-12f8d9b01e35"],
+  ["pasta", "800Г ДОМ.ПАСТА ДВ.КОНЦ. MC", "9c8f372e-337c-45ad-824f-7cf2602bb701"],
+  ["pasta", "паста доматена Cirio 700гр", "d455cac1-ca6c-43bb-9c28-fd0171e740a1"],
   ["pasta", "PLASMON ПЮРЕ ПАСТА С РИБА ТОН И ЗЕЛ 200Г", "45ba7826-7e55-4998-beab-81fe14c321f8"],
   ["pasta", "ПЮРЕ PLASMON ПАСТА, РИБА ТОН И ЗЕЛЕНЧУЦИ 200 ГР 7+ МЕС", "bf6608b2-0add-46a3-aa22-f2b1ad53dae4"],
   ["white_cheese", "#Селска вита баничка със сирене 120г", "fa5d41f3-b2fe-4959-b3ad-13b07f0515a7"],
@@ -68,12 +72,19 @@ it("withholds affected estimates and preserves unimplicated chain and ingredient
 
 it("preserves plain tomato purée, dry beans and filo sheets", () => {
   expect(rejectedIdentity("tomato_passata", "Доматено пюре")).toBe(false);
+  expect(rejectedIdentity("tomato_passata", "500МЛ ДОМАТ.ПЮРЕ 7% PHILICON")).toBe(false);
+  expect(rejectedIdentity("tomatoes", "500МЛ ДОМАТ.ПЮРЕ 7% PHILICON")).toBe(true);
   expect(rejectedIdentity("dry_beans", "Боб бял 500г")).toBe(false);
   expect(rejectedIdentity("filo_pastry", "София Мел финни кори 470г")).toBe(false);
   expect(rejectedIdentity("carrots", "")).toBe(true);
 });
 
 it.each([
+  ["pasta","Astera паста Microgranules 75 мл"],
+  ["pasta","ASTERA ПАСТА VITAMIN 3 110ГР"],
+  ["pasta","Суха паста Ретро"],
+  ["lemons","КЪРПИЧКИ ВЛАЖНИ HANKIES ЛИМОН 72 БР"],
+  ["pasta","SENSODYNE ADVANCE CLEAN 75МЛ ПАСТА ЗА ЗЪ"],
   ["peppers","Мортадела с чушка 600 г."],
   ["peppers","Мегдана Лионски колбас с чушка 900г"],
   ["leeks","КЕН Сланина с праз ~180г, вакуум кг"],

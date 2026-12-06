@@ -115,7 +115,7 @@ export default async function MenuDetails({ params, searchParams }: Props) {
                 {meal.steps.length > 0 && <ol>{meal.steps.map((s, j) => <li key={j}>{s}</li>)}</ol>}
                 {meal.culinaryReference && <p><a href={meal.culinaryReference} rel="noreferrer">Кулинарен източник</a></p>}
                 {meal.recipeId && <div className="account-actions no-print">
-                  {owner && <MealSwap menuId={menu.id} day={day.day} mealIndex={i} title={meal.title} book={book} />}
+                  {owner && <MealSwap menuId={menu.id} recipeId={meal.recipeId} day={day.day} mealIndex={i} title={meal.title} book={book} />}
                   <form action={pinMealToBook}><input type="hidden" name="menu_id" value={menu.id} /><input type="hidden" name="recipe_id" value={meal.recipeId} /><button type="submit" className="btn secondary">Запази в книгата</button></form>
                 </div>}
                 </div>

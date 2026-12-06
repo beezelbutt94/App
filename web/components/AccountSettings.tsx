@@ -4,9 +4,9 @@ import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
-import { DELETE_WORD, PLANS, euro, type PlanCode, type SubscriptionView } from "@/lib/billingPlans";
+import { DELETE_WORD, DISPLAYED_ACCOUNT_HEADER, cancellationOutcome, safeStripeUrl, unconfirmedAction, PLANS, euro, type PlanCode, type SubscriptionView } from "@/lib/billingPlans";
 import { isStrongPassword } from "@/lib/passwordPolicy";
-import { clearPrivateOfflineSession } from "@/lib/offlineSession";
+import { clearOfflineUser } from "@/lib/offlineDb";
 import OfflineSignOut from "./OfflineSignOut";
 
 type Feedback = { kind: "ok" | "error"; text: string } | null;
@@ -19,11 +19,20 @@ function Message({ feedback }: { feedback: Feedback }) {
   return feedback.kind === "ok" ? <p role="status">{feedback.text}</p> : <p role="alert" className="alert">{feedback.text}</p>;
 }
 
-async function accountRequest(body: Record<string, unknown>): Promise<{ ok: boolean; data: Record<string, unknown> }> {
+async function accountRequest(userId: string, body: Record<string, unknown>) {
+  const uncertain = { ok: false, unknown: true, data: { error: unconfirmedAction } as Record<string, unknown> };
   try {
-    const response = await fetch("/app/api/account", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    return { ok: response.ok, data: await response.json() as Record<string, unknown> };
-  } catch { return { ok: false, data: { error: "Няма връзка. Опитай отново." } }; }
+    const response = await fetch("/app/api/account", {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(30000),
+      headers: { "Content-Type": "application/json", [DISPLAYED_ACCOUNT_HEADER]: userId },
+      body: JSON.stringify(body),
+    });
+    if (response.status >= 500 && (body.action === "delete" || body.action === "cancel")) return uncertain;
+    const data = await response.json() as Record<string, unknown> | null;
+    if (!data || (response.ok && ((body.action === "delete" && data.deleted !== true) ||
+      (body.action === "cancel" && !cancellationOutcome(data.outcome))))) return uncertain;
+    return { ok: response.ok, unknown: false, data };
+  } catch { return uncertain; }
 }
 
 export default function AccountSettings({ userId, email, pendingEmail, hasPassword, usesGoogle, subscription, subscriptionUnavailable, premium, roles, billing }: {
@@ -97,14 +106,22 @@ export default function AccountSettings({ userId, email, pendingEmail, hasPasswo
       ? { kind: "ok", text: "Върна се от страницата за плащане. Провери статуса на абонамента по-долу или презареди след минута." } : null);
   async function openStripe(action: "checkout" | "portal") {
     setBusy(action); setBillingFeedback(null);
-    const { ok, data } = await accountRequest(action === "checkout" ? { action, plan, immediate_start_consent: startNow } : { action });
-    if (ok && typeof data.url === "string") { window.location.assign(data.url); return; }
+    const { ok, data } = await accountRequest(userId, action === "checkout" ? { action, plan, immediate_start_consent: startNow } : { action });
+    const target = safeStripeUrl(data.url, action);
+    if (ok && target) {
+      // The customer portal URL is private even if the browser changed accounts mid-request.
+      const auth = await supabase.auth.getUser().catch(() => null);
+      if (auth && !auth.error && auth.data.user?.id === userId) { window.location.assign(target); return; }
+      setBillingFeedback({ kind: "error", text: unconfirmedAction });
+      setBusy(null);
+      return;
+    }
     setBillingFeedback({ kind: "error", text: typeof data.error === "string" ? data.error : "Опитай отново." });
     setBusy(null);
   }
   async function cancelSubscription() {
     setBusy("cancel"); setBillingFeedback(null);
-    const { ok, data } = await accountRequest({ action: "cancel" });
+    const { ok, data } = await accountRequest(userId, { action: "cancel" });
     setBusy(null); setConfirmCancel(false);
     if (!ok) return setBillingFeedback({ kind: "error", text: typeof data.error === "string" ? data.error : "Опитай отново." });
     const until = typeof data.access_until === "string" ? date(data.access_until) : null;
@@ -119,12 +136,22 @@ export default function AccountSettings({ userId, email, pendingEmail, hasPasswo
   const [deleteFeedback, setDeleteFeedback] = useState<Feedback>(null);
   async function deleteAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || word.trim() !== DELETE_WORD) return;
     setBusy("delete"); setDeleteFeedback(null);
-    const { ok, data } = await accountRequest({ action: "delete", confirm: word.trim() });
-    if (ok && data.deleted === true) {
-      // Server deletion cannot remove this browser's encrypted menus, outbox or device key.
-      await clearPrivateOfflineSession().catch(() => undefined);
-      window.location.assign("/"); return;
+    const { ok, data, unknown } = await accountRequest(userId, { action: "delete", confirm: word.trim() });
+    if (ok || unknown) {
+      // A lost reply may follow a committed deletion. Erase only this account's
+      // cached data, lock this form and never re-send the destructive request.
+      setWord("");
+      setBusy("check-account");
+      await clearOfflineUser(userId).catch(() => undefined);
+      if (ok) { window.location.assign("/"); return; }
+      setDeleteFeedback({ kind: "error", text: "Не знаем дали профилът е изтрит. Не повтаряй заявката. Влез отново и провери профила си." });
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user.id === userId) await supabase.auth.signOut({ scope: "local" });
+      } catch { /* Remain locked while disconnected. */ }
+      return;
     }
     setDeleteFeedback({ kind: "error", text: typeof data.error === "string" ? data.error : "Профилът не може да бъде изтрит в момента." });
     setBusy(null);
@@ -179,7 +206,7 @@ export default function AccountSettings({ userId, email, pendingEmail, hasPasswo
       {subscription.kind === "past_due" && <p role="alert" className="alert">Последното плащане за план „{planLabel(subscription.plan)}“ не е минало. Обнови начина на плащане.</p>}
       {subscription.kind === "none" && premium && <p>Имаш пълен достъп без абонамент{roles.includes("tester") ? " (тестер)" : ""}.</p>}
 
-      {subscription.kind === "none" && !premium && <>
+      {subscription.kind === "none" && !premium && !subscriptionUnavailable && <>
         <p>С абонамент създаваш менюта за до 31 дни, без ограничение на броя. Първите 7 дни са безплатни за нови абонати.</p>
         <fieldset className="plan-choice">
           <legend>Избери план</legend>

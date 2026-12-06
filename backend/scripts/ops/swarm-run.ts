@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
 import { priceSignals } from "../../src/priceSignals.ts";
-import { assess, renderReport, allowScraperRetry, evaluateSourceCi, landingStatus, legalStatus, type Check, type Role, type Status, type Owner, type WorkflowRun } from "./swarm-core.ts";
+import { assess, renderReport, allowScraperRetry, evaluateSourceCi, landingStatus, LEGAL_ROUTES, legalStatus, type Check, type Role, type Status, type Owner, type WorkflowRun } from "./swarm-core.ts";
 
 const SITE = "https://koshiyam.app";
 const ADMIN = "https://admin.koshiyam.app";
@@ -143,11 +143,15 @@ async function collect(): Promise<{ checks: Check[]; retryAllowed: boolean; stal
         };
       }, "agent", true));
   }
-  push(await guard("website", "legal", SITE + "/terms", "Replace legal placeholders and obtain approval",
-    "Review published BG/EN legal documents and dates", async () => {
-      const res = await fetchUrl(SITE + "/terms");
-      // Placeholders can sit anywhere in the document, so read it whole (bounded at 512 KB).
-      return legalStatus(res.status, res.ok ? await bodyLimited(res, 4 * LIMIT) : "");
+  push(await guard("website", "legal", SITE + "/terms", "Verify operator contacts, dates and approval of both languages",
+    "Check all eight public policy pages for their approval markers", async () => {
+      // Stop at the first unverified page. A pass needs all eight responses.
+      for (const route of LEGAL_ROUTES) {
+        const res = await fetchUrl(SITE + route.path);
+        const result = legalStatus(res.status, res.ok ? await bodyLimited(res, 4 * LIMIT) : "", route.id);
+        if (result.status !== "pass") return result;
+      }
+      return { status: "pass", detail: "All eight policy pages report approval" };
     }, "owner", true));
   push(await guard("website", "admin_login", ADMIN + "/login", "Restore administrative web deployment",
     "GET /login must return the login form", async () => {

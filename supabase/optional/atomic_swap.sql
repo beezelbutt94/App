@@ -1,4 +1,4 @@
--- Optional. Apply with psql -1 after approval. No change to existing RLS or tables.
+-- Optional. Apply with psql -1 after approval. Adds private receipts. Existing RLS and tables are unchanged.
 -- Read this token BEFORE loading planner inputs. Row versions catch changes even
 -- if another writer later restores the original values. It is a conflict guard,
 -- not authorization. Both functions are invoker-rights and service-role only.
@@ -104,3 +104,63 @@ begin
 end $$;
 revoke all on function public.commit_meal_swap_v1(uuid,uuid,text,jsonb,uuid[],jsonb,jsonb) from public,anon,authenticated;
 grant execute on function public.commit_meal_swap_v1(uuid,uuid,text,jsonb,uuid[],jsonb,jsonb) to service_role;
+
+-- One private receipt per committed request. No recipe or preference snapshot.
+-- Authentication and the command fingerprint are supplied only by the API.
+create table if not exists public.meal_swap_receipts_v2 (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  request_id uuid not null,
+  menu_id uuid not null references public.menus(id) on delete cascade,
+  fingerprint text not null check (fingerprint ~ '^[0-9a-f]{64}$'),
+  primary key(user_id,request_id)
+);
+create index if not exists meal_swap_receipts_v2_menu_idx on public.meal_swap_receipts_v2(menu_id);
+alter table public.meal_swap_receipts_v2 enable row level security;
+revoke all on public.meal_swap_receipts_v2 from public, anon, authenticated, service_role;
+grant select, insert on public.meal_swap_receipts_v2 to service_role;
+
+create or replace function public.meal_swap_applied_v2(
+  p_user uuid, p_menu uuid, p_request uuid, p_fingerprint text
+) returns boolean language plpgsql stable security invoker set search_path=pg_catalog as $$
+declare
+  saved public.meal_swap_receipts_v2;
+begin
+  if p_request is null or p_fingerprint is null or p_fingerprint !~ '^[0-9a-f]{64}$' then
+    raise exception 'Invalid request';
+  end if;
+  if not exists(select from public.menus where user_id=p_user and id=p_menu) then
+    raise exception using errcode='PT409', message='Menu unavailable';
+  end if;
+  select * into saved from public.meal_swap_receipts_v2 where user_id=p_user and request_id=p_request;
+  if not found then return false; end if;
+  if saved.menu_id<>p_menu or saved.fingerprint<>p_fingerprint then
+    raise exception using errcode='PT409', message='Swap request changed';
+  end if;
+  return true;
+end $$;
+revoke all on function public.meal_swap_applied_v2(uuid,uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.meal_swap_applied_v2(uuid,uuid,uuid,text) to service_role;
+
+create or replace function public.commit_meal_swap_v2(
+  p_user uuid, p_menu uuid, p_request uuid, p_fingerprint text,
+  p_token text, p_add jsonb, p_drop uuid[], p_menu_update jsonb, p_audit jsonb
+) returns integer language plpgsql security invoker set search_path=pg_catalog as $$
+declare
+  remaining integer;
+begin
+  if current_setting('transaction_isolation') <> 'read committed' then
+    raise exception 'Read committed required';
+  end if;
+  -- A concurrent duplicate can pass the initial read. Check again with the
+  -- same per-user transaction lock as v1, before validating a stale token.
+  perform pg_advisory_xact_lock(hashtextextended('swap:' || p_user::text, 0));
+  if public.meal_swap_applied_v2(p_user,p_menu,p_request,p_fingerprint) then
+    return -1; -- Acknowledgement only. Never return the losing planner's dish.
+  end if;
+  remaining := public.commit_meal_swap_v1(p_user,p_menu,p_token,p_add,p_drop,p_menu_update,p_audit);
+  insert into public.meal_swap_receipts_v2(user_id,request_id,menu_id,fingerprint)
+    values(p_user,p_request,p_menu,p_fingerprint);
+  return remaining;
+end $$;
+revoke all on function public.commit_meal_swap_v2(uuid,uuid,uuid,text,text,jsonb,uuid[],jsonb,jsonb) from public,anon,authenticated;
+grant execute on function public.commit_meal_swap_v2(uuid,uuid,uuid,text,text,jsonb,uuid[],jsonb,jsonb) to service_role;

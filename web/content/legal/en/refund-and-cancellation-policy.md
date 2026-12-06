@@ -1,10 +1,10 @@
 # КоШиЯм — Refund & Cancellation Policy
 
-**Version 1.2 · effective [DATE OF LAUNCH]**
+**Version 1.2**
 
 ## How to cancel
 
-Open **Settings → Subscription → Cancel subscription** in the app, or use **Invoices & payment method** to open the Stripe billing portal and cancel there. You can also e-mail **[SUPPORT E-MAIL]** from the address of your account.
+In your account settings, select **Откажи абонамента** (Cancel subscription) under **Абонамент** (Subscription) and confirm. **Управление на плащанията** (Manage payments) opens the Stripe portal.
 
 ## What happens when you cancel
 
@@ -21,7 +21,7 @@ Renewal payments are not covered by the 48-hour refund. Refunds go back to the c
 
 (Complete and return this form only if you wish to withdraw from the contract.)
 
-> To: **ПЕШЕЦ ЕООД (PESHETS LTD)**, **9000 Varna, Vladislav Varnenchik district, Vladislav Varnenchik residential area, block 11, entrance 12, floor 9, apartment 36, Bulgaria**, **[SUPPORT E-MAIL]**
+> To: **ПЕШЕЦ ЕООД (PESHETS LTD)**, **9000 Varna, Vladislav Varnenchik district, Vladislav Varnenchik residential area, block 11, entrance 12, floor 9, apartment 36, Bulgaria**
 >
 > I hereby give notice that I withdraw from my contract for the provision of the following service: КоШиЯм Premium subscription
 >

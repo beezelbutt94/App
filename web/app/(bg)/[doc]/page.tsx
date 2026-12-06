@@ -1,3 +1,4 @@
+import { LegalDocument } from "@/components/LegalDocument";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
@@ -16,11 +17,10 @@ export async function generateMetadata({ params }: { params: Promise<{ doc: stri
 export default async function LegalPage({ params }: { params: Promise<{ doc: string }> }) {
   const { doc } = await params;
   if (!isLegalSlug(doc)) notFound();
-  const { html, unresolvedFields } = await renderLegal("bg", doc);
+  const { html, index } = await renderLegal("bg", doc);
   return (
     <SiteShell lang="bg" alternate={`/en/${doc}`}>
-      {unresolvedFields.length > 0 && <p className="alert" role="status">Този документ все още съдържа непотвърдени данни за контакт или дата на влизане в сила и не е окончателно одобрен. Фирменото наименование, ЕИК и адресът са сверени с публични регистрационни справки.</p>}
-      <article className="legal" dangerouslySetInnerHTML={{ __html: html }} />
+      <LegalDocument lang="bg" doc={doc} html={html} index={index} />
     </SiteShell>
   );
 }

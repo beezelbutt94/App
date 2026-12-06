@@ -1,16 +1,22 @@
 # Optional transactional meal swaps
 
-The proposal is outside automatic migrations. The API keeps its existing multi-write path when ATOMIC_SWAP_ENABLED is absent or 0. That path remains vulnerable to partial updates and quota races. Setting it to 1 requires both service-only functions. An absent function, ambiguous response or invalid flag blocks the operation.
+This proposal is outside automatic migrations. When ATOMIC_SWAP_ENABLED is missing or 0, POST uses the legacy writer. It remains vulnerable to partial changes and quota races. PUT is refused. A value of 1 requires the v1 and v2 service-only functions, a receipt table and an updated client. Invalid flags and missing functions fail closed.
 
 ## Before enabling
 
-1. Use an isolated database with current migrations and synthetic users. Run the rollback test with `psql -v ON_ERROR_STOP=1 -f supabase/tests/atomic_swap.sql`. It installs the proposal twice in one transaction, verifies grants and failures, then rolls back.
-2. Review RLS and actual table grants for service_role, including lock privileges on menus, groceries and preferences. Both functions use invoker rights. In the hosted project, check `select has_function_privilege('service_role', 'public.has_active_subscription(uuid)', 'execute')`. If false, leave the feature off. Review any required ACL change separately. The proposal grants no rights to this dependency. Only the rollback fixture sets up this privilege and first simulates its absence. Check the actual PostgREST RPC responses and verify anon and authenticated clients are denied.
-3. Apply the optional SQL in one transaction only after the owner's separate database approval, a tested backup and an approved window. Test in QA with ATOMIC_SWAP_ENABLED=1. Repeat concurrent swaps on one menu and against the rolling quota on separate menus. Confirm the cart, totals and audit change together.
-4. Drain old swap requests and retire older handlers with access to this database before enabling all active API instances. A legacy writer does not share the transaction or the quota lock.
+1. In an isolated PostgreSQL database with current migrations and synthetic accounts, run `psql -v ON_ERROR_STOP=1 -f supabase/tests/atomic_swap.sql`. The test installs the proposal twice, checks grants, rollback, duplicate requests and ownership, then rolls back.
+2. Check actual privileges for service_role, including read and lock privileges on menus, groceries and preferences. Test `select has_function_privilege('service_role', 'public.has_active_subscription(uuid)', 'execute')`. If false, leave the feature off. Review any ACL change separately. The proposal grants no rights to this dependency. Check PostgREST RPC responses and verify anon and authenticated clients cannot call any of the four functions or access receipts directly.
+3. Test with the updated UI and API in QA. Include a dropped response after commit, simultaneous identical requests, altered commands, the last available swap, stale tabs, and competing requests for different menus. Each successful swap must change the cart, totals, usage and receipt in one transaction.
+4. Restore-test a private backup and obtain deployment approval before applying the optional SQL to production in a single transaction. Drain older handlers before enabling the flag on all API instances. Older clients lacking a request UUID and the displayed recipe ID must upgrade. Legacy handlers do not use receipts.
+
+## Lost responses
+
+The PWA keeps the original request in memory after a timeout. The user can manually send the exact request again with PUT. A matching committed request returns only an acknowledgement. The UI refreshes the menu from the server. If there is no receipt, the updated API runs the same validation and transaction as POST. The server checks the dish ID and serializes commits across the owner's menus. Duplicate outcomes cannot consume another swap. Quotas are unchanged.
+
+Each successful transaction inserts a receipt with owner, menu, request UUID and a digest of the day, slot, original recipe ID, reason, source and optional book ID. No copy of the recipe or health settings is stored. Receipts cascade on deletion of the menu or profile. Reusing the key for a different command fails.
 
 ## Limits and recovery
 
-The snapshot covers one stored menu, the owner's preferences, existing grocery rows and latest swap ID. The service remains responsible for identity, allergen, diet and quality checks. The transaction does not lock the retailer feed or implement idempotency for repeated HTTP requests with newly loaded inputs. A lost response requires reloading the menu before retrying. No automatic fallback is allowed after a failed RPC.
+After leaving the screen, the UI no longer has the request UUID. Inspect the saved menu before starting another swap. When the legacy writer is active, refresh the saved menu manually. The transaction cannot roll back an earlier legacy write. If two requests overlap, both may plan before one commits. External provider calls are outside the transaction.
 
-If verification fails, pause swaps and investigate while keeping the functions installed. Do not return to the legacy writer or remove functions while requests are active. Any downgrade requires a separate owner decision.
+The optimistic token checks the stored menu, owner's preferences, existing grocery rows and latest swap ID. The service still verifies identity, allergens, diet and quality. The transaction does not lock the retailer feed. Keep all functions and receipts during rollback. Never fall back automatically to the legacy writer. Review compatibility with any older application before restoring it.

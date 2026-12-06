@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { allowScraperRetry, assess, renderReport, evaluateSourceCi, landingStatus, LEGAL_DRAFT_FIELDS, legalPlaceholders, legalStatus, REQUIRED, type Check, type Role, type Status, type WorkflowRun } from "../scripts/ops/swarm-core.ts";
+import { allowScraperRetry, assess, renderReport, evaluateSourceCi, landingStatus, LEGAL_DRAFT_FIELDS, LEGAL_ROUTES, legalPlaceholders, legalStatus, REQUIRED, type Check, type Role, type Status, type WorkflowRun } from "../scripts/ops/swarm-core.ts";
 
 const known = (role: Role, id: string, status: Status = "pass", launchBlocker = false): Check => ({
   role, id, status, launchBlocker, owner: "agent",
@@ -129,7 +129,16 @@ describe("public page probes", () => {
   it("passes completed terms even though the page contains other square brackets", () => {
     const page = nextData + '<p>Виж <a href="/privacy">[Политиката за поверителност]</a> и [квадратни скоби].</p>';
     expect(legalPlaceholders(page)).toEqual([]);
-    expect(legalStatus(200, page)).toEqual({ status: "pass", detail: "Legal HTTP 200; placeholder detected: false" });
+    expect(legalStatus(200, page).status).toBe("warn");
+    expect(LEGAL_ROUTES).toHaveLength(8);
+    for (const { id } of LEGAL_ROUTES) {
+      const article = '<article data-legal-id="' + id + '" data-legal-status="approved">' + page + '</article>';
+      expect(legalStatus(200, article, id).status).toBe("pass");
+      expect(legalStatus(200, article, "wrong-page").status).toBe("warn");
+      expect(legalStatus(200, article + "[PHONE]", id).status).toBe("warn");
+      expect(legalStatus(200, article.replace("approved", "draft"), id).status).toBe("warn");
+      expect(legalStatus(200, article + article, id).status).toBe("warn");
+    }
   });
   it("fails when the terms page is unavailable", () => {
     expect(legalStatus(404, "").status).toBe("fail");

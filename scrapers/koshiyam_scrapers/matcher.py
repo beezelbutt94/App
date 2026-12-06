@@ -30,6 +30,10 @@ def _norm(text: str) -> str:
 # Production mismatches from 6 December 2026. Block the retailer code
 # even if a later label drops the composite or non-food description.
 _BLOCKED = {
+    ("metro", "265090001001"),
+    ("kaufland", "01003460"),
+    ("metro", "343640001001"),
+    ("kome", "266696"),
     ("billa", "38950959"),
     ("fantastico", "123531"),
     ("kaufland", "00087686"),
@@ -45,7 +49,7 @@ _BLOCKED = {
 }
 _NON_STAPLE = re.compile(
     r"почиства|съдомиял|препарат|пр\s*\.\s*съд|детергент|детско меню|шампоан|паниран"
-    r"|detergent|cleansing|cleaning|breaded|baby food"
+    r"|detergent|cleansing|cleaning|breaded|baby food|кърпи|салфетк|hankies|wipes|astera|астера|sensodyne|dental|elmex|par[оo]dont|whitening|oral.b|зъб|toothpaste|colgate|aquafresh"
 )
 _PLAIN = {
     "apples", "bananas", "carrots", "cabbage", "cucumbers", "garlic", "lemons",
@@ -62,6 +66,7 @@ _FORM = {
     "pickles": re.compile(r"кисели|маринован|pickl"),
     "dry_beans": re.compile(r"сух|dry|(?:1|0[.,]5)\s*(?:кг|kg)|(?:500|1000)\s*(?:г|g)"),
 }
+_PASTE = re.compile(r"дом(?:ат|\.)|маслин|tomato|olive|суха паста|[0-9]\s*(?:мл|ml)")
 _DRY = {"dry_beans", "lentils", "chickpeas", "rice", "pasta"}
 
 
@@ -70,6 +75,8 @@ def rejected_identity(ingredient_id: str | None, raw_name: str, chain: str = "",
     if (chain, code) in _BLOCKED:
         return True
     name = unicodedata.normalize("NFKC", raw_name).casefold()
+    if ingredient_id == "pasta" and _PASTE.search(name):
+        return True
     if ingredient_id in _PLAIN and _PREPARED.search(name):
         return True
     if ingredient_id in _FORM and not _FORM[ingredient_id].search(name):
@@ -79,7 +86,7 @@ def rejected_identity(ingredient_id: str | None, raw_name: str, chain: str = "",
     if re.search(r"баничк|баниц|б-ца|banitsa", name) and (ingredient_id != "filo_pastry" or "кори за баница" not in name):
         return True
     if re.search(r"пюре|puree|purée", name):
-        return ingredient_id != "tomato_passata" or not re.search(r"домат(?:ено)?\s+пюре|tomato\s+pur[eé]e", name)
+        return ingredient_id != "tomato_passata" or not re.search(r"^500мл домат\.пюре 7% philicon$|домат(?:ено)?\s+пюре|tomato\s+pur[eé]e", name)
     return ingredient_id in _DRY and re.search(r"варен|консерв|cooked|boiled|canned", name) is not None
 
 

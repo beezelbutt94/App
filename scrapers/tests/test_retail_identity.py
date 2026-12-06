@@ -9,6 +9,10 @@ from koshiyam_scrapers.models import RawOffer
 from koshiyam_scrapers.pipeline import build_batch
 
 CASES = [
+    ("metro", "265090001001", "lemons", "БИО 750МЛ ПР.СЪД.FROSCH ЛИМОН"),
+    ("kaufland", "01003460", "pasta", "Маслинoва паста натурална,тенекия 4 кг"),
+    ("metro", "343640001001", "pasta", "800Г ДОМ.ПАСТА ДВ.КОНЦ. MC"),
+    ("kome", "266696", "pasta", "паста доматена Cirio 700гр"),
     ("billa", "38950959", "pasta", "PLASMON ПЮРЕ ПАСТА С РИБА ТОН И ЗЕЛ 200Г"),
     ("fantastico", "123531", "pasta", "ПЮРЕ PLASMON ПАСТА, РИБА ТОН И ЗЕЛЕНЧУЦИ 200 ГР 7+ МЕС"),
     ("kaufland", "00087686", "white_cheese", "#Селска вита баничка със сирене 120г"),
@@ -44,10 +48,17 @@ def test_conflicting_observations_do_not_reinstate_a_prepared_product():
     assert len(build_batch([row], matcher).prices) == 1
     for rows in ([row, mixed], [mixed, row]):
         assert not build_batch(rows, matcher, {"new": ("carrots", 1, "kg", "manual")}).prices
+    assert matcher.match("500МЛ ДОМАТ.ПЮРЕ 7% PHILICON").ingredient.id == "tomato_passata"
+    assert rejected_identity("tomatoes", "500МЛ ДОМАТ.ПЮРЕ 7% PHILICON")
     assert matcher.match("Доматено пюре 500г").ingredient.id == "tomato_passata"
 
 
 @pytest.mark.parametrize(("ingredient", "label"), [
+    ("pasta", "Astera паста Microgranules 75 мл"),
+    ("pasta", "ASTERA ПАСТА VITAMIN 3 110ГР"),
+    ("pasta", "Суха паста Ретро"),
+    ("lemons", "КЪРПИЧКИ ВЛАЖНИ HANKIES ЛИМОН 72 БР"),
+    ("pasta", "SENSODYNE ADVANCE CLEAN 75МЛ ПАСТА ЗА ЗЪ"),
     ("peppers", "Мортадела с чушка 600 г."),
     ("peppers", "Мегдана Лионски колбас с чушка 900г"),
     ("leeks", "КЕН Сланина с праз ~180г, вакуум кг"),

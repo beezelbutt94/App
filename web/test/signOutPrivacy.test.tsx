@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement, ReactNode } from "react";
 
-const m = vi.hoisted(() => ({ purge: vi.fn(), flush: vi.fn() }));
-vi.mock("@/lib/offlineDb", () => ({ purgeOfflineCache: m.purge }));
+const m = vi.hoisted(() => ({ purge: vi.fn(), flush: vi.fn(), feedback: vi.fn(), signOut: vi.fn() }));
+vi.mock("@/lib/offlineDb", () => ({ purgeOfflineCache: m.purge, clearOfflineUser: m.purge }));
 vi.mock("@/lib/shoppingClient", () => ({ flushChecks: m.flush }));
-vi.mock("@supabase/ssr", () => ({ createBrowserClient: () => ({ auth: {} }) }));
+vi.mock("@supabase/ssr", () => ({ createBrowserClient: () => ({ auth: { getSession: async () => ({ data: { session: { user: { id: "qa-user" } } } }), signOut: m.signOut } }) }));
 vi.mock("react", async importOriginal => ({
   ...await importOriginal<typeof import("react")>(),
   useMemo: (factory: () => unknown) => factory(),
-  useState: (initial: unknown) => [initial === "checking" ? "user" : initial, vi.fn()],
+  useState: (initial: unknown) => [initial === "checking" ? "user" : initial === "" ? "ИЗТРИЙ" : initial, m.feedback],
   useEffect: () => undefined,
 }));
 import AccountSettings from "../components/AccountSettings";
@@ -32,6 +32,7 @@ function find(node: ReactNode, predicate: (element: ReactElement<Record<string, 
 }
 
 beforeEach(() => {
+  m.feedback.mockReset(); m.signOut.mockReset();
   vi.useFakeTimers();
   m.purge.mockReset().mockResolvedValue(undefined);
   m.flush.mockReset().mockResolvedValue({ sent: 0, left: 0, signedOut: false });
@@ -76,6 +77,25 @@ describe("private offline data at sign-out", () => {
     expect(m.purge).toHaveBeenCalledOnce();
     expect(assign).toHaveBeenCalledWith("/");
     expect(m.purge.mock.invocationCallOrder[0]).toBeLessThan(assign.mock.invocationCallOrder[0]!);
+  });
+
+  it.each(["transport", "bad response", "gateway"])("treats uncertain deletion as private and never retries (%s)", async cause => {
+    const fetch = vi.fn(async () => {
+      if (cause === "transport") throw Error("lost reply");
+      return Response.json({}, { status: cause === "gateway" ? 504 : 200 });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const assign = vi.fn();
+    vi.stubGlobal("window", { location: { assign } });
+    const form = find(account(), element => element.type === "form" && !!find(element.props.children as ReactNode,
+      child => child.type === "input" && child.props.id === "delete-word"))!;
+    await (form.props.onSubmit as (event: unknown) => Promise<void>)({ preventDefault() {} });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(m.purge).toHaveBeenCalledWith("qa-user");
+    expect(m.feedback).toHaveBeenCalledWith("check-account");
+    expect(m.feedback).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining("Не повтаряй заявката") }));
+    expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(assign).not.toHaveBeenCalled();
   });
 
   it("keeps local copies when account deletion is rejected", async () => {

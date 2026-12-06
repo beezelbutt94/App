@@ -13,7 +13,7 @@ try {
     catch { await wait(500); }
   }
   assert.ok(online, "Built server did not start");
-  for (const path of ["/", "/en", "/download", "/en/download", "/broshuri", "/en/brochures", "/media", "/blog", "/en/blog", "/robots.txt", "/sitemap.xml", "/offline.html", "/sw.js", "/terms", "/en/privacy"]) {
+  for (const path of ["/", "/en", "/download", "/en/download", "/broshuri", "/en/brochures", "/media", "/blog", "/en/blog", "/robots.txt", "/sitemap.xml", "/offline.html", "/sw.js"]) {
     const res = await read(path);
     assert.equal(res.status,200,path);
     const text = await res.text();
@@ -22,9 +22,20 @@ try {
       assert.ok(text.includes("koshiyam.app/en/brochures"));
       assert.doesNotMatch(text, /<loc>https:\/\/koshiyam\.app\/(?:en\/)?(?:app|terms|refund|privacy|eula)(?:\/|<)/);
     }
-    if (path === "/terms" || path === "/en/privacy") assert.match(text,/noindex/i);
     if (path === "/en") assert.ok(text.includes('href="/en/app/login"'));
     if (path === "/") assert.match(res.headers.get("permissions-policy") || "", /geolocation=\(\)/);
+  }
+  for (const lang of ["bg", "en"]) {
+    for (const doc of ["terms", "privacy", "refund", "eula"]) {
+      const path = (lang === "bg" ? "/" : "/en/") + doc;
+      const res = await read(path);
+      assert.equal(res.status, 200, path);
+      const html = await res.text();
+      assert.match(html, /noindex/i, path);
+      assert.ok(html.includes('data-legal-id="' + lang + '-' + doc + '"'), path);
+      assert.ok(html.includes('data-legal-status="draft"'), path);
+      assert.doesNotMatch(html, /template prepared|шаблон, изготвен|\[(?:PHONE|ТЕЛЕФОН|DATE OF LAUNCH|ДАТА НА СТАРТИРАНЕ|SUPPORT E-MAIL|PRIVACY E-MAIL|ИМЕЙЛ ЗА )/i, path);
+    }
   }
   assert.equal((await read("/blog%5C")).status,404);
   for (const path of ["/app/login","/en/app/login","/app/api/generate"]) {

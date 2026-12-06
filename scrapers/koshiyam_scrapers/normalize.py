@@ -88,6 +88,10 @@ def parse_pack_size(name: str, unit_hint: str | None = None) -> PackSize | None:
             return PackSize(1.0, "kg", loose=True)
         if hint in ("л", "l", "литър", "литра"):
             return PackSize(1.0, "l", loose=True)
+    # "181/260,13kg" and "121/140, 2,5kg" combine an olive grade and
+    # a bulk weight. A pack price or a per-kg price cannot be inferred.
+    if re.search(r"\d+\s*/\s*\d+\s*,\s*\d+(?:[.,]\d+)?\s*(?:кг|kg)", text, re.IGNORECASE):
+        return None
     for pattern, unit, mult in _SIZE_PATTERNS:
         m = pattern.fullmatch(text) if numeric_hint else pattern.search(text)
         if not m:

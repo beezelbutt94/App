@@ -145,14 +145,22 @@ export function landingStatus(httpStatus: number, page: string): { status: "pass
   };
 }
 
-export function legalStatus(httpStatus: number, page: string): { status: "pass" | "warn" | "fail"; detail: string } {
-  if (httpStatus !== 200) return { status: "fail", detail: "Legal HTTP " + httpStatus };
-  const placeholders = legalPlaceholders(page);
-  return {
-    status: placeholders.length ? "warn" : "pass",
-    detail: "Legal HTTP 200; placeholder detected: " + (placeholders.length > 0) +
-      (placeholders.length ? " (" + placeholders.length + " kind" + (placeholders.length === 1 ? "" : "s") + ")" : ""),
-  };
+export const LEGAL_ROUTES = (["bg", "en"] as const).flatMap(lang =>
+  ["terms", "privacy", "refund", "eula"].map(doc => ({
+    id: lang + "-" + doc, path: (lang === "bg" ? "/" : "/en/") + doc,
+  })));
+
+export function legalStatus(httpStatus: number, page: string, id = "bg-terms"): { status: "pass" | "warn" | "fail"; detail: string } {
+  const detail = id + " HTTP " + httpStatus;
+  if (httpStatus !== 200) return { status: "fail", detail };
+  if (legalPlaceholders(page).length) return { status: "warn", detail: detail + " with incomplete operator fields" };
+  // A placeholder-free draft or a different page returned with HTTP 200 is not proof of approval.
+  const articles = page.match(/<article\b[^>]*\bdata-legal-status="[^"]*"[^>]*>/g) ?? [];
+  if (articles.length !== 1 || !articles[0]?.includes('data-legal-id="' + id + '"') ||
+      !articles[0].includes('data-legal-status="approved"')) {
+    return { status: "warn", detail: detail + " without verified approval" };
+  }
+  return { status: "pass", detail: detail + " approved" };
 }
 
 export interface WorkflowRun {

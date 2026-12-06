@@ -3,7 +3,7 @@
  * list is loaded from the database — never trusted from the client — so leftovers, ticked-off
  * items and the remaining budget are always the real ones.
  */
-import { beginSwap, commitSwap } from "./atomicSwap.js";
+import { beginSwap, commitSwap, type Receipt } from "./atomicSwap.js";
 import { rejectedIdentity } from "../domain/retailIdentity.js";
 import { effectiveAllergies } from "../domain/safety.js";
 import { assertReviewedLines, labelHold, requireLabelService, reviewedInventory } from "./labelInventory.js";
@@ -37,6 +37,8 @@ export interface SwapRequest {
   today: string;
   /** A recipe from the user's own book instead of a generated one. */
   draftId?: string;
+  expectedRecipeId?: string;
+  receipt?: Receipt;
 }
 
 interface MenuRow {
@@ -66,6 +68,9 @@ function packSizeOf(row: GroceryRow, breakdown: Record<string, unknown> | null):
 
 export async function swapMeal(req: SwapRequest) {
   const token = await beginSwap(req.userId, req.menuId);
+  if ((token !== null) !== Boolean(req.receipt) || (token !== null && !req.expectedRecipeId)) {
+    throw new HttpError(503, "swap_unavailable", "Cannot verify the swap request.");
+  }
   const menu = must(
     await db().from("menus")
       .select("id, status, start_date, days, budget_eur, store_ids, household_portions, plan, cost_breakdown, locale")
@@ -91,6 +96,9 @@ export async function swapMeal(req: SwapRequest) {
   const slot = dayPlan?.meals[req.mealIndex];
   const rejected = slot && plan.recipes.find((r) => r.id === slot.recipeId);
   if (!dayPlan || !slot || !rejected) throw new HttpError(400, "no_such_meal", "That meal does not exist in this menu");
+  if (req.expectedRecipeId !== undefined && slot.recipeId !== req.expectedRecipeId) {
+    throw new HttpError(409, "swap_conflict", "This dish has changed. Refresh the menu.");
+  }
   // A later preference change cannot turn an existing full-day plan into a partial-plan validation bypass.
   prefs.mealsPerDay = Math.max(...plan.days.map((d) => d.meals.length));
 
@@ -339,6 +347,7 @@ async function saveSwap(
   };
   if (token !== null) {
     return commitSwap({
+      ...req.receipt!,
       p_user: req.userId, p_menu: menu.id, p_token: token, p_menu_update: update, p_audit: audit,
       p_add: add, p_drop: drop,
     });
