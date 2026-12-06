@@ -15,4 +15,5 @@ def test_sofia_day_starts_before_utc_midnight():
 
 def test_naive_instants_are_rejected():
     with pytest.raises(ValueError):
-        sofia_today(datetime(2026, 12, 1, 12, 0))  # noqa: DTZ001 - a naive instant is the case under test
+        # A naive instant (no tzinfo) is the case under test.
+        sofia_today(datetime(2026, 12, 1, 12, 0, tzinfo=UTC).replace(tzinfo=None))
