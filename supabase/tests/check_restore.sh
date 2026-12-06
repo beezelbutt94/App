@@ -37,6 +37,7 @@ restored=$(signature koshiyam_restored_ci)
 for change in \
   "UPDATE public.ingredients SET name_en = name_en || ' changed' WHERE id = (SELECT min(id) FROM public.ingredients)" \
   "ALTER TABLE public.menus DISABLE ROW LEVEL SECURITY" \
+  "ALTER TABLE public.loyalty_cards DROP CONSTRAINT loyalty_cards_barcode_value_check; ALTER TABLE public.loyalty_cards ADD CONSTRAINT loyalty_cards_barcode_value_check CHECK (length(barcode_value) BETWEEN 1 AND 513 AND barcode_value !~ '[[:cntrl:]]')" \
   "GRANT SELECT ON public.app_admins TO anon"
 do
   changed=$(signature koshiyam_restored_ci "READ WRITE; $change")

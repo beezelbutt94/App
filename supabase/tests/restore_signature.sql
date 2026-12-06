@@ -34,7 +34,7 @@ begin
     where p.pronamespace = 'public'::regnamespace and p.prokind in ('f','p')
       and not exists (select from pg_depend d where d.classid = 'pg_proc'::regclass
                       and d.objid = p.oid and d.deptype = 'e')
-  ), objects(body) as (
+  ), raw_objects(body) as (
     select jsonb_build_array('relation', c.oid::regclass::text, c.relkind, c.relowner::regrole::text,
       c.relrowsecurity, c.relforcerowsecurity, c.reloptions,
       case when c.relkind in ('v','m') then pg_get_viewdef(c.oid) end)
@@ -85,6 +85,29 @@ begin
       union all
       select nspname, coalesce(nspacl,acldefault('n',nspowner)) from pg_namespace where nspname='public'
     ) o cross join lateral aclexplode(o.acl) x
+  ), objects(body) as (
+    -- PG17 re-parses nested AND chains on restore. Normalize only the three
+    -- exact deparsed expressions observed on the source, with all bounds intact.
+    -- Any other expression, clause, or object remains subject to exact comparison.
+    select case
+      when body->>0='constraint' and body->>1='public.recipe_versions' and body->>2='recipe_versions_meal_types_check'
+        and body ->> (-1)=$before$CHECK ((((cardinality(meal_types) >= 1) AND (cardinality(meal_types) <= 4)) AND (meal_types <@ ARRAY['breakfast'::text, 'lunch'::text, 'dinner'::text, 'snack'::text])))$before$
+      then jsonb_set(body,'{-1}',to_jsonb($after$CHECK (((cardinality(meal_types) >= 1) AND (cardinality(meal_types) <= 4) AND (meal_types <@ ARRAY['breakfast'::text, 'lunch'::text, 'dinner'::text, 'snack'::text])))$after$::text))
+      when body->>0='constraint' and body->>1='public.loyalty_cards' and body->>2='loyalty_cards_barcode_value_check'
+        and body ->> (-1)=$before$CHECK ((((length(barcode_value) >= 1) AND (length(barcode_value) <= 512)) AND (barcode_value !~ '[[:cntrl:]]'::text)))$before$
+      then jsonb_set(body,'{-1}',to_jsonb($after$CHECK (((length(barcode_value) >= 1) AND (length(barcode_value) <= 512) AND (barcode_value !~ '[[:cntrl:]]'::text)))$after$::text))
+      when body->>0='column' and body->>1='public.stores' and body->>2='location'
+        and body ->> (-1)=$before$
+CASE
+    WHEN (((lat >= ('-90'::integer)::double precision) AND (lat <= (90)::double precision)) AND ((lng >= ('-180'::integer)::double precision) AND (lng <= (180)::double precision))) THEN (extensions.st_setsrid(extensions.st_makepoint(lng, lat), 4326))::extensions.geography
+    ELSE NULL::extensions.geography
+END$before$
+      then jsonb_set(body,'{-1}',to_jsonb($after$
+CASE
+    WHEN ((lat >= ('-90'::integer)::double precision) AND (lat <= (90)::double precision) AND ((lng >= ('-180'::integer)::double precision) AND (lng <= (180)::double precision))) THEN (extensions.st_setsrid(extensions.st_makepoint(lng, lat), 4326))::extensions.geography
+    ELSE NULL::extensions.geography
+END$after$::text))
+      else body end from raw_objects
   )
   select sha256(string_agg(h,''::bytea order by h)) into schema_hash
   from (select sha256(convert_to(body::text,'UTF8')) h from objects) s;
