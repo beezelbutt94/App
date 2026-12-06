@@ -2,6 +2,26 @@ import pytest
 
 from koshiyam_scrapers.matcher import IngredientMatcher
 
+
+def test_plain_filo_requires_the_verified_source_identity_and_label():
+    matcher = IngredientMatcher()
+    scope = {"chain": "kaufland", "source": "kzp_open_data", "code": "20770301"}
+    name = "София Мел финни кори 470г"
+    matched = matcher.match(name.upper(), **scope)
+    assert matched is not None and matched.ingredient.id == "filo_pastry"
+    assert matched.ingredient.allergens == ("gluten",)
+    assert matcher.match(name) is None
+    for field in scope:
+        assert matcher.match(name, **{**scope, field: "another"}) is None
+    for variant in ("София Мел финни кори 500г", name + " със сладък пълнеж", "plain wheat filo sheets"):
+        assert matcher.match(variant, **scope) is None
+
+
+@pytest.mark.parametrize("name", ["Мляна канела", "канелена захар", "Печиво с мляна канела", "ground cinnamon"])
+def test_cinnamon_stays_unpriced_until_a_packaged_product_is_reviewed(name):
+    match = IngredientMatcher().match(name, chain="kaufland", source="kzp_open_data", code="03900536")
+    assert match is None or match.ingredient.id != "cinnamon"
+
 matcher = IngredientMatcher()
 
 
@@ -30,6 +50,12 @@ matcher = IngredientMatcher()
         ("~1,3КГ ШУНКА ТИП ЧЕШКА MCH", "ham"),
         ("*ЛЮТЕНИЦА PHILICON ТРАКИЙСКА 600 ГР ТО БУРКАН", "lutenitsa"),
         ("Маслини зелени без костилка 200 г", "olives"),
+        ("Телешко мляно месо 500 г", "beef_mince"),
+        ("Fragedo Пилешко горно бутче обезкостено, без кожа", "chicken_legs"),
+        ("ЗОРА Яйца подово отглеждани кокошки", "eggs"),
+        ("Ябълки Златна превъзходна", "apples"),
+        ("Rio Mare Риба тон консерва 160 г", "tuna_canned"),
+        ("Бисер олио слънчогледово 1 л", "sunflower_oil"),
     ],
 )
 def test_matches(name, expected):
@@ -47,6 +73,33 @@ def test_matches(name, expected):
         "Colgate паста за зъб",
         "Триъгълна баница със сирене",
         "Bonduelle Ч.боб,850ml,OHT480g",  # canned, drained weight
+        "HATCHIMALS Излюпващо се яйце изненада",
+        "ZURU Яйце изненада Rainbocorns Puppycorn",
+        "Райска ябълка",
+        "Райски ябълки",
+        "Finish Сол за съдомиялна",
+        "SILVERCREST Електрическа мелничка за сол и пипер",
+        "Gerber Пауч ябълка и праскова 6+ мес.",
+        "Риба тон филе от свежата витрина",
+        "Суши поп-ъп сьомга, крема сирене",
+        "NEGRO Разбит хайвер със сьомга от свежата витрина",
+        "Philadelphia Крем сирене",
+        "President Сирене Бри",
+        "DeliQ Сирене с черен чесън",
+        "Castello Меко сирене с трюфели",
+        "Зелени маслини с чушка и бадем",
+        "САМИ-М Пръчици с кашкавал замразени",
+        "Брей! Салата Боб с лютеница от свежата витрина",
+        "EAT GOOD Киноа, нахут и печени зеленчуци",
+        "Veggie Terra Печена капия",
+        "Суха паста какао",
+        "SERENA Сушени плодове портокали или лимони",
+        "Hit&CleanПрепарат за съдове Ябълка,500мл",
+        "BebelanМеню спагети пиле/сирена 8+м220гр",
+        "Gerber BIO Зеленч.,Пуйка,Домат 6м+,190g",
+        "Слънчо Пюре спанак с ориз 4+ 190г",
+        "Слънчо Kаша царев.-ор.банан,праск.4+200г",
+        "Картофи сладки кг",
     ],
 )
 def test_rejects(name):
@@ -69,4 +122,3 @@ def test_juice_exclusion_does_not_reject_longer_unrelated_word():
     assert match is not None
     assert match.ingredient.id == "tomatoes"
     assert matcher.match("Доматен сок 1л") is None
-

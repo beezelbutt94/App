@@ -10,6 +10,10 @@
  * When the chosen stores do not sell an ingredient, the planner may swap in a close substitute (SUBSTITUTES) or, for
  * seasonings and aromatics (OPTIONAL), leave it to the household's kitchen; see planner.ts.
  */
+import { BANITSA_RECIPES } from "./banitsaRecipes.js";
+import { REGIONAL_MAINS } from "./regionalMains.js";
+import { PANCAKE_RECIPES } from "./pancakeRecipes.js";
+import { SANDWICH_RECIPES } from "./sandwichRecipes.js";
 import { BULGARIAN_RECIPES } from "./bulgarianRecipes.js";
 import { EXTRA_RECIPES } from "./extraRecipes.js";
 import { LOW_CARB_RECIPES } from "./lowCarbRecipes.js";
@@ -28,6 +32,12 @@ export interface LibraryRecipe {
   difficulty: Difficulty;
   cuisine: Cuisine;
   protein: Protein;
+  /** Public culinary reference for KoShiYam's independently written method. */
+  culinaryReference?: string;
+  /** Keep each egg intact for dishes such as an egg fried inside a slice of toast. */
+  wholeEggPerServing?: true;
+  /** Retail labels for this recipe still require review for allergy-sensitive households. */
+  retailLabelReview?: "pending";
 }
 
 const MAIN: MealType[] = ["lunch", "dinner"];
@@ -637,6 +647,10 @@ export const LIBRARY: LibraryRecipe[] = [
   },
   { id: "lib-oats-apple-walnuts", meals: ["breakfast", "snack"], prepMinutes: 10, difficulty: "novice", cuisine: "international", protein: "veg", name: { bg: "Овесени ядки с ябълка и орехи", en: "Oats with apple and walnuts" }, ingredients: [["oats", 65, "g"], ["apples", 120, "g"], ["walnuts", 20, "g"]], steps: { bg: ["Сварете овесените ядки във вода. Добавете нарязания плод и орехи."], en: ["Cook oats in water. Add chopped fruit and walnuts."] } },
   { id: "lib-oats-orange-walnuts", meals: ["breakfast", "snack"], prepMinutes: 10, difficulty: "novice", cuisine: "international", protein: "veg", name: { bg: "Овесени ядки с портокал и орехи", en: "Oats with orange and walnuts" }, ingredients: [["oats", 65, "g"], ["oranges", 130, "g"], ["walnuts", 20, "g"]], steps: { bg: ["Сварете овесените ядки във вода. Добавете нарязания плод и орехи."], en: ["Cook oats in water. Add chopped fruit and walnuts."] } },
+  ...[...SANDWICH_RECIPES, ...PANCAKE_RECIPES, ...BANITSA_RECIPES, ...REGIONAL_MAINS].map((recipe): LibraryRecipe => ({
+    ...recipe,
+    retailLabelReview: "pending",
+  })),
 ];
 
 /** Ingredients a recipe can do without when no chosen store sells them: the household is told to use its own. */

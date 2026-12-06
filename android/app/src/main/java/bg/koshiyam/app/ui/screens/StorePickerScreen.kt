@@ -88,11 +88,23 @@ data class StoreUiState(
     val citiesFailed: Boolean = false,
     val locationFailed: Boolean = false,
     val saving: Boolean = false,
+    val selectionNeedsReview: Boolean = false,
     val requestSent: Boolean = false,
     /** The city the search landed in, and its stores that have prices but no map pin yet (listed by address). */
     val area: String? = null,
     val unpinned: List<StoreDto> = emptyList(),
 )
+
+/** Reconcile only the IDs covered by a successful active-store lookup. A search result is never authoritative. */
+internal fun StoreUiState.withVerifiedSelection(checked: Set<String>, active: List<StoreDto>): StoreUiState {
+    val missing = checked - active.map { it.id }.toSet()
+    return copy(
+        selected = selected - missing,
+        stores = (active + stores.filterNot { it.id in missing }).distinctBy { it.id },
+        unpinned = unpinned.filterNot { it.id in missing },
+        selectionNeedsReview = selectionNeedsReview || missing.any { it in selected },
+    )
+}
 
 class StorePickerViewModel(
     private val auth: AuthRepository,
@@ -107,10 +119,12 @@ class StorePickerViewModel(
         viewModelScope.launch {
             val prefs = auth.userId?.let { runCatching { prefsRepo.load(it) }.getOrNull() } ?: return@launch
             _state.update { it.copy(selected = prefs.storeIds.toSet()) }
-            val stores = runCatching { storeRepo.byIds(prefs.storeIds) }.getOrDefault(emptyList())
+            runCatching { storeRepo.byIds(prefs.storeIds) }
+                .onSuccess { active -> _state.update { it.withVerifiedSelection(prefs.storeIds.toSet(), active) } }
+                .onFailure { _state.update { it.copy(error = true) } }
             val lat = prefs.homeLat
             val lng = prefs.homeLng
-            if (lat != null && lng != null) nearby(lat, lng) else _state.update { it.copy(stores = stores) }
+            if (lat != null && lng != null) nearby(lat, lng)
         }
     }
 
@@ -160,26 +174,32 @@ class StorePickerViewModel(
     }
 
     fun toggle(id: String) = _state.update {
+        if (it.saving) return@update it
         val sel = if (id in it.selected) it.selected - id else if (it.selected.size < MAX_STORES) it.selected + id else it.selected
         it.copy(selected = sel)
     }
 
     fun save(onDone: () -> Unit) {
-        if (_state.value.saving) return
+        val selected = _state.value.selected
+        if (_state.value.saving || selected.isEmpty()) return
+        _state.update { it.copy(saving = true, error = false) }
         viewModelScope.launch {
-            _state.update { it.copy(saving = true, error = false) }
             val center = _state.value.center
             // Coordinates are rounded to ~1 km before they are stored (data minimisation).
             fun round(v: Double) = (v * 100).roundToInt() / 100.0
             // A network error here used to escape the coroutine (crash) or return silently (a dead Save button).
-            val ok = runCatching {
+            val saved = runCatching {
                 val uid = checkNotNull(auth.userId) { "signed out" }
+                val active = storeRepo.byIds(selected.toList())
+                _state.update { it.withVerifiedSelection(selected, active) }
+                if (_state.value.selected != selected) return@runCatching false
                 val prefs = checkNotNull(prefsRepo.load(uid)) { "no preferences" }
-                prefsRepo.save(prefs.copy(storeIds = _state.value.selected.toList(),
+                prefsRepo.save(prefs.copy(storeIds = selected.toList(),
                     homeLat = center?.first?.let(::round) ?: prefs.homeLat, homeLng = center?.second?.let(::round) ?: prefs.homeLng))
-            }.isSuccess
-            _state.update { it.copy(saving = false, error = !ok) }
-            if (ok) onDone()
+                true
+            }
+            _state.update { it.copy(saving = false, error = saved.isFailure) }
+            if (saved.getOrDefault(false)) onDone()
         }
     }
 }
@@ -230,6 +250,9 @@ fun StorePickerScreen(onDone: () -> Unit) {
         StoreMap(state.stores, state.selected, state.center, Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(16.dp)))
 
         Text(stringResource(R.string.stores_selected, state.selected.size), style = MaterialTheme.typography.labelLarge)
+        if (state.selectionNeedsReview) {
+            Text(stringResource(R.string.stores_selection_changed), style = MaterialTheme.typography.bodyMedium)
+        }
         if (state.searched && state.stores.isEmpty() && !state.loading) Text(stringResource(R.string.no_stores_nearby))
         if (state.requestSent) {
             Text(stringResource(R.string.store_request_sent), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
