@@ -23,6 +23,9 @@ import { loadIngredients, loadOffers, loadStores, loadSwapLessons, withEstimates
 import type { FinanceAudit } from "../board/controller.js";
 import { expertAdvice } from "../board/experts.js";
 
+import { assertReviewedBasket, labelHold, reviewedInventory } from "./labelInventory.js";
+import { needsPackLabels } from "../domain/retailLabels.js";
+
 export const MAX_ATTEMPTS = 3;
 
 export class PlanningError extends Error {
@@ -53,9 +56,10 @@ export async function loadInputs(prefs: Preferences, startDate: string, userId?:
     userId ? loadSwapLessons(userId) : Promise.resolve([]),
   ]);
   // A product is filed under one ingredient, but its name can say more ("хляб с орехи"): never send an allergic
-  // household to buy it. Ingredients left without a product get an estimated price like any other.
+  // household to buy it. Ingredients left without a product get an estimated price like any other; a household with
+  // allergies then keeps only the packs whose label was reviewed (reviewedInventory).
   const safeOffers = withoutAllergenProducts(offers, ingredients, effectiveAllergies(prefs));
-  return { prefs, startDate, stores, ingredients, offers: withEstimates(safeOffers, ingredients, stores), swapLessons };
+  return reviewedInventory({ prefs, startDate, stores, ingredients, offers: withEstimates(safeOffers, ingredients, stores), swapLessons });
 }
 
 /** The ingredients this household may use at all, decided by code (not by the AI). */
@@ -71,6 +75,7 @@ export function checkFeasibility(inputs: PlanInputs): { feasibility: Feasibility
   const chefPrices = withPantry(prices, atHome(inputs.prefs, inputs.ingredients));
   const allowed = allowedIngredients(inputs, chefPrices);
   if (allowed.length < 8) {
+    if (needsPackLabels(inputs.prefs)) throw labelHold(inputs.prefs);
     throw new PlanningError("no_prices", "Not enough priced ingredients for these stores and restrictions yet", {
       allowed: allowed.length,
     });
@@ -126,10 +131,11 @@ export async function generatePlan(
   allergenNames: Map<string, string>,
   owner: { userId?: string; menuId?: string } = {},
 ): Promise<PlanResult> {
+  inputs = reviewedInventory(inputs);
   const { prefs } = inputs;
   const { feasibility, prices, allowed: codeAllowed } = checkFeasibility(inputs);
 
-  const mode = env().PLANNER;
+  const mode = needsPackLabels(prefs) ? "library" : env().PLANNER;
   if (mode !== "ai") {
     const library = planFromLibrary({ prefs, startDate: inputs.startDate, ingredients: inputs.ingredients,
       offersByIngredient: inputs.offers.byIngredient, prices, allowedIds: new Set(codeAllowed.map((i) => i.id)) },
@@ -241,12 +247,15 @@ export async function generatePlan(
  * the budget allows (upgradeQuality), only from the shops still on the list.
  */
 export function finalList(plan: PlanDraft, inputs: Pick<PlanInputs, "prefs" | "startDate" | "ingredients" | "offers">): GroceryResult {
+  inputs = reviewedInventory(inputs);
   const { prefs } = inputs;
   const { grocery, offers } = consolidateStores(plan, inputs.ingredients, inputs.offers.byIngredient, householdPortions(prefs),
     inputs.startDate, prefs.avoidLowQuality, atHome(prefs, inputs.ingredients), prefs.budgetEur);
   // Optional product upgrades must not spend the household's entire price-change reserve, and a household that
   // asked for a lower bill keeps the cheapest list.
-  return prefs.avoidLowQuality && prefs.menuGoal !== "save_money" ? upgradeQuality(grocery, offers, prefs.budgetEur, 0.1) : grocery;
+  const result = prefs.avoidLowQuality && prefs.menuGoal !== "save_money" ? upgradeQuality(grocery, offers, prefs.budgetEur, 0.1) : grocery;
+  assertReviewedBasket(inputs, plan, result);
+  return result;
 }
 
 /** A recipe in the shape stored in menus.plan (also used by the swap engine). */
@@ -304,21 +313,20 @@ export function priceNotes(inputs: Pick<PlanInputs, "prefs" | "offers">, estimat
   return notes;
 }
 
-/**
- * Households with allergies are reminded to read labels: products carry no "may contain traces" data, so the
- * app checks ingredients and recipes, never cross-contamination.
- */
+/** Product formulations can change after the recorded review. */
 export function allergyNotes(prefs: Preferences): string[] {
   if (!effectiveAllergies(prefs).length) return [];
   return [prefs.locale === "bg"
-    ? "Менюто е без съставки с вашите алергени, но приложението не знае за следи от тях в продуктите. Проверявайте етикета за „може да съдържа следи от…“."
-    : "The menu has no ingredients with your allergens, but the app cannot know about traces in products. Check labels for \"may contain traces of…\"."];
+    ? "Преди покупка сверете точната опаковка и предупрежденията „може да съдържа следи“. При променен етикет не използвайте продукта."
+    : "Before buying, check the exact pack and any ‘may contain traces’ statement. Do not use a product whose declaration has changed."];
 }
 
 /** Persist a finished plan: the menu row (plan + transparent cost breakdown) and its grocery list. */
 export async function savePlan(menuId: string, userId: string, inputs: PlanInputs, result: PlanResult): Promise<void> {
+  inputs = reviewedInventory(inputs);
   const { prefs, startDate, stores, ingredients } = inputs;
   const { plan, grocery } = result;
+  assertReviewedBasket(inputs, plan, grocery);
   const portions = householdPortions(prefs);
   const problems = [...structureFeedback(plan, prefs), ...eggQuantityProblems(plan, portions),
     ...littleMenuProblems(plan.little, ingredients, prefs),
@@ -338,6 +346,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
   const estimatedLines = grocery.lines.filter((l) => l.offer.source === "baseline");
   const costBreakdown = {
     numeric_audit: result.financeAudit ?? null,
+    ...(needsPackLabels(prefs) ? { reviewed_pack_allergies: effectiveAllergies(prefs).sort() } : {}),
     budget_eur: prefs.budgetEur,
     total_eur: grocery.total,
     regular_total_eur: grocery.regularTotal,

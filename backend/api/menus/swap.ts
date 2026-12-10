@@ -10,6 +10,8 @@ import { z } from "zod";
 import { withAiDeadline } from "../../src/ai/client.js";
 import { HttpError, handle, json, readJson } from "../../src/http.js";
 import { PlanningError } from "../../src/planner/generate.js";
+import { loadPreferences } from "../../src/planner/data.js";
+import { requireLabelService } from "../../src/planner/labelInventory.js";
 import { swapMeal } from "../../src/planner/swap.js";
 import { db, must, requireUser } from "../../src/supabase.js";
 
@@ -57,6 +59,10 @@ export const POST = handle(async (request) => {
   const started = Date.now();
   const user = await requireUser(request);
   const body = await readJson(request, Body);
+
+  // Before any database call: a refusal for missing pack-label evidence uses no swap and takes no lease.
+  const prefs = await loadPreferences(user.id);
+  if (prefs) requireLabelService(prefs);
 
   const premium = must(await db().rpc("has_active_subscription", { uid: user.id }), "subscription check") === true;
   const limit = premium ? SWAPS_PER_MENU.premium : SWAPS_PER_MENU.free;

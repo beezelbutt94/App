@@ -1,6 +1,7 @@
 """Price safety (glitch quarantine, baselines) runs right after the price jobs, before best-effort store mapping."""
 
 from datetime import date
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 from koshiyam_scrapers import run
@@ -20,7 +21,9 @@ def _run_with_failing_store_mapping(monkeypatch):
     monkeypatch.setattr(run, "_ingest", lambda *args, **kwargs: "ok")
     monkeypatch.setattr(run, "ingest_deals", lambda *args, **kwargs: 0)
     monkeypatch.setattr(run.kaufland, "fetch_stores", lambda client: [])
-    monkeypatch.setattr(run.kzp, "fetch", lambda *args, **kwargs: (date(2026, 12, 1), iter([])))
+    # A complete archive: every requested chain is in it, so the price run itself has nothing to report.
+    monkeypatch.setattr(run.kzp, "CHAIN_FILE_PREFIXES", {"lidl": ("lidl",)})
+    monkeypatch.setattr(run.kzp, "fetch", lambda *args, **kwargs: (date(2026, 12, 1), iter([SimpleNamespace(chain="lidl")])))
 
     def locate(db):
         order.append("locate")

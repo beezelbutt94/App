@@ -16,6 +16,8 @@ import { householdOwnerOf } from "../../src/householdAccess.js";
 import { aiUnavailable, withAiDeadline } from "../../src/ai/client.js";
 import { reportError } from "../../src/observability.js";
 import { generationQuotaExceeded, DAILY_GENERATION_LIMIT } from "../../src/planner/quota.js";
+import { requireLabelService } from "../../src/planner/labelInventory.js";
+import { needsPackLabels } from "../../src/domain/retailLabels.js";
 import { runBoardPlan } from "../../src/board/controller.js";
 
 export const config = { maxDuration: 300 };
@@ -41,6 +43,9 @@ export const POST = handle(async (request) => {
   }
   const prefs = await loadPreferences(user.id);
   if (!prefs) throw new HttpError(409, "onboarding_incomplete", "Complete onboarding first");
+
+  // Before any database call: a refusal for missing pack-label evidence uses no menu and no quota.
+  requireLabelService(prefs);
 
   // A run the platform stopped (crash, out of memory) left its menu "generating": record it as failed, so the apps
   // stop waiting for it and the household can plan again.
@@ -77,9 +82,12 @@ export const POST = handle(async (request) => {
 
   const startDate = body.start_date ?? sofiaToday();
   let inputs;
+  let reviewedResult: Awaited<ReturnType<typeof runBoardPlan>> | undefined;
   try {
     inputs = await loadInputs(prefs, startDate, user.id);
     checkFeasibility(inputs);
+    // Prove the whole label-restricted, code-only menu before creating a row counted by the daily quota.
+    if (needsPackLabels(prefs)) reviewedResult = await runBoardPlan(inputs, new Map());
   } catch (err) {
     if (err instanceof PlanningError) {
       const status = err.code === "budget_too_low" ? 422 : 409;
@@ -115,17 +123,17 @@ export const POST = handle(async (request) => {
     throw new HttpError(409, "already_generating", "A plan is already being generated");
   }
 
-  waitUntil(runGeneration(menu.id, user.id, inputs, premium, started + config.maxDuration * 1000 - SAVE_MARGIN_MS));
+  waitUntil(runGeneration(menu.id, user.id, inputs, premium, started + config.maxDuration * 1000 - SAVE_MARGIN_MS, reviewedResult));
   return json({ menu_id: menu.id, status: "generating", days: prefs.days, free_plan: !premium }, 202);
 });
 
 async function runGeneration(menuId: string, userId: string, inputs: Awaited<ReturnType<typeof loadInputs>>, premium: boolean,
-  deadline: number) {
+  deadline: number, reviewedResult?: Awaited<ReturnType<typeof runBoardPlan>>) {
   try {
     const allergens = must(await db().from("allergens").select("code, name_en, name_bg"), "allergens") as
       { code: string; name_en: string; name_bg: string }[];
     const names = new Map(allergens.map((a) => [a.code, inputs.prefs.locale === "bg" ? a.name_bg : a.name_en]));
-    const result = await withAiDeadline(deadline, () => runBoardPlan(inputs, names, { userId, menuId }));
+    const result = reviewedResult ?? await withAiDeadline(deadline, () => runBoardPlan(inputs, names, { userId, menuId }));
     await savePlan(menuId, userId, inputs, result);
   } catch (err) {
     const planning = err instanceof PlanningError ? err : null;

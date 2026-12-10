@@ -95,9 +95,12 @@ PLACES_COLUMNS = {
 }
 
 
-def run(sources: list[str], dry_run: bool = False, *, kaufland_only: bool = False) -> int:
+def run(sources: list[str], dry_run: bool = False, *, kaufland_only: bool = False, kzp_only: bool = False) -> int:
     if kaufland_only:
         sources = ["kzp", "kaufland"]
+    elif kzp_only:
+        sources = ["kzp"]
+    scoped = kaufland_only or kzp_only
     if "tinyfish" in sources:
         if sources != ["tinyfish"]:
             log.error("Never mix AI staging with a canonical price writer in one ingestion process")
@@ -110,7 +113,7 @@ def run(sources: list[str], dry_run: bool = False, *, kaufland_only: bool = Fals
         return 2
     db = None if dry_run else Database(dsn, host=os.getenv("DATABASE_HOST_OVERRIDE", "").strip() or None)
     if db:
-        if kaufland_only:
+        if scoped:
             try:
                 db.assert_ingestion_scope()
             except PermissionError as exc:
@@ -141,15 +144,22 @@ def run(sources: list[str], dry_run: bool = False, *, kaufland_only: bool = Fals
                 failures += 1
         if "kzp" in sources:
             # One download feeds every chain present in the archive; its size is split across them.
+            requested_chains = {"kaufland"} if kaufland_only else set(kzp.CHAIN_FILE_PREFIXES)
             try:
                 before = client.bytes_downloaded
-                requested_chains = {"kaufland"} if kaufland_only else set(kzp.CHAIN_FILE_PREFIXES)
                 day, offers = kzp.fetch(client, chains=requested_chains)
                 by_chain: dict[str, list[RawOffer]] = {}
                 for offer in offers:
                     by_chain.setdefault(offer.chain, []).append(offer)
-                if kaufland_only and set(by_chain) != requested_chains:
-                    raise ValueError(f"Expected only Kaufland in scoped archive for {day}, found {sorted(by_chain)}")
+                unexpected = by_chain.keys() - requested_chains
+                if unexpected:
+                    raise ValueError(f"Unexpected chains in KZP archive {day}: {sorted(unexpected)}")
+                for missing_chain in sorted(requested_chains - by_chain.keys()):
+                    message = f"KZP archive {day} contains no offers for {missing_chain}"
+                    log.error("%s", message)
+                    failures += 1
+                    if db:
+                        db.finish_run(db.start_run("kzp", missing_chain), "failed", 0, message)
                 log.info("KZP archive %s: chains %s", day, sorted(by_chain))
                 share = (client.bytes_downloaded - before) // max(1, len(by_chain))
                 for chain, chain_offers in by_chain.items():
@@ -161,7 +171,7 @@ def run(sources: list[str], dry_run: bool = False, *, kaufland_only: bool = Fals
                 log.exception("KZP download failed")
                 failures += 1
                 if db:
-                    for chain in (["kaufland"] if kaufland_only else kzp.KZP_ONLY_CHAINS):
+                    for chain in sorted(requested_chains):
                         db.finish_run(db.start_run("kzp", chain), "failed", 0, str(exc))
         if "kaufland" in sources:
             jobs.append(("scraper", "kaufland", lambda: kaufland.fetch(client, stores=finder_stores), 0))
@@ -183,7 +193,7 @@ def run(sources: list[str], dry_run: bool = False, *, kaufland_only: bool = Fals
         for source, chain, produce, prefetched in jobs:
             try:
                 if _ingest(db, source, chain, produce, matcher, client, prefetched) != "ok":
-                    if kaufland_only:
+                    if scoped or source == "kzp":
                         failures += 1
                     if source == "scraper":
                         not_ok.add(chain)
@@ -194,9 +204,10 @@ def run(sources: list[str], dry_run: bool = False, *, kaufland_only: bool = Fals
 
         failures += ingest_deals(db, sources, not_ok, matcher, client)
 
-    if db and kaufland_only:
-        quarantined = db.quarantine_chain_glitches("kaufland")
-        log.info("Kaufland glitch prices quarantined: %d", quarantined)
+    if db and scoped:
+        for chain in sorted(requested_chains):
+            quarantined = db.quarantine_chain_glitches(chain)
+            log.info("%s glitch prices quarantined: %d", chain, quarantined)
         db.close()
     elif db:
         try:
@@ -355,9 +366,13 @@ def main(argv: list[str] | None = None) -> int:
     selection.add_argument("--sources", default=os.getenv("SCRAPER_SOURCES", "tinyfish"))
     selection.add_argument("--kaufland-only", action="store_true",
                            help="refresh only Kaufland store reports and official offers, without global maintenance")
+    selection.add_argument("--kzp-only", action="store_true",
+                           help="refresh official daily prices for all supported chains without store maintenance")
     parser.add_argument("--dry-run", action="store_true", help="parse and map, but do not write to the database")
     args = parser.parse_args(argv)
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    if args.kzp_only:
+        return run(["kzp"], dry_run=args.dry_run, kzp_only=True)
     if args.kaufland_only:
         return run(["kzp", "kaufland"], dry_run=args.dry_run, kaufland_only=True)
     return run([s.strip() for s in args.sources.split(",") if s.strip()], dry_run=args.dry_run)

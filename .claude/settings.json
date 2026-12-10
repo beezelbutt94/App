@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(git *)",
+      "Bash(gh *)",
+      "Bash(npm *)",
+      "Bash(pnpm *)",
+      "Bash(pytest *)",
+      "mcp__github__*",
+      "mcp__Vercel__*",
+      "mcp__claude_ai_Vercel__*",
+      "mcp__Cloudflare_Developer_Platform__*",
+      "mcp__claude_ai_Cloudflare_Developer_Platform__*",
+      "mcp__TinyFish__*",
+      "mcp__claude_ai_TinyFish__*"
+    ],
+    "ask": [
+      "mcp__github__delete_*",
+      "mcp__*Vercel__delete_*",
+      "mcp__*Vercel__buy_domain",
+      "mcp__*Vercel__create_or_transfer_domain",
+      "mcp__*Vercel__replace_domain_dns_records",
+      "mcp__*Vercel__pause_project",
+      "mcp__*Cloudflare_Developer_Platform__*delete*",
+      "mcp__*TinyFish__delete_*",
+      "mcp__*TinyFish__top_up_wallet"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|PowerShell)$|^mcp__",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-destructive-sql.mjs"],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

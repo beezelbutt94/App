@@ -85,7 +85,7 @@ export function needsOnboarding(p: { preferred_store_ids?: unknown } | null): bo
 
 export interface ValidPreferences {
   diet: string; budget_eur: number; timeframe_days: number; household_adults: number; household_children: number;
-  children_ages: number[]; allergies: string[]; preferred_store_ids: string[]; excluded_ingredients: string[]; meals_per_day: number;
+  children_ages: number[]; allergies: string[]; preferred_store_ids: string[]; excluded_ingredients: string[]; preferred_ingredients?: string[]; meals_per_day: number;
   menu_goal: keyof typeof goals; menu_style: keyof typeof styles; allow_tofu: boolean; children_months: number[]; child_dislikes: string[];
 }
 
@@ -141,6 +141,7 @@ export function validatePreferences(raw: unknown, allergenCodes: string[]): Vali
     diet, budget_eur: number("budget_eur", 1, 10000, false), timeframe_days: number("timeframe_days", 1, 31),
     household_adults: number("household_adults", 1, 12), household_children: children, children_ages: ages as number[], allergies,
     preferred_store_ids: stores, excluded_ingredients: strings("excluded_ingredients", 50).map((x) => x.trim()).filter(Boolean),
+    ...(p.preferred_ingredients === undefined ? {} : { preferred_ingredients: strings("preferred_ingredients", 150) }),
     meals_per_day: number("meals_per_day", 1, 5),
     menu_goal: goal as keyof typeof goals, menu_style: style as keyof typeof styles, allow_tofu: p.allow_tofu === true,
     children_months: months,

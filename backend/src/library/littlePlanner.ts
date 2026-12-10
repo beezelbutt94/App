@@ -7,6 +7,7 @@
  * Everything the family menu is held to applies here too: allergies and exclusions, the stores' offers, freshness
  * (fresh meat and fish only on the days they keep for), and the same final safety validation.
  */
+import { excludedFoodInText } from "../domain/foodExclusions.js";
 import { addDays, chooseOffer, offersForShoppingDate, toBaseQuantity, type UnitPrice } from "../domain/grocery.js";
 import { childProfiles } from "../domain/household.js";
 import { effectiveAllergies, exclusionReason, findAllergenWords, validatePlanSafety } from "../domain/safety.js";
@@ -95,6 +96,7 @@ function candidatesFor(group: LittleGroup, inp: LittleInputs): LittleCandidate[]
   const strict = rules[0]!;
   const { ingredients, prices } = inp;
   const totalDays = inp.prefs.days;
+  const excludedFood = excludedFoodInText(strict, ingredients);
   const out: LittleCandidate[] = [];
   for (const lib of LITTLE_RECIPES) {
     if (lib.stage !== group.stage || lib.fromMonths > group.fromMonths) continue;
@@ -113,7 +115,7 @@ function candidatesFor(group: LittleGroup, inp: LittleInputs): LittleCandidate[]
     }
     if (!ok || !items.length) continue;
     const text = [lib.name[strict.locale], ...lib.steps[strict.locale]].join(" \n ");
-    if (findAllergenWords(text, strict.allergies).length) continue;
+    if (excludedFood(text) || findAllergenWords(text, strict.allergies).length) continue;
     const used = items.map((x) => ingredients.get(x.ingredientId)!);
     const keepsDays = Math.min(...used.map((i) => (i.perishability === "stable" || i.shelfLifeDays >= totalDays + 2 ? Infinity : i.shelfLifeDays)));
     const kcal = Math.round(items.reduce((s, x) => s + toBaseQuantity(x.quantityPerPortion, x.unit) * (ingredients.get(x.ingredientId)?.kcalPerUnit ?? 0), 0));

@@ -379,4 +379,5 @@
     <string name="auth_consent_sync_failed">Signed in, but consent settings could not be saved. Retry after checking your connection.</string>
     <string name="dashboard_shopping_progress">Shopping progress</string>
     <string name="dashboard_shopping_count">%1$d of %2$d items checked</string>
+    <string name="unverified_product_labels">There are not enough verified pack labels for ingredients and possible traces of your declared allergens at the selected stores. Keep your restrictions and try again after the label data is updated. This refusal does not use a menu or swap.</string>
 </resources>

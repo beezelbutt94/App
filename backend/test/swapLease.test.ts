@@ -6,9 +6,13 @@ const state = vi.hoisted(() => ({
   counts: { perMenu: 0, today: 0, error: null as null | { message: string } },
   rpcs: [] as [string, Record<string, unknown>][],
   swap: vi.fn(),
+  prefs: vi.fn(),
 }));
 
 vi.mock("../src/planner/swap.js", () => ({ swapMeal: state.swap }));
+vi.mock("../src/planner/data.js", async (importActual) => ({
+  ...(await importActual<typeof import("../src/planner/data.js")>()), loadPreferences: state.prefs,
+}));
 vi.mock("../src/supabase.js", () => {
   const countQuery = () => {
     const filters: unknown[][] = [];
@@ -38,6 +42,7 @@ vi.mock("../src/supabase.js", () => {
 
 import { PlanningError } from "../src/planner/generate.js";
 import { POST } from "../api/menus/swap.js";
+import { prefs } from "./fixtures.js";
 
 const MENU = "00000000-0000-4000-8000-0000000000aa";
 const swap = () => POST(new Request("https://api.example.test/api/menus/swap", {
@@ -52,9 +57,19 @@ beforeEach(() => {
   state.counts = { perMenu: 1, today: 1, error: null };
   state.rpcs.length = 0;
   state.swap.mockReset().mockResolvedValue({ recipe: { name: "Леща" }, extraCostEur: 0, totalCostEur: 42 });
+  state.prefs.mockReset().mockResolvedValue(prefs());
 });
 
 describe("menu swaps run one at a time per menu", () => {
+  it("refuses a household with allergies before it takes a lease or counts a swap", async () => {
+    state.prefs.mockResolvedValue(prefs({ allergies: ["nuts"] }));
+    const response = await swap();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: "unverified_product_labels" } });
+    expect(state.rpcs).toEqual([]);
+    expect(state.swap).not.toHaveBeenCalled();
+  });
+
   it("claims a lease with the plan's limits, swaps, and releases the same lease", async () => {
     const response = await swap();
     expect(response.status).toBe(200);

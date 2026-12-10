@@ -4,9 +4,11 @@ Python 3.11+ pipeline that keeps the `stores`, `products` and `prices` tables fr
 
 | Source | Chains | How | Granularity |
 |---|---|---|---|
-| [KZP "Колко струва" open data](https://kolkostruva.bg/opendata) | Lidl, METRO (and Kaufland/BILLA if they start reporting) | Official daily ZIP of CSVs | Per store, per day |
-| kaufland.bg offers page | Kaufland | HTML parsing (Playwright fallback) | Chain-wide, per offer week |
+| [KZP "Колко струва" open data](https://kolkostruva.bg/opendata) | BILLA, CBA, Fantastico, Kaufland, Kome, Lidl, METRO, Minimart, Patsoni, T Market | Official daily ZIP of CSVs | Per store, per day |
+| kaufland.bg offers page | Kaufland | Verified branch-specific page data | Per selected store, within each offer’s validity dates |
 | BILLA weekly price list | BILLA | HTML parsing — **disabled until BILLA grants permission** (its robots.txt disallows crawlers) | Chain-wide, Thu–Wed |
+
+The `kzp` provider in the Nightly prices workflow reads the newest dated ZIP listed on the official index. To preview it locally, run `python -m koshiyam_scrapers.run --kzp-only --dry-run`. The production writer uses the restricted scraper role and confines maintenance to the price anomaly checks for the supported chains. Missing chain submissions appear as failed runs.
 
 Steps per run (`python -m koshiyam_scrapers.run`):
 

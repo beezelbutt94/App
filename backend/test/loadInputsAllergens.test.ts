@@ -17,10 +17,20 @@ vi.mock("../src/planner/data.js", async (importActual) => ({
   loadIngredients: async () => new Map([[bread.id, bread]]),
   loadOffers: async () => ({
     byIngredient: new Map([[bread.id, [offer("p-nuts", "Пълнозърнест хляб с орехи 500г"), offer("p-plain", "Пълнозърнест хляб 500г")]]]),
-    estimatedIngredients: [],
+    staleChains: [],
   }),
   loadSwapLessons: async () => [],
 }));
+// The real pack-label check runs; this only records what reaches it.
+const gate = vi.hoisted(() => ({ offered: [] as (string | null)[][] }));
+vi.mock("../src/planner/labelInventory.js", async (importActual) => {
+  const actual = await importActual<typeof import("../src/planner/labelInventory.js")>();
+  const reviewedInventory: typeof actual.reviewedInventory = (inputs, ...rest) => {
+    gate.offered.push([...inputs.offers.byIngredient.values()].flat().map((o) => o.productId));
+    return actual.reviewedInventory(inputs, ...rest);
+  };
+  return { ...actual, reviewedInventory };
+});
 const { loadInputs } = await import("../src/planner/generate.js");
 
 const prefs = (allergies: string[]): Preferences => ({
@@ -29,9 +39,12 @@ const prefs = (allergies: string[]): Preferences => ({
 });
 
 describe("offers a menu is planned from", () => {
-  it("leave out products whose names name one of the household's allergens", async () => {
-    const inputs = await loadInputs(prefs(["nuts"]), "2026-12-07");
-    expect(inputs.offers.byIngredient.get(bread.id)!.map((o) => o.productId)).toEqual(["p-plain"]);
+  it("leave out products whose names name one of the household's allergens, before the pack-label check", async () => {
+    gate.offered.length = 0;
+    // No pack label has been reviewed yet (retailLabels.ts), so the household is refused; the product named after
+    // its allergen had already been dropped by then.
+    await expect(loadInputs(prefs(["nuts"]), "2026-12-07")).rejects.toMatchObject({ status: 409, code: "unverified_product_labels" });
+    expect(gate.offered).toEqual([["p-plain"]]);
   });
 
   it("keep every product for a household without allergies", async () => {
