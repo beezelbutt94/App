@@ -77,7 +77,9 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
 **API — `koshiyam-api`**
 1. *Add New → Project* → import `beezelbutt94/App`, **Root Directory `backend`** (region `fra1`
    comes from `vercel.json`).
-2. Environment variables (Production + Preview) from `backend/.env.example`. Required: `SUPABASE_URL`,
+2. Environment variables from `backend/.env.example`. Secrets target **Production only**: a preview deployment
+   builds unreviewed branch code, so it must never hold a production secret. Public values (the Supabase URL and
+   publishable key, `PUBLIC_BASE_URL`) may also target Preview. Required: `SUPABASE_URL`,
    `SUPABASE_SECRET_KEY` (or the legacy `SUPABASE_SERVICE_ROLE_KEY`), `PUBLIC_BASE_URL=https://api.koshiyam.app`,
    `CRON_SECRET` (at least 16 random characters). Billing: `STRIPE_SECRET_KEY`, `STRIPE_REQUIRE_TOS=1`,
    `APP_DEEP_LINK=koshiyam://billing`, `WEB_APP_URL=https://koshiyam.app`. Optional: AI (`ANTHROPIC_API_KEY` or the
@@ -151,7 +153,10 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
    menus, failed Stripe webhooks and Sentry issues, plus *counts* of in-app reports and missing-store requests
    (users' own words stay in the admin dashboard and never reach the agent). It works with a read-only token
    and commits fixes to local `maintenance/<date>-<slug>` branches; a separate job, without the agent, pushes
-   each valid branch (never one that changes `.github/`) and opens one PR per root cause; you review and merge. Every Monday it checks for a newer Claude model and opens
+   each valid branch (never one that changes `.github/`, `.circleci/`, `.claude/`, `.claude.json` or `.mcp.json`) and opens one
+   PR per root cause; you review and merge. If that job fails after a branch is pushed (a missing
+   `maintenance-agent` label, for example), run it again: it opens the pull requests that are missing.
+   Every Monday it checks for a newer Claude model and opens
    an update PR. Run either job by hand from *Actions → Maintenance agent → Run workflow*.
    Scraper failures are read from `scraper_runs` in the database, so no Railway token is needed.
 

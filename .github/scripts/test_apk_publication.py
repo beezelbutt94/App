@@ -24,6 +24,10 @@ class PublicationSafety(unittest.TestCase):
         # Anything that changes the app, and a docs-only change, still publishes a new candidate.
         self.assertFalse(publication.publication_only(generated + ["android/app/build.gradle.kts"]))
         self.assertFalse(publication.publication_only(generated + ["docs/release/acceptance.py"]))
+        # Only under docs/: a Markdown or JSON file elsewhere can be part of what the APK or the site ships.
+        self.assertFalse(publication.publication_only(generated + ["android/app/src/main/assets/licences.md"]))
+        self.assertFalse(publication.publication_only(generated + ["web/public/acceptance.json"]))
+        self.assertFalse(publication.publication_only(generated + ["notdocs/release/acceptance.json"]))
         self.assertFalse(publication.publication_only(["docs/release/acceptance.json"]))
         self.assertFalse(publication.publication_only([]))
 

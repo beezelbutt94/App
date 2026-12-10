@@ -44,6 +44,11 @@ class ManifestTests(unittest.TestCase):
         self.assertTrue(any("recipes.id" in e for e in module.inspect(self.migrations, self.fixtures)))
         fix.write_text(good.replace("drop policy if exists recipes_published_read on public.recipes; ", ""))
         self.assertTrue(any("re-runnable" in e for e in module.inspect(self.migrations, self.fixtures)))
+        # Production gets the catalog late: before that, this file must find nothing to do instead of failing.
+        fix.write_text(good.replace("if to_regclass('public.recipes') is not null then ", "if true then "))
+        self.assertTrue(any("skip a database without the catalog" in e for e in module.inspect(self.migrations, self.fixtures)))
+        fix.write_text(good)
+        self.assertEqual(module.inspect(self.migrations, self.fixtures), [])
         fix.unlink()
         self.assertTrue(any("follow-up migration missing" in e for e in module.inspect(self.migrations, self.fixtures)))
 

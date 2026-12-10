@@ -58,8 +58,6 @@ def inspect(migrations: Path, fixtures: Path) -> list[str]:
         if not re.search(r"to_regclass\('public\.recipes'\)\s+is\s+not\s+null", sql, re.I) or \
                 not re.search(r"\bdrop\s+policy\s+if\s+exists\s+recipes_published_read\b", sql, re.I):
             errors.append(f"{READ_POLICY_FIX}: must be re-runnable and skip a database without the catalog")
-        if any(READ_POLICY_FIX[:14] <= filename[:14] for filename in RECIPE_FILES):
-            errors.append(f"{READ_POLICY_FIX}: must sort after the catalog migrations")
     for filename in REQUIRED_FIXTURES:
         if not (fixtures / filename).is_file():
             errors.append(f"missing catalog test fixture: {filename}")

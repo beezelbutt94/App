@@ -58,10 +58,11 @@ jobs:
           name: Scan repository for committed secrets
           command: python3 .github/scripts/check-secrets.py
       - run:
-          name: Freshness and release-acceptance regression tests
+          name: Freshness, release-acceptance and maintenance-publisher regression tests
           command: |
             python3 -m unittest discover -s .github/scripts -p 'test_ops_freshness.py' -v
             python3 -m unittest discover -s .github/scripts -p 'test_release_acceptance.py' -v
+            python3 -m unittest discover -s .github/scripts -p 'test_maintenance_publisher.py' -v
 
   web-quality:
     docker:
