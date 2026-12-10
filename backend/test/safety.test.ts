@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { exclusionReason, findAllergenWords, modelNotes, validatePlanSafety } from "../src/domain/safety.js";
+import { ALLERGEN_KEYWORDS, exclusionReason, findAllergenWords, modelNotes, validatePlanSafety } from "../src/domain/safety.js";
+import allergenNames from "./allergenNames.json" with { type: "json" };
 import type { PlanDraft } from "../src/domain/types.js";
 import { ING, ingredients, prefs } from "./fixtures.js";
 
@@ -74,6 +75,51 @@ describe("allergy safety net", () => {
     expect(findAllergenWords("Овесени ядки с мляко", ["gluten"]).length).toBeGreaterThan(0);
     expect(findAllergenWords("Enter the code on the pack", ["fish"])).toEqual([]);
     expect(findAllergenWords("Nutrition is estimated", ["nuts"])).toEqual([]);
+  });
+});
+
+describe("allergen words in retailer spelling", () => {
+  const found = (text: string, allergen: string) => findAllergenWords(text, [allergen]).length > 0;
+
+  it("reads Latin look-alike letters inside a Cyrillic word, and a brand glued to the word", () => {
+    // Retail feeds mix alphabets: Latin o, p, e, x, c, a look like Cyrillic letters.
+    expect(found("Пълнозърнест хляб с opexи 500г", "nuts")).toBe(true);
+    expect(found("Бял хляб със cуcaм 400г", "sesame")).toBe(true);
+    expect(found("Пилешко филе пaнирaно 500г", "gluten")).toBe(true);
+    expect(found("BillaОрехи 200г", "nuts")).toBe(true);
+    // A word with no Cyrillic letter stays as written: English keywords still match, in either case.
+    expect(found("Сос/CHEESE 200г", "milk")).toBe(true);
+    expect(found("Mozzarella 125g", "milk")).toBe(true);
+    expect(found("Enter the code on the pack", "fish")).toBe(false);
+  });
+
+  it("knows the other common forms of the same Bulgarian word", () => {
+    const forms: [string, string][] = [
+      ["Млечен шоколад 100г", "milk"], ["Пилешко филе в сметанов сос 500г", "milk"], ["Сервирайте с млечен сос", "milk"],
+      ["Яйчен меланж", "eggs"], ["намажете с яйчен жълтък", "eggs"], ["Свинска кайма с яйчен белтък 500г", "eggs"],
+      ["Вафла с фъстъчен крем", "peanuts"], ["фъстъчена паста", "peanuts"],
+      ["Рибен бульон", "fish"], ["Рибена чорба", "fish"],
+      ["хлебчета за бургери", "gluten"], ["поръсете с хлебни трохи", "gluten"], ["Тестени изделия", "gluten"],
+      ["Пилешки бутчета в горчичен сос 600г", "mustard"],
+    ];
+    for (const [text, allergen] of forms) expect(found(text, allergen), `${text} -> ${allergen}`).toBe(true);
+  });
+
+  it("does not read a food's ordinary name as an allergen it does not contain", () => {
+    // Tomato paste is not pasta, bread yeast and baking soda are not bread.
+    expect(found("Доматена паста 200г", "gluten")).toBe(false);
+    expect(found("Суха мая за хляб 7г", "gluten")).toBe(false);
+    expect(found("Хлебна сода 80г", "gluten")).toBe(false);
+    // What surrounds the name is still read.
+    expect(found("Спагети с доматена паста", "gluten")).toBe(true);
+    expect(found("Доматена паста с пармезан", "milk")).toBe(true);
+  });
+
+  // The scraper files products under ingredients with its own copy of these rules; scrapers/tests/test_allergens.py
+  // reads the same names and must find the same allergens.
+  it.each(allergenNames)("reads $name exactly as the scraper does", ({ name, allergens }) => {
+    const read = new Set(findAllergenWords(name, Object.keys(ALLERGEN_KEYWORDS)).map((hit) => hit.allergen));
+    expect([...read].sort()).toEqual([...allergens].sort());
   });
 });
 

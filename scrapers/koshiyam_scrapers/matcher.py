@@ -5,11 +5,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from .allergens import allergens_beyond
+from .allergens import LOOKALIKE_CYRILLIC, LOOKALIKE_LATIN, allergens_beyond
 from .catalog_data import GLOBAL_EXCLUDE, INGREDIENTS, Ingredient
 
 # Latin letters that look Cyrillic; retailer data often mixes them ("Kaшкавал", "OHT").
-_HOMOGLYPHS = str.maketrans("aeopcxkmthby", "аеорсхкмтнву")
+_HOMOGLYPHS = str.maketrans(LOOKALIKE_LATIN, LOOKALIKE_CYRILLIC)
 _HAS_CYRILLIC = re.compile(r"[а-я]")
 
 

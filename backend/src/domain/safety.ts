@@ -18,22 +18,23 @@ export const ALLERGEN_KEYWORDS: Record<string, string[]> = {
     "penne", "fusilli", "lasagn", "dough", "pastry", "pita", "tortilla", "pancake", "crumb", "biscuit", "cake", "wheat",
     "barley", "rye", "oats", "bulgur", "couscous", "semolina", "козунак", "тутманик", "погач", "кифл", "геврек", "пица",
     "кроасан", "pizza", "croissant", "панир", "пане#", "мюсли", "гранол", "корнфлейкс", "зърнена закуска", "breaded",
-    "muesli", "granola", "cornflake"],
+    "muesli", "granola", "cornflake", "хлеб", "тестен", "ечемич", "шницел", "нъгет"],
   crustaceans: ["скарид", "рак", "раци", "омар", "лангуст", "shrimp", "prawn", "crab", "lobster"],
-  eggs: ["яйц", "яйчн", "майонез", "омлет", "egg", "mayonnaise", "omelet", "meringue"],
-  fish: ["риба", "рибн", "скумри", "хек", "сьомг", "риба тон", "аншоа", "сардин", "цаца", "шаран", "пъстърв", "треск",
-    "лаврак", "ципур", "херинг", "калкан", "пангасиус", "тилапи", "fish", "mackerel", "hake", "salmon", "tuna", "anchov",
-    "sardine", "carp#", "trout", "cod#", "codfish", "herring", "sea bass", "seabass", "bream", "pollock", "tilapia",
-    "pangasius", "turbot"],
-  peanuts: ["фъстъчено масло", "фъстъци", "фъстък", "peanut"],
+  eggs: ["яйц", "яйчн", "яйчен", "жълтък", "жълтъц", "белтък", "белтъц", "майонез", "омлет", "egg", "mayonnaise", "omelet",
+    "meringue"],
+  fish: ["риба", "риби#", "рибн", "рибе", "скумри", "хек", "сьомг", "риба тон", "аншоа", "сардин", "цаца", "шаран",
+    "пъстърв", "треск", "лаврак", "ципур", "херинг", "калкан", "пангасиус", "тилапи", "fish", "mackerel", "hake", "salmon",
+    "tuna", "anchov", "sardine", "carp#", "trout", "cod#", "codfish", "herring", "sea bass", "seabass", "bream", "pollock",
+    "tilapia", "pangasius", "turbot"],
+  peanuts: ["фъстъчено масло", "фъстъци", "фъстък", "фъстъч", "peanut"],
   soy: ["соя", "соев", "тофу", "едамаме", "soy", "tofu", "edamame"],
-  milk: ["мляко", "млечн", "сирене", "кашкавал", "краве масло", "сметана", "извара", "йогурт", "моцарела", "пармезан",
-    "айрян", "кефир", "мътеница", "суроватк", "milk", "cheese", "butter", "cream", "yogurt", "yoghurt", "dairy",
+  milk: ["мляко", "млечн", "млечен", "сирене", "кашкавал", "краве масло", "сметана", "сметанов", "извара", "йогурт", "моцарела",
+    "пармезан", "айрян", "кефир", "мътеница", "суроватк", "milk", "cheese", "butter", "cream", "yogurt", "yoghurt", "dairy",
     "mozzarella", "parmesan", "kefir", "ayran", "whey", "ghee"],
   nuts: ["орех", "бадем", "лешни", "кашу", "шам фъстъ", "пекан", "макадамия", "ядк", "walnut", "almond", "hazelnut",
     "cashew", "pistachio", "pecan", "macadamia", "nut#", "nuts#"],
   celery: ["целина", "celery", "celeriac"],
-  mustard: ["синап", "горчица", "mustard"],
+  mustard: ["синап", "горчица", "горчич", "mustard"],
   sesame: ["сусам", "тахан", "sesame", "tahini"],
   sulphites: ["вино", "сушени кайсии", "wine", "sulphite", "sulfite"],
   lupin: ["лупина", "lupin"],
@@ -130,14 +131,43 @@ const KEYWORD_PATTERNS: Record<string, { word: string; re: RegExp }[]> = Object.
   Object.entries(ALLERGEN_KEYWORDS).map(([a, words]) => [a, words.map((w) => ({ word: w.replace(/#$/, ""), re: wordStart(w) }))]),
 );
 
+/**
+ * Ordinary food names that hold an allergen word without the allergen: tomato paste is not pasta, bread yeast and
+ * baking soda are not bread. They are taken out of a text before it is searched; the words around them still count.
+ */
+export const NOT_ALLERGENS = ["доматена паста", "мая за хляб", "хлебна мая", "хлебна сода"];
+const NOT_ALLERGEN_PATTERNS = NOT_ALLERGENS.map((phrase) => new RegExp(`(?<!\\p{L})${phrase.replace(/ /g, "\\s+")}(?!\\p{L})`, "gu"));
+
+/** Latin letters that look Cyrillic; retail feeds mix the two alphabets inside one word ("opexи", "Kaшкавал"). */
+export const LOOKALIKE_LATIN = "aeopcxkmthby";
+export const LOOKALIKE_CYRILLIC = "аеорсхкмтнву";
+
+/**
+ * Lower-cased text in which a Latin brand is split from a capitalised Cyrillic word glued to it ("BillaОрехи") and
+ * every word that has a Cyrillic letter is spelled in Cyrillic only. Whitespace is kept as it was.
+ */
+export function foldLookalikes(text: string): string {
+  return text.replace(/(?<=[a-z])(?=[А-Я])/gu, " ").toLowerCase().replace(/\S+/gu, (word) =>
+    /[а-я]/u.test(word) ? word.replace(/[aeopcxkmthby]/g, (c) => LOOKALIKE_CYRILLIC[LOOKALIKE_LATIN.indexOf(c)]!) : word);
+}
+
+/**
+ * The spellings of a text that are searched for allergen words: as written, and with look-alike letters folded (a hit
+ * in either counts, so folding can only add hits). "Овесени ядки" are oat flakes, not nuts: they still read as oats.
+ */
+function searched(text: string): string[] {
+  return [...new Set([text.toLowerCase(), foldLookalikes(text)])].map((spelling) =>
+    NOT_ALLERGEN_PATTERNS.reduce((rest, phrase) => rest.replace(phrase, " "),
+      spelling.replace(/(овесен(?:и|ите))\s+ядки/gu, "$1 зърна")));
+}
+
 /** Allergen keywords found at the start of a word ("рак" matches "раци", not "крака"). */
 export function findAllergenWords(text: string, allergies: string[]): { allergen: string; word: string }[] {
-  // "Овесени ядки" are oat flakes, not nuts: they still read as oats (gluten).
-  const lowered = text.toLowerCase().replace(/(овесен(?:и|ите))\s+ядки/gu, "$1 зърна");
+  const spellings = searched(text);
   const hits: { allergen: string; word: string }[] = [];
   for (const allergen of allergies) {
     for (const { word, re } of KEYWORD_PATTERNS[allergen] ?? []) {
-      if (re.test(lowered)) hits.push({ allergen, word });
+      if (spellings.some((spelling) => re.test(spelling))) hits.push({ allergen, word });
     }
   }
   return hits;

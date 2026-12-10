@@ -32,17 +32,30 @@ const quote = (s: string | null | undefined) => "`" + clip(s).replace(/`/g, "'")
 export interface BriefOptions {
   /** Library recipe names (bg and en). A reported recipe name outside this set is counted, not shown. */
   knownRecipes?: ReadonlySet<string>;
+  /** Cities the service already lists (store_cities). A requested city outside this set is counted, not shown. */
+  knownCities?: ReadonlySet<string>;
 }
 
 const HIDDEN = "(other, not shown)";
-// A place name: one to three capitalised words, Cyrillic or Latin, as in "Велико Търново". Anything else is free text.
+// A place name: one to three capitalised words, Cyrillic or Latin, as in "Велико Търново".
 const PLACE = /^\p{Lu}[\p{Ll}.]+(?:[ -]\p{Lu}[\p{Ll}.]+){0,2}$/u;
 const VERSION = /^\d{1,4}(?:\.\d{1,4}){0,3}(?:[+-][0-9A-Za-z.]{1,20})?$/;
 const TAG = /^[a-z_]{1,32}$/;
-const placeName = (city: string) => {
-  const t = city.replace(/\s+/g, " ").trim();
-  return t.length <= 40 && PLACE.test(t) ? t : HIDDEN;
-};
+// "гр. ШУМЕН", " шумен " and "Шумен" are the same city.
+const cityKey = (city: string) => city.replace(/\s+/g, " ").trim().toLowerCase().replace(/^(?:гр\.|с\.|град)\s*/u, "");
+/**
+ * The city a user asked for, as the brief may show it: the service's own spelling of a city it already lists, and
+ * only when that reads as a place name. The requested city is free text a signed-in user writes, so words that merely
+ * look like a place name ("Ignore Previous Instructions") are counted and never shown.
+ */
+function listedCities(known: ReadonlySet<string> | undefined): (city: string) => string {
+  const listed = new Map<string, string>();
+  for (const name of known ?? []) {
+    const spelling = name.replace(/\s+/g, " ").trim();
+    if (spelling.length <= 40 && PLACE.test(spelling)) listed.set(cityKey(spelling), spelling);
+  }
+  return (city) => listed.get(cityKey(city)) ?? HIDDEN;
+}
 const countBy = <T>(rows: T[], key: (row: T) => string) => {
   const counts = new Map<string, number>();
   for (const row of rows) counts.set(key(row), (counts.get(key(row)) ?? 0) + 1);
@@ -110,6 +123,7 @@ export function renderIncidents(i: Incidents, since: string, options: BriefOptio
       "Users' notes are not included; the admin reads them in the dashboard.", "",
       "| Chain | City | Requests |", "|---|---|---|");
     const chain = (code: string | null) => (code && TAG.test(code) ? code : "any");
+    const placeName = listedCities(options.knownCities);
     for (const [key, n] of countBy(i.storeRequests, (r) => `${chain(r.chain_code)}\u0000${placeName(r.city)}`)) {
       const [code, city] = key.split("\u0000");
       out.push(`| ${code} | ${city} | ${n} |`);
