@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { allowScraperRetry, assess, legalPlaceholders, renderReport, evaluateSourceCi, REQUIRED, type Check, type Role, type Status, type WorkflowRun } from "../scripts/ops/swarm-core.ts";
+import { allowScraperRetry, assess, renderReport, evaluateSourceCi, landingStatus, LEGAL_DRAFT_FIELDS, legalPlaceholders, legalStatus, REQUIRED, type Check, type Role, type Status, type WorkflowRun } from "../scripts/ops/swarm-core.ts";
 
 const known = (role: Role, id: string, status: Status = "pass", launchBlocker = false): Check => ({
   role, id, status, launchBlocker, owner: "agent",
@@ -108,16 +109,37 @@ describe("source CI release gate", () => {
   });
 });
 
-describe("legal placeholder probe", () => {
-  it("ignores brackets in the Next.js flight data and in ordinary text", () => {
-    const html = '<html><body><p>Версия 1.2 · в сила от 1 декември 2026 [1]</p>' +
-      '<script>self.__next_f.push([1,"[\\"TURBOPACK\\"]"]);self.__next_f.push([2,"[94553]",[]])</script></body></html>';
-    expect(legalPlaceholders(html)).toEqual([]);
+describe("public page probes", () => {
+  // Next.js inlines its page data as `self.__next_f.push([1,"…"])`, so live HTML always contains brackets.
+  const nextData = '<script>self.__next_f.push([1,"0:[\\"$\\",\\"html\\"]"])</script>';
+
+  it("passes the homepage when the brand is present, however long the page is", () => {
+    const page = "<title>Седмично меню · КоШиЯм</title>" + "x".repeat(200_000);
+    expect(landingStatus(200, page).status).toBe("pass");
   });
-  it("finds every unfilled placeholder in the visible text, Bulgarian and English", () => {
-    const html = "<p>в сила от <strong>[ДАТА НА СТАРТИРАНЕ]</strong>, телефон <strong>[ТЕЛЕФОН]</strong></p>" +
-      "<p>Effective <strong>[DATE OF LAUNCH]</strong>, <strong>[SUPPORT E-MAIL]</strong>, [SUPPORT E-MAIL]</p>" +
-      "<script>x('[ИМЕЙЛ ЗА ПОДДРЪЖКА]')</script>";
-    expect(legalPlaceholders(html)).toEqual(["[ДАТА НА СТАРТИРАНЕ]", "[ТЕЛЕФОН]", "[DATE OF LAUNCH]", "[SUPPORT E-MAIL]"]);
+  it("fails the homepage on an error status or a page without the brand", () => {
+    expect(landingStatus(500, "КоШиЯм").status).toBe("fail");
+    expect(landingStatus(200, "<title>Vercel</title>")).toEqual({ status: "fail", detail: "Homepage HTTP 200; brand name missing" });
+  });
+  it("warns while the terms still contain draft placeholders", () => {
+    const page = nextData + "<p>В сила от [ДАТА НА СТАРТИРАНЕ]. Пишете на [Имейл за поддръжка].</p>";
+    expect(legalPlaceholders(page)).toEqual(["[ДАТА НА СТАРТИРАНЕ]", "[Имейл за поддръжка]"]);
+    expect(legalStatus(200, page).status).toBe("warn");
+  });
+  it("passes completed terms even though the page contains other square brackets", () => {
+    const page = nextData + '<p>Виж <a href="/privacy">[Политиката за поверителност]</a> и [квадратни скоби].</p>';
+    expect(legalPlaceholders(page)).toEqual([]);
+    expect(legalStatus(200, page)).toEqual({ status: "pass", detail: "Legal HTTP 200; placeholder detected: false" });
+  });
+  it("fails when the terms page is unavailable", () => {
+    expect(legalStatus(404, "").status).toBe("fail");
+  });
+  it("recognises exactly the placeholder fields the website flags", () => {
+    const web = readFileSync(new URL("../../web/lib/legal.ts", import.meta.url), "utf8");
+    const block = web.match(/const DRAFT_FIELDS = \[([\s\S]*?)\];/)?.[1] ?? "";
+    const fields = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+    expect(fields).toEqual([...LEGAL_DRAFT_FIELDS]);
+    for (const field of fields) expect(legalPlaceholders("[" + field + "]")).toEqual(["[" + field + "]"]);
+    expect(legalPlaceholders("[NOT A DRAFT FIELD]")).toEqual([]);
   });
 });

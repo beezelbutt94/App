@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { structureProducts, reportError, rpc, updates, ingredients } = vi.hoisted(() => ({
   structureProducts: vi.fn(), reportError: vi.fn(), rpc: vi.fn(),
@@ -27,10 +27,23 @@ beforeEach(() => {
   vi.clearAllMocks();
   updates.length = 0;
   ingredients.clear();
+  vi.stubEnv("AI_NORMALIZATION_ENABLED", "1");
   rpc.mockResolvedValue({ data: [{ id: "p1", chain_code: "lidl", raw_name: "Ориз 1 кг", price_eur: 2 }], error: null });
 });
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe("daily product normalisation", () => {
+  it.each([undefined, "", "0"])("does not contact AI or the database when opt-in is %s", async (flag) => {
+    vi.stubEnv("AI_NORMALIZATION_ENABLED", flag);
+    const response = await call();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "disabled", reason: "ai_normalization_not_enabled" });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(structureProducts).not.toHaveBeenCalled();
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
   it("skips quietly with one warning when no AI provider is available", async () => {
     structureProducts.mockRejectedValue(new AiError("unavailable", "Free tier users do not have access to this model"));
     const response = await call();

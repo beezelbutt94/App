@@ -77,7 +77,9 @@ jobs:
           if [ -z "$existing" ]; then
             gh issue create --title "$title" --body-file report/swarm.md
           else
-            echo "Existing operations issue #$existing — monitoring report saved as an artifact."
+            # Keep the one open issue current; an edit sends no new notification.
+            gh issue edit "$existing" --body-file report/swarm.md
+            echo "Updated operations issue #$existing with the latest report."
           fi
 
   retry-stale-prices:

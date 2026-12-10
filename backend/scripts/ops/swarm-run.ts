@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
-import { assess, legalPlaceholders, renderReport, allowScraperRetry, evaluateSourceCi, type Check, type Role, type Status, type Owner, type WorkflowRun } from "./swarm-core.ts";
+import { assess, renderReport, allowScraperRetry, evaluateSourceCi, landingStatus, legalStatus, type Check, type Role, type Status, type Owner, type WorkflowRun } from "./swarm-core.ts";
 
 const SITE = "https://koshiyam.app";
 const ADMIN = "https://admin.koshiyam.app";
@@ -35,6 +35,31 @@ async function bodyLimited(res: Response, limit = LIMIT): Promise<string> {
       content += decoder.decode(value, { stream: true });
     }
     return content + decoder.decode();
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+}
+/**
+ * The first `limit` bytes of a page, without failing on longer pages. The homepage is ~90 KB of
+ * HTML; a hard size limit made its check "unknown" on every run although the brand name sits in
+ * <title> near the top.
+ */
+async function bodyPrefix(res: Response, limit = LIMIT): Promise<string> {
+  const reader = res.body?.getReader();
+  if (!reader) return "";
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let size = 0, content = "";
+  try {
+    while (size < limit) {
+      const { done, value } = await reader.read();
+      if (done) return content + decoder.decode();
+      const chunk = value.subarray(0, limit - size);
+      size += chunk.byteLength;
+      content += decoder.decode(chunk, { stream: true });
+    }
+    // Cut at the limit: a character split across the cut is dropped, never decoded as garbage.
+    return content;
   } finally {
     await reader.cancel().catch(() => undefined);
     reader.releaseLock();
@@ -93,8 +118,7 @@ async function collect(): Promise<{ checks: Check[]; retryAllowed: boolean; stal
   const push = (c: Check) => { checks.push(c); };
   const landing = await guard("website", "landing", SITE, "Investigate web deployment and DNS", "GET / must serve KoShiYam", async () => {
     const res = await fetchUrl(SITE);
-    const body = res.ok ? await bodyLimited(res, 64 * 1024) : "";
-    return { status: res.status === 200 && body.includes("КоШиЯм") ? "pass" : "fail", detail: "Homepage HTTP " + res.status };
+    return landingStatus(res.status, res.ok ? await bodyPrefix(res, 64 * 1024) : "");
   }, "agent", true);
   push(landing);
   // Public routes are independently checked: a healthy homepage cannot mask 404 product pages.
@@ -121,10 +145,8 @@ async function collect(): Promise<{ checks: Check[]; retryAllowed: boolean; stal
   push(await guard("website", "legal", SITE + "/terms", "Replace legal placeholders and obtain approval",
     "Review published BG/EN legal documents and dates", async () => {
       const res = await fetchUrl(SITE + "/terms");
-      const body = res.ok ? await bodyLimited(res, LIMIT) : "";
-      const placeholders = legalPlaceholders(body);
-      return { status: !res.ok ? "fail" : placeholders.length ? "warn" : "pass",
-        detail: "Legal HTTP " + res.status + "; placeholders: " + (placeholders.join(", ") || "none") };
+      // Placeholders can sit anywhere in the document, so read it whole (bounded at 512 KB).
+      return legalStatus(res.status, res.ok ? await bodyLimited(res, 4 * LIMIT) : "");
     }, "owner", true));
   push(await guard("website", "admin_login", ADMIN + "/login", "Restore administrative web deployment",
     "GET /login must return the login form", async () => {

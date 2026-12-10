@@ -84,6 +84,8 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
    AI Gateway), feature switches, `BOARD_BRIDGE_SECRET`, `TINYFISH_API_KEY`, `SENTRY_DSN` — each is explained in the
    template. Mark secrets as *Sensitive*. A missing required value makes every endpoint answer
    `Invalid server configuration: <names>`.
+   The daily AI product normalisation cron (`/api/cron/normalize`) is off unless
+   `AI_NORMALIZATION_ENABLED=1`; set it only after AI credit is funded (it costs money per run).
 3. Deploy, then open `https://<deployment>/api/health` — it should return `{"ok": true, ...}`.
 
 **Website + admin — `koshiyam-web`**

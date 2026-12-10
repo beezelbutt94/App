@@ -31,6 +31,11 @@ export async function GET(request: Request): Promise<Response> {
       // Operational status only; CMO content stays in the protected admin queue.
       return json({status: "queued_for_admin_review"});
     }
+    // Never spend on AI product enrichment without an explicit FinOps opt-in.
+    // The rule-based price ingestion remains independent and all products stay queued.
+    if (process.env.AI_NORMALIZATION_ENABLED !== "1") {
+      return json({ status: "disabled", reason: "ai_normalization_not_enabled" });
+    }
     return json(await normalizeBatches());
   } catch (err) {
     // No AI credit or provider: the rule-based matcher keeps working and nothing is lost (products stay queued).

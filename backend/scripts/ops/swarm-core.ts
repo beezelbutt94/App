@@ -49,16 +49,6 @@ export interface SwarmReport {
 }
 
 /** Scores are computed by the independent orchestrator on a FIXED checklist. */
-/**
- * Unfilled legal placeholders ("[ДАТА НА СТАРТИРАНЕ]", "[SUPPORT E-MAIL]") in a page's visible text: an upper-case
- * word of four or more letters (or several words) in square brackets. Script and style blocks are skipped, because
- * the Next.js flight data in them is full of unrelated brackets.
- */
-export function legalPlaceholders(html: string): string[] {
-  const visible = html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, " ");
-  return [...new Set(visible.match(/\[[A-ZА-Я][A-ZА-Я0-9 -]{3,}\]/g) ?? [])];
-}
-
 export function assess(checks: Check[], commit: string, generatedAt = new Date().toISOString()): SwarmReport {
   const found = new Map<string, Check>();
   for (const check of checks) {
@@ -123,6 +113,46 @@ export function evaluateSourceCi(
   return incomplete.length
     ? { status: "fail", detail: "Unsuccessful quality jobs: " + incomplete.join(", ") }
     : { status: "pass", detail: "All nine source CI quality jobs passed on current main" };
+}
+
+/** Legal-draft fields only the owner can fill in; mirrors DRAFT_FIELDS in web/lib/legal.ts. */
+export const LEGAL_DRAFT_FIELDS = [
+  "DATE OF LAUNCH", "SUPPORT E-MAIL", "PRIVACY E-MAIL", "NUMBER",
+  "ADDRESS", "PHONE", "VAT NUMBER", "DATA PROTECTION OFFICER",
+  "ДАТА НА СТАРТИРАНЕ", "ИМЕЙЛ ЗА ПОДДРЪЖКА", "ИМЕЙЛ ЗА ПОВЕРИТЕЛНОСТ",
+  "НОМЕР", "АДРЕС", "ТЕЛЕФОН", "ДДС НОМЕР", "ДЛЪЖНОСТНО ЛИЦЕ",
+] as const;
+
+/**
+ * Unfilled legal-draft placeholders in a page, e.g. "[ДАТА НА СТАРТИРАНЕ]". Ordinary square brackets
+ * (Markdown links, inline framework data such as `push([1,"…"])`) are not placeholders.
+ */
+export function legalPlaceholders(page: string): string[] {
+  const found = new Set<string>();
+  for (const match of page.matchAll(/\[([^\]\r\n]{2,120})\]/g)) {
+    const label = match[1]?.trim().toLocaleUpperCase() ?? "";
+    if (LEGAL_DRAFT_FIELDS.some((field) => label === field || label.startsWith(field + " ") || label.startsWith(field + ",")))
+      found.add(match[0]);
+  }
+  return [...found];
+}
+
+export function landingStatus(httpStatus: number, page: string): { status: "pass" | "fail"; detail: string } {
+  const branded = page.includes("КоШиЯм");
+  return {
+    status: httpStatus === 200 && branded ? "pass" : "fail",
+    detail: "Homepage HTTP " + httpStatus + (httpStatus === 200 && !branded ? "; brand name missing" : ""),
+  };
+}
+
+export function legalStatus(httpStatus: number, page: string): { status: "pass" | "warn" | "fail"; detail: string } {
+  if (httpStatus !== 200) return { status: "fail", detail: "Legal HTTP " + httpStatus };
+  const placeholders = legalPlaceholders(page);
+  return {
+    status: placeholders.length ? "warn" : "pass",
+    detail: "Legal HTTP 200; placeholder detected: " + (placeholders.length > 0) +
+      (placeholders.length ? " (" + placeholders.length + " kind" + (placeholders.length === 1 ? "" : "s") + ")" : ""),
+  };
 }
 
 export interface WorkflowRun {
