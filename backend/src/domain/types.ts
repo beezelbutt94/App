@@ -87,7 +87,7 @@ export interface Preferences {
   dietGroups?: DietGroup[];
   menuGoal?: MenuGoal;
   menuStyle?: MenuStyle;
-  /** Tofu is left out of menus unless the household is vegetarian/vegan or opts in here. */
+  /** Tofu is left out of menus unless the household explicitly opts in here. */
   allowTofu?: boolean;
   /** Months past the last birthday (0-11) for each entry of `childrenAges`; decides a baby's stage under 1 year. */
   childrenMonths?: number[];

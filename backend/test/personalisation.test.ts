@@ -142,12 +142,15 @@ describe("menu styles", { timeout: WEEK_TIMEOUT }, () => {
 });
 
 describe("tofu", () => {
-  it("stays out of an omnivore menu unless the household opts in", () => {
+  it("stays out of every diet unless the household opts in", () => {
     const tofu = CATALOG.get("tofu")!;
     expect(exclusionReason(tofu, prefs())).toBe("excluded_by_default");
     expect(exclusionReason(tofu, prefs({ allowTofu: true }))).toBeNull();
-    expect(exclusionReason(tofu, prefs({ diet: "vegan" }))).toBeNull();
-    expect(exclusionReason(tofu, prefs({ diet: "vegetarian" }))).toBeNull();
+    expect(exclusionReason(tofu, prefs({ diet: "vegan" }))).toBe("excluded_by_default");
+    expect(exclusionReason(tofu, prefs({ diet: "vegan", allowTofu: true }))).toBeNull();
+    expect(exclusionReason(tofu, prefs({ diet: "vegetarian" }))).toBe("excluded_by_default");
+    expect(exclusionReason(tofu, prefs({ diet: "vegetarian", allowTofu: false }))).toBe("excluded_by_default");
+    expect(exclusionReason(tofu, prefs({ diet: "vegetarian", allowTofu: true }))).toBeNull();
     // An opt-in never overrides an allergy or an explicit exclusion.
     expect(exclusionReason(tofu, prefs({ allowTofu: true, allergies: ["soy"] }))).toBe("allergen:soy");
     expect(exclusionReason(tofu, prefs({ allowTofu: true, excludedIngredients: ["тофу"] }))).toBe("excluded_by_user");
