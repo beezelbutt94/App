@@ -21,9 +21,16 @@ const CONTENT_SECURITY_POLICY = [
   "upgrade-insecure-requests",
 ].join("; ");
 
-// The admin email sign-in confirmation page is one form with inline styles: no scripts, no fetches, no framing.
-const CONFIRMATION_CONTENT_SECURITY_POLICY =
-  "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+// The email-link confirmation pages (admin and user) are one form with inline styles: no scripts, no fetches,
+// no framing. The link's one-time token is in the page address, so the address must never be sent on as a referrer.
+// "strict-origin" sends the bare origin at most and, unlike "no-referrer", keeps the Origin header on the page's
+// own form: a browser posts a form from a no-referrer page with "Origin: null", and both callbacks refuse any
+// Origin but this site's, so the link could never be confirmed.
+const CONFIRMATION_PAGE_HEADERS = [
+  { key: "Content-Security-Policy",
+    value: "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" },
+  { key: "Referrer-Policy", value: "strict-origin" },
+];
 
 const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(self)";
 
@@ -55,16 +62,11 @@ const config: NextConfig = {
           { key: "Permissions-Policy", value: PERMISSIONS_POLICY },
         ],
       },
-      {
-        // After the site-wide rule, so these replace its values: headers set here win over a route handler's own,
-        // which is why the confirmation page's stricter policy lives in this file and not in the route.
-        source: "/admin/auth/callback",
-        headers: [
-          { key: "Content-Security-Policy", value: CONFIRMATION_CONTENT_SECURITY_POLICY },
-          // The link's one-time token is in the address; never send it on as a referrer.
-          { key: "Referrer-Policy", value: "no-referrer" },
-        ],
-      },
+      // After the site-wide rule, so these replace its values. Which layer wins when both set a header depends on
+      // the host: the built-in server keeps the value configured here, Vercel keeps the route's own. The two callback
+      // routes therefore send these same values themselves (lib/confirmationPage.ts; the tests compare them).
+      { source: "/admin/auth/callback", headers: CONFIRMATION_PAGE_HEADERS },
+      { source: "/app/auth/callback", headers: CONFIRMATION_PAGE_HEADERS },
       {
         source: "/download/:file*.apk",
         headers: [

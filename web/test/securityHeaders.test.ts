@@ -29,20 +29,25 @@ describe("site-wide security headers", () => {
   });
 });
 
-describe("admin email sign-in confirmation page", () => {
-  it("gets a script-free policy and sends no referrer, set after the site-wide rule so it takes effect", async () => {
-    const rules = await config.headers!();
-    const site = rules.findIndex((rule) => rule.source === "/:path*");
-    const page = rules.findIndex((rule) => rule.source === "/admin/auth/callback");
-    expect(page).toBeGreaterThan(site);
-    const headers = new Map(rules[page].headers.map((h) => [h.key, h.value]));
-    const csp = headers.get("Content-Security-Policy") ?? "";
-    expect(csp).toContain("default-src 'none'");
-    expect(csp).toContain("form-action 'self'");
-    expect(csp).toContain("frame-ancestors 'none'");
-    expect(csp).not.toContain("script-src");
-    expect(headers.get("Referrer-Policy")).toBe("no-referrer");
-  });
+describe("email-link confirmation pages", () => {
+  // A browser posts a form from a page served with "no-referrer" with "Origin: null" (Fetch standard, and
+  // measured in Chromium), and both callbacks refuse any Origin but this site's: the link could never be confirmed.
+  it.each(["/admin/auth/callback", "/app/auth/callback"])(
+    "%s gets a script-free policy and a referrer policy that keeps Origin on its own form, after the site-wide rule",
+    async (path) => {
+      const rules = await config.headers!();
+      const site = rules.findIndex((rule) => rule.source === "/:path*");
+      const page = rules.findIndex((rule) => rule.source === path);
+      expect(page).toBeGreaterThan(site);
+      const headers = new Map(rules[page].headers.map((h) => [h.key, h.value]));
+      const csp = headers.get("Content-Security-Policy") ?? "";
+      expect(csp).toContain("default-src 'none'");
+      expect(csp).toContain("form-action 'self'");
+      expect(csp).toContain("frame-ancestors 'none'");
+      expect(csp).not.toContain("script-src");
+      // Never the page address (it holds the one-time token), and never "no-referrer".
+      expect(headers.get("Referrer-Policy")).toBe("strict-origin");
+    });
 });
 
 describe("content security policy", () => {

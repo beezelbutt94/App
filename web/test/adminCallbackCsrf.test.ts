@@ -9,6 +9,7 @@ vi.mock("@/lib/config", () => ({ SUPABASE_URL: "https://example.supabase.co", SU
 vi.mock("@/lib/adminAccess", () => ({ isAdmin: (email: string) => email === "owner@example.com" }));
 vi.mock("@/lib/authFeedback", () => ({ classifyAuthFailure: () => "expired_link" }));
 import { GET, POST } from "../app/(admin)/admin/auth/callback/route";
+import config from "../next.config";
 
 const ORIGIN = "https://admin.example.com";
 const CALLBACK = `${ORIGIN}/admin/auth/callback`;
@@ -57,6 +58,24 @@ describe("admin email-link callback (login CSRF)", () => {
     expect(html).toContain('action="/admin/auth/callback"');
     expect(html).toContain(`value="${HASH}"`);
     expect(page.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("serves the page with the headers configured for its path, whichever layer the host lets win", async () => {
+    const { page } = await confirmationFor(`token_hash=${HASH}&type=magiclink`);
+    // The built-in server keeps the configured header over the route's own; Vercel keeps the route's.
+    const rule = (await config.headers!()).find((entry) => entry.source === "/admin/auth/callback");
+    expect(rule?.headers.map((h) => h.key).sort()).toEqual(["Content-Security-Policy", "Referrer-Policy"]);
+    for (const { key, value } of rule!.headers) expect(page.headers.get(key)).toBe(value);
+    // "no-referrer" would make the browser post the form with "Origin: null", which the next test refuses.
+    expect(page.headers.get("referrer-policy")).toBe("strict-origin");
+  });
+
+  it("refuses the opaque origin a browser sends from a no-referrer page, so the page must never be served that way", async () => {
+    const { csrf } = await confirmationFor(`token_hash=${HASH}&type=magiclink`);
+    const response = await post({ token_hash: HASH, type: "magiclink", csrf },
+      { origin: "null", "sec-fetch-site": "same-origin", cookie: `kym-admin-email-csrf=${csrf}` });
+    expect(response.headers.get("location")).toContain("/admin/login?error=expired_link");
+    expect(verifyOtp).not.toHaveBeenCalled();
   });
 
   it("signs an administrator in after a same-origin POST that carries the matching token", async () => {

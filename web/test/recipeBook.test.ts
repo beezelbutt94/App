@@ -88,6 +88,13 @@ describe("reading a recipe from a link", () => {
     expect(extractRecipe(html, "https://example.org")?.title).toBe("Боб чорба");
   });
 
+  it("reads a page whose text changes length when lower-cased (a Turkish İ before the recipe block)", () => {
+    const ld = { "@type": "Recipe", name: "İrmik helvası", recipeIngredient: ["250 g irmik", "1 su bardağı şeker"] };
+    const html = `<html><head><title>İrmik Helvası · İçindekiler</title>` +
+      `<SCRIPT TYPE="application/ld+json">${JSON.stringify(ld)}</SCRIPT></head><body>İyi günler</body></html>`;
+    expect(extractRecipe(html, "https://example.org/irmik")).toMatchObject({ title: "İrmik helvası", ingredients: ["250 g irmik", "1 su bardağı şeker"] });
+  });
+
   it("never lets the server call private or local addresses", () => {
     for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0",
       "224.0.0.1", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "::ffff:10.0.0.1"]) expect(blockedAddress(ip), ip).toBe(true);

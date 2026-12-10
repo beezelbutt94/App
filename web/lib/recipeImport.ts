@@ -21,7 +21,9 @@ const LD_JSON = /\btype\s*=\s*["']?application\/ld\+json["']?/i;
 /** The bodies of <script type="application/ld+json"> blocks, found with indexOf (no regex over the page). */
 function jsonLdBlocks(html: string): string[] {
   const page = html.slice(0, MAX_SCANNED_CHARS);
-  const lower = page.toLowerCase();
+  // Positions found in this copy are used on the page itself, so it must keep every character in place: only ASCII
+  // letters are lowered ("İ".toLowerCase() is two characters and would shift every later position).
+  const lower = page.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
   const blocks: string[] = [];
   let at = 0;
   while (blocks.length < MAX_BLOCKS) {

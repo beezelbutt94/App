@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 import { isAdmin } from "@/lib/adminAccess";
 import { classifyAuthFailure, type LoginIssue } from "@/lib/authFeedback";
+import { CONFIRMATION_PAGE_HEADERS } from "@/lib/confirmationPage";
 
 const CALLBACK_PATH = "/admin/auth/callback";
 const CSRF_COOKIE = "kym-admin-email-csrf";
@@ -62,11 +63,10 @@ a{margin-left:1rem;color:#226a45}p{line-height:1.5}</style>
 <button type="submit">Confirm and continue</button>
 <a href="/admin/login">Cancel</a>
 </form></main></body></html>`;
-  // The page's script-free content security policy and no-referrer rule are set for this path in next.config.ts:
-  // headers configured there replace any set on this response.
   return new NextResponse(body, { status: 200, headers: {
     "content-type": "text/html; charset=utf-8",
     "cache-control": "no-store",
+    ...CONFIRMATION_PAGE_HEADERS,
   } });
 }
 

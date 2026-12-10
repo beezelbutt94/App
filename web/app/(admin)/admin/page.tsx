@@ -1,6 +1,5 @@
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
+import { dashboardChange } from "@/lib/dashboardChange";
 import { formatBytes, loadDashboard, resolveErrors, resolveStoreRequest, resolveTicket, ticketCounts } from "@/lib/dashboard";
 
 export const dynamic = "force-dynamic";
@@ -11,19 +10,11 @@ const usd = (n: number, digits = 2) => `$${Number(n).toFixed(digits)}`;
 const int = (n: number) => Number(n).toLocaleString("en-IE");
 const when = (iso: string | null) => (iso ? new Date(iso).toISOString().slice(0, 16).replace("T", " ") : "—");
 
-// A refused or failed change comes back as a notice on the dashboard instead of an error page.
-async function act(change: () => Promise<unknown>) {
-  let failed = false;
-  try { await change(); } catch { failed = true; }
-  revalidatePath("/admin");
-  if (failed) redirect("/admin?notice=error");
-}
-
 async function resolve(form: FormData) {
   "use server";
   await requireAdmin();
   const fingerprint = String(form.get("fingerprint") ?? "");
-  if (fingerprint) await act(() => resolveErrors(fingerprint));
+  if (fingerprint) await dashboardChange(() => resolveErrors(fingerprint));
 }
 
 async function resolveRequest(form: FormData) {
@@ -31,7 +22,7 @@ async function resolveRequest(form: FormData) {
   await requireAdmin();
   const id = Number(form.get("id"));
   const status = form.get("status") === "added" ? "added" : "rejected";
-  if (Number.isInteger(id) && id > 0) await act(() => resolveStoreRequest(id, status));
+  if (Number.isInteger(id) && id > 0) await dashboardChange(() => resolveStoreRequest(id, status));
 }
 
 async function closeTicket(form: FormData) {
@@ -39,7 +30,7 @@ async function closeTicket(form: FormData) {
   await requireAdmin();
   const id = Number(form.get("id"));
   const note = String(form.get("note") ?? "").trim().slice(0, 500) || null;
-  if (Number.isInteger(id) && id > 0) await act(() => resolveTicket(id, note));
+  if (Number.isInteger(id) && id > 0) await dashboardChange(() => resolveTicket(id, note));
 }
 
 const TAG_LABEL: Record<string, string> = {

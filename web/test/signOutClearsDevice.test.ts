@@ -3,8 +3,12 @@ import { join } from "node:path";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@supabase/ssr", () => ({ createServerClient: () => ({ auth: { signOut: async () => ({ error: null }) } }) }));
+const signOut = vi.hoisted(() => vi.fn(async () => ({ error: null })));
+vi.mock("@supabase/ssr", () => ({ createServerClient: () => ({ auth: { signOut } }) }));
 const { POST } = await import("../app/(bg)/app/sign-out/route");
+
+const SITE = "https://koshiyam.app";
+const signOutRequest = (headers: Record<string, string>) => POST(new NextRequest(`${SITE}/app/sign-out`, { method: "POST", headers }));
 
 const ROOT = join(__dirname, "..");
 function sources(dir: string): string[] {
@@ -17,9 +21,23 @@ function sources(dir: string): string[] {
 
 describe("signing out on a shared device", () => {
   it("tells the browser to drop this site's stored data, including the encrypted offline menu", async () => {
-    const response = await POST(new NextRequest("https://koshiyam.app/app/sign-out", { method: "POST" }));
+    signOut.mockClear();
+    const response = await signOutRequest({ origin: SITE });
     expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(`${SITE}/app/login`);
     expect(response.headers.get("clear-site-data")).toBe("\"storage\"");
+    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+
+  it("does nothing for another site's form: it cannot wipe a signed-in user's offline menu and unsent ticks", async () => {
+    for (const headers of [{ origin: "https://attacker.example" }, { origin: "null" }, {}] as Record<string, string>[]) {
+      signOut.mockClear();
+      const response = await signOutRequest(headers);
+      expect(response.status).toBe(303);
+      expect(response.headers.get("location")).toBe(`${SITE}/app/login`);
+      expect(response.headers.get("clear-site-data")).toBeNull();
+      expect(signOut).not.toHaveBeenCalled();
+    }
   });
 
   it("goes through the button that clears the offline cache everywhere it is offered", () => {
