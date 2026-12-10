@@ -4,7 +4,7 @@
  * rules, not live prices or the deployed site. Set MATRIX_OUT to a file path to write the evidence table.
  */
 import { writeFileSync } from "node:fs";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { auditSavedGroceryCoverage } from "../src/domain/groceryCoverageAudit.js";
 import { householdPortions } from "../src/domain/household.js";
 import { atHome } from "../src/domain/pantry.js";
@@ -17,6 +17,22 @@ import { LIBRARY } from "../src/library/recipes.js";
 import { checkFeasibility, finalList, PlanningError, type PlanInputs } from "../src/planner/generate.js";
 import { catalog, catalogOffers, estimatedOffers } from "./catalog.js";
 import { prefs } from "./fixtures.js";
+
+// Only this acceptance matrix supplies synthetic package declarations. Production evidence is never mutated.
+vi.mock("../src/domain/retailLabels.js", async (original) => {
+  const actual = await original<typeof import("../src/domain/retailLabels.js")>();
+  const { catalog, catalogOffers } = await import("./catalog.js");
+  const { ALLERGEN_KEYWORDS } = await import("../src/domain/safety.js");
+  const ingredients = catalog();
+  const reviewed: import("../src/domain/retailLabels.js").PackLabel[] = [...catalogOffers()].map(([id, [offer]]) => ({
+    productId: offer!.productId!, chain: offer!.chain, packName: offer!.name, packSize: offer!.packSize, ingredientId: id,
+    sourceUrl: "https://www.lidl.bg/synthetic-matrix-fixture", reviewedOn: "2026-11-01", expiresOn: "2026-11-30",
+    allergens: Object.fromEntries(Object.keys(ALLERGEN_KEYWORDS).map(a => [a, {
+      ingredient: ingredients.get(id)!.allergens.includes(a) ? "present" : "absent", traces: "ruled_out",
+    }])),
+  }));
+  return {...actual, REVIEWED_PACK_LABELS: reviewed};
+});
 
 const CATALOG = catalog();
 const START = "2026-11-09";
@@ -127,7 +143,12 @@ describe("ten-household acceptance matrix", () => {
   });
   it("8. declared allergen plus an excluded ingredient", () => {
     const p = prefs({ budgetEur: 110, allergies: ["milk"], excludedIngredients: ["mushrooms", "onions"] });
-    const { used } = accept("8 Milk allergy, no mushrooms or onions", p);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(START + "T12:00:00Z"));
+    const offers = new Map([...catalogOffers()].map(([id, quotes]) => [id, quotes.map(o => ({...o, soldByWeight: false}))]));
+    let used: Set<string>;
+    try { ({used} = accept("8 Milk allergy, no mushrooms or onions (reviewed test packs)", p, offers)); }
+    finally { vi.useRealTimers(); }
     expect(used.has("mushrooms") || used.has("onions")).toBe(false);
     expect([...used].filter((id) => CATALOG.get(id)!.allergens.includes("milk"))).toEqual([]);
   });

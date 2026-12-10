@@ -3,6 +3,7 @@
  * -> deterministic postflight/SQL audit -> existing mobile projection. Admin agents have a separate entry.
  * No user waits for a new multi-minute browser run; ingestion is asynchronous, shared public data only.
  */
+import { reviewedInventory } from "../planner/labelInventory.js";
 import { assertSelectedStores, shortLifeIngredients } from "./guards.js";
 import { checkFeasibility, generatePlan, type PlanInputs, type PlanResult } from "../planner/generate.js";
 import { db, must } from "../supabase.js";
@@ -34,7 +35,7 @@ export async function runBoardPlan(inputs: PlanInputs, allergenNames: Map<string
   owner: { userId?: string; menuId?: string } = {}): Promise<PlanResult> {
   // Logistics: no guessed place-id/GPS matching, no profile sent to TinyFish, no new store introduced.
   assertSelectedStores(inputs.prefs.storeIds, inputs.stores);
-  const routed = { ...inputs, ingredients: shortLifeIngredients(inputs.ingredients) };
+  const routed = reviewedInventory({ ...inputs, ingredients: shortLifeIngredients(inputs.ingredients) });
   // Dietologist hard exclusions are performed inside feasibility and again on every final recipe.
   // Financist first proves budget feasibility; Chef cannot use an LLM-proposed minimum/total.
   checkFeasibility(routed);

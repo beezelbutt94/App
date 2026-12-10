@@ -286,7 +286,7 @@ export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChain
       qualityScore: (r.quality_score as number | null) ?? null,
       source: r.source as PriceSource,
       validTo: (r.valid_to as string | null) ?? null,
-      soldByWeight: Boolean(r.sold_by_weight),
+      ...(typeof r.sold_by_weight === "boolean" ? { soldByWeight: r.sold_by_weight } : {}),
     });
   }
   for (const b of baseline) {
