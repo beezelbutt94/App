@@ -7,8 +7,14 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
-/** The household's settings were saved from another device after this one loaded them. */
-class PreferencesConflictException : IllegalStateException("preferences changed on another device")
+/** The household's settings were saved somewhere else after this form loaded them. */
+class PreferencesConflictException : IllegalStateException("preferences changed after they were loaded")
+
+/**
+ * What a save stored: the row as it now is, and whether the personalisation columns (the baby's months) went in.
+ * They do not on a database that has not had that migration yet; the caller tells the user instead of staying silent.
+ */
+data class SavedPreferences(val prefs: PreferencesDto, val personalisationSaved: Boolean)
 
 /** How the app writes the preferences row. */
 object PreferencesWrite {

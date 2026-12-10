@@ -60,6 +60,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.security.MessageDigest
+import java.time.Instant
 import java.util.UUID
 
 const val LEGAL_VERSION = "1.0"
@@ -143,25 +144,27 @@ class PreferencesRepository(private val supabase: SupabaseClient) {
 
     /**
      * Saves the onboarding / settings form under the same contract as the web's preferences API:
+     * - the row is written only while it is still as the form loaded it (the same timestamp, or still absent), so an
+     *   edit made somewhere else is never silently overwritten ([PreferencesConflictException]). This is checked
+     *   first, as on the web, so a save that is refused records no consent;
      * - allergies are health data: they are written only with the user's explicit consent, recorded first in
      *   `consents` (GDPR Art. 7(1) evidence); if that record fails, nothing is saved;
-     * - a baby or toddler menu needs the adult's acknowledgement of the notice, recorded after the save;
-     * - the row is updated only while it still has the timestamp it was loaded with, so an edit made on another
-     *   device is never silently overwritten ([PreferencesConflictException]).
-     * Returns the row as saved.
+     * - a baby or toddler menu needs the adult's acknowledgement of the notice, recorded after the save.
+     * Returns the row as saved, and whether the baby's months could be stored.
      */
-    suspend fun save(prefs: PreferencesDto, healthConsent: Boolean, childNotice: Boolean, locale: String): PreferencesDto {
+    suspend fun save(prefs: PreferencesDto, healthConsent: Boolean, childNotice: Boolean, locale: String): SavedPreferences {
         check(PreferenceRules.allergiesStepComplete(prefs.allergies, healthConsent)) { "allergies need the user's consent" }
         check(PreferenceRules.householdStepComplete(prefs.childrenAges, prefs.childrenMonths, childNotice)) { "child menu notice not confirmed" }
+        if (!stillAsLoaded(prefs)) throw PreferencesConflictException()
         if (prefs.allergies.isNotEmpty()) {
             supabase.from("consents").insert(ConsentDto(prefs.userId, "privacy", ALLERGEN_CONSENT_VERSION, locale))
         }
         val saved = try {
-            write(prefs, withPersonalisation = true)
+            SavedPreferences(write(prefs, withPersonalisation = true), personalisationSaved = true)
         } catch (e: RestException) {
             // A database without the personalisation migration: keep the save working with the columns it has.
             if (!PreferencesWrite.missingColumn(e.message) && !PreferencesWrite.missingColumn(e.description)) throw e
-            write(prefs, withPersonalisation = false)
+            SavedPreferences(write(prefs, withPersonalisation = false), personalisationSaved = false)
         }
         if (Children.needsLittleOnesNotice(prefs.childrenAges, prefs.childrenMonths)) {
             // Evidence that the adult read the notice; like the web, it never undoes a save that succeeded.
@@ -169,6 +172,18 @@ class PreferencesRepository(private val supabase: SupabaseClient) {
                 .onFailure { if (it is CancellationException) throw it }
         }
         return saved
+    }
+
+    /** Whether the row is still what the form loaded: the same timestamp, or (for a form that found no row) still absent. */
+    private suspend fun stillAsLoaded(prefs: PreferencesDto): Boolean {
+        val loadedAt = prefs.updatedAt
+        val rows = supabase.from("preferences").select(Columns.list("user_id")) {
+            filter {
+                eq("user_id", prefs.userId)
+                if (loadedAt != null) eq("updated_at", loadedAt)
+            }
+        }.decodeList<JsonObject>()
+        return if (loadedAt != null) rows.isNotEmpty() else rows.isEmpty()
     }
 
     private suspend fun write(prefs: PreferencesDto, withPersonalisation: Boolean): PreferencesDto {
@@ -365,6 +380,9 @@ class MenuRepository(
 
     fun groceryFor(menuId: String): Flow<List<GroceryItemEntity>> = db.grocery().forMenu(menuId)
 
+    /** The server's time, for rules that compare a menu's timestamp with "now". */
+    fun serverNow(): Instant = api.clock.now()
+
     /** Starts generation; throws [bg.koshiyam.app.data.remote.ApiException] with e.g. code "budget_too_low". */
     suspend fun generate(): String {
         val response = api.post("/api/plan/generate", JsonObject(emptyMap()))
@@ -379,7 +397,7 @@ class MenuRepository(
      * leftovers from the shopping list and updates it; the new menu is pulled into Room.
      */
     suspend fun swap(menuId: String, day: Int, mealIndex: Int, reason: String): JsonObject {
-        val result = api.post("/api/menus/swap", buildJsonObject {
+        val result = api.post("/api/menus/swap", timeoutMillis = SWAP_TIMEOUT_MS, body = buildJsonObject {
             put("menu_id", menuId)
             put("day", day)
             put("meal_index", mealIndex)
@@ -461,6 +479,11 @@ class MenuRepository(
         db.grocery().clear()
         // Promotion selections belong to the signed-out account. Never show them to the next user.
         db.promotions().clear()
+    }
+
+    companion object {
+        /** The swap endpoint may work for up to 120 seconds (backend/api/menus/swap.ts); the app waits a little longer. */
+        const val SWAP_TIMEOUT_MS = 125_000L
     }
 
     private fun GroceryItemDto.toEntity(storeName: String?) = GroceryItemEntity(

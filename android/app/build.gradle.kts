@@ -129,6 +129,8 @@ dependencies {
 
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
+  // A fake database API for the real Supabase client: repository tests see the requests the app really sends.
+  testImplementation(libs.ktor.client.mock)
 
   // Test-only dependencies: no additional runtime libraries in the published APK.
   androidTestImplementation("androidx.test:core:1.6.1")

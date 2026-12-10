@@ -46,8 +46,7 @@ object Billing {
     /** Mirrors the server rule (48 h from the INITIAL payment) so the cancel dialog can explain what happens. */
     fun withinRefundWindow(initialPaidAt: String?, refundedAt: String?, now: Instant = Instant.now()): Boolean {
         if (initialPaidAt == null || refundedAt != null) return false
-        val paid = runCatching { Instant.parse(initialPaidAt.replace(" ", "T").let { if (it.endsWith("Z") || it.contains('+')) it else "${it}Z" }) }
-            .getOrNull() ?: return false
+        val paid = ServerTime.parse(initialPaidAt) ?: return false
         return !paid.isAfter(now) && Duration.between(paid, now) <= REFUND_WINDOW
     }
 
@@ -69,9 +68,31 @@ object Trial {
      */
     fun reminderDelay(status: String?, trialEnd: String?, cancelled: Boolean, now: Instant = Instant.now()): Duration? {
         if (status != "trialing" || cancelled || trialEnd == null) return null
-        val end = runCatching { java.time.OffsetDateTime.parse(trialEnd).toInstant() }.getOrNull() ?: return null
+        val end = ServerTime.parse(trialEnd) ?: return null
         val at = end.minus(Duration.ofHours(48))
         return if (at.isAfter(now)) Duration.between(now, at) else null
+    }
+}
+
+/** The background check that waits for a plan and announces it. */
+object PlanPoll {
+    const val MAX_ATTEMPTS = 10
+
+    /** A run ends within the API function's five minutes; this covers it three times over. */
+    val FOLLOW_FOR: Duration = Duration.ofMinutes(15)
+
+    /**
+     * Whether to look again for a plan that is still "generating".
+     *
+     * [sinceAsked] is how long ago this phone asked for the plan, measured on a clock that only counts forward (the
+     * time since the phone started), so a wall clock that is set wrong does not matter. Inside [FOLLOW_FOR] the check
+     * follows the status the server reports. It is null when nobody asked (the regular sync), and negative when the
+     * phone restarted since: then [freshByClock], the ten-minute rule on the best clock the app has, decides, so a
+     * run that was stopped on the server is not waited for.
+     */
+    fun again(status: String?, attempt: Int, sinceAsked: Duration?, freshByClock: Boolean): Boolean {
+        if (status != "generating" || attempt >= MAX_ATTEMPTS) return false
+        return if (sinceAsked != null && !sinceAsked.isNegative) sinceAsked <= FOLLOW_FOR else freshByClock
     }
 }
 

@@ -1,6 +1,8 @@
 package bg.koshiyam.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -20,6 +22,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,13 +35,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -48,7 +51,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import bg.koshiyam.app.R
 import bg.koshiyam.app.currentLocale
-import bg.koshiyam.app.data.AuthRepository
 import bg.koshiyam.app.data.PreferencesConflictException
 import bg.koshiyam.app.data.PreferencesRepository
 import bg.koshiyam.app.data.remote.DietGroupDto
@@ -60,10 +62,13 @@ import bg.koshiyam.app.domain.Money
 import bg.koshiyam.app.domain.PreferenceRules
 import bg.koshiyam.app.ui.components.SectionCard
 import bg.koshiyam.app.ui.components.containerFactory
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.UUID
 import kotlin.math.roundToInt
 
 val DIETS = listOf("omnivore", "vegetarian", "vegan", "pescatarian", "keto", "low_carb", "halal", "gluten_free", "high_protein")
@@ -105,43 +110,111 @@ fun allergenLabel(code: String): String = stringResource(
     },
 )
 
+const val ONBOARDING_STEPS = 4
+
 data class OnboardingState(
-    val loaded: Boolean = false,
+    /** The visit of the form this state belongs to; see [OnboardingViewModel.open]. */
+    val opening: String? = null,
+    val loading: Boolean = true,
+    /** The settings could not be read. A failed load is not a new user: nothing is shown or saved until one succeeds. */
+    val loadFailed: Boolean = false,
     val prefs: PreferencesDto? = null,
+    val step: Int = 0,
+    /** Explicit consent and acknowledgement: what the user ticked in this visit, never assumed or carried over. */
+    val healthConsent: Boolean = false,
+    val childNotice: Boolean = false,
     val saving: Boolean = false,
     val error: Boolean = false,
-    /** Another device saved the settings after this screen loaded them. */
+    /** The settings changed after this form loaded them. It now shows the latest version, to review and save again. */
     val conflict: Boolean = false,
+    /** Saved, except the baby's months, which this database cannot store yet. Shown before the form closes. */
+    val monthsNotSaved: Boolean = false,
+    /** Saved: the form can close. */
+    val done: Boolean = false,
 )
 
-class OnboardingViewModel(private val auth: AuthRepository, private val repo: PreferencesRepository) : ViewModel() {
+class OnboardingViewModel(private val userId: () -> String?, private val repo: PreferencesRepository) : ViewModel() {
     private val _state = MutableStateFlow(OnboardingState())
     val state = _state.asStateFlow()
+    private var work: Job? = null
 
-    init {
-        viewModelScope.launch {
-            val uid = auth.userId
-            val existing = uid?.let { runCatching { repo.load(it) }.getOrNull() }
-            _state.value = OnboardingState(loaded = true, prefs = existing ?: uid?.let { PreferencesDto(userId = it, budgetEur = 60.0) })
+    /**
+     * Called whenever the form appears, with a value that is new for each visit. This view model outlives the form,
+     * and other screens write the same row (the stores, the pantry, the budget fix), which moves its timestamp. So
+     * every visit reads the row again: the form never starts from a copy, or a timestamp, that an earlier visit left
+     * behind. A rotation keeps its [opening], and with it the edits made so far.
+     */
+    fun open(opening: String) {
+        if (_state.value.opening == opening) return
+        start(opening, afterConflict = false)
+    }
+
+    /** After a load that failed. */
+    fun retry() {
+        val s = _state.value
+        if (s.opening != null && s.loadFailed) start(s.opening, afterConflict = s.conflict)
+    }
+
+    private fun start(opening: String, afterConflict: Boolean) {
+        work?.cancel()
+        _state.value = OnboardingState(opening = opening, conflict = afterConflict)
+        work = viewModelScope.launch { read(opening, afterConflict) }
+    }
+
+    /** Replaces everything this form held, the ticked consent included, with the row as it is now. */
+    private suspend fun read(opening: String, afterConflict: Boolean) {
+        _state.value = OnboardingState(opening = opening, conflict = afterConflict)
+        val uid = userId()
+        val row = uid?.let { runCatching { repo.load(it) } }
+        row?.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+        _state.value = if (uid == null || row == null || row.isFailure) {
+            OnboardingState(opening = opening, loading = false, loadFailed = true, conflict = afterConflict)
+        } else {
+            // No row yet: a new household starts from the defaults, and its first save inserts the row.
+            OnboardingState(
+                opening = opening, loading = false, conflict = afterConflict,
+                prefs = row.getOrNull() ?: PreferencesDto(userId = uid, budgetEur = 60.0),
+            )
         }
     }
 
     fun update(transform: (PreferencesDto) -> PreferencesDto) = _state.update { s -> s.copy(prefs = s.prefs?.let(transform)) }
 
-    /** [healthConsent] and [childNotice] are what the user ticked on this screen, never assumed. */
-    fun save(healthConsent: Boolean, childNotice: Boolean, locale: String, onDone: () -> Unit) {
-        val prefs = _state.value.prefs
-            ?.let { it.copy(dietGroups = DietGroups.normalize(it.dietGroups, it.diet, it.adults, it.children)) } ?: return
-        viewModelScope.launch {
-            _state.update { it.copy(saving = true, error = false, conflict = false) }
-            val result = runCatching { repo.save(prefs, healthConsent, childNotice, locale) }
-            val conflict = result.exceptionOrNull() is PreferencesConflictException
-            _state.update { s ->
-                s.copy(saving = false, error = result.isFailure && !conflict, conflict = conflict, prefs = result.getOrNull() ?: s.prefs)
+    fun next() = _state.update { it.copy(step = (it.step + 1).coerceAtMost(ONBOARDING_STEPS - 1)) }
+
+    fun back() = _state.update { it.copy(step = (it.step - 1).coerceAtLeast(0)) }
+
+    fun setHealthConsent(given: Boolean) = _state.update { it.copy(healthConsent = given) }
+
+    fun setChildNotice(read: Boolean) = _state.update { it.copy(childNotice = read) }
+
+    /** Saves what the form shows, with the consent and the acknowledgement the user ticked in this visit. */
+    fun save(locale: String) {
+        val s = _state.value
+        val opening = s.opening ?: return
+        if (s.saving || s.done || s.monthsNotSaved) return
+        val prefs = s.prefs?.let { it.copy(dietGroups = DietGroups.normalize(it.dietGroups, it.diet, it.adults, it.children)) } ?: return
+        _state.update { it.copy(saving = true, error = false, conflict = false) }
+        work = viewModelScope.launch {
+            val result = runCatching { repo.save(prefs, s.healthConsent, s.childNotice, locale) }
+            val failure = result.exceptionOrNull()
+            if (failure is CancellationException) throw failure
+            when {
+                // A newer version exists: show it. Its timestamp is the one the next save has to match.
+                failure is PreferencesConflictException -> read(opening, afterConflict = true)
+                failure != null -> _state.update { it.copy(saving = false, error = true) }
+                else -> {
+                    val saved = result.getOrThrow()
+                    val monthsLost = !saved.personalisationSaved &&
+                        Children.aligned(prefs.childrenAges, prefs.childrenMonths).any { it > 0 }
+                    _state.update { it.copy(saving = false, prefs = saved.prefs, monthsNotSaved = monthsLost, done = !monthsLost) }
+                }
             }
-            if (result.isSuccess) onDone()
         }
     }
+
+    /** The user has read that the baby's months were not saved. */
+    fun closeAfterNotice() = _state.update { if (it.monthsNotSaved) it.copy(done = true) else it }
 }
 
 /**
@@ -180,21 +253,63 @@ private fun MixedDietSection(prefs: PreferencesDto, vm: OnboardingViewModel) {
     }
 }
 
+/**
+ * The first-run form and, opened from Settings, the editor of the same settings. [onCancel] is given when there is
+ * somewhere to go back to: the form then offers Cancel on its first step.
+ */
+@Composable
+fun OnboardingScreen(onFinished: () -> Unit, onCancel: (() -> Unit)? = null) {
+    val vm: OnboardingViewModel = viewModel(factory = containerFactory { c -> OnboardingViewModel({ c.auth.userId }, c.preferences) })
+    // One value per visit of this form; a rotation keeps it.
+    val opening = rememberSaveable { UUID.randomUUID().toString() }
+    LaunchedEffect(vm, opening) { vm.open(opening) }
+    val held by vm.state.collectAsStateWithLifecycle()
+    // Until this visit has loaded the row itself, nothing an earlier visit left in the view model is shown.
+    val state = held.takeIf { it.opening == opening } ?: OnboardingState()
+    val finish by rememberUpdatedState(onFinished)
+    LaunchedEffect(state.done) { if (state.done) finish() }
+    val prefs = state.prefs
+
+    when {
+        state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        state.loadFailed || prefs == null -> Notice(stringResource(R.string.prefs_load_failed), isError = true) {
+            Button(onClick = vm::retry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.retry)) }
+            if (onCancel != null) {
+                OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
+            }
+        }
+        state.monthsNotSaved -> Notice(stringResource(R.string.prefs_months_not_saved), isError = false) {
+            Button(onClick = vm::closeAfterNotice, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.next)) }
+        }
+        else -> OnboardingForm(state, prefs, vm, onCancel)
+    }
+}
+
+@Composable
+private fun Notice(text: String, isError: Boolean, actions: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = if (isError) MaterialTheme.colorScheme.error else Color.Unspecified)
+        actions()
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OnboardingScreen(onFinished: () -> Unit) {
-    val vm: OnboardingViewModel = viewModel(factory = containerFactory { OnboardingViewModel(it.auth, it.preferences) })
-    val state by vm.state.collectAsStateWithLifecycle()
-    var step by rememberSaveable { mutableIntStateOf(0) }
-    // Explicit consent and acknowledgement: both start unticked, every time the form is opened (as on the web).
-    var healthConsent by rememberSaveable { mutableStateOf(false) }
-    var childNotice by rememberSaveable { mutableStateOf(false) }
-    val prefs = state.prefs ?: return
+private fun OnboardingForm(state: OnboardingState, prefs: PreferencesDto, vm: OnboardingViewModel, onCancel: (() -> Unit)?) {
+    val step = state.step
+    val healthConsent = state.healthConsent
+    val childNotice = state.childNotice
     val locale = currentLocale()
-    val steps = 4
+    val steps = ONBOARDING_STEPS
+    // System Back goes one step back; on the first step it is left to whoever opened the form.
+    BackHandler(enabled = step > 0) { vm.back() }
 
     Column(Modifier.fillMaxSize().imePadding().padding(20.dp)) {
         LinearProgressIndicator(progress = { (step + 1f) / steps }, modifier = Modifier.fillMaxWidth())
+        if (state.conflict) {
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.prefs_conflict), color = MaterialTheme.colorScheme.error)
+        }
         Spacer(Modifier.height(20.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (step) {
@@ -234,7 +349,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                             Text(stringResource(R.string.little_ones_title), style = MaterialTheme.typography.titleMedium)
                             Text(stringResource(R.string.little_ones_body), style = MaterialTheme.typography.bodySmall)
                             Row(verticalAlignment = Alignment.Top) {
-                                Checkbox(checked = childNotice, onCheckedChange = { childNotice = it })
+                                Checkbox(checked = childNotice, onCheckedChange = vm::setChildNotice)
                                 Text(stringResource(R.string.little_ones_ack), style = MaterialTheme.typography.bodySmall)
                             }
                         }
@@ -256,7 +371,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                     }
                     if (prefs.allergies.isNotEmpty()) {
                         Row(verticalAlignment = Alignment.Top) {
-                            Checkbox(checked = healthConsent, onCheckedChange = { healthConsent = it })
+                            Checkbox(checked = healthConsent, onCheckedChange = vm::setHealthConsent)
                             Text(stringResource(R.string.onb_health_consent), style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -302,10 +417,13 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                 }
             }
             if (state.error) Text(stringResource(R.string.error_generic), color = MaterialTheme.colorScheme.error)
-            if (state.conflict) Text(stringResource(R.string.prefs_conflict), color = MaterialTheme.colorScheme.error)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (step > 0) OutlinedButton(onClick = { step-- }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.back)) }
+            if (step > 0) {
+                OutlinedButton(onClick = vm::back, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.back)) }
+            } else if (onCancel != null) {
+                OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.cancel)) }
+            }
             val calorieOk = prefs.calorieTargetPerAdult == null || prefs.calorieTargetPerAdult in 1000..5000
             val canContinue = when (step) {
                 1 -> PreferenceRules.householdStepComplete(prefs.childrenAges, prefs.childrenMonths, childNotice)
@@ -314,7 +432,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                 else -> true
             }
             Button(
-                onClick = { if (step < steps - 1) step++ else vm.save(healthConsent, childNotice, locale, onFinished) },
+                onClick = { if (step < steps - 1) vm.next() else vm.save(locale) },
                 enabled = canContinue,
                 modifier = Modifier.weight(1f),
             ) { Text(stringResource(if (step < steps - 1) R.string.next else R.string.finish)) }

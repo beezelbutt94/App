@@ -3,6 +3,7 @@ package bg.koshiyam.app.data.remote
 import android.content.Context
 import bg.koshiyam.app.BuildConfig
 import bg.koshiyam.app.data.secure.KeystoreSessionManager
+import bg.koshiyam.app.domain.ServerClock
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
@@ -11,8 +12,10 @@ import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.realtime.Realtime
 import io.ktor.client.call.body
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -20,6 +23,7 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
@@ -49,9 +53,17 @@ class ApiException(val status: Int, val code: String, override val message: Stri
 /** Raw, independently verifiable bytes and the digest sent in the HTTP header. */
 data class CatalogVersionBody(val bytes: ByteArray, val sha256: String)
 
-/** Calls the Vercel backend with the user's Supabase access token. */
-class BackendApi(private val supabase: SupabaseClient) {
-    private val http = HttpClient(OkHttp) {
+/**
+ * Calls the Vercel backend with the user's Supabase access token. [accessToken] answers null while nobody is signed
+ * in; [engine] is the HTTP transport, replaced in tests.
+ */
+class BackendApi(private val accessToken: () -> String?, engine: HttpClientEngine = OkHttp.create()) {
+    constructor(supabase: SupabaseClient) : this({ supabase.auth.currentSessionOrNull()?.accessToken })
+
+    /** The server's time, learnt from the answers below. */
+    val clock = ServerClock()
+
+    private val http = HttpClient(engine) {
         install(HttpTimeout) {
             requestTimeoutMillis = 60_000
             connectTimeoutMillis = 15_000
@@ -71,13 +83,17 @@ class BackendApi(private val supabase: SupabaseClient) {
         return parse(response)
     }
 
-    suspend fun post(path: String, body: JsonObject = JsonObject(emptyMap())): JsonObject {
-        val token = supabase.auth.currentSessionOrNull()?.accessToken
-            ?: throw ApiException(401, "unauthenticated", "Sign in first", null)
+    /**
+     * [timeoutMillis] is for an endpoint that may answer later than the usual limit: giving up before the server
+     * does would report a failure for a change the server then still makes.
+     */
+    suspend fun post(path: String, body: JsonObject = JsonObject(emptyMap()), timeoutMillis: Long? = null): JsonObject {
+        val token = token()
         val response: HttpResponse = http.post("${BuildConfig.API_BASE_URL}$path") {
             bearerAuth(token)
             contentType(ContentType.Application.Json)
             setBody(body.toString())
+            if (timeoutMillis != null) timeout { requestTimeoutMillis = timeoutMillis }
         }
         return parse(response)
     }
@@ -87,8 +103,7 @@ class BackendApi(private val supabase: SupabaseClient) {
         require(path.startsWith("/api/catalog/") && !path.contains("..") && !path.contains("//")) {
             "Only recipe catalog endpoints are allowed"
         }
-        val token = supabase.auth.currentSessionOrNull()?.accessToken
-            ?: throw ApiException(401, "unauthenticated", "Sign in first", null)
+        val token = token()
         return parse(http.get("${BuildConfig.API_BASE_URL}$path") { bearerAuth(token) })
     }
 
@@ -96,8 +111,7 @@ class BackendApi(private val supabase: SupabaseClient) {
     suspend fun getCatalogVersion(versionId: String): CatalogVersionBody {
         require(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
             .matches(versionId)) { "Invalid recipe version identifier" }
-        val token = supabase.auth.currentSessionOrNull()?.accessToken
-            ?: throw ApiException(401, "unauthenticated", "Sign in first", null)
+        val token = token()
         val response = http.get("${BuildConfig.API_BASE_URL}/api/catalog/version?version_id=$versionId") {
             bearerAuth(token)
         }
@@ -112,14 +126,20 @@ class BackendApi(private val supabase: SupabaseClient) {
         return CatalogVersionBody(bytes, advertised)
     }
 
+    private fun token(): String = accessToken() ?: throw ApiException(401, "unauthenticated", "Sign in first", null)
+
     private suspend fun parse(response: HttpResponse): JsonObject {
         val text = response.bodyAsText()
         if (!response.status.isSuccess()) {
             val error = runCatching { AppJson.decodeFromString(ApiErrorBody.serializer(), text).error }.getOrNull()
+            if (error != null) clock.observe(response.headers[HttpHeaders.Date])
             throw ApiException(response.status.value, error?.code ?: "http_${response.status.value}", error?.message ?: text.take(300), error?.details)
         }
         // A proxy or captive portal can answer 200 with an HTML page: report it instead of crashing on a cast.
-        return runCatching { AppJson.parseToJsonElement(text) as? JsonObject }.getOrNull()
+        val json = runCatching { AppJson.parseToJsonElement(text) as? JsonObject }.getOrNull()
             ?: throw ApiException(response.status.value, "bad_response", "Unexpected response from the server", null)
+        // Only an answer that is recognisably ours sets the clock, never a portal's page.
+        clock.observe(response.headers[HttpHeaders.Date])
+        return json
     }
 }

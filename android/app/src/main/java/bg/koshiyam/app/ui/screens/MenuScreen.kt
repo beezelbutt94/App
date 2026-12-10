@@ -91,6 +91,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -111,6 +112,25 @@ sealed interface GenerateProblem {
     data class Other(val message: String) : GenerateProblem
 }
 
+/**
+ * Waits for a plan this phone asked for: until the server says the generation has ended, however long ago the phone's
+ * own clock thinks it started. A check that fails (no connection) is simply tried again. Gives up after [attempts]
+ * checks; the background sync keeps looking after that.
+ */
+internal suspend fun awaitGeneration(attempts: Int = 40, pauseMillis: Long = 5_000, refresh: suspend () -> MenuDto?) {
+    repeat(attempts) {
+        delay(pauseMillis)
+        val menu = try {
+            refresh()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        if (menu != null && menu.status != "generating") return
+    }
+}
+
 class MenuViewModel(
     private val menus: MenuRepository,
     private val auth: AuthRepository,
@@ -119,6 +139,8 @@ class MenuViewModel(
     val menu = menus.latestMenu.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     /** The signed-in user, to tell their own menu from the household owner's. */
     val currentUserId: String? get() = auth.userId
+    /** The server's time, for showing a menu that was found in the "generating" state. */
+    fun serverNow(): Instant = menus.serverNow()
     private val _problem = MutableStateFlow<GenerateProblem?>(null)
     val problem = _problem.asStateFlow()
     private val _starting = MutableStateFlow(false)
@@ -155,9 +177,15 @@ class MenuViewModel(
         _starting.value = true
         _problem.value = null
         try {
-            menus.generate()
+            try {
+                menus.generate()
+            } catch (e: ApiException) {
+                // The server is already building a plan (asked for a moment ago, or from another phone of this
+                // household's owner): that is not an error to show, it is the plan to wait for.
+                if (e.code != "already_generating") throw e
+            }
             WorkScheduler.pollForPlan(context)
-            pollUntilDone()
+            awaitGeneration { menus.refresh() }
         } catch (e: ApiException) {
             _problem.value = when (e.code) {
                 "budget_too_low" -> e.details?.jsonObject?.let { d ->
@@ -177,14 +205,6 @@ class MenuViewModel(
             _problem.value = GenerateProblem.Other(e.message ?: "")
         } finally {
             _starting.value = false
-        }
-    }
-
-    private suspend fun pollUntilDone() {
-        repeat(40) {
-            delay(5_000)
-            val m = runCatching { menus.refresh() }.getOrNull()
-            if (m != null && !m.isGenerating()) return
         }
     }
 
@@ -235,7 +255,7 @@ fun MenuScreen(onOpenPremium: () -> Unit) {
 
         val m = menu
         when {
-            starting || m?.isGenerating() == true -> item { GeneratingCard() }
+            starting || m?.isGenerating(vm.serverNow()) == true -> item { GeneratingCard() }
             m == null -> item {
                 SectionCard {
                     Text(stringResource(R.string.no_plan_yet), style = MaterialTheme.typography.bodyLarge)

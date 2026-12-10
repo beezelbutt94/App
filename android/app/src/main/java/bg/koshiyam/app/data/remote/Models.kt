@@ -1,8 +1,8 @@
 package bg.koshiyam.app.data.remote
 
+import bg.koshiyam.app.domain.ServerTime
 import java.time.Duration
 import java.time.Instant
-import java.time.OffsetDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -196,12 +196,15 @@ data class MenuDto(
         id.takeIf { currentUserId != null && userId == currentUserId }
 
     /**
-     * Still being generated. A run cannot outlive the API function (5 minutes), so a menu still "generating" ten
-     * minutes after it was created was stopped mid-run: it is shown as failed, with "try again", not as a spinner.
+     * How a menu found in the "generating" state is shown. A run cannot outlive the API function (5 minutes), so one
+     * still "generating" ten minutes after it was created was stopped mid-run: it is shown as failed, with "try
+     * again", not as a spinner. [now] is the server's time ([bg.koshiyam.app.domain.ServerClock]): the row's
+     * timestamp is the server's, and a phone clock set ahead would call a running generation dead.
+     * Waiting for a plan this phone asked for does not use this rule; it follows [status].
      */
-    fun isGenerating(now: Instant = Instant.now()): Boolean {
+    fun isGenerating(now: Instant): Boolean {
         if (status != "generating") return false
-        val started = runCatching { OffsetDateTime.parse(createdAt).toInstant() }.getOrNull() ?: return true
+        val started = ServerTime.parse(createdAt) ?: return true
         return started.isAfter(now.minus(STALE_GENERATING))
     }
 

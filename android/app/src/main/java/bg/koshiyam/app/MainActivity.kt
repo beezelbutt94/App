@@ -37,6 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.viewmodel.compose.viewModel
+import bg.koshiyam.app.ui.components.AccountScope
+import bg.koshiyam.app.ui.components.AccountViewModels
 import bg.koshiyam.app.ui.screens.PairingScreen
 import bg.koshiyam.app.ui.screens.CardWalletScreen
 import bg.koshiyam.app.ui.screens.DashboardScreen
@@ -102,6 +105,7 @@ private fun Root(pendingBilling: String?, onBillingHandled: () -> Unit) {
     val session by container.auth.sessionStatus.collectAsState()
     var route by remember { mutableStateOf(Route.Loading) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) } // "prefs" | "stores" opened from Settings
+    val accountViewModels: AccountViewModels = viewModel { AccountViewModels() }
     val locale = currentLocale()
     var update by remember { mutableStateOf<VersionPolicyDto?>(null) }
     var optionalUpdate by remember { mutableStateOf<VersionPolicyDto?>(null) }
@@ -134,6 +138,8 @@ private fun Root(pendingBilling: String?, onBillingHandled: () -> Unit) {
     LaunchedEffect(session) {
         route = when (val s = session) {
             is SessionStatus.Authenticated -> {
+                // An editor the previous account had open is not this account's.
+                if (s.session.user?.id?.let(accountViewModels::signedIn) == true) editing = null
                 val prefs = runCatching { container.preferences.load(s.session.user?.id ?: "") }
                 when {
                     prefs.isFailure -> if (container.database.menus().latestOnce() != null || container.wallet.cached().isNotEmpty()) Route.Main else Route.Onboarding
@@ -149,29 +155,43 @@ private fun Root(pendingBilling: String?, onBillingHandled: () -> Unit) {
             }
             is SessionStatus.NotAuthenticated -> Route.Auth
             else -> Route.Loading
+        }.also { next ->
+            // Back at the sign-in screen: whoever signs in next starts with view models of their own, and not in an
+            // editor the previous account had open.
+            if (next == Route.Auth) {
+                accountViewModels.signedOut()
+                editing = null
+            }
         }
     }
 
-    when {
-        update != null -> ForceUpdateScreen(update!!)
-        route == Route.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        route == Route.Auth -> Scaffold { p -> Box(Modifier.padding(p)) { PairingScreen(locale) } }
-        route == Route.Onboarding || editing == "prefs" -> Scaffold { p ->
-            Box(Modifier.padding(p)) {
-                OnboardingScreen(onFinished = {
-                    if (editing == "prefs") editing = null else route = Route.Stores
-                })
+    // System Back closes an editor opened from Settings without saving. The first-run screens are not editors.
+    BackHandler(enabled = route == Route.Main && editing != null) { editing = null }
+
+    AccountScope(accountViewModels) {
+        when {
+            update != null -> ForceUpdateScreen(update!!)
+            route == Route.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            route == Route.Auth -> Scaffold { p -> Box(Modifier.padding(p)) { PairingScreen(locale) } }
+            route == Route.Onboarding || editing == "prefs" -> Scaffold { p ->
+                Box(Modifier.padding(p)) {
+                    OnboardingScreen(
+                        // Decided by where the form was opened from, as it is when the save ends.
+                        onFinished = { if (route == Route.Onboarding) route = Route.Stores else editing = null },
+                        onCancel = if (route == Route.Main) ({ editing = null }) else null,
+                    )
+                }
             }
-        }
-        route == Route.Stores || editing == "stores" -> Scaffold { p ->
-            Box(Modifier.padding(p)) {
-                StorePickerScreen(onDone = {
-                    editing = null
-                    route = Route.Main
-                })
+            route == Route.Stores || editing == "stores" -> Scaffold { p ->
+                Box(Modifier.padding(p)) {
+                    StorePickerScreen(onDone = {
+                        editing = null
+                        route = Route.Main
+                    })
+                }
             }
+            else -> MainTabs(locale, pendingBilling, onBillingHandled, onEdit = { editing = it })
         }
-        else -> MainTabs(locale, pendingBilling, onBillingHandled, onEdit = { editing = it })
     }
 }
 
