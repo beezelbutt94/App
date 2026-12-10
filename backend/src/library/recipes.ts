@@ -11,6 +11,9 @@
  * seasonings and aromatics (OPTIONAL), leave it to the household's kitchen; see planner.ts.
  */
 import { BANITSA_RECIPES } from "./banitsaRecipes.js";
+import { BULGARIAN_PROTEIN_RECIPES } from "./bulgarianProteinRecipes.js";
+import { BULGARIAN_PLANT_MAINS } from "./plantRecipes.js";
+import { REGIONAL_DINNER_RECIPES } from "./regionalDinnerRecipes.js";
 import { REGIONAL_MAINS } from "./regionalMains.js";
 import { PANCAKE_RECIPES } from "./pancakeRecipes.js";
 import { SANDWICH_RECIPES } from "./sandwichRecipes.js";
@@ -647,7 +650,8 @@ export const LIBRARY: LibraryRecipe[] = [
   },
   { id: "lib-oats-apple-walnuts", meals: ["breakfast", "snack"], prepMinutes: 10, difficulty: "novice", cuisine: "international", protein: "veg", name: { bg: "Овесени ядки с ябълка и орехи", en: "Oats with apple and walnuts" }, ingredients: [["oats", 65, "g"], ["apples", 120, "g"], ["walnuts", 20, "g"]], steps: { bg: ["Сварете овесените ядки във вода. Добавете нарязания плод и орехи."], en: ["Cook oats in water. Add chopped fruit and walnuts."] } },
   { id: "lib-oats-orange-walnuts", meals: ["breakfast", "snack"], prepMinutes: 10, difficulty: "novice", cuisine: "international", protein: "veg", name: { bg: "Овесени ядки с портокал и орехи", en: "Oats with orange and walnuts" }, ingredients: [["oats", 65, "g"], ["oranges", 130, "g"], ["walnuts", 20, "g"]], steps: { bg: ["Сварете овесените ядки във вода. Добавете нарязания плод и орехи."], en: ["Cook oats in water. Add chopped fruit and walnuts."] } },
-  ...[...SANDWICH_RECIPES, ...PANCAKE_RECIPES, ...BANITSA_RECIPES, ...REGIONAL_MAINS].map((recipe): LibraryRecipe => ({
+  ...[...SANDWICH_RECIPES, ...PANCAKE_RECIPES, ...BANITSA_RECIPES, ...REGIONAL_MAINS,
+    ...BULGARIAN_PLANT_MAINS, ...REGIONAL_DINNER_RECIPES, ...BULGARIAN_PROTEIN_RECIPES].map((recipe): LibraryRecipe => ({
     ...recipe,
     retailLabelReview: "pending",
   })),

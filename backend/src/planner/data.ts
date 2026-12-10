@@ -4,7 +4,7 @@ import type { Ingredient, Offer, Preferences, PriceSource } from "../domain/type
 import { swapLessons, type PastSwap } from "../domain/swapLessons.js";
 
 export async function loadIngredients(): Promise<Map<string, Ingredient>> {
-  const rows = must(await db().from("ingredients").select("*"), "load ingredients") as Record<string, unknown>[];
+  const rows = must(await db().from("ingredients").select("*,ingredient_aliases(alias)"), "load ingredients") as Record<string, unknown>[];
   return new Map(
     rows.map((r) => [
       r.id as string,
@@ -12,6 +12,7 @@ export async function loadIngredients(): Promise<Map<string, Ingredient>> {
         id: r.id as string,
         nameEn: r.name_en as string,
         nameBg: r.name_bg as string,
+        aliases: (r.ingredient_aliases as { alias: string }[]).map((row) => row.alias),
         category: r.category as string,
         baseUnit: r.base_unit as Ingredient["baseUnit"],
         perishability: r.perishability as Ingredient["perishability"],
@@ -61,6 +62,7 @@ export async function loadPreferences(userId: string): Promise<Preferences | nul
     childrenAges: (p.children_ages as number[]) ?? [],
     allergies: (p.allergies as string[]) ?? [],
     excludedIngredients: (p.excluded_ingredients as string[]) ?? [],
+    preferredIngredients: Array.isArray(p.preferred_ingredients) ? p.preferred_ingredients.filter((id): id is string => typeof id === "string" && /^[a-z0-9_]{1,80}$/.test(id)) : [],
     mealsPerDay: p.meals_per_day as number,
     avoidLowQuality: Boolean(p.avoid_low_quality),
     allowFromScratch: Boolean(p.allow_from_scratch),
@@ -286,7 +288,7 @@ export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChain
       qualityScore: (r.quality_score as number | null) ?? null,
       source: r.source as PriceSource,
       validTo: (r.valid_to as string | null) ?? null,
-      soldByWeight: Boolean(r.sold_by_weight),
+      ...(typeof r.sold_by_weight === "boolean" ? { soldByWeight: r.sold_by_weight } : {}),
     });
   }
   for (const b of baseline) {

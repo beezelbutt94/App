@@ -8,6 +8,8 @@
 import { z } from "zod";
 import { HttpError, handle, json, readJson } from "../../src/http.js";
 import { PlanningError } from "../../src/planner/generate.js";
+import { loadPreferences } from "../../src/planner/data.js";
+import { requireLabelService } from "../../src/planner/labelInventory.js";
 import { swapMeal } from "../../src/planner/swap.js";
 import { db, must, requireUser } from "../../src/supabase.js";
 
@@ -31,6 +33,9 @@ const sofiaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/So
 export const POST = handle(async (request) => {
   const user = await requireUser(request);
   const body = await readJson(request, Body);
+
+  const prefs = await loadPreferences(user.id);
+  if (prefs) requireLabelService(prefs);
 
   const [subRes, perMenuRes, todayRes] = await Promise.all([
     db().rpc("has_active_subscription", { uid: user.id }),

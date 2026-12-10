@@ -145,6 +145,25 @@ describe("expiration routing", () => {
     expect(reordered.days.map((d) => d.day)).toEqual([0, 1, 2]);
   });
 
+  it("keeps a short-lived pastry ahead of meat that can be frozen and still reports impossible schedules", () => {
+    const foods = ingredients();
+    const pastry = { ...ING.flour!, id: "filo_pastry", perishability: "high" as const, shelfLifeDays: 2 };
+    foods.set(pastry.id, pastry);
+    const dish = (id: string) => ({ ...twoDayPlan.recipes[0]!, id,
+      ingredients: [{ ingredientId: id, quantityPerPortion: 100, unit: "g" as const }] });
+    const make = (slots: string[]): PlanDraft => ({ recipes: [dish("pork_mince"), dish(pastry.id)], notes: [],
+      days: slots.map((recipeId, day) => ({ day, meals: [{ mealType: "dinner", recipeId }] })) });
+    const offers = new Map(["pork_mince", pastry.id].map(id => [id, [offer({ ingredientId: id, packSize: 0.5, price: 2 })]]));
+    const feasible = make([pastry.id, "pork_mince", "pork_mince"]);
+    const ordered = frontLoadPerishables(feasible, foods);
+    expect(ordered.days[0]!.meals[0]!.recipeId).toBe(pastry.id);
+    expect(frontLoadPerishables(ordered, foods)).toEqual(ordered);
+    expect(buildGroceryList(ordered, foods, offers, 1, "2026-12-03", true).late).toEqual([]);
+    const impossible = make([pastry.id, pastry.id, pastry.id]);
+    expect(buildGroceryList(frontLoadPerishables(impossible, foods), foods, offers, 1, "2026-12-03", true).late)
+      .toEqual([{ ingredientId: pastry.id, day: 2, cookBy: "2026-12-04" }]);
+  });
+
   it("buys stable food once and perishables per weekly trip", () => {
     expect(tripFor(ING.rice!, 10, 14)).toBe(0);
     expect(tripFor(ING.chicken_breast!, 10, 14)).toBe(1);
