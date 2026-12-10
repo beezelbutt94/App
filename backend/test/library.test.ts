@@ -61,6 +61,15 @@ function inputsFor(p: Preferences, offers = catalogOffers()): LibraryInputs {
   return { prefs: p, startDate: START, ingredients: CATALOG, offersByIngredient: offers, prices, allowedIds: new Set(allowed.map((i) => i.id)) };
 }
 
+it("filters a household's excluded dish title before planning and swapping", () => {
+  const base = prefs();
+  const original = candidates(inputsFor(base), "lunch").find((c) => c.lib.id.startsWith("lib-bg-sandwich-"));
+  expect(original).toBeDefined();
+  const pool = candidates(inputsFor({ ...base, excludedIngredients: [original!.recipe.name] }), "lunch");
+  expect(pool.length).toBeGreaterThan(0);
+  expect(pool.map((c) => c.lib.id)).not.toContain(original!.lib.id);
+});
+
 describe("researched Bulgarian recipes", () => {
   const additions = LIBRARY.filter((recipe) => recipe.culinaryReference);
   it("keeps provenance, bilingual instructions and distinct ingredient profiles", () => {

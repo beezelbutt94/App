@@ -30,6 +30,7 @@ export interface Ingredient {
   id: string;
   nameEn: string;
   nameBg: string;
+  aliases?: string[];
   category: string;
   baseUnit: BaseUnit;
   perishability: Perishability;
