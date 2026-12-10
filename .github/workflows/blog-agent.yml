@@ -1,6 +1,6 @@
 # Blog agents (koshiyam.app/blog). See backend/scripts/blog/run.ts.
 #
-#   maintenance  after every push to main and daily: one plain-language post per user-facing merged pull request
+#   maintenance  after every push to main and daily: one private review draft per user-facing merged pull request
 #   food         Mon, Wed, Fri: one "know your food" article (categories take turns, most-searched questions first)
 #   tricks       Tuesday: one kitchen-tricks article
 #   seed         after every push to main: shipped articles and the topic queue into the database (insert if missing)
@@ -8,7 +8,7 @@
 # Articles are researched with TinyFish Search on trusted sites only, written as original text with linked sources,
 # and published only when the automatic checks pass; anything else waits in /admin/blog for the founder.
 # Cost control: one article per scheduled run, a mid-price model (AI_MODEL below), a 9000-token cap per article, and
-# the run stops without using up topics when the AI provider is out of credit.
+# topic research reports failure without consuming topics when the AI provider is out of credit.
 #
 # Secrets: SUPABASE_SERVICE_ROLE_KEY, TINYFISH_API_KEY, ANTHROPIC_API_KEY (or AI_GATEWAY_API_KEY).
 name: Blog agents
@@ -54,9 +54,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: { node-version: 22, cache: npm, cache-dependency-path: backend/package-lock.json }
+        with: { node-version: 24, cache: npm, cache-dependency-path: backend/package-lock.json }
       # No install scripts: nothing from a package may run with the service-role key in its environment.
       - run: npm ci --ignore-scripts
         working-directory: backend

@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { adminGate } from "./lib/adminAccess";
 import { routeFor } from "./lib/routing";
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./lib/config";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, WEB_MODE } from "./lib/config";
 
 export async function proxy(request: NextRequest) {
   const host = request.headers.get("host") ?? "";
@@ -12,6 +12,18 @@ export async function proxy(request: NextRequest) {
   const url = request.nextUrl.clone();
   if (decision.kind === "rewrite") url.pathname = decision.path;
   let response = decision.kind === "rewrite" ? NextResponse.rewrite(url) : NextResponse.next({ request });
+
+  // Unbound Preview and local builds may display public pages, but must
+  // never refresh real sessions, forward credentials or perform mutations.
+  if (WEB_MODE === "public") {
+    if (["/app", "/en/app", "/admin"].some(p => url.pathname === p || url.pathname.startsWith(p + "/")) ||
+        !["GET", "HEAD"].includes(request.method)) {
+      return new NextResponse("Account services require an isolated test deployment.", {
+        status: 503, headers: { "Cache-Control": "private, no-store" },
+      });
+    }
+    return response;
+  }
 
   // Refresh sessions for the admin and user web app; protect admin routes separately.
   if (url.pathname.startsWith("/admin") || url.pathname === "/app" || url.pathname.startsWith("/app/") || url.pathname.startsWith("/en/app") || url.pathname === "/" || url.pathname === "/en") {
@@ -39,4 +51,3 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|svg|ico|webp|txt|xml)$).*)"],
 };
-

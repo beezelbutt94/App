@@ -64,8 +64,8 @@ export const isFoodCategory = (v: unknown): v is FoodCategory => typeof v === "s
 
 export const SECTION_COPY = {
   maintenance: {
-    bg: { tab: "Поддръжка и промени", title: "Какво ново и какво оправихме", lead: "Всяка промяна в приложението, обяснена на човешки език: нови възможности, поправени грешки и планирана поддръжка. Пише и публикува агентът по поддръжката след всяка одобрена промяна.", icon: "settings" },
-    en: { tab: "Maintenance & changes", title: "What's new and what we fixed", lead: "Every change to the app in plain words: new features, bug fixes and planned maintenance. Written and published by the maintenance agent after every approved change.", icon: "settings" },
+    bg: { tab: "Поддръжка и промени", title: "Какво ново и какво оправихме", lead: "Нови възможности, поправки и планирана поддръжка.", icon: "settings" },
+    en: { tab: "Maintenance & changes", title: "What's new and what we fixed", lead: "New features, fixes and scheduled maintenance.", icon: "settings" },
   },
   tricks: {
     bg: { tab: "Трикове", title: "Трикове, които правят готвенето по-забавно", lead: "Малки хитрости за кухнята, пазаруването и приложението — събрани от проверени източници и разказани с усмивка.", icon: "lightbulb" },

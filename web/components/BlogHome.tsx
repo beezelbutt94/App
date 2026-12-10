@@ -7,13 +7,13 @@ import type {PublicUpdate} from "@/lib/publicUpdates";
 import {formatMaintenanceDateTime} from "@/lib/blogTime";
 
 const COPY={
- bg:{eyebrow:"БЛОГЪТ НА КО ШИ ЯМ?",h1:"Новини, трикове и всичко за храната.",lead:"Три раздела, които агентите ни поддържат всеки ден: какво ново в приложението, забавни кухненски трикове и енциклопедия за избора на качествена храна.",
+ bg:{eyebrow:"БЛОГЪТ НА КО ШИ ЯМ?",h1:"Новини, трикове и всичко за храната.",lead:"Новини за приложението, кухненски техники и съвети за избора на храна.",
   all:"Всички",categories:"Категории храни",rss:"Абонирай се за RSS",how:"Как се пишат статиите",howText:"Агентите търсят в Google само надеждни източници (здравни и агенции по храните, университети, официални стандарти), пишат собствен текст и посочват връзки към източниците. Публикува се само статия, която мине автоматичните проверки за безопасност и източници; останалите чакат преглед от човек.",
-  disclaimer:"Не е медицински съвет. При алергии и бебешко хранене се консултирай със специалист.",guides:"Още идеи и техники",app:"Приложението",appText:"Сложи наученото в меню за седмицата и списък за пазаруване.",download:"Изтегли за Android",
+  disclaimer:"Не е медицински съвет. При алергии и бебешко хранене се консултирай със специалист.",guides:"Още идеи и техники",app:"Приложението",appText:"Сложи наученото в меню за седмицата и списък за пазаруване.",download:"Планирай меню",
   release:"Нова версия",maint:"Планирана поддръжка",maintDone:"Приключила поддръжка",change:"Промяна",fix:"Поправка",feature:"Нова функция",period:"Период"},
- en:{eyebrow:"THE KOSHIYAM BLOG",h1:"News, tricks and everything about food.",lead:"Three sections our agents keep up to date: what is new in the app, fun kitchen tricks and an encyclopedia for choosing quality food.",
+ en:{eyebrow:"THE KOSHIYAM BLOG",h1:"News, tricks and everything about food.",lead:"App updates, cooking techniques and advice on choosing food.",
   all:"All",categories:"Food categories",rss:"Subscribe via RSS",how:"How articles are made",howText:"The agents search Google for trusted sources only (health and food-safety agencies, universities, official standards), write their own text and link to the sources. An article is published only when it passes the automatic safety and source checks; anything else waits for a human review.",
-  disclaimer:"Not medical advice. For allergies and baby feeding, ask a specialist.",guides:"More ideas and techniques",app:"The app",appText:"Turn what you learn into a weekly menu and shopping list.",download:"Download for Android",
+  disclaimer:"Not medical advice. For allergies and baby feeding, ask a specialist.",guides:"More ideas and techniques",app:"The app",appText:"Turn what you learn into a weekly menu and shopping list.",download:"Plan a menu",
   release:"New version",maint:"Planned maintenance",maintDone:"Maintenance finished",change:"Change",fix:"Fix",feature:"New feature",period:"Period"},
 } as const;
 
@@ -77,7 +77,7 @@ export function BlogHome({lang,section,category,posts,updates}:{lang:BlogLang;se
     {lang==="bg"&&section==="all"&&<p><Link href="/guides/sedmichno-menyu-za-semeystvo">Седмично меню за четирима със списък за пазаруване</Link></p>}
     <hr/>
     <KoIcon name="mobile" size={26}/><h2>{t.app}</h2><p>{t.appText}</p>
-    <Link className="ks-aside-cta" href={lang==="en"?"/en/download":"/download"}>{t.download} <KoIcon name="arrow" size={17}/></Link>
+    <Link className="ks-aside-cta" href={lang==="en"?"/en/app/login":"/app"}>{t.download} <KoIcon name="arrow" size={17}/></Link>
    </aside></div>
   </div>
  </>;

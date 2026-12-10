@@ -11,6 +11,7 @@ const snapshot = {audience: "admin", queue: [], ceo: {metrics: {}, usage: [], sc
 const fetcher = vi.fn<typeof fetch>();
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("VERCEL_ENV", "production");
   vi.stubEnv("BOARD_BRIDGE_SECRET", key);
   vi.stubEnv("ADMIN_API_BASE_URL", "https://api.koshiyam.app");
   vi.stubGlobal("fetch", fetcher);
@@ -29,7 +30,8 @@ describe("web administrator board transport", () => {
   it("fails closed without the separate bridge key or a verified session", async () => {
     vi.stubEnv("BOARD_BRIDGE_SECRET", "");
     await expect(boardRequest()).rejects.toThrow("not configured");
-    vi.stubEnv("BOARD_BRIDGE_SECRET", key);
+    vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("BOARD_BRIDGE_SECRET", key);
     getSession.mockResolvedValue({data: {session: null}, error: null});
     await expect(boardRequest()).rejects.toThrow("session expired");
     expect(fetcher).not.toHaveBeenCalled();

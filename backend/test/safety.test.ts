@@ -60,14 +60,75 @@ describe("diet and child-safety exclusions", () => {
   });
 });
 
-describe("default Bulgarian omnivore dishes do not include tofu", () => {
-  const tofu = { ...ING.potatoes!, id: "tofu", nameBg: "Тофу", nameEn: "Tofu" };
-  it("excludes tofu by default for omnivore households while keeping it available in vegan menus", () => {
-    expect(exclusionReason(tofu, prefs({ diet: "omnivore" }))).toBe("excluded_by_default");
-    expect(exclusionReason(tofu, prefs({ diet: "vegan" }))).toBeNull();
-    expect(exclusionReason(tofu, prefs({ diet: "vegetarian" }))).toBeNull();
+describe("explicit tofu consent", () => {
+  const tofu = { ...ING.potatoes!, id: "tofu", nameBg: "Тофу", nameEn: "Tofu", allergens: ["soy"] };
+  it.each(["omnivore", "vegetarian", "vegan", "pescatarian", "keto", "low_carb", "halal", "gluten_free", "high_protein"] as const)(
+    "requires explicit opt-in for %s, and never overrides an allergy or exclusion", (diet) => {
+      for (const allowTofu of [undefined, false]) {
+        expect(exclusionReason(tofu, prefs({ diet, allowTofu }))).toBe("excluded_by_default");
+      }
+      expect(exclusionReason(tofu, prefs({ diet, allowTofu: true }))).toBeNull();
+      expect(exclusionReason(tofu, prefs({ diet, allowTofu: true, allergies: ["soy"] }))).toBe("allergen:soy");
+      expect(exclusionReason(tofu, prefs({ diet, allowTofu: true, excludedIngredients: ["тофу"] }))).toBe("excluded_by_user");
+    },
+  );
+  it.each(["vegan", "vegetarian"] as const)("rechecks %s final output even if an earlier allow-list includes tofu", (diet) => {
+    const all = new Map([...ingredients(), ["tofu", tofu] as const]);
+    const result = validatePlanSafety(plan(["tofu"]), all, new Set(all.keys()), prefs({ diet, allowTofu: false }));
+    expect(result).toContainEqual(expect.objectContaining({ kind: "excluded", detail: "tofu (excluded_by_default)" }));
+  });
+  it("does not let a mixed-household add-on bypass tofu opt-out", () => {
+    const all = new Map([...ingredients(), ["tofu", tofu] as const]);
+    const draft = plan(["potatoes"]);
+    draft.recipes[0]!.addOns = [{ diet: "vegetarian", portions: 1, note: "Тофу", ingredients: [
+      { ingredientId: "tofu", quantityPerPortion: 100, unit: "g" },
+    ] }];
+    const result = validatePlanSafety(draft, all, new Set(all.keys()), prefs({ adults: 2, allowTofu: false,
+      dietGroups: [{ diet: "omnivore", adults: 1, children: 0 }, { diet: "vegetarian", adults: 1, children: 0 }] }));
+    expect(result.some(v => v.kind === "excluded" && v.detail.includes("tofu"))).toBe(true);
   });
   it("honors explicit tofu exclusion in vegan preferences", () => {
     expect(exclusionReason(tofu, prefs({ diet: "vegan", excludedIngredients: ["тофу"] }))).toBe("excluded_by_user");
   });
+});
+
+
+describe("household food exclusions in the final menu", () => {
+  const mushrooms = { ...ING.potatoes!, id: "mushrooms", nameEn: "Mushrooms", nameBg: "Гъби", aliases: ["печурки"] };
+  const all = new Map([...ingredients(), [mushrooms.id, mushrooms] as const]);
+  const allowed = new Set(all.keys());
+
+  it("uses a saved retail alias for both ingredients and recipe text in the other language", () => {
+    const settings = prefs({ excludedIngredients: ["  ПЕЧУРКИ "] });
+    expect(exclusionReason(mushrooms, settings)).toBe("excluded_by_user");
+    const draft = plan(["potatoes"], ["Serve with mushroom sauce."]);
+    expect(validatePlanSafety(draft, all, allowed, settings)).toContainEqual(
+      expect.objectContaining({ kind: "excluded", recipeId: "r1" }));
+  });
+
+  it("checks custom phrases in titles and add-on notes even outside the catalog", () => {
+    const draft = plan(["potatoes"]);
+    draft.recipes[0]!.name = "Картофи с люта чушка";
+    draft.recipes[0]!.addOns = [{ diet: "omnivore", portions: 1, ingredients: [], note: "Гарнирайте с босилека." }];
+    for (const phrase of ["люта чушка", "босилек"]) {
+      expect(validatePlanSafety(draft, all, allowed, prefs({ excludedIngredients: [phrase] })))
+        .toContainEqual(expect.objectContaining({ kind: "excluded", recipeId: "r1" }));
+    }
+    expect(validatePlanSafety(draft, all, allowed, prefs())).toEqual([]);
+  });
+
+  it("keeps checked child exclusions in the instructions while respecting word boundaries", () => {
+    const settings = prefs({ childDislikes: ["mushrooms"], excludedIngredients: ["лук", "ham"] });
+    expect(validatePlanSafety(plan(["potatoes"], ["Поднесете с печурките."]), all, allowed, settings))
+      .toContainEqual(expect.objectContaining({ kind: "excluded" }));
+    expect(validatePlanSafety(plan(["potatoes"], ["Луканка и champagne vinegar."]), all, allowed, settings)).toEqual([]);
+  });
+});
+
+it("detects tofu in instructions without relying on a catalogue row", () => {
+  const all = ingredients();
+  for (const garnish of ["тофуто", "tofu", "bean curd"]) {
+    expect(validatePlanSafety(plan(["potatoes"], [garnish]), all, new Set(all.keys()),
+      prefs({ diet: "vegan" })).some(v => v.kind === "excluded")).toBe(true);
+  }
 });

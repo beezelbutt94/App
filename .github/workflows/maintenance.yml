@@ -52,10 +52,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with: { fetch-depth: 0, token: "${{ secrets.MAINTENANCE_GH_TOKEN || github.token }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: { node-version: 22, cache: npm, cache-dependency-path: backend/package-lock.json }
+        with: { node-version: 24, cache: npm, cache-dependency-path: backend/package-lock.json }
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with: { python-version: "3.12" }
       # No install scripts: a compromised package must not get to plant code that the next step runs with the
@@ -125,10 +125,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with: { token: "${{ secrets.MAINTENANCE_GH_TOKEN || github.token }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: { node-version: 22, cache: npm, cache-dependency-path: backend/package-lock.json }
+        with: { node-version: 24, cache: npm, cache-dependency-path: backend/package-lock.json }
       - run: npm ci --ignore-scripts  # see the incidents job: no install scripts before a step with a key
         working-directory: backend
       - name: Check for a newer Claude model

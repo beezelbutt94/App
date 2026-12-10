@@ -21,16 +21,14 @@ const selected = (source: Offer["source"], ingredientId = "rice"): GroceryLine =
   isPromo: false, risk: "stable", cookBy: null, leftover: 0, priceSource: source,
 });
 const inputs = (locale: "bg" | "en", estimatedIngredients: string[] = []): PlanInputs => ({
-  prefs: prefs({ days: 1, locale }), startDate: "2026-11-04", stores: [], ingredients: ingredients(),
+  prefs: prefs({ days: 1, locale, mealsPerDay: 1 }), startDate: "2026-11-04", stores: [], ingredients: ingredients(),
   offers: { byIngredient: new Map(), staleChains: [], estimatedIngredients },
 });
 const result = (lines: GroceryLine[]): PlanResult => ({
-  plan: { recipes: [{ id: "rice-recipe", name: "Rice", mealType: "lunch", ingredients: [
+  plan: { recipes: [{ id: "rice-recipe", name: "Rice", mealType: "dinner", ingredients: [
     { ingredientId: "rice", quantityPerPortion: 100, unit: "g" },
-  ], steps: ["Cook rice"], prepMinutes: 15, kcalPerPortion: 360, difficulty: "novice", cuisine: "international" }],
-  days: [{ day: 0, meals: ["breakfast", "lunch", "dinner"].map((mealType) => ({
-    mealType: mealType as "breakfast" | "lunch" | "dinner", recipeId: "rice-recipe",
-  })) }], notes: ["Existing note"] },
+  ], steps: ["Cook rice"], prepMinutes: 15, kcalPerPortion: 360, difficulty: "novice", cuisine: "bulgarian" }],
+  days: [{ day: 0, meals: [{mealType: "dinner", recipeId: "rice-recipe"}] }], notes: ["Existing note"] },
   grocery: { lines, missing: [], late: [], total: lines.length * 2, regularTotal: lines.length * 2, savings: 0 },
   guidance: [], attempts: 1, feasibility: { feasible: true, estimatedMinimumEur: 2, eurPerKcal: 0.002, maxDaysForBudget: 1 },
 });
@@ -39,8 +37,11 @@ describe("persisted estimate disclosure uses actual selected prices", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.insert.mockResolvedValue({ data: null });
-    mocks.eq.mockResolvedValue({ data: null });
-    mocks.update.mockReturnValue({ eq: mocks.eq });
+    mocks.eq.mockReturnThis();
+    mocks.update.mockReturnValue({
+      eq: mocks.eq, select: vi.fn().mockReturnThis(),
+      single: vi.fn().mockResolvedValue({ data: { id: "menu" } }),
+    });
   });
 
   it.each([false, undefined])("persists a mixed packed/weighed basket without null weight flags (packed flag %s)", async (soldByWeight) => {
@@ -62,6 +63,8 @@ describe("persisted estimate disclosure uses actual selected prices", () => {
       expect.objectContaining({ ingredient_id: "potatoes", sold_by_weight: true }),
     ]);
     expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ status: "ready", total_cost_eur: 4 }));
+    expect(mocks.eq).toHaveBeenCalledWith("user_id", "user");
+    expect(mocks.eq).toHaveBeenCalledWith("status", "generating");
   });
 
   it.each(["bg", "en"] as const)("discloses selected baseline prices even with fresh chains and no estimated ingredient hint (%s)", async (locale) => {

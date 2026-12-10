@@ -1,10 +1,11 @@
+import { rejectedIdentity, trustedBaselines } from "../domain/retailIdentity.js";
 import { z } from "zod";
 import { db, must } from "../supabase.js";
 import type { Ingredient, Offer, Preferences, PriceSource } from "../domain/types.js";
 import { swapLessons, type PastSwap } from "../domain/swapLessons.js";
 
 export async function loadIngredients(): Promise<Map<string, Ingredient>> {
-  const rows = must(await db().from("ingredients").select("*"), "load ingredients") as Record<string, unknown>[];
+  const rows = must(await db().from("ingredients").select("*,ingredient_aliases(alias)"), "load ingredients") as Record<string, unknown>[];
   return new Map(
     rows.map((r) => [
       r.id as string,
@@ -12,6 +13,7 @@ export async function loadIngredients(): Promise<Map<string, Ingredient>> {
         id: r.id as string,
         nameEn: r.name_en as string,
         nameBg: r.name_bg as string,
+        aliases: ((r.ingredient_aliases as { alias: string }[] | undefined) ?? []).map(row => row.alias),
         category: r.category as string,
         baseUnit: r.base_unit as Ingredient["baseUnit"],
         perishability: r.perishability as Ingredient["perishability"],
@@ -67,7 +69,11 @@ export async function loadPreferences(userId: string): Promise<Preferences | nul
     storeIds: (p.preferred_store_ids as string[]) ?? [],
     locale: profile?.locale ?? "bg",
     pantry: (p.pantry as string[] | undefined) ?? [],
-    dietGroups: parseDietGroups(p.diet_groups),
+    // Never silently drop a saved household restriction on malformed input.
+    dietGroups: DietGroupsSchema.parse(p.diet_groups ?? []),
+    preferredIngredients: Array.isArray(p.preferred_ingredients)
+      ? p.preferred_ingredients.filter((id): id is string => typeof id === "string" && /^[a-z0-9_]{1,80}$/.test(id))
+      : [],
     ...personalisation(p),
   };
 }
@@ -96,14 +102,16 @@ export interface StoreInfo {
   chain: string;
   name: string;
   city: string | null;
+  externalId?: string;
+  address?: string | null;
 }
 
 export async function loadStores(ids: string[]): Promise<StoreInfo[]> {
   if (!ids.length) return [];
-  const rows = must(await db().from("stores").select("id, chain_code, name, city").in("id", ids), "load stores") as {
-    id: string; chain_code: string; name: string; city: string | null;
+  const rows = must(await db().from("stores").select("id, chain_code, name, city, external_id, address").in("id", ids).eq("is_active", true), "load stores") as {
+    id: string; chain_code: string; name: string; city: string | null; external_id: string; address: string | null;
   }[];
-  return rows.map((r) => ({ id: r.id, chain: r.chain_code, name: r.name, city: r.city }));
+  return rows.map((r) => ({ id: r.id, chain: r.chain_code, name: r.name, city: r.city, externalId: r.external_id, address: r.address }));
 }
 
 export interface OfferSet {
@@ -134,8 +142,8 @@ export const REFERENCE_PRICES: Record<string, number> = {
  * recipe that uses them and leave the planner a handful of egg-and-potato dishes.
  */
 export function withEstimates(set: OfferSet, ingredients: Map<string, Ingredient>, stores: StoreInfo[]): OfferSet {
-  const pricedChains = new Set([...set.byIngredient.values()].flat().map((o) => o.chain));
-  const home = stores.find((s) => pricedChains.has(s.chain)) ?? stores[0];
+  const pricedStores = new Set([...set.byIngredient.values()].flat().map((o) => o.storeId));
+  const home = stores.find((s) => pricedStores.has(s.id)) ?? stores[0];
   if (!home) return set;
   const byIngredient = new Map(set.byIngredient);
   const estimated: string[] = [];
@@ -187,6 +195,40 @@ async function loadStoreOffers(storeId: string, onDate: string): Promise<OfferRo
   }
 }
 
+/** The retailer feed and the daily KZP report use different BILLA IDs.
+ * An identical branch number, full city and street address are all required.
+ * Do not rewrite customer preferences or infer a match from proximity.
+ */
+export function billaReportId(store: StoreInfo): string | null {
+  const number = store.externalId?.match(/^38-([0-9]{3})$/)?.[1];
+  if (store.chain !== "billa" || !number || !store.city?.trim() || !store.address?.trim()) return null;
+  return `Билла ${number} ${store.city.trim().toUpperCase()} ${store.address.trim().toUpperCase()}`;
+}
+
+async function offersForBranch(store: StoreInfo, day: string): Promise<OfferRow[]> {
+  const direct = await loadStoreOffers(store.id, day);
+  const expected = billaReportId(store);
+  if (!expected) return direct;
+  const aliases = must(await db().from("stores").select("id, city, external_id")
+    .eq("chain_code", "billa").eq("is_active", true).eq("external_id", expected).limit(2), "lookup BILLA branch");
+  if (!aliases || aliases.length !== 1) return direct;
+  const alias = aliases[0]!;
+  if (alias.city !== store.city || alias.external_id !== expected || alias.id === store.id) return direct;
+  const reported = await loadStoreOffers(alias.id, day);
+  // A handful of direct offers must not hide all other products from the
+  // same verified outlet. Keep one quote per product, preferring the direct
+  // record on overlap. Never merge card prices or validity across sources.
+  const seen = new Set(direct.map(row => row.product_id));
+  const merged = [...direct];
+  for (const row of reported) {
+    if (row.source !== "kzp_open_data" || row.chain_code !== "billa" || row.store_id !== alias.id ||
+        typeof row.product_id !== "string" || !row.product_id || seen.has(row.product_id)) continue;
+    seen.add(row.product_id);
+    merged.push({ ...row, store_id: store.id });
+  }
+  return merged;
+}
+
 /**
  * Current offers for the chosen stores. A chain whose scraper has not succeeded in 48 h (layout
  * change, block, outage) is flagged "estimated prices", so the user knows to expect small
@@ -195,10 +237,10 @@ async function loadStoreOffers(storeId: string, onDate: string): Promise<OfferRo
  */
 export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<OfferSet> {
   const observedAt = new Date();
-  const storeIds = [...new Set(stores.map((s) => s.id))];
+  const unique = [...new Map(stores.map((s) => [s.id, s])).values()];
   const chains = [...new Set(stores.map((s) => s.chain))];
   const [pages, ...freshness] = await Promise.all([
-    Promise.all(storeIds.map(id => loadStoreOffers(id, onDate))),
+    Promise.all(unique.map(store => offersForBranch(store, onDate))),
     ...chains.map((c) => db().rpc("chain_data_fresh", { p_chain: c, p_max_age_hours: 48 })),
   ]);
   const rows = pages.flat();
@@ -207,26 +249,19 @@ export async function loadOffers(stores: StoreInfo[], onDate: string): Promise<O
   // so its gaps come from its own baseline and the menu says the prices are approximate.
   const staleChains = staleChainsOf(chains, freshness.map((f) => f?.data === true), rows);
   // Every chain's baseline: the chosen chains' own for stale data, all of them for the national median of gaps.
-  const baseline = usableBaselines(must(
+  const baseline = trustedBaselines(usableBaselines(must(
     await db().from("baseline_prices").select("ingredient_id, chain_code, avg_price_per_unit, refreshed_at, sample_size"),
     "load baseline prices",
-  ) as BaselineSample[], observedAt);
+  ) as BaselineSample[], observedAt), rows);
   const set = assembleOffers(stores, rows, staleChains, baseline.filter((b) => staleChains.includes(b.chain_code)));
   return { ...set, nationalPrices: nationalMedians(baseline) };
 }
 
 export type OfferRow = Record<string, unknown>;
 
-// Retailer feeds can misclassify lemon-scented dish detergent as fresh lemons.
-const dishDetergentLabel = /(?:^|[^\p{L}])(?:пр\s*\.\s*съд\s*\.|препарат\s+за\s+(?:миене\s+на\s+)?съдове(?!\p{L}))/iu;
-
-function isDishDetergent(row: OfferRow): boolean {
-  return typeof row.raw_name === "string" && dishDetergentLabel.test(row.raw_name);
-}
-
 /** Chains to treat as stale: no successful scrape within the window, or no price valid on the planning day. */
 export function staleChainsOf(chains: string[], scrapedRecently: boolean[], rows: OfferRow[]): string[] {
-  const current = new Set(rows.filter((r) => !isDishDetergent(r)).map((r) => r.chain_code as string));
+  const current = new Set(rows.filter((r) => !rejectedIdentity(r.ingredient_id, r.raw_name, r.product_id)).map((r) => r.chain_code as string));
   return chains.filter((c, i) => !scrapedRecently[i] || !current.has(c));
 }
 export interface BaselineRow { ingredient_id: string; chain_code: string; avg_price_per_unit: number }
@@ -259,10 +294,14 @@ export function usableBaselines(rows: BaselineSample[], now: Date): BaselineRow[
 /** The offer set from the database rows (pure, so the rules are testable). */
 export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChains: string[], baseline: BaselineRow[]): OfferSet {
   const byIngredient = new Map<string, Offer[]>();
-  const push = (o: Offer) => byIngredient.set(o.ingredientId, [...(byIngredient.get(o.ingredientId) ?? []), o]);
+  const push = (o: Offer) => {
+    const bucket = byIngredient.get(o.ingredientId);
+    if (bucket) bucket.push(o);
+    else byIngredient.set(o.ingredientId, [o]);
+  };
   const covered = new Set<string>(); // "chain:ingredient" with a real offer
   for (const r of rows) {
-    if (isDishDetergent(r)) continue;
+    if (rejectedIdentity(r.ingredient_id, r.raw_name, r.product_id)) continue;
     // Reject invalid price and pack data before it can affect grocery totals or suppress a baseline.
     const packSize = Number(r.pack_size);
     const price = Number(r.price_eur);
@@ -286,7 +325,7 @@ export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChain
       qualityScore: (r.quality_score as number | null) ?? null,
       source: r.source as PriceSource,
       validTo: (r.valid_to as string | null) ?? null,
-      soldByWeight: Boolean(r.sold_by_weight),
+      ...(typeof r.sold_by_weight === "boolean" ? { soldByWeight: r.sold_by_weight } : {}),
     });
   }
   for (const b of baseline) {
@@ -308,8 +347,8 @@ export function assembleOffers(stores: StoreInfo[], rows: OfferRow[], staleChain
       validTo: null,
     });
   }
-  const priced = new Set([...byIngredient.values()].flat().map((o) => o.chain));
-  const storesWithoutPrices = stores.filter((s) => !priced.has(s.chain)).map((s) => s.name);
+  const priced = new Set([...byIngredient.values()].flat().map((o) => o.storeId));
+  const storesWithoutPrices = stores.filter((s) => !priced.has(s.id)).map((s) => s.name);
   return { byIngredient, staleChains, storesWithoutPrices };
 }
 

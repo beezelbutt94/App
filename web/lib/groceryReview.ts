@@ -2,7 +2,9 @@
  * Display-only review heuristics, not a food-safety verdict or a data correction.
  * The backend remains authoritative for quantities and costs.
  */
+import { purchaseWarning, reviewSource } from "./savedPurchases";
 export type GroceryQuantity = {
+  price_source?: string;
   display_name: string;
   quantity_needed: number;
   unit: string;
@@ -10,6 +12,7 @@ export type GroceryQuantity = {
 };
 
 export function quantityReview(item: GroceryQuantity): string | null {
+  if (item.price_source === reviewSource) return purchaseWarning;
   const n = Number(item.quantity_needed);
   const packs = Number(item.packs);
   if (!Number.isFinite(n) || n < 0 || !Number.isFinite(packs) || packs < 0) {
@@ -52,7 +55,7 @@ export function filterGroceryItems<T extends GroceryQuantity & { checked: boolea
 ): T[] {
   const search = filter.query.trim().toLocaleLowerCase("bg");
   return items.filter(item =>
-    (!filter.remainingOnly || !item.checked) &&
+    (!filter.remainingOnly || !item.checked || item.price_source === reviewSource) &&
     (!filter.reviewOnly || quantityReview(item) !== null) &&
     item.display_name.toLocaleLowerCase("bg").includes(search)
   );

@@ -1,3 +1,5 @@
+import { qaApiFetch } from "@/lib/qaApiFetch";
+import { API_BASE_URL, WEB_MODE } from "@/lib/config";
 import { requireAdmin } from "@/lib/admin";
 import { loadDashboard } from "@/lib/dashboard";
 import { loadCatalog } from "@/lib/catalogData";
@@ -19,7 +21,7 @@ export interface CatalogOperations {
 
 async function publicJson(url: string): Promise<Record<string, unknown> | null> {
   try {
-    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    const response = await qaApiFetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
     return response.ok ? (await response.json()) as Record<string, unknown> : null;
   } catch { return null; }
 }
@@ -32,9 +34,9 @@ export default async function CatalogPage({
   await requireAdmin();
   const [catalog, health, version, provider, dashboard] = await Promise.all([
     loadCatalog(await searchParams),
-    publicJson("https://api.koshiyam.app/api/health"),
-    publicJson("https://api.koshiyam.app/api/version"),
-    publicJson("https://admin.koshiyam.app/admin/auth/provider"),
+    publicJson(API_BASE_URL + "/api/health"),
+    publicJson(API_BASE_URL + "/api/version"),
+    WEB_MODE === "production" ? publicJson("https://admin.koshiyam.app/admin/auth/provider") : null,
     loadDashboard().catch(() => null),
   ]);
   const fresh = health?.price_data_fresh;

@@ -174,28 +174,41 @@ export function planningAdvice(prefs: Preferences, estimatedPrices = false): str
   return notes;
 }
 
-/**
- * Detect repetitive full-week plans regardless of meal slot. The same library dish may
- * carry a breakfast/lunch/dinner prefix, but that must not bypass rotation.
- * Short plans are intentionally exempt: they do not represent a varied week.
- */
+/** The same dish must not recur under another meal slot, ID or spelling. */
+export function dishName(name: string): string {
+  return name.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
 export function menuVarietyProblems(plan: Pick<PlanDraft, "days" | "recipes">): string[] {
-  if (plan.days.length < 5) return [];
-  const byDay = [...plan.days].sort((a, b) => a.day - b.day);
-  const occurrences = new Map<string, number>();
+  const recipes = new Map(plan.recipes.map(r => [r.id, r]));
+  const ids = new Set<string>();
+  const methods = new Set<string>();
+  const names = new Set<string>();
   const problems: string[] = [];
-  const normalized = (id: string) => id.replace(/^(breakfast|lunch|dinner|snack):/, "");
-  let previous = new Set<string>();
-  for (const day of byDay) {
-    const today = new Set(day.meals.map((meal) => normalized(meal.recipeId)));
-    for (const id of today) {
-      occurrences.set(id, (occurrences.get(id) ?? 0) + 1);
-      if (previous.has(id)) problems.push(`Dish ${id} repeats on adjacent days; choose a different dish.`);
+  for (const day of plan.days) {
+    for (const meal of day.meals) {
+      const recipe = recipes.get(meal.recipeId);
+      const id = (recipe?.culinarySourceId ?? meal.recipeId).replace(/^(breakfast|lunch|dinner|snack):/, "");
+      const name = recipe && dishName(recipe.name);
+      // A model can rename a clone. Compare its method and ingredients independently of serving size.
+      const method = recipe && JSON.stringify([
+        recipe.ingredients.map(i => i.ingredientId).sort(), dishName(recipe.steps.join(" ")),
+      ]);
+      if (ids.has(id) || (name && names.has(name)) || (method && methods.has(method))) {
+        problems.push(`Dish ${id} repeats on day ${day.day + 1}. Choose a different dish.`);
+      }
+      if (method) methods.add(method);
+      ids.add(id);
+      if (name) names.add(name);
     }
-    previous = today;
-  }
-  for (const [id, count] of occurrences) {
-    if (count > 2) problems.push(`Dish ${id} appears ${count} times; use no more than twice in this menu.`);
   }
   return problems;
+}
+
+/** The only opt-out is a personal recipe explicitly chosen by the owner in a swap.
+ * Never infer this permission from an AI-generated ID. */
+export function menuPolicyProblems(plan: PlanDraft, personalIds?: ReadonlySet<string>): string[] {
+  return [...menuVarietyProblems(plan), ...plan.recipes
+    .filter(r => r.cuisine !== "bulgarian" && !personalIds?.has(r.id))
+    .map(r => `Dish ${r.id} must use Bulgarian cuisine.`)];
 }

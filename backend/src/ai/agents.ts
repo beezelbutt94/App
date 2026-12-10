@@ -10,7 +10,7 @@ import { z } from "zod";
 import { BOARD_PROMPTS } from "./boardPrompts.js";
 import { structuredCall } from "./client.js";
 import type { UsageContext } from "../observability.js";
-import { CUISINES, CUISINE_GUIDE, DIFFICULTIES, DIFFICULTY_GUIDE, normaliseDifficulty } from "../domain/culinary.js";
+import { DIFFICULTIES, DIFFICULTY_GUIDE, normaliseDifficulty } from "../domain/culinary.js";
 import type { UnitPrice } from "../domain/grocery.js";
 import type { Ingredient, Locale, PlanDraft, Preferences, Recipe } from "../domain/types.js";
 import { seasonalContext } from "../domain/season.js";
@@ -252,7 +252,7 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
     prep_minutes: z.number().int().describe("total active + passive time until it can be served"),
     kcal_per_portion: z.number().int(),
     difficulty: z.enum(DIFFICULTIES),
-    cuisine: z.enum(CUISINES),
+    cuisine: z.enum(["bulgarian"]),
   });
   const Schema = z.object({
     recipes: z.array(groups ? Recipe.extend({ add_ons: addOnsSchema(ids, groups) }) : Recipe),
@@ -277,7 +277,7 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
         .sort((a, b) => effectivePrice(a) - effectivePrice(b)).slice(0, 3)
         .map((o) => `${o.packSize} ${i.baseUnit} @ ${effectivePrice(o).toFixed(2)} EUR${o.source === "baseline" ? " estimated" : ""}${o.validTo ? ` valid through ${o.validTo}` : ""}`).join("; ");
       return `${i.id} | ${prefs.locale === "bg" ? i.nameBg : i.nameEn} | unit ${unitFor(i)} | ` +
-        `${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""}${groups ? addOnMark(i, prefs) : ""} | ${i.perishability}, keeps ${i.shelfLifeDays}d | ` +
+        `${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""}${prefs.preferredIngredients?.includes(i.id) ? " HOUSEHOLD FAVORITE (optional)" : ""}${groups ? addOnMark(i, prefs) : ""} | ${i.perishability}, keeps ${i.shelfLifeDays}d | ` +
         `${nutrient(i.kcalPerUnit, i)} kcal, P ${nutrient(i.proteinPerUnit, i)}g C ${nutrient(i.carbsPerUnit, i)}g F ${nutrient(i.fatPerUnit, i)}g per ${i.baseUnit === "pc" ? "pc" : "100" + unitFor(i)}${packs ? ` | PACKS ${packs}` : ""}`;
     })
     .join("\n");
@@ -310,7 +310,7 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
         "1.8-2 %, fresh yeast 2-3 % (up to 5 % for sweet doughs; dry yeast is a third of the fresh amount), sugar and " +
         "fat up to 20 % in enriched doughs. Give the flour first and keep every other quantity consistent with it."
       : "- Keep recipes simple; avoid baking from scratch.",
-    "- Recipes may repeat (leftovers, batch cooking), but keep variety across the week.",
+    "- Use each dish exactly once in the entire plan. Do not rename repeated dishes.",
     "- Optimize balance within the budget, not minimum spending alone. Include substantial vegetables daily; " +
       "potatoes, rice and pasta are starches, not substitutes for vegetables. Rotate permitted protein groups " +
       "(legumes, fish, poultry, eggs, dairy or tofu) rather than relying on chicken, eggs and potatoes. " +
@@ -323,8 +323,7 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
     `Label every recipe with exactly one difficulty tier:\n${DIFFICULTY_GUIDE}\n` +
       "Most weekday meals should be novice or moderate; use test_of_skill or master_chef at most for a weekend " +
       "meal or batch-cooking day, unless the household asks for more.",
-    `Label every recipe with its cuisine. Base the menu on Bulgarian home cooking and add variety from the ` +
-      `other profiles, always within the ingredient table:\n${CUISINE_GUIDE}`,
+    "Use Bulgarian home cooking only. Label each dish bulgarian.",
     ...(ctx.startDate ? seasonalContext(ctx.startDate, prefs.days) : []),
     ctx.guidance.length ? `Nutrition guidance from the dietitian:\n${ctx.guidance.map((g) => `- ${g}`).join("\n")}` : "",
     ctx.history?.length ? `What this household told us by swapping meals in earlier menus:\n${ctx.history.map((h) => `- ${h}`).join("\n")}` : "",
@@ -382,7 +381,7 @@ const REASON_TEXT = {
   too_difficult: "it is too difficult to cook. The new meal MUST be an easier difficulty tier (or, if it was novice, quicker).",
   too_expensive: "it is too expensive. The new meal must not raise the shopping list total: build it from the free " +
     "leftovers first, then only the cheapest items.",
-  dislike_taste: "they do not like the taste. Make a clearly different dish — a different main ingredient or another cuisine.",
+  dislike_taste: "they do not like the taste. Make a clearly different dish — a different main ingredient or preparation method.",
 } as const;
 
 export async function draftReplacement(ctx: SwapContext): Promise<Omit<Recipe, "id">> {
@@ -395,7 +394,7 @@ export async function draftReplacement(ctx: SwapContext): Promise<Omit<Recipe, "
     prep_minutes: z.number().int(),
     kcal_per_portion: z.number().int(),
     difficulty: z.enum(DIFFICULTIES),
-    cuisine: z.enum(CUISINES),
+    cuisine: z.enum(["bulgarian"]),
   });
   const Schema = groups ? Base.extend({ add_ons: addOnsSchema(ids, groups) }) : Base;
   const { prefs } = ctx;
@@ -404,7 +403,7 @@ export async function draftReplacement(ctx: SwapContext): Promise<Omit<Recipe, "
     const p = ctx.prices.get(i.id)!;
     const left = ctx.leftovers.get(i.id) ?? 0;
     const free = left > 0 ? ` | FREE LEFTOVER ${i.baseUnit === "pc" ? Math.floor(left) : Math.round(left * 1000)} ${unitFor(i)} for the household` : "";
-    return `${i.id} | ${name(i)} | unit ${unitFor(i)} | ${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""}${groups ? addOnMark(i, prefs) : ""}${free}`;
+    return `${i.id} | ${name(i)} | unit ${unitFor(i)} | ${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""}${prefs.preferredIngredients?.includes(i.id) ? " HOUSEHOLD FAVORITE (optional)" : ""}${groups ? addOnMark(i, prefs) : ""}${free}`;
   }).join("\n");
   const rejected = `${ctx.rejected.name} (${ctx.rejected.difficulty}, ${ctx.rejected.cuisine}, ${ctx.rejected.prepMinutes} min; ` +
     `ingredients: ${ctx.rejected.ingredients.map((x) => x.ingredientId).join(", ")})`;
@@ -422,7 +421,7 @@ export async function draftReplacement(ctx: SwapContext): Promise<Omit<Recipe, "
     "- Never mention, suggest or garnish with any food that is not in the table — not in the name, not in the steps.",
     ...(groups ? mixedDietRules(groups) : []),
     `Difficulty tiers:\n${DIFFICULTY_GUIDE}`,
-    `Cuisines:\n${CUISINE_GUIDE}`,
+    "Use Bulgarian home cooking only. Label the dish bulgarian.",
     `Write the name and steps in ${languageName(prefs.locale)}.`,
   ].join("\n");
   const user = `Ingredients (id | name | recipe unit | cheapest price | leftovers):\n${table}` +

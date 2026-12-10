@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getBrochures, parseBrochure } from "../lib/brochures";
+import { getBrochures, parseBrochure, sofiaToday } from "../lib/brochures";
 import { CHAINS, STORES, evidenceLabel } from "../lib/brochure-sources";
 
 const row = { id:"a", source_url:"https://www.lidl.bg/c/broshura/s10020060?flyx=123", valid_from:"2026-11-13",
@@ -27,11 +27,22 @@ describe("public brochures", () => {
       row,{...row,id:"b",source_url:row.source_url.replace("123","124")}]));
     expect(result?.map(b=>b.id)).toEqual(["a","b"]);
   });
+  it("identifies different stores by issue URLs and rejects malformed expiry dates", async () => {
+    const second = { ...row, id: "b", source_url: "https://www.kaufland.bg/broshuri.html?catalog=dec1" };
+    const editions = await getBrochures(fromRows([
+      { ...row, source_label: "Kaufland" }, second, { ...row, id: "c", valid_to: "soon" },
+    ]));
+    expect(editions?.map(m => m.chain)).toEqual(["lidl", "kaufland"]);
+    expect(parseBrochure({ ...row, valid_to: "soon" }, "2026-11-15")).toBeNull();
+  });
   it("drops expired brochures on the Sofia date boundary", async()=>{
     const ok=fromRows([row]);
     vi.setSystemTime(new Date("2026-11-19T21:59:59Z"));
+    expect(sofiaToday()).toBe("2026-11-19");
     expect(await getBrochures(ok)).toHaveLength(1);
+    expect(ok).toHaveBeenLastCalledWith(expect.stringContaining("valid_to=gte.2026-11-19"),expect.any(Object));
     vi.setSystemTime(new Date("2026-11-19T22:00:00Z"));
+    expect(sofiaToday()).toBe("2026-11-20");
     expect(await getBrochures(ok)).toEqual([]);
     expect(ok).toHaveBeenLastCalledWith(expect.stringContaining("valid_to=gte.2026-11-20"),expect.any(Object));
   });

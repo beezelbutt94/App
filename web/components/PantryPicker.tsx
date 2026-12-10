@@ -7,9 +7,10 @@ import {KoIcon} from "./KoIcon";
 type Ingredient={id:string;name_bg:string;category:string|null};
 
 /** One tap adds or removes a long-life product. Uses the existing server action (one small form per chip). */
-function Chip({item,operation}:{item:Ingredient;operation:"add"|"remove"}){
+function Chip({userId,item,operation}:{userId:string;item:Ingredient;operation:"add"|"remove"}){
  const adding=operation==="add";
  return <form action={changeHouseholdStock} className="pantry-chip-form">
+  <input type="hidden" name="expectedUser" value={userId}/>
   <input type="hidden" name="kind" value="pantry"/>
   <input type="hidden" name="operation" value={operation}/>
   <input type="hidden" name="id" value={item.id}/>
@@ -22,7 +23,7 @@ function Chip({item,operation}:{item:Ingredient;operation:"add"|"remove"}){
 }
 
 /** Pantry: what is already at home on top, then every long-life product grouped by shop section. */
-export default function PantryPicker({available,selected}:{available:Ingredient[];selected:Ingredient[]}){
+export default function PantryPicker({userId,available,selected}:{userId:string;available:Ingredient[];selected:Ingredient[]}){
  const [query,setQuery]=useState("");
  const search=query.trim().toLocaleLowerCase("bg");
  const shown=useMemo(()=>available.filter(x=>x.name_bg.toLocaleLowerCase("bg").includes(search)),[available,search]);
@@ -43,7 +44,7 @@ export default function PantryPicker({available,selected}:{available:Ingredient[
    {selected.length===0
     ?<p className="pantry-empty">Още нищо не е отбелязано. Докосни продукт по-долу, за да го добавиш.</p>
     :<div className="pantry-chips">{[...selected].sort((a,b)=>a.name_bg.localeCompare(b.name_bg,"bg"))
-      .map(item=><Chip key={item.id} item={item} operation="remove"/>)}</div>}
+      .map(item=><Chip key={item.id} userId={userId} item={item} operation="remove"/>)}</div>}
   </section>
 
   <div className="pantry-search">
@@ -57,7 +58,7 @@ export default function PantryPicker({available,selected}:{available:Ingredient[
    ?<p className="pantry-empty">Няма продукт с това име. Опитай с друга дума.</p>
    :<div className="pantry-groups">{grouped.map(section=><section key={section.label} className="pantry-group">
      <h4>{section.label} <span>{section.items.length}</span></h4>
-     <div className="pantry-chips">{section.items.map(item=><Chip key={item.id} item={item} operation="add"/>)}</div>
+     <div className="pantry-chips">{section.items.map(item=><Chip key={item.id} userId={userId} item={item} operation="add"/>)}</div>
     </section>)}</div>}
  </div>;
 }

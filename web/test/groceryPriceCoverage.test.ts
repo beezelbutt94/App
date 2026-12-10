@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { priceCoverage } from "../lib/groceryPriceCoverage";
+import { priceCoverage, priceTotals, reconciledCost } from "../lib/groceryPriceCoverage";
 
 describe("grocery price disclosure for saved family menus", () => {
   it("distinguishes estimated components and never treats them as confirmed shelf prices", () => {
@@ -27,4 +27,13 @@ describe("grocery price disclosure for saved family menus", () => {
   it("recognizes fully sourced positive prices", () => {
     expect(priceCoverage([{ cost_eur: 3, price_source: "scraper" }]).hasUnverified).toBe(false);
   });
+});
+
+it("separates estimates and suppresses incomplete or inconsistent grand totals", () => {
+  const items = [{cost_eur: 1.21, price_source: "scraper"}, {cost_eur: 2.33, price_source: "baseline"}];
+  expect(priceTotals(items)).toEqual({recorded: 121, estimated: 233, unknown: 0});
+  expect(reconciledCost(items, 3.54)).toBe(3.54);
+  expect(reconciledCost(items, 4)).toBeNull();
+  expect(reconciledCost([], 0)).toBeNull();
+  expect(reconciledCost([...items, {cost_eur: 0, price_source: "unknown"}], 3.54)).toBeNull();
 });

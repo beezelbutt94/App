@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   calls: [] as { table: string; values: unknown; ids: string[] }[],
   missing: new Set<string>(),
   fail: false,
+  mismatch: "",
 }));
 vi.mock("@/lib/userApi", async (original) => {
   const real = await original<typeof import("../lib/userApi")>();
@@ -12,7 +13,13 @@ vi.mock("@/lib/userApi", async (original) => {
     ...real,
     userApi: async () => ({
       user: state.user,
-      db: { from: (table: string) => ({ update: (values: unknown) => ({ in: (_column: string, ids: string[]) => ({
+      db: { from: (table: string) => ({
+        select: () => ({ in: async (_column: string, ids: string[]) => ({
+          data: ids.map(id => ({ id, ingredient_id: "carrots", product_id: id, price_source: "scraper",
+            display_name: id === state.mismatch ? "Пюре морков и сьомга" : "Моркови" })),
+          error: null,
+        }) }),
+        update: (values: unknown) => ({ in: (_column: string, ids: string[]) => ({
         select: async () => {
           state.calls.push({ table, values, ids });
           return state.fail ? { data: null, error: { message: "down" } }
@@ -30,25 +37,25 @@ const request = (body: unknown, origin = "https://koshiyam.app") => new Request(
 });
 
 describe("POST /app/api/grocery-check", () => {
-  beforeEach(() => { state.user = { id: "u1" }; state.calls = []; state.missing = new Set(); state.fail = false; });
+  beforeEach(() => { state.user = { id: "u1" }; state.calls = []; state.missing = new Set(); state.fail = false; state.mismatch = ""; });
 
   it("refuses another origin before touching the session", async () => {
-    const res = await POST(request({ changes: [{ id: A, checked: true }] }, "https://evil.example"));
+    const res = await POST(request({ expectedUser: "u1", changes: [{ id: A, checked: true }] }, "https://evil.example"));
     expect(res.status).toBe(403);
     expect(state.calls).toHaveLength(0);
   });
   it("requires a signed-in session", async () => {
     state.user = null;
-    expect((await POST(request({ changes: [{ id: A, checked: true }] }))).status).toBe(401);
+    expect((await POST(request({ expectedUser: "u1", changes: [{ id: A, checked: true }] }))).status).toBe(401);
     expect(state.calls).toHaveLength(0);
   });
   it("rejects malformed batches without a database call", async () => {
-    expect((await POST(request({ changes: [{ id: "nope", checked: true }] }))).status).toBe(400);
-    expect((await POST(request({}))).status).toBe(400);
+    expect((await POST(request({ expectedUser: "u1", changes: [{ id: "nope", checked: true }] }))).status).toBe(400);
+    expect((await POST(request({expectedUser:"u1"}))).status).toBe(400);
     expect(state.calls).toHaveLength(0);
   });
-  it("applies a mixed batch in at most two statements that change nothing but `checked`", async () => {
-    const res = await POST(request({ changes: [{ id: A, checked: true }, { id: B, checked: false }, { id: C, checked: true }] }));
+  it("applies a mixed batch in at most two writes that change nothing but `checked`", async () => {
+    const res = await POST(request({ expectedUser: "u1", changes: [{ id: A, checked: true }, { id: B, checked: false }, { id: C, checked: true }] }));
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(state.calls).toEqual([
@@ -59,11 +66,29 @@ describe("POST /app/api/grocery-check", () => {
   });
   it("reports only the rows row level security let it change", async () => {
     state.missing.add(B);
-    const res = await POST(request({ changes: [{ id: A, checked: true }, { id: B, checked: true }] }));
+    const res = await POST(request({ expectedUser: "u1", changes: [{ id: A, checked: true }, { id: B, checked: true }] }));
     expect((await res.json()).updated).toEqual([A]);
+  });
+  it("prevents a stale offline client from marking a mismatch without losing the rest of a batch", async () => {
+    state.mismatch = A;
+    const res = await POST(request({ expectedUser: "u1", changes: [{ id: A, checked: true }, { id: B, checked: true }] }));
+    expect((await res.json()).updated).toEqual([B]);
+    expect(state.calls[0]!.ids).toEqual([B]);
   });
   it("answers 503 so the client keeps the ticks queued when the database is unavailable", async () => {
     state.fail = true;
-    expect((await POST(request({ changes: [{ id: A, checked: true }] }))).status).toBe(503);
+    expect((await POST(request({ expectedUser: "u1", changes: [{ id: A, checked: true }] }))).status).toBe(503);
   });
+});
+
+it("refuses an old account's outbox even when household sharing permits the row", async () => {
+  state.user={id:"other"}; state.calls=[];
+  expect((await POST(request({expectedUser:"u1",changes:[{id:A,checked:true}]}))).status).toBe(409);
+  expect(state.calls).toEqual([]);
+});
+
+it("refuses a legacy client that omitted its account identity", async () => {
+  state.user={id:"other"}; state.calls=[];
+  expect((await POST(request({changes:[{id:A,checked:true}]}))).status).toBe(409);
+  expect(state.calls).toEqual([]);
 });

@@ -21,8 +21,8 @@ describe("PESHETS LTD registered operator legal disclosures", () => {
       expect(html).toContain(lang === "en" ? "Varna" : "Варна");
       expect(html).toContain("11");
       expect(html).toContain("36");
-      expect(unresolvedFields).toContain(lang === "en" ? "[SUPPORT E-MAIL]" : "[ИМЕЙЛ ЗА ПОДДРЪЖКА]");
-      expect(unresolvedFields).toContain(lang === "en" ? "[DATE OF LAUNCH]" : "[ДАТА НА СТАРТИРАНЕ]");
+      expect(findLegalPlaceholders(html)).toEqual([]);
+      expect(unresolvedFields).toEqual(["support", "privacy", "effectiveDate", "dpo"]);
     });
   }
 

@@ -1,6 +1,8 @@
 "use client";
 import { useEffect } from "react";
+import {watchOfflineIdentity} from "@/lib/offlineSession";
 export default function PwaRegister(){
+ useEffect(watchOfflineIdentity,[]);
  useEffect(()=>{
   if(!("serviceWorker" in navigator))return;
   const register=()=>navigator.serviceWorker.register("/sw.js",{scope:"/"}).catch(()=>undefined);

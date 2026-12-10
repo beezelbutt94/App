@@ -1,4 +1,5 @@
 "use client";
+import { API_BASE_URL } from "@/lib/config";
 import { useEffect, useMemo, useState } from "react";
 import type { CatalogSnapshot } from "@/lib/catalogData";
 import { SPECIALS, matchesSpecial, type CatalogProduct, type Confidence, type Special } from "@/lib/catalogModel";
@@ -246,8 +247,8 @@ export default function CatalogWorkspace({ snapshot, operations }: {
         <h2>Progress, зависимости и грешки</h2>
         <div className="catalog-readiness">
           <article><span>API</span><strong>{operations.apiReady === true ? "ONLINE" : "UNVERIFIED"}</strong>
-            <a href="https://api.koshiyam.app/api/health">Health endpoint</a></article>
-          <article><span>AI Gateway</span><strong>{operations.aiGateway}</strong><small>Library fallback ≠ тест на платен AI</small></article>
+            <a href={API_BASE_URL + "/api/health"}>Health endpoint</a></article>
+          <article><span>AI Gateway credit</span><strong>{operations.aiGateway}</strong><small>Library fallback ≠ тест на платен AI</small></article>
           <article><span>Грешки</span><strong>{message(operations.openErrors, "Open")}</strong><a href="/admin">Преглед</a></article>
           <article><span>Support</span><strong>{message(operations.openTickets, "Tickets")}</strong><a href="/admin">Преглед</a></article>
           <article><span>Google OAuth</span><strong>{operations.googleEnabled === true ? "ENABLED · untested" :

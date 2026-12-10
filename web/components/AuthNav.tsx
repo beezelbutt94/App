@@ -5,6 +5,7 @@ import {useEffect,useState} from "react";
 import {SUPABASE_ANON_KEY,SUPABASE_URL} from "@/lib/config";
 import {KoIcon} from "./KoIcon";
 import {FounderAdminLink} from "./FounderAdminLink";
+import OfflineSignOut from "./OfflineSignOut";
 export function AuthNav({lang}:{lang:"bg"|"en"}){
  const [state,setState]=useState<"checking"|"guest"|"user">("checking");
  useEffect(()=>{
@@ -18,8 +19,8 @@ export function AuthNav({lang}:{lang:"bg"|"en"}){
  return <div className="ks-auth" aria-label={en?"Account":"Профил"}>
  {state==="checking"?<span className="ks-auth-pending" role="status">{en?"Checking session…":"Проверка на профила…"}</span>:state==="user"?<>
  <FounderAdminLink lang={lang}/>
- <Link className="ks-account-link" href="/app"><KoIcon name="home" size={17}/>{en?"My dashboard":"Моето табло"}</Link>
- <form action="/app/sign-out" method="post"><button className="ks-signout" type="submit">{en?"Sign out":"Изход"}</button></form>
+ <a className="ks-account-link" href="/app"><KoIcon name="home" size={17}/>{en?"My dashboard":"Моето табло"}</a>
+ <OfflineSignOut className="ks-signout" label={en?"Sign out":"Изход"}/>
  </>:<>
  <Link className="ks-signin" href={en?"/en/app/login":"/app/login"}>{en?"Log in":"Вход"}</Link>
  <Link className="ks-signup" href={en?"/en/app/login?mode=register":"/app/login?mode=register"}>{en?"Create account":"Създай профил"}<KoIcon name="arrow" size={16}/></Link>

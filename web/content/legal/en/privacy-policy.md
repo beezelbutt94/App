@@ -1,8 +1,8 @@
 # КоШиЯм — Privacy Policy
 
-**Version 1.1 · effective [DATE OF LAUNCH]**
+**Version 1.1**
 
-This policy explains how **ПЕШЕЦ ЕООД (PESHETS LTD)**, UIC **208456762**, **9000 Varna, Vladislav Varnenchik district, Vladislav Varnenchik residential area, block 11, entrance 12, floor 9, apartment 36, Bulgaria** ("we"), as data controller, processes your personal data when you use КоШиЯм, in line with the General Data Protection Regulation (EU) 2016/679 ("GDPR") and the Bulgarian Personal Data Protection Act. Contact: **[PRIVACY E-MAIL]**. [Data protection officer, if appointed: NAME, E-MAIL.]
+This policy explains how **ПЕШЕЦ ЕООД (PESHETS LTD)**, UIC **208456762**, **9000 Varna, Vladislav Varnenchik district, Vladislav Varnenchik residential area, block 11, entrance 12, floor 9, apartment 36, Bulgaria** ("we"), as data controller, processes your personal data when you use КоШиЯм, in line with the General Data Protection Regulation (EU) 2016/679 ("GDPR") and the Bulgarian Personal Data Protection Act.
 
 ## 1. Data we process, why, and on what legal basis
 
@@ -11,7 +11,7 @@ This policy explains how **ПЕШЕЦ ЕООД (PESHETS LTD)**, UIC **208456762*
 | E-mail, name, Google account ID, password hash (stored by our auth provider) | Account and sign-in | Contract (Art. 6(1)(b)) | Until you delete the account |
 | Budget, timeframe, household size, children's ages, diet, calorie target, disliked foods | Creating meal plans | Contract (Art. 6(1)(b)) | Until you change or delete them |
 | **Allergies and diet restrictions** (may reveal health information or religious beliefs) | Excluding unsafe ingredients from your plans | **Your explicit consent (Art. 9(2)(a))**, given in onboarding; you can withdraw it at any time by removing the allergies — the app then cannot protect you from them | Until you remove them or delete the account |
-| Location (GPS) — **only when you actively search for nearby stores**, never tracked in the background — and the stores you choose | Finding the nearest supported stores and their exact prices | Contract (Art. 6(1)(b)); location only with your Android permission | Rounded to about 1 km and kept with your preferences until you change them |
+| Location (GPS) — **only when you actively search for nearby stores**, never tracked in the background — and the stores you choose | Finding the nearest supported stores and their exact prices | Contract (Art. 6(1)(b)); browser permission is required for location | The browser rounds coordinates to two decimal places before sending the search. Selected stores are saved in your preferences. |
 | Generated menus and grocery lists | Showing your plans, offline access | Contract | Until you delete them or the account |
 | Subscription status, Stripe customer and subscription IDs, payment dates | Billing, the 48-hour refund, tax records | Contract; legal obligation (Art. 6(1)(c)) — Accounting Act | Invoices: 10 years as required by Bulgarian accounting law; the rest until account deletion |
 | One-way hashes of the card fingerprint (from Stripe) and of an app-specific device identifier; whether the account had a free trial | One free trial per person (fraud prevention) | Legitimate interest (Art. 6(1)(f)) in preventing repeated free trials | The hashes are kept after account deletion, unlinked from the account, so a new account cannot claim another trial; they cannot be traced back to you |
@@ -23,7 +23,7 @@ We do **not** sell your data, show third-party advertising or build advertising 
 
 ## 2. Automated processing and AI
 
-To draft menus, the AI provider receives only what a recipe needs: ingredient lists with prices, and your diet, allergies, household size and budget. **Your name, e-mail and account identity are never sent to the AI engine.** The AI's output is checked by automatic rules that remove declared allergens and enforce your diet. This processing does not produce legal or similarly significant effects within the meaning of Art. 22 GDPR; you can always change your inputs or regenerate a plan, and you can contact us for human review.
+When AI-assisted planning is enabled, the AI provider receives only what a recipe needs: ingredient lists with prices, and your diet, allergies, household size and budget. **Your name, e-mail and account identity are never sent to the AI engine.** The AI's output is checked by automatic rules that remove declared allergens and enforce your diet. This processing does not produce legal or similarly significant effects within the meaning of Art. 22 GDPR; you can always change your inputs or regenerate a plan, and you can contact us for human review.
 
 ## 3. Recipients (processors)
 
@@ -41,13 +41,13 @@ We may disclose data to authorities when required by law.
 
 ## 4. Your rights
 
-You have the right to access, rectify and erase your data, to restrict or object to processing, to data portability, and to withdraw consent at any time (without affecting earlier processing). Most actions are available in the app (*Settings*: edit preferences, export data, delete account). Otherwise write to **[PRIVACY E-MAIL]**; we reply within one month.
+You have the right to access, rectify and erase your data, to restrict or object to processing, to data portability, and to withdraw consent at any time (without affecting earlier processing). Most actions are available in the app (*Settings*: edit preferences, export data, delete account). You may also write to our registered office. We reply within one month.
 
 You may lodge a complaint with the **Commission for Personal Data Protection (КЗЛД)**, 1592 Sofia, 2 Prof. Tsvetan Lazarov Blvd., [cpdp.bg](https://cpdp.bg/), or with the authority of your EU country of residence.
 
 ## 5. Security
 
-Data is encrypted in transit (TLS) and at rest by our providers. Database access is restricted per user by row-level security; administrative keys are kept server-side only. Offline copies of your plans on your phone are stored in the app's private storage.
+Data is encrypted in transit (TLS) and at rest by our providers. Database access is restricted per user by row-level security; administrative keys are kept server-side only. Your browser stores encrypted offline copies of meal plans and shopping lists. Changes to grocery checkmarks can stay on the device until it reconnects.
 
 ## 6. Children
 

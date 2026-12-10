@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { pendingChecks, queueCheck } from "@/lib/offlineDb";
+import { currentOfflineLease, invalidateOfflineLease, pendingChecks, queueCheck } from "@/lib/offlineDb";
 import { flushChecks } from "@/lib/shoppingClient";
 import { aisleSections, applyPending, shoppingProgress, verifiedSaving, type ShoppingItem } from "@/lib/shoppingSync";
 import { formatPurchaseQuantity } from "@/lib/groceryPresentation";
+import { purchaseWarning, basketWarning, reviewSource } from "@/lib/savedPurchases";
 import { shownPrice } from "./GroceryReviewList";
 
 const eur = (value: number) => new Intl.NumberFormat("bg-BG", { style: "currency", currency: "EUR" }).format(value);
@@ -74,17 +75,25 @@ export default function ShoppingMode({ userId, menuId, items, stores }: {
     } catch {
       // No local storage (private browsing): the tick can only be kept if it reaches the server right now.
       setStorage(false);
+      const lease = await currentOfflineLease(userId).catch(() => null);
       const saved = await fetch("/app/api/grocery-check", {
         method: "POST", credentials: "same-origin", cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ changes: [{ id: item.id, checked }] }),
-      }).then((r) => r.ok, () => false);
+        body: JSON.stringify({ expectedUser: userId, changes: [{ id: item.id, checked }] }),
+      }).then(async (r) => {
+        if (r.status === 401 || r.status === 409) {
+          if (lease) await invalidateOfflineLease(lease).catch(() => undefined);
+          if (alive.current) setState("signed_out");
+        }
+        return r.ok;
+      }, () => false);
       if (!saved && alive.current) setList((current) => current.map((x) => (x.id === item.id ? { ...x, checked: !checked } : x)));
     }
   }
 
-  const progress = useMemo(() => shoppingProgress(list), [list]);
-  const sections = useMemo(() => aisleSections(hideDone ? list.filter((item) => !item.checked) : list), [list, hideDone]);
+  const purchaseReview = list.some(item => item.price_source === reviewSource);
+  const progress = useMemo(() => shoppingProgress(list.filter(item => item.price_source !== reviewSource)), [list]);
+  const sections = useMemo(() => aisleSections(hideDone ? list.filter((item) => !item.checked || item.price_source === reviewSource) : list), [list, hideDone]);
   const status = !online ? `Без връзка — ${waiting ? `${waiting} отметки чакат` : "отметките се пазят на това устройство"}`
     : state === "signed_out" ? "Влез отново, за да запишем отметките в профила"
     : state === "sending" ? "Записваме отметките…"
@@ -105,12 +114,18 @@ export default function ShoppingMode({ userId, menuId, items, stores }: {
       </div>
     </div>
     {!storage && <p className="alert" role="status">Това устройство не позволява локално запазване. Отметките се записват само при връзка с интернет.</p>}
-    {progress.total > 0 && progress.done === progress.total &&
+    {purchaseReview && <p className="alert" role="alert">{basketWarning}</p>}
+    {!purchaseReview && progress.total > 0 && progress.done === progress.total &&
       <p className="card shop-done" role="status">Всичко е в кошницата. Приятно готвене!</p>}
     {sections.map((section) => <section key={section.code} className="shop-aisle" aria-labelledby={`aisle-${section.code}`}>
       <h2 id={`aisle-${section.code}`}>{section.label}
-        <small>{section.remaining ? `остават ${section.remaining}` : "готово"}</small></h2>
+        <small>{section.items.some(i => i.price_source === reviewSource) ? "за проверка" : section.remaining ? `остават ${section.remaining}` : "готово"}</small></h2>
       <ul>{section.items.map((item) => {
+        if (item.price_source === reviewSource) return <li className="alert" key={item.id}>
+          <strong>{item.display_name}</strong>
+          <p>{purchaseWarning}</p>
+          {item.checked && <p>Има запазена отметка. Провери опаковката преди употреба.</p>}
+        </li>;
         const saving = verifiedSaving(item);
         const store = item.store_id ? stores[item.store_id] : undefined;
         return <li key={item.id}>

@@ -20,7 +20,7 @@ PATTERNS = {
     "private key": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
 }
 JWT = re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.(eyJ[A-Za-z0-9_-]{10,})\.[A-Za-z0-9_-]{10,}")
-SKIP = re.compile(r"(^|/)(test|tests)/|\.(apk|png|jpg|jpeg|webp|ico|jar|keystore|jks)$|package-lock\.json$")
+SKIP = re.compile(r"\.(apk|png|jpg|jpeg|webp|ico|jar|keystore|jks)$")
 
 
 def jwt_role(payload: str) -> str | None:
@@ -31,7 +31,7 @@ def jwt_role(payload: str) -> str | None:
 
 
 def main() -> int:
-    files = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True).stdout.split()
+    files = subprocess.run(["git", "ls-files", "-z"], capture_output=True, text=True, check=True).stdout.rstrip("\0").split("\0")
     problems = []
     for path in files:
         if SKIP.search(path):

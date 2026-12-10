@@ -1,3 +1,4 @@
+import { screenPurchases, reviewSource, basketWarning } from "@/lib/savedPurchases";
 import Link from "next/link";
 import GenerateMenu from "@/components/GenerateMenu";
 import OfflineSync from "@/components/OfflineSync";
@@ -9,7 +10,7 @@ import TodayOverview from "@/components/TodayOverview";
 import AppOverviewNav from "@/components/AppOverviewNav";
 import { todayInSofia, chooseRelevantMenu } from "@/lib/todayOverview";
 import { sessionClient } from "@/lib/supabase";
-import { priceCoverage } from "@/lib/groceryPriceCoverage";
+import { priceCoverage, reconciledCost } from "@/lib/groceryPriceCoverage";
 import { canShowFirstFreePlan } from "@/lib/menuUi";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,8 @@ type Menu = {
 type GroceryItem = {
   id: string;
   menu_id: string;
+  ingredient_id: string | null;
+  product_id: string | null;
   display_name: string;
   quantity_needed: number;
   unit: string;
@@ -70,10 +73,11 @@ export default async function MyMenus() {
     : null;
   const grocery = latestReady
     ? await client.from("grocery_items")
-        .select("id,menu_id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source,category")
+        .select("id,menu_id,ingredient_id,product_id,display_name,quantity_needed,unit,packs,cost_eur,checked,price_source,category")
         .eq("menu_id", latestReady.id).order("display_name").limit(100)
     : null;
-  const groceries = (grocery?.data ?? []) as GroceryItem[];
+  const groceries = screenPurchases((grocery?.data ?? []) as GroceryItem[]);
+  const purchaseReview = groceries.some(item => item.price_source === reviewSource);
   const coverage = priceCoverage(groceries);
 
   return <AppShell lang="bg" userId={user.id}>
@@ -87,14 +91,15 @@ export default async function MyMenus() {
         </div>
 
       </div>
-      {prefsError?<p role="alert">Настройките не могат да се заредят. Опитай отново.</p>:<GenerateMenu freeAvailable={canShowFirstFreePlan(profile?.free_plans_used,list)} pendingId={list.find(m=>m.status==="generating"&&Date.parse(m.created_at)>Date.now()-600000)?.id??null}/>}
+      {prefsError?<p role="alert">Настройките не могат да се заредят. Опитай отново.</p>:<GenerateMenu key={user.id} userId={user.id} freeAvailable={canShowFirstFreePlan(profile?.free_plans_used,list)} pendingId={list.find(m=>m.status==="generating"&&Date.parse(m.created_at)>Date.now()-600000)?.id??null}/>}
+      {purchaseReview && <p className="alert" role="alert">{basketWarning}</p>}
       <AppOverviewNav hasToday={Boolean(latestReady && planRecord?.data && !planRecord.error)} hasShopping={Boolean(latestReady)} />
       {latestReady && (planRecord?.error || !planRecord?.data
         ? <p className="alert" role="status">Не успяхме да заредим подробностите за дневното меню. Записаните менюта остават достъпни по-долу.</p>
         : <TodayOverview menuId={latestReady.id} startDate={latestReady.start_date}
             plan={planRecord.data.plan} today={today} budgetEur={latestReady.budget_eur}
-            totalCostEur={latestReady.total_cost_eur} priceDataStale={latestReady.price_data_stale}
-            safetyCheckPassed={latestReady.safety_check_passed} hasEstimatedPrices={coverage.hasUnverified} />)}
+            totalCostEur={groceries.length < 100 ? reconciledCost(groceries, latestReady.total_cost_eur) : null} priceDataStale={latestReady.price_data_stale}
+            safetyCheckPassed={latestReady.safety_check_passed && !purchaseReview} hasEstimatedPrices={coverage.hasUnverified} />)}
       {latestReady && <section className="block" id="shopping-list">
         <h2>Списък за покупки · {latestReady.start_date}</h2>
         {grocery?.error ? <p className="alert" role="alert">Неуспешно зареждане на покупките.</p>
@@ -109,11 +114,10 @@ export default async function MyMenus() {
           : <div className="grid3">
             {list.map((menu) => <article className="card" key={menu.id}>
               <h3>{menu.start_date} · {menu.days} дни</h3>
-              {menu.status === "ready" && <p><Link href={`/app/menus/${menu.id}`}>Цялата седмица · печат · CSV</Link></p>}
+              {menu.status === "ready" && <p><Link href={`/app/menus/${menu.id}`}>Цялата седмица · печат · Excel и CSV</Link></p>}
               <p><strong>{statusLabel(menu.status)}</strong></p>
               <p>Бюджет: {euro(menu.budget_eur)}</p>
-              <p>Прогнозна цена на кошницата: {euro(menu.total_cost_eur)}</p>
-              <p>Ориентировъчни спестявания: {euro(menu.savings_eur)}</p>
+              {/* Unopened baskets have not passed current product or price checks. */}
               {menu.status === "ready" && <p className="note">Възможни са прогнозни цени. Виж източниците на отделните продукти в менюто.</p>}
               {menu.status === "ready" && (!menu.safety_check_passed || menu.price_data_stale) &&
                 <p className="note" role="status">Провери отново алергените и актуалността на цените преди покупка.</p>}
@@ -123,4 +127,3 @@ export default async function MyMenus() {
     </div>
   </AppShell>;
 }
-

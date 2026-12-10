@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mealTypesFor } from "../src/ai/agents.js";
 import { ALLERGEN_KEYWORDS, exclusionReason, findAllergenWords, validatePlanSafety } from "../src/domain/safety.js";
 import { buildGroceryList } from "../src/domain/grocery.js";
+import { macroTotalsPerPortion } from "../src/domain/nutrition.js";
 import { leftovers, type ExistingLine } from "../src/domain/swap.js";
 import type { Preferences } from "../src/domain/types.js";
 import { candidates, isProperMeal, librarySwap, planFromLibrary, type LibraryInputs } from "../src/library/planner.js";
@@ -60,6 +61,15 @@ function inputsFor(p: Preferences, offers = catalogOffers()): LibraryInputs {
   const { prices, allowed } = checkFeasibility(planInputs);
   return { prefs: p, startDate: START, ingredients: CATALOG, offersByIngredient: offers, prices, allowedIds: new Set(allowed.map((i) => i.id)) };
 }
+
+it("filters a household's excluded dish title before planning and swapping", () => {
+  const base = prefs();
+  const original = candidates(inputsFor(base), "lunch").find((c) => c.lib.id.startsWith("lib-bg-sandwich-"));
+  expect(original).toBeDefined();
+  const pool = candidates(inputsFor({ ...base, excludedIngredients: [original!.recipe.name] }), "lunch");
+  expect(pool.length).toBeGreaterThan(0);
+  expect(pool.map((c) => c.lib.id)).not.toContain(original!.lib.id);
+});
 
 describe("researched Bulgarian recipes", () => {
   const additions = LIBRARY.filter((recipe) => recipe.culinaryReference);
@@ -155,6 +165,9 @@ describe("menus from the library", () => {
   ])("builds a safe menu: %s", (_, p) => {
     const { inp, plan, grocery } = planned(p);
     expect(validatePlanSafety(plan, CATALOG, inp.allowedIds, p)).toEqual([]);
+    expect(plan.recipes.every(r => r.cuisine === "bulgarian")).toBe(true);
+    expect(new Set(plan.recipes.map(r => r.name)).size).toBe(plan.days.flatMap(d => d.meals).length);
+    expect(grocery.lines.some(l => l.ingredientId === "tofu")).toBe(false);
     expect(grocery.late).toEqual([]);
     expect(grocery.total).toBeLessThanOrEqual(p.budgetEur);
     const used = plan.recipes.flatMap((r) => r.ingredients.map((x) => x.ingredientId));
@@ -244,6 +257,14 @@ describe("swaps from the library", () => {
     expect(result.reconciled.extraCost).toBeLessThanOrEqual(0.005);
     expect(validatePlanSafety(result.next, CATALOG, inp.allowedIds, p)).toEqual([]);
     expect(new Set(result.next.recipes.map((r) => r.id)).size).toBe(result.next.recipes.length);
+  });
+
+  it("checks updated exclusions against the whole menu, even if the replaced slot is unrelated", () => {
+    const kept = plan.recipes.find(r => r.id === plan.days[0]!.meals[0]!.recipeId)!;
+    const blocked = kept.ingredients[0]!.ingredientId;
+    const result = librarySwap({ ...base, prefs: { ...p, excludedIngredients: [blocked] }, reason: "dislike_taste" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.problems.some(problem => problem.includes("excluded_by_user"))).toBe(true);
   });
 
   it("never makes the list dearer when the dish was too expensive", () => {
@@ -342,7 +363,7 @@ describe("shopping coverage for the whole library", () => {
     const inp = inputsFor(prefs({ budgetEur: 200 }));
     for (const lib of LIBRARY.filter((l) => isProperMeal(l, l.meals[0]!))) {
       const recipeInputs = lib.ingredients.some(([id]) => id === "tofu")
-        ? inputsFor(prefs({ budgetEur: 200, diet: "vegan" }))
+        ? inputsFor(prefs({ budgetEur: 200, diet: "vegan", allowTofu: true }))
         : inp;
       const c = candidates(recipeInputs, lib.meals[0]!).find((x) => x.lib.id === lib.id);
       expect(c, lib.id).toBeDefined();
@@ -470,4 +491,22 @@ describe("a comfortable budget never breaks a diet", () => {
     expect(validatePlanSafety(plan, CATALOG, inp.allowedIds, p)).toEqual([]);
     expect(grocery.total).toBeLessThanOrEqual(p.budgetEur);
   });
+});
+
+it("keeps seven distinct keto days within budget without leeks or pickles in the stores", () => {
+  const p = prefs({ adults: 2, days: 7, diet: "keto", budgetEur: 150 });
+  const offers = catalogOffers(id => id !== "leeks" && id !== "pickles");
+  const inp = { ...inputsFor(p, offers), startDate: "2026-12-06" };
+  const result = planFromLibrary(inp, "dec6-local-audit-001");
+  if (!result.ok) throw new Error(result.problems.join("\n"));
+  expect(result.grocery.total).toBeLessThanOrEqual(150);
+  expect(result.grocery.late).toEqual([]);
+  expect(result.grocery.missing).toEqual([]);
+  expect(new Set(result.plan.recipes.map(r => r.name)).size).toBe(21);
+  const byId = new Map(result.plan.recipes.map(r => [r.id, r]));
+  for (const day of result.plan.days) {
+    const grams = day.meals.reduce((sum, m) =>
+      sum + macroTotalsPerPortion(byId.get(m.recipeId)!, inp.ingredients)!.carbs_g, 0);
+    expect(grams).toBeLessThanOrEqual(50);
+  }
 });

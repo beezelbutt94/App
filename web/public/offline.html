@@ -14,10 +14,11 @@ label.done{background:#eef3ee}label.done b{text-decoration:line-through;color:#5
 .warn{color:#8d4316}small{color:#526255}
 a.btn{display:inline-block;background:#165a38;color:#fff;border-radius:10px;padding:11px 14px;text-decoration:none;font-weight:650}
 details summary{cursor:pointer;font-weight:650;min-height:44px;display:flex;align-items:center}
-.days li{margin:4px 0}
+.days li{margin:4px 0}img.wallet{display:block;width:100%;background:white;image-rendering:pixelated}
 </style></head><body><header><h1>КоШиЯм</h1><strong id="net">Без връзка</strong></header>
-<p>Това е последното меню, запазено на това устройство. Отметките се пазят тук и се записват в профила, когато отвориш приложението с интернет. Цените и промоциите може да са остарели.</p>
+<p id="help">Това е последното меню, запазено на това устройство. Отметките се пазят тук и се записват в профила, когато отвориш приложението с интернет. Цените и промоциите може да са остарели.</p>
 <p id="back" hidden><a class="btn" href="/app/shopping">Има връзка — отвори приложението и запиши отметките</a></p>
+<p><a href="/app/cards">Карти</a> · <a href="/app/shopping">Покупки</a></p>
 <main id="content"><p>Зареждане на локалното меню…</p></main><script>
 "use strict";
 const DB="koshiyam-offline-v1";
@@ -25,6 +26,8 @@ const AISLES=[["produce","Плодове и зеленчуци"],["bakery","Пе
 const MEALS={breakfast:"Закуска",lunch:"Обяд",dinner:"Вечеря",snack:"Междинно хранене"};
 const VERIFIED=["kzp_open_data","scraper"];
 const el=document.getElementById("content");
+const walletMode=window.location?.pathname==="/app/cards"||(window.location?.pathname==="/offline.html"&&window.location.hash==="#wallet");
+if(walletMode)document.getElementById("help").textContent="Тук се показват само картите, изрично запазени на това устройство през последните 24 часа.";
 const node=(tag,text,parent)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);parent.append(e);return e};
 const wait=request=>new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)});
 const done=tx=>new Promise((resolve,reject)=>{tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)});
@@ -35,7 +38,7 @@ const amount=item=>{const q=Number(item.quantity_needed),u=String(item.unit||"")
  if(u==="l")return q<1?number(q*1000)+" мл":number(q)+" л";
  if(u==="pc")return number(q)+" бр.";
  return number(q)+" "+(item.unit||"")};
-const price=item=>VERIFIED.includes(item.price_source)&&Number.isFinite(Number(item.cost_eur))
+const price=item=>VERIFIED.includes(item.price_source)&&Number.isFinite(item.cost_eur)&&item.cost_eur>0
  ?new Intl.NumberFormat("bg-BG",{style:"currency",currency:"EUR"}).format(Number(item.cost_eur)):"—";
 function reconnect(){document.getElementById("net").textContent=navigator.onLine?"Има връзка":"Без връзка";
  document.getElementById("back").hidden=!navigator.onLine}
@@ -47,10 +50,26 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
  const open=indexedDB.open(DB);
  open.onupgradeneeded=()=>open.transaction.abort();
  const db=await wait(open);
+ let active=true;
+ db.onversionchange=()=>{active=false;db.close();el.replaceChildren();node("p","Приложението е обновено. Отвори го отново с интернет.",el)};
  const get=(store,id)=>wait(db.transaction(store,"readonly").objectStore(store).get(id));
- const current=await get("meta","current");
+ const current=await get("meta",walletMode?"wallet":"current");
  if(!current||current.expiresAt<Date.now()||!current.enc)throw Error("No current snapshot");
  const userId=current.userId;
+ const lease=(await get("keys","__offline_lifecycle__"))?.active;
+ if(!lease||lease.userId!==userId||current.generation!==lease.generation)throw Error("Offline session ended");
+ const sameLease=state=>state&&(!walletMode||state.walletRevision===current.walletRevision)&&state.active&&state.active.userId===userId&&state.active.generation===lease.generation&&state.active.sessionId===lease.sessionId;
+ const lifecycle=typeof BroadcastChannel!=="undefined"?new BroadcastChannel("koshiyam-offline-lifecycle"):null;
+ async function recheck(){
+  if(!active)return;
+  try{if(current.expiresAt>Date.now()&&sameLease(await get("keys","__offline_lifecycle__")))return;}
+  catch{/* A closed database also ends the displayed snapshot. */}
+  active=false;el.replaceChildren();node("p","Сесията е прекратена или профилът е сменен. Отвори приложението с интернет.",el);
+  db.close();if(lifecycle)lifecycle.close();
+ }
+ if(lifecycle)lifecycle.onmessage=recheck;
+ window.addEventListener("pageshow",recheck);
+ window.addEventListener("focus",recheck);
  // Records are encrypted with this account's device key (lib/offlineCrypto.ts). The key cannot be exported;
  // each record is bound to its store, id and account, so a swapped or altered record fails to open.
  if(!db.objectStoreNames.contains("keys")||!(window.crypto&&crypto.subtle))throw Error("No key store");
@@ -58,7 +77,7 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
  if(!keyRow||!keyRow.key)throw Error("No key");
  const aad=(store,id)=>new TextEncoder().encode(store+"|"+id+"|"+userId);
  const unseal=async(store,rec)=>{
-  if(!rec||rec.userId!==userId||rec.expiresAt<Date.now()||!rec.enc)throw Error("Missing record");
+  if(!rec||rec.userId!==userId||rec.generation!==lease.generation||rec.expiresAt<Date.now()||!rec.enc)throw Error("Missing record");
   const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:rec.enc.iv,additionalData:aad(store,rec.id)},keyRow.key,rec.enc.data);
   return JSON.parse(new TextDecoder().decode(plain));
  };
@@ -68,20 +87,51 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
   return {iv,data};
  };
  const pointer=await unseal("meta",current);
+ if(walletMode){
+  if(!Array.isArray(pointer)||pointer.length>20||!pointer.length||!current.walletRevision)throw Error("Missing wallet");
+  if(!sameLease(await get("keys","__offline_lifecycle__"))||!active||Date.now()>=current.expiresAt)throw Error("Session ended");
+  el.replaceChildren();
+  node("h2","Карти за отстъпки",el);
+  for(const [index,card] of pointer.entries()){
+   if(typeof card.png!=="string"||card.png.length>349528||!/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(card.png))throw Error("Invalid barcode");
+   const section=node("details",undefined,el);
+   node("summary",String(card.chain)+" · Карта "+(index+1),section);
+   const image=node("img",undefined,section);
+   image.alt="Код за сканиране";image.className="wallet";
+   image.src="data:image/png;base64,"+card.png;
+  }
+  window.setTimeout(recheck,Math.max(0,current.expiresAt-Date.now()));
+  return;
+ }
  const menuId=pointer.menuId,stores=pointer.stores||{};
  const menu=await unseal("menus",await get("menus",menuId));
  const basketRecord=await get("groceries",menuId);
  const basket=await unseal("groceries",basketRecord);
  const canQueue=db.objectStoreNames.contains("outbox");
  const items=Array.isArray(basket)?basket:[];
+ if(canQueue){
+  const pending=await wait(db.transaction("outbox","readonly").objectStore("outbox").index("userId").getAll(IDBKeyRange.only(userId)));
+  const changes=new Map(pending.filter(p=>p.menuId===menuId&&p.generation===lease.generation).map(p=>[p.id,p.checked]));
+  for(const item of items)if(changes.has(item.id))item.checked=changes.get(item.id);
+ }
+ if(!active||!sameLease(await get("keys","__offline_lifecycle__")))throw Error("Offline session ended");
  el.replaceChildren();
+
+ const screened=i=>i.identity_screen==="v1"&&i.price_source!=="identity_review";
+ const eligible=items.filter(screened);
+ if(eligible.length!==items.length)node("p","Има продукти за проверка. Не ги купувай по този списък. Отвори менюто с интернет.",el).className="warn";
+ const amounts=items.map(i=>!screened(i)?null:price(i)!=="—"||i.price_source==="baseline"&&Number.isFinite(i.cost_eur)&&i.cost_eur>0?Math.round(i.cost_eur*100):null);
+ const cents=amounts.reduce((sum,value)=>sum+(value??0),0);
+ const complete=items.length>0&&amounts.every(v=>v!==null)&&Number.isFinite(menu.total_cost_eur)&&Math.round(menu.total_cost_eur*100)===cents;
+ node("p",(items.some(i=>i.price_source==="baseline")?"Прогнозна кошница: ":"Изчислена кошница: ")+(complete?
+  new Intl.NumberFormat("bg-BG",{style:"currency",currency:"EUR"}).format(cents/100):"Липсват данни за пълната сума"),el);
 
  const bar=node("div",undefined,el);bar.className="bar";
  const count=node("strong","",bar);const waiting=node("small","",bar);
- const progress=node("progress",undefined,bar);progress.max=Math.max(items.length,1);
+ const progress=node("progress",undefined,bar);progress.max=Math.max(eligible.length,1);
  async function refreshBar(){
-  count.textContent=items.filter(i=>i.checked).length+" / "+items.length+" ";
-  progress.value=items.filter(i=>i.checked).length;
+  count.textContent=eligible.filter(i=>i.checked).length+" / "+eligible.length+" ";
+  progress.value=eligible.filter(i=>i.checked).length;
   if(!canQueue){waiting.textContent="само за преглед";return}
   const queued=await wait(db.transaction("outbox","readonly").objectStore("outbox").index("userId").count(IDBKeyRange.only(userId)));
   waiting.textContent=queued?queued+" отметки чакат запис в профила":"няма чакащи отметки";
@@ -89,16 +139,38 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
  async function toggle(item,checked){
   // Encrypt the updated list first (it cannot be done inside a transaction), then write the list and the
   // queued tick in one transaction: they can never disagree.
-  const next=items.map(x=>x&&x.id===item.id?Object.assign({},x,{checked}):x);
-  const enc=await sealed("groceries",menuId,next);
-  const tx=db.transaction(["groceries","outbox"],"readwrite");
-  tx.objectStore("groceries").put(Object.assign({},basketRecord,{enc}));
-  tx.objectStore("outbox").put({id:item.id,menuId,userId,checked,at:Date.now()});
-  await done(tx);
+  for(;;){
+   const prior=await get("groceries",menuId);
+   const latest=await unseal("groceries",prior);
+   if(!latest.some(x=>x.id===item.id&&screened(x)))throw Error("Item changed");
+   const next=latest.map(x=>x.id===item.id?Object.assign({},x,{checked}):x);
+   const enc=await sealed("groceries",menuId,next);
+   const tx=db.transaction(["groceries","outbox","keys"],"readwrite"),complete=done(tx);
+   const check=tx.objectStore("keys").get("__offline_lifecycle__");
+   let retry=false;
+   check.onsuccess=()=>{
+    if(!sameLease(check.result)){tx.abort();return;}
+    const groceries=tx.objectStore("groceries"),read=groceries.get(menuId);
+    read.onsuccess=()=>{
+     if(read.result?.enc?.iv.toString()!==prior.enc.iv.toString()){retry=true;return;}
+     groceries.put(Object.assign({},prior,{enc}));
+     const outbox=tx.objectStore("outbox"),prev=outbox.get(item.id);
+     prev.onsuccess=()=>outbox.put({id:item.id,menuId,userId,checked,at:Math.max(Date.now(),(prev.result?.at||0)+1),generation:lease.generation});
+    };
+   };
+   await complete;
+   if(!retry)break;
+  }
   item.checked=checked;
  }
 
+ let writes=Promise.resolve();
+ window.addEventListener("online",async()=>{
+  await writes;
+  if(active&&sameLease(await get("keys","__offline_lifecycle__")))window.location.replace("/app/shopping");
+ });
  node("h2","Списък за покупки · меню от "+menu.start_date,el);
+ node("p","Запазеният списък не потвърждава състава на опаковките. Провери етикетите и предупрежденията за алергени.",el);
  if(!menu.safety_check_passed||menu.price_data_stale)node("p","ВНИМАНИЕ: ограниченията или цените изискват повторна проверка.",el).className="warn";
  if(!canQueue)node("p","Отвори приложението веднъж с интернет, за да можеш да отмяташ и без връзка.",el).className="warn";
  const rank=new Map(AISLES.map((a,i)=>[a[0],i]));
@@ -108,23 +180,34 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
  for(const [i,group] of [...groups].sort((a,b)=>a[0]-b[0])){
   const sec=node("section",undefined,el);const head=node("h3",AISLES[i][1],sec);
   const left=node("small","",head);
-  const tally=()=>{const n=group.filter(x=>!x.checked).length;left.textContent=n?"остават "+n:"готово"};tally();
+  const tally=()=>{const n=group.filter(x=>!x.checked).length;left.textContent=group.some(i=>!screened(i))?"за проверка":n?"остават "+n:"готово"};tally();
   const list=node("ul",undefined,sec);
   for(const item of group.sort((a,b)=>String(a.display_name).localeCompare(String(b.display_name),"bg"))){
+   if(!screened(item)){
+    const warning=node("li",undefined,list);
+    node("b",item.display_name,warning);
+    node("p",item.identity_screen==="review"
+     ?"Не купувай и не използвай този продукт за рецептата. Не можем да потвърдим, че е подходящата храна."
+     :"Не купувай по този стар запис. Обнови списъка при връзка с интернет.",warning).className="warn";
+    continue;
+   }
    const row=node("label",undefined,node("li",undefined,list));if(item.checked)row.className="done";
    const box=node("input",undefined,row);box.type="checkbox";box.checked=Boolean(item.checked);box.disabled=!canQueue;
    const main=node("div",undefined,row);node("b",item.display_name,main);
    const store=item.store_id&&stores[item.store_id];
    node("span",amount(item)+" · "+number(Number(item.packs))+" оп."+(store?" · "+store:""),main);
-   node("span",price(item),row);
+   const kind=Number.isFinite(item.cost_eur)&&item.cost_eur>0?item.price_source:null;
+   const label=kind==="scraper"?"Записана каталожна цена":kind==="kzp_open_data"?"Публични ценови данни":kind==="baseline"?"Ориентировъчна оценка — без точна цена":"Непотвърдена цена";
+   node("span",price(item)+" · "+label,row);
    box.addEventListener("change",async()=>{
     const want=box.checked;
-    try{await toggle(item,want);row.className=want?"done":"";tally();await refreshBar()}
+    try{const saving=writes.then(()=>toggle(item,want));writes=saving.catch(()=>{});await saving;row.className=want?"done":"";tally();await refreshBar()}
     catch(e){box.checked=!want}
    });
   }
  }
  await refreshBar();
+ if(!active)throw Error("Offline session ended");
 
  const week=node("details",undefined,el);node("summary","Хранене по дни",week);
  const byRecipe=new Map(((menu.plan&&menu.plan.recipes)||[]).map(r=>[r.id,r]));
@@ -133,5 +216,5 @@ window.addEventListener("online",reconnect);window.addEventListener("offline",re
   for(const meal of day.meals||[]){const r=byRecipe.get(meal.recipe_id);
    node("li",(MEALS[meal.meal_type]||"Хранене")+": "+((r&&r.name)||"Рецепта"),ul)}}
  node("small","Информацията е записана локално. Не използвай остарели промоции като потвърдени цени.",el);
-})().catch(()=>{el.replaceChildren();node("p","Няма запазено офлайн меню на това устройство. Отвори готово меню веднъж с интернет, за да го запазиш.",el)});
+})().catch(()=>{el.replaceChildren();node("p",walletMode?"Няма запазени офлайн карти с валиден срок. Отвори картите с интернет.":"Няма запазено офлайн меню на това устройство. Отвори готово меню веднъж с интернет, за да го запазиш.",el)});
 </script></body></html>

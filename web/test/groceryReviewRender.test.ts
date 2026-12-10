@@ -21,7 +21,9 @@ describe("Grocery explorer markup", () => {
     expect(html).toContain("Ориентировъчна оценка");
     expect(html).toContain("Записана каталожна цена");
     expect(html).toContain("За 1 продукт");
-    expect(html).not.toContain("18,00");
+    // Only the distinctly labelled estimate subtotal may contain this amount.
+    expect(html).toContain("по оценки 18,00");
+    expect(html.replace("по оценки 18,00", "")).not.toContain("18,00");
     expect(html).toContain("3,00");
     const print = html.split('class="grocery-print-only"')[1] ?? "";
     expect(print).toContain("Ориентировъчна оценка");

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { OFFLINE_DB_NAME } from "../lib/offlineDb";
 import { AISLES } from "../lib/shoppingSync";
 
-const read = (file: string) => readFileSync(resolve(process.cwd(), file), "utf8");
+const read = (file: string) => readFileSync(resolve(process.cwd(), file), "utf8").replace(/\r\n/g, "\n");
 
 describe("offline shopping shell", () => {
   const offline = read("public/offline.html");
@@ -19,7 +19,7 @@ describe("offline shopping shell", () => {
   });
   it("offline page renders cached data as text only and queues ticks with the list in one transaction", () => {
     expect(offline).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write|eval\(/);
-    expect(offline).toContain('db.transaction(["groceries","outbox"],"readwrite")');
+    expect(offline).toContain('db.transaction(["groceries","outbox","keys"],"readwrite")');
   });
   it("offline page decrypts with the account's device key and the same record binding as the app", () => {
     expect(offline).toContain('store+"|"+id+"|"+userId');

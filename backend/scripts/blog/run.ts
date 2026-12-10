@@ -14,7 +14,7 @@ import { aiUnavailable } from "../../src/ai/client.ts";
 import { checkArticle } from "../../src/blog/checks.ts";
 import { research, type Source } from "../../src/blog/sources.ts";
 import { TOPIC_SEEDS, bgSlug, topicKey } from "../../src/blog/topics.ts";
-import { writeArticle, writeChangeNote, type ArticleTextDraft, type MergedChange } from "../../src/blog/writer.ts";
+import { writeArticle, type ArticleTextDraft } from "../../src/blog/writer.ts";
 import { SEED_POSTS } from "../../../web/content/blog/seed.ts";
 
 const args = process.argv.slice(2);
@@ -127,7 +127,7 @@ async function articles(db: SupabaseClient, section: "food" | "tricks") {
     try {
       await writeOne(dryRun ? null : db, topic, key);
     } catch (err) {
-      if (aiUnavailable(err)) { console.warn("AI is unavailable (credit, key or outage): stopping without using up topic attempts"); return; }
+      if (aiUnavailable(err)) { throw new Error("Blog writing unavailable. No attempt charged for this topic. Check provider access."); }
       const message = (err as Error).message.slice(0, 480);
       console.warn(`failed: ${topic.topic_en}: ${message}`);
       if (!dryRun) {
@@ -165,22 +165,25 @@ async function maintenance(db: SupabaseClient) {
   let written = 0;
   for (const p of pulls) {
     if (done.has(`pr:${p.number}`) || written >= 3) continue;
-    const files = (await github<{ filename: string }[]>(`/pulls/${p.number}/files?per_page=100`)).map((f) => f.filename);
-    const change: MergedChange = { number: p.number, title: p.title, body: p.body ?? "", mergedAt: p.merged_at!, files };
-    let note;
-    try {
-      note = await writeChangeNote(change);
-    } catch (err) {
-      if (aiUnavailable(err)) { console.warn("AI is unavailable: maintenance posts will be written on the next run"); return; }
-      console.warn(`#${p.number}: ${(err as Error).message}`); continue;
-    }
-    const check = checkArticle({ section: "maintenance", foodCategory: null, bg: note.bg, en: note.en, citedUrls: [], research: [] });
-    const status = !note.user_facing ? "withdrawn" : check.publish ? "published" : "review";
-    const notes = note.user_facing ? check.notes : ["not user-facing: kept out of the blog", ...check.notes];
+    // A merged PR is evidence of integration only. Queue a bilingual editorial draft.
+    // Never put the PR body into an article, call a paid model, or mark a release as shipped.
     const key = `change-${p.number}`;
-    const common = { section: "maintenance", translation_key: key, food_category: null, tags: [note.kind === "fix" ? "fix" : note.kind === "feature" ? "feature" : "improvement"],
+    const status = "review";
+    const notes = ["Verify release date, deployment aliases and user-visible behaviour before publishing."];
+    const common = {section: "maintenance", translation_key: key, food_category: null, tags: ["improvement"],
       sources: [], status, check_notes: notes, origin: "agent", source_ref: `pr:${p.number}`, agent_run: runRef,
-      published_at: status === "published" ? p.merged_at : null };
+      published_at: null};
+    const merged = p.merged_at!.slice(0,10);
+    const reference = `PR #${p.number} · ${merged}`;
+    const draft = (title: string, summary: string, heading: string) => ({
+      title, summary, key_points: [reference], sections: [{ heading, paragraphs: [summary], bullets: [] }],
+      quick_tips: [], fun_fact: null,
+    });
+    const note = {
+      bg: draft(`Промяна №${p.number}`, `Промяната е приета на ${merged}. Пускането ѝ в приложението предстои да се потвърди.`, "Проверка"),
+      en: draft(`Change #${p.number}`, `Merged on ${merged}. Availability in the application still needs verification.`, "Verification"),
+    };
+    notes.push(reference, p.title.slice(0,200));
     if (dryRun) { console.log(JSON.stringify({ pr: p.number, status, notes, bg: note.bg.title, en: note.en.title })); written++; continue; }
     must(await db.from("blog_posts").insert([
       { ...common, locale: "bg", slug: await freeSlug(db, "bg", bgSlug(note.bg.title)), title: note.bg.title, summary: note.bg.summary, body: body(note.bg) },

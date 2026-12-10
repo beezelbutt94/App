@@ -24,7 +24,7 @@ const call = (t?: string) => requireUser(new Request("https://api.example/x", { 
 const saved = { ...process.env };
 beforeAll(() => {
   Object.assign(process.env, {
-    SUPABASE_URL: URL_, SUPABASE_JWKS: JSON.stringify({ keys: [jwk] }), SUPABASE_SECRET_KEY: "sb_secret_test_key_for_unit_tests",
+    SUPABASE_URL: URL_, SUPABASE_JWKS: JSON.stringify({ keys: [jwk] }), SUPABASE_SECRET_KEY: "sb_secret_" + "x".repeat(24),
     ANTHROPIC_API_KEY: "test-anthropic-key", PUBLIC_BASE_URL: "https://api.example", CRON_SECRET: "cron-secret-for-tests",
   });
 });

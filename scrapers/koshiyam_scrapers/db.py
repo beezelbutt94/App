@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date
 from decimal import Decimal
 
 import psycopg
+from psycopg.types.json import Jsonb
+
+from .kaufland_items import HELD, SCOPED, SHELF
 
 log = logging.getLogger(__name__)
 
@@ -73,7 +76,17 @@ class Database:
             role = cur.fetchone()
         self.conn.rollback()
         if role != ("koshiyam_scraper", False, False):
-            raise PermissionError("TinyFish ingestion requires the restricted koshiyam_scraper database role")
+            raise PermissionError("Ingestion requires the restricted koshiyam_scraper database role")
+
+    def check_storage(self) -> None:
+        """Early warning only. Never delete history or stop a run based on a quota estimate."""
+        with self.conn.cursor() as cur:
+            cur.execute("select pg_database_size(current_database()), pg_total_relation_size('public.prices')")
+            total, prices = cur.fetchone()
+        self.conn.rollback()
+        log.info("Database size: %d bytes, prices including indexes: %d bytes", total, prices)
+        if total >= 450_000_000:
+            print("::warning::Database near or above the Free size allowance. Check billed usage and disk/WAL headroom.")
 
     # --- runs -----------------------------------------------------------------------------
     def start_run(self, source: str, chain: str | None) -> int:
@@ -311,6 +324,12 @@ class Database:
             )
             with cur.copy("copy stage_products from stdin") as copy:
                 for p in rows:
+                    if p.chain == "kaufland" and p.code.startswith("kzp:"):
+                        item = SCOPED.get(p.code)
+                        if not item or p.is_low_quality or (
+                            p.name, p.ingredient_id, p.pack_size, p.pack_unit, p.sold_by_weight
+                        ) != (item.name, item.ingredient, item.size, item.unit, item.loose):
+                            continue
                     copy.write_row((p.chain, p.code, p.name, p.ingredient_id, p.pack_size, p.pack_unit,
                                     p.quality_score, p.is_low_quality, p.low_quality_reason, p.image_url,
                                     p.sold_by_weight))
@@ -327,6 +346,7 @@ class Database:
                        case when ing.id is not null then now() end
                 from stage_products st
                 left join public.ingredients ing on ing.id = st.ingredient_id
+                where st.chain <> 'kaufland' or st.code not like 'kzp:%' or ing.id is not null
                 on conflict (chain_code, external_code) do update
                   set raw_name = excluded.raw_name,
                       image_url = coalesce(excluded.image_url, public.products.image_url),
@@ -347,9 +367,19 @@ class Database:
                       normalized_at = coalesce(public.products.normalized_at, excluded.normalized_at)
                 -- A reused numeric Kaufland code must never rename an existing
                 -- product (including one whose manual/AI match is protected).
-                where excluded.chain_code <> 'kaufland' or excluded.external_code !~ '^[0-9]+$'
+                where (excluded.chain_code <> 'kaufland' or excluded.external_code !~ '^[0-9]+$'
                    or lower(btrim(regexp_replace(public.products.raw_name, '[[:space:]]+', ' ', 'g')))
-                    = lower(btrim(regexp_replace(excluded.raw_name, '[[:space:]]+', ' ', 'g')))
+                    = lower(btrim(regexp_replace(excluded.raw_name, '[[:space:]]+', ' ', 'g'))))
+                  and (excluded.chain_code <> 'kaufland' or excluded.external_code not like 'kzp:%')
+                  and (public.products.raw_name, public.products.image_url, public.products.ingredient_id,
+                       public.products.pack_size, public.products.pack_unit, public.products.sold_by_weight,
+                       public.products.quality_score, public.products.is_low_quality, public.products.low_quality_reason,
+                       public.products.normalized_by)
+                  is distinct from
+                      (excluded.raw_name, coalesce(excluded.image_url, public.products.image_url),
+                       excluded.ingredient_id, excluded.pack_size, excluded.pack_unit, excluded.sold_by_weight,
+                       excluded.quality_score, excluded.is_low_quality or public.products.is_low_quality,
+                       coalesce(excluded.low_quality_reason, public.products.low_quality_reason), excluded.normalized_by)
                 """
             )
             count = cur.rowcount
@@ -371,28 +401,72 @@ class Database:
                 " on commit drop"
             )
             n = 0
+            scoped = False
+            held = 0
             with cur.copy("copy stage_prices from stdin") as copy:
                 for p in prices:
+                    if p.chain == "kaufland":
+                        if p.source == "kzp_open_data" and (p.product_code in HELD or p.product_code in SHELF):
+                            held += 1
+                            continue
+                        scoped = scoped or p.product_code.startswith("kzp:")
                     copy.write_row((p.chain, p.product_code, p.store_external_id, p.price_eur, p.promo_price_eur,
                                     p.valid_from, p.valid_to, p.source, p.loyalty_price_eur, p.observed_name))
                     n += 1
+            if held:
+                log.warning("Kaufland KZP: %d prices withheld from legacy codes", held)
             if n == 0:
                 self.conn.rollback()
                 return 0, 0, 0
+            if scoped:
+                # Verify the complete stored mapping again and hold it until the
+                # prices commit. A changed manual/AI mapping cannot inherit prices.
+                cur.execute(
+                    """
+                    with eligible as materialized (
+                        select p.external_code, p.raw_name
+                        from jsonb_to_recordset(%s) as item(
+                            code text, name text, ingredient text, size numeric, unit text, loose boolean)
+                        join public.products p on p.chain_code = 'kaufland' and p.external_code = item.code
+                        where p.raw_name = item.name and p.ingredient_id = item.ingredient
+                          and p.pack_size = item.size and p.pack_unit = item.unit
+                          and p.sold_by_weight = item.loose and p.is_low_quality = false
+                        order by p.external_code for share of p
+                    )
+                    delete from stage_prices s
+                    where s.chain = 'kaufland' and left(s.product_code, 4) = 'kzp:'
+                      and (s.source is distinct from 'kzp_open_data' or s.store_external_id is null
+                           or s.store_external_id !~ '^BG[0-9]+$'
+                           or not exists (
+                             select from eligible e where e.external_code = s.product_code
+                               and e.raw_name = s.observed_name))
+                    """,
+                    (Jsonb([{"code": k, **asdict(v)} for k, v in SCOPED.items()]),),
+                )
+                if cur.rowcount:
+                    log.warning("Kaufland KZP: %d prices failed the separate shelf identity check", cur.rowcount)
             # Price rows arrive in a separate transaction from product upserts.
             # Recheck persisted identity here, also excluding conflicts from freshness counts.
             cur.execute(
                 """
+                with rejected as (
                 delete from stage_prices s
                 where s.chain = 'kaufland' and s.source = 'kzp_open_data' and s.product_code ~ '^[0-9]+$'
                   and not exists (
                       select from public.products p where p.chain_code = s.chain and p.external_code = s.product_code
                       and lower(btrim(regexp_replace(s.observed_name, '[[:space:]]+', ' ', 'g')))
                         = lower(btrim(regexp_replace(p.raw_name, '[[:space:]]+', ' ', 'g'))))
+                returning s.product_code
+                )
+                select count(*), count(distinct product_code),
+                       array(select distinct left(product_code, 24) from rejected order by 1 limit 20)
+                  from rejected
                 """
             )
-            if cur.rowcount:
-                log.warning("Kaufland KZP: skipped %d prices with unverified product identities", cur.rowcount)
+            skipped, unique, examples = cur.fetchone()
+            if skipped:
+                log.warning("Kaufland KZP: skipped %d prices with unverified product identities"
+                            " (%d distinct codes, first 20: %s)", skipped, unique, examples)
             cur.execute(
                 """
                 insert into public.prices (product_id, store_id, price_eur, promo_price_eur, valid_from, valid_to, source,
@@ -427,7 +501,7 @@ class Database:
             cur.execute(
                 """
                 select count(distinct p.id), count(distinct p.id) filter (
-                    where not p.quarantined and pr.pack_size > 0 and pr.pack_unit is not null
+                    where not p.quarantined and not pr.is_low_quality and pr.pack_size > 0 and pr.pack_unit is not null
                       and p.valid_from <= today and (p.valid_to is null or p.valid_to >= today)
                       and (p.valid_from >= today - 14
                            or (pr.chain_code = 'kaufland' and p.source = 'scraper' and p.valid_to is not null))

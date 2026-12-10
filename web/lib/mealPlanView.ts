@@ -142,12 +142,12 @@ function csvField(input: string): string {
   const safe = /^[\s\u0000-\u001f]*[=+@\-]/.test(input) ? "'" + input : input;
   return '"' + safe.replace(/"/g, '""') + '"';
 }
-export function groceryCsv(rows: ExportLine[]): string {
+export function groceryCsv(rows: ExportLine[], delimiter: "," | ";" = ","): string {
   const header = ["Продукт", "Необходимо количество", "Мярка", "Опаковки", "Цена EUR", "Купено", "Източник"];
-  const result = [header.map(csvField).join(",")];
+  const result = [header.map(csvField).join(delimiter)];
   for (const r of rows) result.push([
     r.display_name, String(r.quantity_needed), r.unit, String(r.packs),
     String(r.cost_eur), r.checked ? "Да" : "Не", r.price_source,
-  ].map(csvField).join(","));
+  ].map(csvField).join(delimiter));
   return "\uFEFF" + result.join("\r\n") + "\r\n";
 }

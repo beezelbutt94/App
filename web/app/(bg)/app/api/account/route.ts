@@ -1,6 +1,9 @@
+import { qaApiFetch } from "@/lib/qaApiFetch";
 import { API_BASE_URL } from "@/lib/config";
-import { parseAccountAction, safeStripeUrl, type AccountAction } from "@/lib/billingPlans";
-import { limitedJson, noStore, sameOrigin, userApi } from "@/lib/userApi";
+import { DISPLAYED_ACCOUNT_HEADER, cancellationOutcome, unconfirmedAction, parseAccountAction, safeStripeUrl, type AccountAction } from "@/lib/billingPlans";
+import { limitedJson, noStore, sameOrigin } from "@/lib/userApi";
+
+import { sessionClient } from "@/lib/supabase";
 
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: noStore });
 
@@ -27,39 +30,51 @@ const MESSAGES: Record<string, string> = {
  */
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return reply({ error: "Невалиден източник." }, 403);
-  const { db, user } = await userApi();
-  if (!user) return reply({ error: "Влез отново." }, 401);
+  const db = await sessionClient();
+  const { data: { session }, error } = await db.auth.getSession();
+  if (error || !session?.access_token) return reply({ error: "Влез отново." }, 401);
+  // Verify the exact token forwarded below. A tab showing account A must not act
+  // for account B after another tab changes the browser's session cookie.
+  const auth = await db.auth.getUser(session.access_token);
+  if (auth.error || !auth.data.user) return reply({ error: "Влез отново." }, 401);
+  if (request.headers.get(DISPLAYED_ACCOUNT_HEADER) !== auth.data.user.id)
+    return reply({ error: "Профилът е променен. Обнови страницата и провери с кой профил си влязъл." }, 409);
   let action: AccountAction;
   try { action = parseAccountAction(await limitedJson(request)); }
   catch (e) { return reply({ error: e instanceof SyntaxError ? "Невалидна заявка." : e instanceof Error ? e.message : "Невалидна заявка." }, 400); }
-  const { data: { session } } = await db.auth.getSession();
-  if (!session) return reply({ error: "Влез отново." }, 401);
+
 
   const target = upstream(action);
+  const unknown = () => reply({ error: unconfirmedAction }, 503);
   try {
-    const response = await fetch(`${API_BASE_URL}${target.path}`, {
-      method: "POST", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+    const response = await qaApiFetch(`${API_BASE_URL}${target.path}`, {
+      method: "POST", redirect: "error", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
       body: JSON.stringify(target.body), signal: AbortSignal.timeout(20000), cache: "no-store",
     });
     const body = await response.json().catch(() => null) as Record<string, unknown> | null;
     if (!response.ok) {
+      if (response.status >= 500 && (action.action === "delete" || action.action === "cancel")) return unknown();
       const code = typeof (body?.error as { code?: unknown } | undefined)?.code === "string" ? (body!.error as { code: string }).code : "";
       return reply({ error: MESSAGES[code] ?? "Действието не може да се изпълни в момента. Опитай отново." }, response.status >= 500 ? 503 : response.status);
     }
     if (action.action === "checkout" || action.action === "portal") {
-      const url = safeStripeUrl(body?.url);
+      const url = safeStripeUrl(body?.url, action.action);
       return url ? reply({ url }) : reply({ error: "Плащанията временно не са достъпни. Опитай по-късно." }, 503);
     }
     if (action.action === "cancel") {
       const outcome = body?.outcome;
-      return reply({ outcome: outcome === "refund_pending" || outcome === "trial_cancelled" ? outcome : "cancel_at_period_end",
+      if (!cancellationOutcome(outcome) ||
+          (body?.access_until != null && (typeof body.access_until !== "string" || !Number.isFinite(Date.parse(body.access_until)))))
+        return unknown();
+      return reply({ outcome,
         access_until: typeof body?.access_until === "string" ? body.access_until : null,
         amount_eur: typeof body?.amount_eur === "number" ? body.amount_eur : null });
     }
     // The account is gone: end this browser's session as well.
-    await db.auth.signOut({ scope: "local" });
+    if (body?.deleted !== true) return unknown();
+    await db.auth.signOut({ scope: "local" }).catch(() => undefined);
     return reply({ deleted: true });
   } catch {
-    return reply({ error: "Няма връзка с услугата. Опитай отново." }, 503);
+    return unknown();
   }
 }

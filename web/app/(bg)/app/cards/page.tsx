@@ -1,4 +1,6 @@
 import "./wallet.css";
+import {offlineWalletEnabled} from "@/lib/offlineWalletFlag";
+import OfflineWallet from "@/components/OfflineWallet";
 import {redirect} from "next/navigation";
 import {AppShell} from "@/components/AppShell";
 import {sessionClient} from "@/lib/supabase";
@@ -14,8 +16,8 @@ export default async function Cards({searchParams}:{searchParams:Promise<{notice
  const {data,error}=await db.from("loyalty_cards").select("id,label,chain_code,barcode_format").eq("owner_id",user.id).order("label").limit(20);
  const cards=data??[];
  const messages:Record<string,string>={
-  saved:"Картата е запазена. Отвори „Карти“ в Android и синхронизирай, за да е достъпна офлайн.",
-  removed:"Картата е премахната. Свързаните устройства ще отразят това при синхронизация.",
+  saved:"Картата е запазена в профила.",
+  removed:"Картата е премахната от профила.",
   invalid:"Провери номера, формата и контролната цифра на баркода.",
   error:"Картата не може да се запази. Лимитът е 20 карти. Опитай отново по-късно."
  };
@@ -28,6 +30,8 @@ export default async function Cards({searchParams}:{searchParams:Promise<{notice
     <p className="ks-wallet-count" aria-live="polite">{cards.length} от 20 карти</p>
    </header>
    {notice&&messages[notice]&&<p className="ks-wallet-notice" role="status">{messages[notice]}</p>}
+   {!error&&offlineWalletEnabled()&&<OfflineWallet userId={user.id}
+     cards={cards.map(card=>({id:card.id,chain:cardChains[card.chain_code as keyof typeof cardChains]??"Магазин"}))}/>}
    <section aria-labelledby="wallet-list-title">
     <h2 id="wallet-list-title">Запазени карти</h2>
     {error?<p role="alert">Портфейлът с карти още не е достъпен. Опитай по-късно.</p>:<>
@@ -63,7 +67,7 @@ export default async function Cards({searchParams}:{searchParams:Promise<{notice
    </details>}
    <aside className="ks-wallet-help" aria-label="Важно за картите">
     <h2>Как работи?</h2>
-    <p>След синхронизация с Android картите могат да се покажат и без интернет. На касата увеличи яркостта на екрана за по-лесно сканиране.</p>
+    <p>{offlineWalletEnabled()?"За офлайн достъп избери „Запази всички за 24 часа“.":"За показване на картите е необходим интернет."} На касата увеличи яркостта на екрана за по-лесно сканиране.</p>
     <p><strong>Важно:</strong> Динамичните QR кодове и купоните, които се активират само в приложението на магазина, не могат да се заменят със статично изображение. Запази само собствените си клиентски карти.</p>
    </aside>
   </div>

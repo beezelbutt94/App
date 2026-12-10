@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { assertIsolatedPreview } from "./preview.js";
 
 const optional = z.preprocess((v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined), z.string().min(20).optional());
 
@@ -46,6 +47,7 @@ export function env(): Env {
       const missing = parsed.error.issues.map((i) => i.path.join(".")).join(", ");
       throw new Error(`Invalid server configuration: ${missing}`);
     }
+    assertIsolatedPreview(process.env);
     cached = parsed.data;
   }
   return cached;

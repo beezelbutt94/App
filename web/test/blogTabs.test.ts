@@ -47,7 +47,7 @@ describe("blog sections", () => {
     const page = render("tricks", null, "en");
     expect(page).toContain('href="/en/blog?section=food"');
     expect(page).toContain("Treat your herbs like a bunch of flowers");
-    expect(page).toContain('href="/en/download"');
+    expect(page).toContain('href="/en/app/login"');
   });
 });
 

@@ -21,8 +21,11 @@ describe("public site discovery and brand", () => {
     const urls = (await sitemap()).map((entry) => entry.url);
     vi.unstubAllGlobals();
     for (const route of ["/", "/en", "/blog", "/en/blog", "/download", "/guides", "/en/guides", "/guides/sedmichno-menyu-za-semeystvo", "/en/guides/weekly-meal-plan-for-four", "/forum", "/media",
-                          "/privacy", "/en/privacy", "/terms", "/en/terms"]) {
+                          "/disclaimer", "/en/disclaimer"]) {
       expect(urls).toContain("https://koshiyam.app" + route);
+    }
+    for (const slug of ["terms", "privacy", "refund", "eula"]) {
+      for (const prefix of ["/", "/en/"]) expect(urls).not.toContain("https://koshiyam.app" + prefix + slug);
     }
     expect(urls.filter(url => new URL(url).searchParams.has("section"))).toEqual([]);
     expect(new Set(urls).size).toBe(urls.length);

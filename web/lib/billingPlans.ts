@@ -64,10 +64,18 @@ export function parseAccountAction(raw: unknown): AccountAction {
 }
 
 /** Only Stripe's own hosted pages may be opened with the address the API returns. */
-export function safeStripeUrl(value: unknown): string | null {
+export function safeStripeUrl(value: unknown, action?: "checkout" | "portal"): string | null {
   if (typeof value !== "string") return null;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && (url.hostname === "checkout.stripe.com" || url.hostname === "billing.stripe.com") ? url.toString() : null;
+    if (url.protocol !== "https:" || url.username || url.password) return null;
+    if (url.origin === "https://checkout.stripe.com" && action !== "portal") return url.href;
+    if (url.origin === "https://billing.stripe.com" && action !== "checkout") return url.href;
+    return null;
   } catch { return null; }
 }
+
+export const DISPLAYED_ACCOUNT_HEADER = "x-koshiyam-account";
+export const unconfirmedAction = "Няма потвърждение за действието. Влез отново и провери състоянието на профила и абонамента си.";
+export const cancellationOutcome = (value: unknown) =>
+  value === "trial_cancelled" || value === "refund_pending" || value === "cancel_at_period_end";

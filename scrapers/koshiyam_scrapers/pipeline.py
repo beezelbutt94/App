@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation
@@ -11,7 +12,8 @@ from statistics import median
 from .catalog_data import by_id
 from .db import PriceRow, ProductRow, StoreRow
 from .geo import city_for
-from .matcher import IngredientMatcher
+from .kaufland_items import HELD, SCOPED, SHELF
+from .matcher import IngredientMatcher, rejected_identity
 from .models import RawOffer
 from .normalize import assess_quality, parse_pack_size
 
@@ -77,12 +79,62 @@ def build_batch(offers: Iterable[RawOffer], matcher: IngredientMatcher,
         log.warning("Kaufland KZP: skipped %d ambiguous numeric product codes", len(conflicting))
         raw = [o for o in raw if not (o.chain == "kaufland" and o.source == "kzp_open_data"
                                      and o.product_code in conflicting)]
-    offers = [o for o in (sanitize_offer(x) for x in raw) if o is not None]
-    batch.dropped_invalid_price = len(raw) - len(offers)
+    offers = []
+    held: Counter[str] = Counter()
+    scoped: Counter[str] = Counter()
+    for x in raw:
+        o = sanitize_offer(x)
+        if o is None:
+            batch.dropped_invalid_price += 1
+            continue
+        if o.chain == "kaufland":
+            code = o.product_code
+            # This prefix belongs to this importer only.
+            if code.startswith("kzp:"):
+                held["reserved prefix"] += 1
+                continue
+            if o.source == "kzp_open_data":
+                if code in HELD:
+                    held[code] += 1
+                    continue
+                item = SHELF.get(code)
+                if item is not None:
+                    if item.name != o.name or not o.store_external_id or rejected_identity(
+                        item.ingredient, o.name, o.chain, code
+                    ):
+                        held[code] += 1
+                        continue
+                    o = replace(o, product_code="kzp:" + code)
+                    scoped[code] += 1
+        offers.append(o)
+    if held:
+        log.warning("Kaufland KZP: %d observations held for review: %s", sum(held.values()), dict(held))
+    if scoped:
+        log.info("Kaufland KZP: %d exact shelf observations across %d separate codes before price checks",
+                 sum(scoped.values()), len(scoped))
     for offer in offers:
         pkey = (offer.chain, offer.product_code)
         if pkey not in batch.products:
             batch.products[pkey] = _product_for(offer, matcher, known.get(offer.product_code))
+    # Screen every distinct observation, including those with a reused code,
+    # before unit-price medians and writes. A veto invalidates the whole batch
+    # identity, even if a different branch supplied a shorter name first.
+    for chain, code, name in {(o.chain, o.product_code, o.name) for o in offers}:
+        p = batch.products[(chain, code)]
+        if rejected_identity(p.ingredient_id, name, chain, code):
+            p.ingredient_id, p.pack_size, p.pack_unit = None, None, None
+            p.is_low_quality = True
+            p.low_quality_reason = "Rejected retail ingredient identity"
+    for code in scoped:
+        external = "kzp:" + code
+        item = SCOPED[external]
+        product = batch.products[("kaufland", external)]
+        if (product.ingredient_id, product.pack_size, product.pack_unit, product.sold_by_weight) != (
+            item.ingredient, item.size, item.unit, item.loose
+        ) or product.is_low_quality:
+            product.ingredient_id = None
+            product.pack_size = None
+            log.warning("Kaufland KZP: withholding %s after pack or ingredient mismatch", code)
     _reject_unit_price_outliers(batch, offers)
 
     for offer in offers:
