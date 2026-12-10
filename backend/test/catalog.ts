@@ -9,6 +9,7 @@ const SEED = fileURLToPath(new URL("../../supabase/migrations/20261027000300_see
 const LATER = [
   "20261113200000_deli_ingredients.sql",
   "20261202113000_bulgarian_baking_ingredients.sql",
+  "20261203204000_bg_semolina_ingredients.sql",
 ].map((file) => fileURLToPath(new URL(`../../supabase/migrations/${file}`, import.meta.url)));
 
 const ROW = new RegExp(
@@ -50,6 +51,8 @@ const PRICE: Record<string, [perUnit: number, pack: number]> = {
   canned_tomatoes: [2.4, 0.4], honey: [12, 0.45], vinegar: [1.5, 0.7], paprika: [25, 0.05], black_pepper: [40, 0.02],
   walnuts: [16, 0.2], tofu: [12, 0.2],
   filo_pastry: [2.12 / 0.47, 0.47], cinnamon: [15, 0.08],
+  // Test fixtures use the T Market Online shelf labels observed 3 Dec 2026.
+  cornmeal: [1 / 0.45, 0.45], wheat_semolina: [0.89 / 0.5, 0.5],
   salami: [11, 0.3], ham: [10, 0.2], frankfurters: [8, 0.4], lukanka: [24, 0.25], kebapcheta: [9, 0.6], lutenitsa: [4.5, 0.55],
   olives: [9, 0.2], pickles: [4, 0.68], mayonnaise: [7, 0.3],
 };

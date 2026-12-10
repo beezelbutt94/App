@@ -78,6 +78,15 @@ describe("researched Bulgarian recipes", () => {
     }
   });
 
+  it("requires a priced grain before proposing either semolina recipe", () => {
+    const p = prefs({ adults: 1, budgetEur: 200 });
+    for (const [ingredient, recipe] of [["cornmeal", "lib-bg-kachamak-sirene"], ["wheat_semolina", "lib-bg-mlyako-s-gris"]]) {
+      expect(candidates(inputsFor(p), "breakfast").some(c => c.lib.id === recipe)).toBe(true);
+      const withoutGrain = inputsFor(p, catalogOffers(id => id !== ingredient));
+      expect(candidates(withoutGrain, "breakfast").some(c => c.lib.id === recipe)).toBe(false);
+    }
+  });
+
   it("uses whole eggs for egg-in-the-hole toast at different calorie targets", () => {
     for (const target of [1500, 2400, 3100]) {
       const p = prefs({ adults: 1, calorieTargetPerAdult: target });
@@ -94,10 +103,12 @@ describe("researched Bulgarian recipes", () => {
       for (const meal of ["breakfast", "lunch", "dinner", "snack"] as const) {
         expect(candidates(inputsFor(p), meal).some(x => x.lib.retailLabelReview === "pending"), allergen).toBe(false);
       }
-      for (const id of ["filo_pastry", "cinnamon"]) expect(exclusionReason(CATALOG.get(id)!, p)).toMatch(/^allergen:/);
+      for (const id of ["filo_pastry", "cinnamon", "cornmeal", "wheat_semolina"]) expect(exclusionReason(CATALOG.get(id)!, p)).toMatch(/^allergen:/);
     }
     for (const diet of ["gluten_free", "keto", "low_carb"] as const) {
-      expect(exclusionReason(CATALOG.get("filo_pastry")!, prefs({ diet }))).toBeTruthy();
+      for (const id of ["filo_pastry", "cornmeal", "wheat_semolina"]) {
+        expect(exclusionReason(CATALOG.get(id)!, prefs({ diet })), id).toBeTruthy();
+      }
     }
   });
 });
@@ -204,7 +215,7 @@ describe("menus from the library", () => {
 
   it("says when a meal type has no recipe the household may eat", () => {
     const offers = catalogOffers((id) => !["oats", "eggs", "yogurt", "potatoes", "bread_white", "bread_wholegrain", "milk",
-      "tofu", "cottage_cheese", "kashkaval", "flour", "rice"].includes(id));
+      "tofu", "cottage_cheese", "kashkaval", "flour", "rice", "cornmeal", "wheat_semolina"].includes(id));
     const result = planFromLibrary(inputsFor(prefs({ budgetEur: 200 }), offers));
     expect(result).toMatchObject({ ok: false, reason: "no_recipes" });
   });
