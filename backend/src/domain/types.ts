@@ -74,6 +74,8 @@ export interface Preferences {
   childrenAges: number[];
   allergies: string[];
   excludedIngredients: string[];
+  /** Catalog IDs of foods the household likes. Used only for ranking already eligible dishes. */
+  preferredIngredients?: string[];
   mealsPerDay: number;
   avoidLowQuality: boolean;
   allowFromScratch: boolean;

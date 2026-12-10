@@ -53,8 +53,11 @@ export interface Candidate {
   fromHome: string[];
   /** Ingredients of this dish that are on promotion in the chosen stores right now. */
   onPromo: string[];
+  hasFavorite: boolean;
 }
 
+// Below the repeated-dish penalty. One favorite in a shared dish is enough to earn the full preference.
+const FAVORITE_BONUS = 0.3;
 const MEAT_FISH: Protein[] = ["chicken", "turkey", "pork", "beef", "mince", "fish"];
 const LAND_MEAT: Protein[] = ["chicken", "turkey", "pork", "beef", "mince"];
 /** A meal is a meal: one apple is not a snack plan, and two ingredients are not a lunch. */
@@ -166,6 +169,7 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
   const strict = strictPrefs(prefs);
   const totalDays = prefs.days;
   const portions = householdPortions(prefs);
+  const favorites = new Set(prefs.preferredIngredients ?? []);
   const out: Candidate[] = [];
   // Composed meals join only in a week when one of their key products is on promotion (composedMeals.ts).
   const composed = COMPOSED_MEALS.filter((m) => m.promoKeys.some((id) => allowedIds.has(id) && promoted(inp, id)));
@@ -228,7 +232,8 @@ export function candidates(inp: LibraryInputs, mealType: MealType): Candidate[] 
     const protein = proteinOf(items, ingredients);
     const available = new Map<number, boolean>();
     const onPromo = items.map((x) => x.ingredientId).filter((id) => promoted(inp, id));
-    out.push({ recipe, lib, servingCost, protein, fromHome, onPromo, fitsDay: (day) => {
+    const hasFavorite = items.some((item) => favorites.has(item.ingredientId));
+    out.push({ recipe, lib, servingCost, protein, fromHome, onPromo, hasFavorite, fitsDay: (day) => {
       if (day % 7 > keepsDays - 1) return false;
       const trip = Math.floor(day / 7);
       if (!available.has(trip)) {
@@ -357,6 +362,7 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
     const k = key(c);
     const elsewhere = d.flatMap((x) => x.meals.filter((_, i) => !(x.day === s.day && i === s.index)));
     let cost = elsewhere.filter((m) => m.recipeId === k).length * 0.6 * perSlot;
+    if (c.hasFavorite) cost -= FAVORITE_BONUS * perSlot;
     const protein = c.lib.protein;
     if (isMain(s.mealType)) {
       // Rotate the main protein through the week: beans, chicken, fish, vegetables, pork...
@@ -782,7 +788,7 @@ export function librarySwap(inp: LibrarySwapInputs): LibrarySwap {
       problems.push(...failed);
       continue;
     }
-    const score = reconciled.total + (inWeek.has(name) ? 0.5 * perSlot : 0) +
+    const score = reconciled.total - (c.hasFavorite ? FAVORITE_BONUS * perSlot : 0) + (inWeek.has(name) ? 0.5 * perSlot : 0) +
       (inp.reason === "dislike_taste" && rejectedProtein && c.lib.protein === rejectedProtein ? 0.3 * perSlot : 0);
     if (!best || score < best.score) best = { score, recipe, next, reconciled };
   }
