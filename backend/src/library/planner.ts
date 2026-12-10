@@ -450,20 +450,26 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
 
   // 2. Over budget: swap the slot whose cheaper recipe saves the most, until it fits or nothing saves money.
   for (let round = 0; current > prefs.budgetEur && round < 60; round++) {
-    let best: { s: Slot; c: Candidate; total: number } | null = null;
-    for (const s of slots) {
-      const was = days[s.day]!.meals[s.index]!.recipeId;
-      // Unit costs cannot predict savings once open packs are shared across meals. A nominally
-      // dearer serving may avoid a whole new pack, so compare every valid replacement's full list.
-      const cheaper = pools.get(s.mealType)!
-        .filter((c) => key(c) !== was && allowedIn(c, s, days, false));
-      for (const c of cheaper) {
-        days[s.day]!.meals[s.index]!.recipeId = key(c);
-        const total = totalOf(days);
-        if (total < current - 0.005 && (!best || total < best.total)) best = { s, c, total };
+    // Keep the variety rules (no dish on two days running) while a swap that respects them still saves money;
+    // relax them only when none does, so a tight budget is still never failed for the sake of variety.
+    const cheapestSwap = (strict: boolean) => {
+      let found: { s: Slot; c: Candidate; total: number } | null = null;
+      for (const s of slots) {
+        const was = days[s.day]!.meals[s.index]!.recipeId;
+        // Unit costs cannot predict savings once open packs are shared across meals. A nominally
+        // dearer serving may avoid a whole new pack, so compare every valid replacement's full list.
+        const cheaper = pools.get(s.mealType)!
+          .filter((c) => key(c) !== was && allowedIn(c, s, days, strict));
+        for (const c of cheaper) {
+          days[s.day]!.meals[s.index]!.recipeId = key(c);
+          const total = totalOf(days);
+          if (total < current - 0.005 && (!found || total < found.total)) found = { s, c, total };
+        }
+        days[s.day]!.meals[s.index]!.recipeId = was;
       }
-      days[s.day]!.meals[s.index]!.recipeId = was;
-    }
+      return found;
+    };
+    const best = cheapestSwap(true) ?? cheapestSwap(false);
     if (!best) break;
     days[best.s.day]!.meals[best.s.index]!.recipeId = key(best.c);
     current = best.total;
