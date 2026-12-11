@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { DownloadPage } from "../components/DownloadPage";
 import { NotFoundContent } from "../components/NotFoundContent";
 import { SiteShell } from "../components/SiteShell";
+import { GettingStarted } from "../components/GettingStarted";
 import { adminUrl } from "../components/FounderAdminLink";
 import { APK_SHA256, APK_URL } from "../lib/download";
 
@@ -18,10 +19,20 @@ describe("download page", () => {
     expect(en).toContain("Download for Android");
     expect(en).toContain('href="/app"');
   });
-  it("puts a download button in every page header", () => {
+  it("opens the web app from both localized page headers", () => {
     const header = (lang: "bg" | "en") => renderToStaticMarkup(createElement(SiteShell, { lang, children: null })).match(/<a[^>]*ks-header-download[^>]*>/)?.[0] ?? "";
-    expect(header("bg")).toContain('href="/download"');
-    expect(header("en")).toContain('href="/en/download"');
+    expect(header("bg")).toContain('href="/app"');
+    expect(header("bg")).toContain('aria-label="Отвори приложението"');
+    expect(header("en")).toContain('href="/app"');
+    expect(header("en")).toContain('aria-label="Open the web app"');
+  });
+  it.each(["bg", "en"] as const)("keeps inbound getting-started anchors and browser actions in %s", (lang) => {
+    const html = renderToStaticMarkup(createElement(GettingStarted, { lang }));
+    expect(html).toContain('id="download"');
+    expect(html).toContain('<a class="btn" href="/app">');
+    expect(html).toContain(`href="${lang === "en" ? "/en/app/login" : "/app/login"}"`);
+    if (lang === "en") expect(html).not.toContain('href="/app/login"');
+    expect(html).not.toContain(APK_URL);
   });
 });
 
