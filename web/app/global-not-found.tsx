@@ -1,4 +1,5 @@
 import type {Metadata} from "next";
+import "@fontsource-variable/playfair-display";
 import "./globals.css";
 import {SiteShell} from "@/components/SiteShell";
 import {NotFoundContent} from "@/components/NotFoundContent";

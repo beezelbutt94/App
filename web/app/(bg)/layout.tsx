@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import PwaRegister from "@/components/PwaRegister";
+import "@fontsource-variable/playfair-display";
 import "../globals.css";
 
 export const metadata: Metadata = {
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   icons: { apple: "/icon-192.png" },
   appleWebApp: { capable: true, title: "КоШиЯм", statusBarStyle: "default" },
 };
-export const viewport: Viewport = { themeColor: "#165a38" };
+export const viewport: Viewport = { themeColor: "#c85a32" };
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (

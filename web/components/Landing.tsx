@@ -3,6 +3,7 @@ import {GettingStarted} from "./GettingStarted";
 import {legalHref} from "./SiteShell";
 import {AuthNav} from "./AuthNav";
 import {KoIcon,type IconName} from "./KoIcon";
+import {BrandMark} from "./BrandMark";
 
 const WORDS={
  bg:{
@@ -66,11 +67,17 @@ export function Landing({lang}:{lang:Lang}){
      <p className="ks-hero-caption"><KoIcon name="check" size={16}/>{t.under}</p>
    </div>
    <div className="ks-hero-art" aria-label={t.demo}>
-     <div className="ks-orbit ks-orbit-one"/><div className="ks-orbit ks-orbit-two"/>
+     <div className="ks-phone-welcome" aria-hidden="true">
+       <span className="ks-phone-brand">{lang==="bg"?"КОШИЯМ":"KOSHIYAM"}</span>
+       <p className="ks-phone-title">{t.title} {t.titleHighlight}</p>
+       <p className="ks-phone-sub">{t.built}</p>
+       <BrandMark size={170} strokeWidth={1.1} className="ks-phone-mark"/>
+       <span className="ks-phone-dots"><b/><i/><i/><i/></span>
+     </div>
      <div className="ks-preview">
-       <div className="ks-preview-top"><span className="ks-preview-logo"><KoIcon name="brand" size={18}/> Ко Ши Ям?</span><span className="ks-preview-dots">•••</span></div>
+       <div className="ks-preview-top"><span className="ks-preview-logo"><BrandMark size={26}/> Ко Ши Ям?</span><span className="ks-preview-bell"><KoIcon name="clock" size={18}/></span></div>
        <div className="ks-preview-main"><span className="ks-preview-kicker">{t.today}</span><h2>{t.week}</h2>
-         <div className="ks-illustration-meal"><div className="ks-foodplate"><span className="ks-foodplate-center"/></div>
+         <div className="ks-illustration-meal"><img className="ks-meal-photo" src="/brand/special-roast-chicken.webp" alt="" width={1200} height={675}/>
            <div><strong>{t.meal}</strong><p>{t.mealNote}</p></div></div>
          <div className="ks-preview-days" aria-hidden="true">{["П","В","С","Ч","П","С","Н"].map((day,i)=><span key={i} className={i===2?"selected":""}>{day}<b>{i+9}</b></span>)}</div>
          <div className="ks-preview-grid"><div><KoIcon name="basket" size={19}/><strong>{t.shopping}</strong><small>{t.shoppingSub}</small></div><div><KoIcon name="wallet" size={19}/><strong>{t.budget}</strong><small>{t.budgetSub}</small></div></div>
@@ -87,15 +94,17 @@ export function Landing({lang}:{lang:Lang}){
    </a>)}</div>
  </div></section>
  <section className="ks-section ks-how-section" id="how"><div className="ks-content-width">
+  <div className="ks-how-layout"><img className="ks-how-art" src="/brand/welcome-kitchen.webp" alt="" width={720} height={960} loading="lazy"/><div>
   <div className="ks-section-head"><div><span className="ks-eyebrow">{lang==="bg"?"ЛЕСНО ЗА НАЧАЛО":"GET STARTED"}</span><h2>{t.howTitle}</h2><p>{t.howLead}</p></div></div>
   <div className="ks-steps">{t.steps.map(([title,body],i)=><div className="ks-step-card" key={title}><span className="ks-step-no">0{i+1}</span><h3>{title}</h3><p>{body}</p></div>)}</div>
+  </div></div>
  </div></section>
  <section className="ks-section"><div className="ks-content-width"><div className="ks-confidence">
    <div className="ks-confidence-icon"><KoIcon name="shield" size={32}/></div><div><span className="ks-eyebrow">{lang==="bg"?"ПРОЗРАЧНОСТ":"TRANSPARENCY"}</span><h2>{t.helpTitle}</h2><p>{t.helpBody}</p><a href={lang === "en" ? "/en/guides" : "/guides"}>{t.helpLink}<KoIcon name="arrow" size={17}/></a></div>
  </div></div></section>
- <section className="ks-section"><div className="ks-content-width"><h2>{lang==="bg"?"Планирай пазаруването за седмицата":"Plan your weekly shop"}</h2><p>{lang==="bg"?"Отвори актуалните брошури и провери датите на офертите.":"Browse current flyers and check the offer dates."}</p><a className="btn" href={lang==="bg"?"/broshuri":"/en/brochures"}>{lang==="bg"?"Виж седмичните брошури":"View weekly flyers"}</a>
+ <section className="ks-section"><div className="ks-content-width ks-shop-band"><div className="ks-shop-photos" aria-hidden="true"><img src="/brand/heirloom-bean-stew.webp" alt="" width={800} height={450} loading="lazy"/><img src="/brand/seasonal-harvest-salad.webp" alt="" width={800} height={450} loading="lazy"/></div><div className="ks-shop-copy"><h2>{lang==="bg"?"Планирай пазаруването за седмицата":"Plan your weekly shop"}</h2><p>{lang==="bg"?"Отвори актуалните брошури и провери датите на офертите.":"Browse current flyers and check the offer dates."}</p><a className="btn" href={lang==="bg"?"/broshuri":"/en/brochures"}>{lang==="bg"?"Виж седмичните брошури":"View weekly flyers"}</a>
    {lang === "bg" ? <p><a href="/guides/sedmichno-menyu-za-semeystvo">Виж примерното седмично меню за четирима и списъка с продукти</a></p> : <p><a href="/en/guides/weekly-meal-plan-for-four">See the weekly meal plan for four and its shopping list</a></p>}
- </div></section>
+ </div></div></section>
  <section className="ks-section" id="pricing"><div className="ks-content-width">
   <div className="ks-section-head"><div><span className="ks-eyebrow">{lang==="bg"?"ЦЕНИ":"PRICING"}</span><h2>{t.plansTitle}</h2><p>{t.free}</p></div></div>
   <div className="ks-pricing-grid">{t.pricing.map(([title,amount,period],i)=><article className={"ks-price-card "+(i===1?"ks-price-featured":"")} key={title}><span className="ks-price-label">{title}</span><div className="ks-price-value">{amount}<small>{period}</small></div><p>{lang==="bg"?"Подновяване до прекратяване · покупка през Android":"Renews until cancelled · purchase in Android"}</p><a href="#download">{lang==="bg"?"Разгледай приложението":"Explore the app"}<KoIcon name="arrow" size={17}/></a></article>)}</div>
