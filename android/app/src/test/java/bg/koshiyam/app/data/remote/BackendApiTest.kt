@@ -3,21 +3,68 @@ package bg.koshiyam.app.data.remote
 import bg.koshiyam.app.data.MenuRepository
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeoutCapability
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headers
 import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import kotlin.concurrent.thread
 import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+
+/** A server on this machine that reads each request, says nothing for [silenceMillis], then names the path asked. */
+private class SlowServer(private val silenceMillis: Long) : AutoCloseable {
+    private val listening = ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"))
+    val port: Int get() = listening.localPort
+
+    private val accepting = thread(isDaemon = true) {
+        while (!listening.isClosed) {
+            val client = runCatching { listening.accept() }.getOrNull() ?: break
+            thread(isDaemon = true) { runCatching { client.use(::answer) } }
+        }
+    }
+
+    private fun answer(client: Socket) {
+        val input = client.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+        val path = input.readLine().orEmpty().split(' ').getOrElse(1) { "" }
+        var bodyLength = 0
+        while (true) {
+            val line = input.readLine() ?: break
+            if (line.isEmpty()) break
+            if (line.startsWith("content-length:", ignoreCase = true)) bodyLength = line.substringAfter(':').trim().toInt()
+        }
+        // Read the body too: closing with unread bytes resets the connection and can lose the answer.
+        val body = CharArray(bodyLength)
+        var read = 0
+        while (read < bodyLength) read += input.read(body, read, bodyLength - read).also { if (it < 0) return }
+        Thread.sleep(silenceMillis)
+        val json = """{"path":"$path"}"""
+        client.getOutputStream().apply {
+            write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${json.length}\r\nConnection: close\r\n\r\n$json".toByteArray(Charsets.ISO_8859_1))
+            flush()
+        }
+    }
+
+    override fun close() {
+        listening.close()
+        accepting.join(1_000)
+    }
+}
 
 class BackendApiTest {
     private class Answer(val status: Int, val body: String, val date: Instant? = null, val type: String = "application/json")
@@ -90,9 +137,36 @@ class BackendApiTest {
         api.post("/api/menus/swap", timeoutMillis = MenuRepository.SWAP_TIMEOUT_MS)
         api.post("/api/plan/generate")
         val (swap, generate) = synchronized(requests) { requests.toList() }
-        assertEquals(125_000L, swap.getCapabilityOrNull(HttpTimeoutCapability)?.requestTimeoutMillis)
-        assertEquals(60_000L, generate.getCapabilityOrNull(HttpTimeoutCapability)?.requestTimeoutMillis)
+        val swapLimits = swap.getCapabilityOrNull(HttpTimeoutCapability)
+        val usualLimits = generate.getCapabilityOrNull(HttpTimeoutCapability)
+        assertEquals(125_000L, swapLimits?.requestTimeoutMillis)
+        assertEquals(60_000L, usualLimits?.requestTimeoutMillis)
+        // The wait for the next byte is a limit of its own. Left unset, the transport's ten seconds apply.
+        assertEquals(125_000L, swapLimits?.socketTimeoutMillis)
+        assertEquals(60_000L, usualLimits?.socketTimeoutMillis)
         assertEquals("Bearer access-token", swap.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun anAnswerThatComesAfterMoreThanTenSilentSecondsIsStillHeard() {
+        // Asked of the real transport, because the ten-second limit is its own and a stand-in has none: the server
+        // says nothing while it works on a swap or an online search, and both may take longer than that.
+        SlowServer(silenceMillis = 11_000).use { server ->
+            val overTheNetwork = BackendApi({ "access-token" }, OkHttp.create {
+                addInterceptor { chain ->
+                    val asked = chain.request()
+                    chain.proceed(asked.newBuilder().url("http://127.0.0.1:${server.port}${asked.url.encodedPath}").build())
+                }
+            })
+            runBlocking {
+                val search = async(Dispatchers.IO) { overTheNetwork.post("/api/products/search-online") }
+                val swap = async(Dispatchers.IO) {
+                    overTheNetwork.post("/api/menus/swap", timeoutMillis = MenuRepository.SWAP_TIMEOUT_MS)
+                }
+                assertEquals(JsonPrimitive("/api/products/search-online"), search.await()["path"])
+                assertEquals(JsonPrimitive("/api/menus/swap"), swap.await()["path"])
+            }
+        }
     }
 
     @Test

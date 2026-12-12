@@ -47,6 +47,9 @@ fun createSupabase(context: Context): SupabaseClient = createSupabaseClient(Buil
     install(Realtime) // live shopping list shared by a household
 }
 
+/** How long the app waits for an answer, and for the next byte of one, unless a call asks for more. */
+private const val REQUEST_TIMEOUT_MS = 60_000L
+
 /** A structured error from the КоШиЯм API, e.g. code = "budget_too_low" with details. */
 class ApiException(val status: Int, val code: String, override val message: String, val details: JsonElement?) : Exception(message)
 
@@ -65,8 +68,11 @@ class BackendApi(private val accessToken: () -> String?, engine: HttpClientEngin
 
     private val http = HttpClient(engine) {
         install(HttpTimeout) {
-            requestTimeoutMillis = 60_000
+            requestTimeoutMillis = REQUEST_TIMEOUT_MS
             connectTimeoutMillis = 15_000
+            // The transport has a limit of its own, ten seconds without a byte, and it applies unless this one is
+            // set. The server says nothing while it works on a swap or an online search, often for longer.
+            socketTimeoutMillis = REQUEST_TIMEOUT_MS
         }
         expectSuccess = false
     }
@@ -93,7 +99,10 @@ class BackendApi(private val accessToken: () -> String?, engine: HttpClientEngin
             bearerAuth(token)
             contentType(ContentType.Application.Json)
             setBody(body.toString())
-            if (timeoutMillis != null) timeout { requestTimeoutMillis = timeoutMillis }
+            if (timeoutMillis != null) timeout {
+                requestTimeoutMillis = timeoutMillis
+                socketTimeoutMillis = timeoutMillis
+            }
         }
         return parse(response)
     }
