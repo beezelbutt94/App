@@ -42,6 +42,12 @@ jobs:
         with: { python-version: "3.12" }
       - name: Verify the operations freshness gate
         run: python3 -m unittest discover -s .github/scripts -p 'test_ops_freshness.py' -v
+      - name: Verify which branches the maintenance publisher lets through
+        run: python3 -m unittest discover -s .github/scripts -p 'test_maintenance_publisher.py' -v
+      - name: Verify that no job is silently skipped behind a job that carries on
+        run: |
+          python3 -m unittest discover -s .github/scripts -p 'test_workflow_needs.py' -v
+          python3 .github/scripts/check_workflow_needs.py
 
   backend:
     runs-on: ubuntu-latest
@@ -131,6 +137,26 @@ jobs:
         run: |
           set -euo pipefail
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/founder_roles_finance.sql | grep -Fx "founder roles finance: ok"
+      - name: Menu swap leases (one swap per menu at a time, limits counted under the claim)
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/menu_swap_leases.sql | grep -Fx "menu swap leases: ok"
+      - name: Access hardening (blocked accounts, indexed household reads, recipes, rate-limit oracle, invites)
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/access_hardening.sql | grep -Fx "access hardening: ok"
+      - name: Production parity (recovered migrations for favourite products, staff marker, reference prices and the price-job secret; price read on the older current_offers)
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/production_parity.sql | grep -Fx "production parity: ok"
+      - name: One trial per card when two accounts claim at the same moment (two sessions)
+        run: |
+          set -euo pipefail
+          PGHOST=localhost PGUSER=postgres bash supabase/tests/claim_trial_race.sh | grep -Fx "claim trial race: ok"
+      - name: Nobody becomes a member who owns a household when two joins overlap (two sessions)
+        run: |
+          set -euo pipefail
+          PGHOST=localhost PGUSER=postgres bash supabase/tests/join_household_race.sh | grep -Fx "join household race: ok"
       - name: Blog posts and topic queue (public reads published only, founder publishes, audited)
         run: |
           set -euo pipefail
@@ -168,6 +194,9 @@ jobs:
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -Atc "SELECT to_regclass('public.recipes') IS NULL AND to_regclass('public.recipe_versions') IS NULL AND to_regclass('public.recipe_catalog_changes') IS NULL AND to_regclass('public.recipe_version_approvals') IS NULL" | grep -Fx t
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261105090000_recipe_catalog_v1.sql
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261105091000_recipe_catalog_publisher.sql
+          # The unmodified catalog file recreates the broken recipes read policy: the recovery applies its fix again.
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261206101000_recipes_published_read.sql
+          PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/access_hardening.sql | grep -Fx "access hardening: ok"
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog.sql | grep -Fx "recipe catalog: ok"
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_publisher.sql | grep -Fx "recipe publisher: ok"
           PGDATABASE=koshiyam_catalog_gap_test psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/recipe_catalog_security.sql | grep -Fx "recipe catalog security: ok"
@@ -281,7 +310,18 @@ jobs:
 
   publish-apk:
     # No PR code or PR artifacts ever receive signing or publication credentials.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # A job without a status function is skipped when any job up its `needs` chain was skipped, and android-scope is
+    # skipped on every push. From 14 November that switched this job off on main with every check green. The
+    # condition therefore says all of it: not cancelled, a push to main, and each of the nine jobs below succeeded.
+    # Each job is named: in a job's `if`, `needs.*.result` also holds the jobs further up, the skipped one included
+    # (seen on the runner, run 48985618315). .github/scripts/check_workflow_needs.py keeps this from coming back.
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && needs.secrets.result == 'success' && needs.ops-integrity.result == 'success'
+      && needs.backend.result == 'success' && needs.web.result == 'success'
+      && needs.scrapers.result == 'success' && needs.database.result == 'success'
+      && needs.android.result == 'success' && needs.apk-download.result == 'success'
+      && needs.release-quality.result == 'success' }}
     needs: [secrets, ops-integrity, backend, web, scrapers, database, android, apk-download, release-quality]
     runs-on: ubuntu-latest
     environment: android-release
@@ -315,12 +355,19 @@ jobs:
           KOSHIYAM_KEY_ALIAS: ${{ secrets.KOSHIYAM_KEY_ALIAS }}
           KOSHIYAM_KEY_PASSWORD: ${{ secrets.KOSHIYAM_KEY_PASSWORD }}
           GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID || '703947018016-eengjvbck2hd2t2jdn6oravuku19mk3g.apps.googleusercontent.com' }}
+          # Android crash reporting (a DSN is public, not a secret). Empty builds an APK with Sentry off.
+          SENTRY_DSN: ${{ vars.ANDROID_SENTRY_DSN }}
         run: |
           set -euo pipefail
           for name in KEYSTORE_BASE64 KOSHIYAM_KEYSTORE_PASSWORD KOSHIYAM_KEY_ALIAS KOSHIYAM_KEY_PASSWORD GOOGLE_WEB_CLIENT_ID; do
             if [ -z "${!name}" ]; then echo "::error::Missing $name; see docs/APK_PUBLICATION.md. Existing download preserved."; exit 1; fi
           done
           [[ "$GOOGLE_WEB_CLIENT_ID" =~ ^[A-Za-z0-9-]+\.apps\.googleusercontent\.com$ ]]
+          if [ -z "$SENTRY_DSN" ]; then
+            echo "::warning::Repository variable ANDROID_SENTRY_DSN is empty: this APK reports no crashes (docs/SETUP.md section 7)."
+          elif ! [[ "$SENTRY_DSN" =~ ^https://[0-9a-f]+@[A-Za-z0-9.-]+/[0-9]+$ ]]; then
+            echo "::error::ANDROID_SENTRY_DSN is not a Sentry DSN (https://<key>@<host>/<project>). Existing download preserved."; exit 1
+          fi
           export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           export KOSHIYAM_KEYSTORE="$RUNNER_TEMP/koshiyam-release.jks"
           export GRADLE_USER_HOME="$RUNNER_TEMP/koshiyam-release-gradle"

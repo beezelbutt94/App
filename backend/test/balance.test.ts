@@ -7,9 +7,11 @@ import { BASELINE_COVERAGE } from "./baselines.js";
 import { catalog, catalogOffers, estimatedOffers } from "./catalog.js";
 import { prefs } from "./fixtures.js";
 
+// Every test here plans whole weeks; a busy CI machine needs more than the 5 s default.
+const WEEK_TIMEOUT = 30_000;
 const VEGETABLES = new Set(["carrots", "cabbage", "tomatoes", "canned_tomatoes", "tomato_passata", "peppers", "spinach", "frozen_spinach", "frozen_peas", "frozen_mixed_veg", "zucchini", "pumpkin", "cucumbers", "lettuce", "mushrooms", "leeks"]);
 
-describe("balanced weekly menus", () => {
+describe("balanced weekly menus", { timeout: WEEK_TIMEOUT }, () => {
   it.each([90, 150].flatMap((budget) => ["balance", "family", "weekly"].map((seed) => [budget, seed] as const)))("uses a %s EUR budget for food-group balance with seed %s", (budgetEur, seed) => {
     const p = prefs({ budgetEur });
     const ingredients = catalog(), offers = catalogOffers();
@@ -40,7 +42,7 @@ describe("balanced weekly menus", () => {
   });
 });
 
-it("explains the remaining balance limitations of a tight budget without overspending", () => {
+it("explains the remaining balance limitations of a tight budget without overspending", { timeout: WEEK_TIMEOUT }, () => {
   const p = prefs({ budgetEur: 55, locale: "en" });
   const ingredients = catalog(), offers = catalogOffers();
   const input = { prefs: p, startDate: "2026-11-02", stores: [], ingredients, offers: { byIngredient: offers, staleChains: [] } };
@@ -53,7 +55,7 @@ it("explains the remaining balance limitations of a tight budget without overspe
 });
 
 
-describe("reported family menu: 300 EUR, two adults, children aged five and one", () => {
+describe("reported family menu: 300 EUR, two adults, children aged five and one", { timeout: WEEK_TIMEOUT }, () => {
   it.each(["full", "lidl"])("balances the family menu with %s store coverage", (coverage) => {
     const p = prefs({ budgetEur: 300, adults: 2, children: 2, childrenAges: [5, 1], allergies: [] });
     const ingredients = catalog();

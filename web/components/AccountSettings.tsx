@@ -1,5 +1,7 @@
 "use client";
 
+import OfflineSignOut from "./OfflineSignOut";
+import { purgeOfflineCache } from "@/lib/offlineDb";
 import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
@@ -118,7 +120,12 @@ export default function AccountSettings({ email, pendingEmail, hasPassword, uses
     event.preventDefault();
     setBusy("delete"); setDeleteFeedback(null);
     const { ok, data } = await accountRequest({ action: "delete", confirm: word.trim() });
-    if (ok && data.deleted === true) { window.location.assign("/"); return; }
+    if (ok && data.deleted === true) {
+      // The account is gone: its offline menu and shopping list must not stay readable on this device.
+      try { await purgeOfflineCache(); } catch { /* denied IndexedDB; the response's Clear-Site-Data still applies */ }
+      window.location.assign("/");
+      return;
+    }
     setDeleteFeedback({ kind: "error", text: typeof data.error === "string" ? data.error : "Профилът не може да бъде изтрит в момента." });
     setBusy(null);
   }
@@ -205,7 +212,7 @@ export default function AccountSettings({ email, pendingEmail, hasPassword, uses
 
     <section className="card account-card" aria-labelledby="account-signout">
       <h2 id="account-signout">Изход</h2>
-      <form action="/app/sign-out" method="post"><button className="btn secondary" type="submit">Излез от този браузър</button></form>
+      <OfflineSignOut label="Излез от този браузър" />
     </section>
 
     <section className="card account-card danger-zone" aria-labelledby="account-delete">

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { getVercelOidcToken } from "@vercel/oidc";
@@ -53,7 +54,7 @@ export async function gatewayStatus(fetcher: typeof fetch = fetch): Promise<"rea
 
 export class AiError extends Error {
   constructor(
-    public readonly reason: "refusal" | "truncated" | "unparseable" | "unavailable",
+    public readonly reason: "refusal" | "truncated" | "unparseable" | "unavailable" | "timeout",
     message: string,
   ) {
     super(message);
@@ -61,6 +62,19 @@ export class AiError extends Error {
 }
 
 export type Effort = "low" | "medium" | "high";
+
+const deadlines = new AsyncLocalStorage<number>();
+/** An AI call needs at least this long; with less left before the deadline it is not started. */
+const MIN_CALL_MS = 5_000;
+
+/**
+ * Runs `work` with every AI call inside it bounded by `deadline` (epoch ms), retries included. A call that would
+ * start or run past it fails with AiError("timeout"), so a menu run ends (and is recorded as failed) before the
+ * platform stops the function, instead of leaving the menu "generating".
+ */
+export function withAiDeadline<T>(deadline: number, work: () => Promise<T>): Promise<T> {
+  return deadlines.run(deadline, work);
+}
 
 /**
  * The AI provider cannot serve requests right now, for a reason no retry by the user fixes: the account is out of
@@ -79,10 +93,11 @@ export function aiUnavailable(err: unknown): boolean {
 }
 
 /**
- * One structured-output call. The response is validated against `schema` by the SDK. Providers are tried in order
- * (see providers()); the next one is used only when the previous one is unavailable, never after a refusal or a bad
- * answer. On the direct API, server-side refusal fallback is enabled ("default" routing), so a safety-classifier
- * decline on the primary model is retried on a fallback model inside the same call.
+ * One structured-output call. The response is validated against `schema` here (not by the SDK's parse helper, which
+ * throws its own error before the stop reason can be read). Providers are tried in order (see providers()); the next
+ * one is used only when the previous one is unavailable, never after a refusal or a bad answer. On the direct API,
+ * server-side refusal fallback is enabled ("default" routing), so a safety-classifier decline on the primary model is
+ * retried on a fallback model inside the same call.
  */
 export async function structuredCall<S extends z.ZodType>(opts: {
   schema: S;
@@ -94,11 +109,18 @@ export async function structuredCall<S extends z.ZodType>(opts: {
   usage: UsageContext;
 }): Promise<z.infer<S>> {
   const order = providers();
+  const deadline = deadlines.getStore();
   let lastError: unknown;
   for (const [index, provider] of order.entries()) {
+    const left = deadline === undefined ? Infinity : deadline - Date.now();
+    if (left < MIN_CALL_MS) throw new AiError("timeout", "no time left for another AI call");
     try {
-      return await callOnce(provider, opts);
+      return await callOnce(provider, opts, left);
     } catch (err) {
+      if (deadline !== undefined && Date.now() >= deadline - 1_000 &&
+          (err instanceof Anthropic.APIUserAbortError || err instanceof Anthropic.APIConnectionTimeoutError)) {
+        throw new AiError("timeout", "the AI call did not finish before the deadline");
+      }
       lastError = err;
       if (!aiUnavailable(err) || index === order.length - 1) throw err;
       console.warn(`AI provider ${provider} unavailable, trying ${order[index + 1]}:`, redactSecrets(err instanceof Error ? err.message : String(err)));
@@ -109,7 +131,7 @@ export async function structuredCall<S extends z.ZodType>(opts: {
 
 async function callOnce<S extends z.ZodType>(provider: Provider, opts: {
   schema: S; system: string; user: string; effort: Effort; maxTokens?: number; timeoutMs?: number; usage: UsageContext;
-}): Promise<z.infer<S>> {
+}, left = Infinity): Promise<z.infer<S>> {
   const common = {
     // Non-streaming requests must stay under the SDK's 10-minute expected-duration guard.
     max_tokens: opts.maxTokens ?? 16000,
@@ -117,13 +139,17 @@ async function callOnce<S extends z.ZodType>(provider: Provider, opts: {
     messages: [{ role: "user" as const, content: opts.user }],
     output_config: { effort: opts.effort, format: betaZodOutputFormat(opts.schema) },
   };
-  const requestOptions = opts.timeoutMs ? { timeout: opts.timeoutMs, maxRetries: 0 } : undefined;
+  // A call's own timeout allows no retries; a deadline bounds the whole call, retries included.
+  const requestOptions = {
+    ...(opts.timeoutMs ? { timeout: Math.min(opts.timeoutMs, left), maxRetries: 0 } : Number.isFinite(left) ? { timeout: left } : {}),
+    ...(Number.isFinite(left) ? { signal: AbortSignal.timeout(left) } : {}),
+  };
   const response = provider === "anthropic"
-    ? await anthropic().beta.messages.parse({
+    ? await anthropic().beta.messages.create({
       ...common, model: env().AI_MODEL, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
     }, requestOptions)
-    : await (await gateway()).beta.messages.parse({ ...common, model: env().AI_GATEWAY_MODEL }, requestOptions);
-  // Every call is costed, including declined and truncated ones (they are billed too).
+    : await (await gateway()).beta.messages.create({ ...common, model: env().AI_GATEWAY_MODEL }, requestOptions);
+  // Every call is costed, including declined, truncated and invalid ones (they are billed too).
   await recordUsage(opts.usage, response.model, response.usage, response.stop_reason);
   if (response.stop_reason === "refusal") {
     throw new AiError("refusal", `model declined (${response.stop_details?.category ?? "unknown"})`);
@@ -131,8 +157,26 @@ async function callOnce<S extends z.ZodType>(provider: Provider, opts: {
   if (response.stop_reason === "max_tokens") {
     throw new AiError("truncated", "model output was cut off at max_tokens");
   }
-  if (response.parsed_output === null || response.parsed_output === undefined) {
-    throw new AiError("unparseable", "model output did not match the schema");
+  return parseOutput(opts.schema, response.content);
+}
+
+/**
+ * The answer's first text block as `schema`. The API enforces the JSON shape, but not every limit of the schema
+ * (lengths, counts, minimums), so the whole schema is checked here; any failure is the model's, not ours.
+ */
+export function parseOutput<S extends z.ZodType>(schema: S, content: { type: string; text?: string }[]): z.infer<S> {
+  const text = content.find((block) => block.type === "text")?.text;
+  if (text === undefined) throw new AiError("unparseable", "model output had no text");
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new AiError("unparseable", "model output was not valid JSON");
   }
-  return response.parsed_output as z.infer<S>;
+  const parsed = schema.safeParse(json);
+  if (!parsed.success) {
+    const where = parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
+    throw new AiError("unparseable", `model output did not match the schema (${where})`);
+  }
+  return parsed.data as z.infer<S>;
 }

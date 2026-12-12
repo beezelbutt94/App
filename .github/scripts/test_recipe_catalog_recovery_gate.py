@@ -24,7 +24,7 @@ class RecoveryGateTests(unittest.TestCase):
         path = self.root / "supabase" / "migrations"
         path.mkdir(parents=True)
         checksums = {}
-        for filename in gate.MIGRATIONS:
+        for filename in gate.MIGRATIONS + gate.FOLLOW_UP_MIGRATIONS:
             p = path / filename
             p.write_text("create table test_fixture(id int);\n", encoding="utf-8")
             checksums[filename] = sha256(p.read_bytes()).hexdigest()
@@ -55,7 +55,7 @@ class RecoveryGateTests(unittest.TestCase):
             },
             "verified_tests": {key: True for key in (
                 "catalog_migration_replay", "catalog_security", "publisher",
-                "actual_baseline_upgrade", "api_rls", "android_v5_to_v6",
+                "actual_baseline_upgrade", "api_rls", "published_recipe_read", "android_v5_to_v6",
                 "concurrent_publisher", "rollback_rehearsal")},
             "owner_approval": {
                 "approved": True, "scope": "catalog_ddl_only",
@@ -104,6 +104,20 @@ class RecoveryGateTests(unittest.TestCase):
         data = deepcopy(self.base)
         data["production_migration_versions"].append("20261105090000")
         self.assertTrue(any("already recorded" in error for error in self.check(data)))
+
+    def test_read_policy_follow_up_must_be_pinned_and_tested_but_may_already_be_recorded(self):
+        follow_up = gate.FOLLOW_UP_MIGRATIONS[0]
+        recorded = deepcopy(self.base)
+        recorded["production_migration_versions"].append(follow_up[:14])
+        self.assertEqual(self.check(recorded), [])
+        unpinned = deepcopy(self.base)
+        del unpinned["migration_sha256"][follow_up]
+        self.assertTrue(any(follow_up in error for error in self.check(unpinned)))
+        untested = deepcopy(self.base)
+        untested["verified_tests"]["published_recipe_read"] = False
+        self.assertTrue(any("published_recipe_read" in error for error in self.check(untested)))
+        (self.root / "supabase" / "migrations" / follow_up).unlink()
+        self.assertTrue(any("absent: " + follow_up in error for error in self.check(self.base)))
 
     def test_missing_restore_and_unapproved_owner_fail(self):
         data = deepcopy(self.base)

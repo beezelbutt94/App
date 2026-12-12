@@ -1,5 +1,5 @@
 import { productLabelsPending } from "@/lib/retailLabelMessage";
-import { API_BASE_URL } from "@/lib/config";
+import { apiBaseUrl } from "@/lib/config";
 import { limitedJson, noStore, sameOrigin, userApi } from "@/lib/userApi";
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
@@ -10,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   subscription_required: "Безплатното меню има 3 смени. С абонамент получаваш повече.",
   swap_limit: "Достигнат е лимитът на смени за това меню.",
   rate_limited: "Достигнат е дневният лимит на смени. Опитай утре.",
+  swap_in_progress: "Вече се сменя друго ястие от това меню. Изчакай да завърши и опитай отново.",
   recipe_not_found: "Рецептата не е в твоята книга.",
   menu_not_ready: "Менюто още не е готово.",
   not_found: "Менюто не е намерено. Само създателят на менюто може да сменя ястия.",
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
   const { data: { session } } = await db.auth.getSession();
   if (!session) return reply({ error: "Влез отново." }, 401);
   try {
-    const response = await fetch(`${API_BASE_URL}/api/menus/swap`, {
+    const response = await fetch(`${apiBaseUrl()}/api/menus/swap`, {
       method: "POST", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ menu_id: raw.menu_id, day, meal_index: mealIndex, reason: raw.reason, source: book ? "book" : "generated",
         ...(book ? { draft_id: raw.draft_id } : {}) }),

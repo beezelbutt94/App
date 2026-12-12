@@ -22,6 +22,7 @@ from datetime import date, timedelta
 
 from bs4 import BeautifulSoup
 
+from ..clock import sofia_today
 from ..db import StoreRow
 from ..http import PoliteClient
 from ..models import RawOffer
@@ -120,7 +121,7 @@ def fetch(client: PoliteClient, today: date | None = None) -> Iterator[RawOffer]
     if not permitted():
         raise SourceNotPermitted("BILLA price list host disallows crawlers; set BILLA_SCRAPE_PERMITTED=1 "
                                  "only after BILLA has granted written permission")
-    today = today or date.today()
+    today = today or sofia_today()
     # Permission was granted out-of-band, so robots.txt is not consulted for this host.
     html = client.get(BROCHURE_URL, respect_robots=False).text
     offers = parse_brochure(html, today)

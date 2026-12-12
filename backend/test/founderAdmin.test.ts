@@ -28,7 +28,14 @@ vi.mock("../src/supabase.js", () => {
   const builder = (table: string, op: string, args: unknown[]) => {
     const call = { table, op, args, filters: [] as [string, ...unknown[]][] };
     state.calls.push(call);
-    const result = () => ({ data: state.rows[`${table}:${op}`] ?? (op === "select" ? [] : null), error: null, count: null });
+    // "<table>:<op>" scripts one response; "<table>:<op>:table" scripts the whole table, served like PostgREST: by
+    // .range() pages and never more than 1000 rows per response (Supabase's default max rows), whatever .limit() asks.
+    const result = () => {
+      const whole = state.rows[`${table}:${op}:table`] as unknown[] | undefined;
+      const range = call.filters.find((f) => f[0] === "range") as [string, number, number] | undefined;
+      if (whole) return { data: (range ? whole.slice(range[1], range[2] + 1) : whole).slice(0, 1000), error: null, count: null };
+      return { data: state.rows[`${table}:${op}`] ?? (op === "select" ? [] : null), error: null, count: null };
+    };
     const chain: Record<string, unknown> = {};
     for (const method of ["eq", "in", "ilike", "order", "range", "limit", "select"]) {
       chain[method] = (...a: unknown[]) => { call.filters.push([method, ...a]); return chain; };
@@ -177,7 +184,7 @@ describe("the ledger", () => {
   });
 
   it("reports the period, the year so far and all time from the same rows", async () => {
-    state.rows["finance_entries:select"] = [
+    state.rows["finance_entries:select:table"] = [
       { id: 3, kind: "income", category: "subscriptions", vendor: "Stripe", amount_cents: 12000, currency: "EUR", eur_cents: 12000, occurred_on: "2026-11-05", note: null, source: "manual" },
       { id: 2, kind: "expense", category: "hosting", vendor: "Vercel", amount_cents: 2400, currency: "USD", eur_cents: 2208, occurred_on: "2026-11-03", note: null, source: "manual" },
       { id: 1, kind: "expense", category: "tools", vendor: "MagicPath", amount_cents: 1000, currency: "USD", eur_cents: 920, occurred_on: "2025-12-20", note: null, source: "manual" },
@@ -191,6 +198,22 @@ describe("the ledger", () => {
     expect(body.all_time.expenses_cents).toBe(3128);
     expect(body.settings.vat_rate_pct).toBe(20);
     expect((await adminFinance(new Request("https://api.example.com/api/health?admin=finance&from=2026-12-01&to=2026-11-01"))).status).toBe(422);
+  });
+});
+
+describe("ledger totals past the API row cap", () => {
+  it("sums every entry of a ledger longer than one API response", async () => {
+    state.rows["finance_entries:select:table"] = Array.from({ length: 2345 }, (_, i) => ({
+      id: 2345 - i, kind: "income", category: "subscriptions", vendor: "Stripe", amount_cents: 100, currency: "EUR", eur_cents: 100,
+      occurred_on: "2026-11-05", note: null, source: "stripe" }));
+    state.rows["finance_settings:select:one"] = { vat_rate_pct: null, income_tax_rate_pct: null, usd_to_eur: null, updated_at: "2026-11-12T00:00:00Z" };
+    const response = await adminFinance(new Request("https://api.example.com/api/health?admin=finance&from=2026-11-01&to=2026-11-30"));
+    const body = await response.json() as { all_time: { income_cents: number; entries: number }; truncated: boolean; entries: unknown[] };
+    expect(response.status).toBe(200);
+    expect(body.all_time).toMatchObject({ income_cents: 234500, entries: 2345 });
+    expect(body.entries).toHaveLength(500);
+    expect(body.truncated).toBe(true);
+    expect(did("finance_entries", "select").length).toBeGreaterThan(2);
   });
 });
 

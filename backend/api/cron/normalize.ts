@@ -6,6 +6,7 @@ import { structureProducts } from "../../src/ai/agents.js";
 import { aiUnavailable } from "../../src/ai/client.js";
 import { env } from "../../src/env.js";
 import { json } from "../../src/http.js";
+import { mappingProblem } from "../../src/domain/productChecks.js";
 import { loadIngredients } from "../../src/planner/data.js";
 import { db, must } from "../../src/supabase.js";
 import { reportError } from "../../src/observability.js";
@@ -48,10 +49,11 @@ export async function GET(request: Request): Promise<Response> {
   }
 }
 
-async function normalizeBatches(): Promise<{ processed: number; mapped: number }> {
+async function normalizeBatches(): Promise<{ processed: number; mapped: number; refused: number }> {
   const catalog = [...(await loadIngredients()).values()];
   let processed = 0;
   let mapped = 0;
+  let refused = 0;
   for (let b = 0; b < MAX_BATCHES; b++) {
     const rows = must(await db().rpc("products_needing_normalization", { p_limit: BATCH }), "queue") as
       { id: string; chain_code: string; raw_name: string; price_eur: number | null }[];
@@ -64,13 +66,18 @@ async function normalizeBatches(): Promise<{ processed: number; mapped: number }
     const now = new Date().toISOString();
     for (const [index, row] of rows.entries()) {
       const r = byIndex.get(index);
-      const confident = r && r.confidence >= MIN_CONFIDENCE && r.ingredientId && r.packSize && r.packSize > 0;
-      const base = catalog.find((c) => c.id === r?.ingredientId)?.baseUnit ?? null;
+      const ingredient = catalog.find((c) => c.id === r?.ingredientId);
+      const sure = r && r.confidence >= MIN_CONFIDENCE && ingredient && r.packSize && r.packSize > 0;
+      // The model reads names well, but allergens and pack sizes are checked here: a "хляб с орехи" filed as plain
+      // bread would reach households avoiding nuts, and a wrong pack size misprices every menu that buys it.
+      const problem = sure ? mappingProblem(row.raw_name, r.packSize!, ingredient) : null;
+      if (problem) refused++;
+      const confident = sure && !problem;
       const { error } = await db().from("products").update(
         confident
-          ? { ingredient_id: r.ingredientId, pack_size: r.packSize, pack_unit: base, normalized_by: "ai", normalized_at: now,
+          ? { ingredient_id: ingredient.id, pack_size: r.packSize, pack_unit: ingredient.baseUnit, normalized_by: "ai", normalized_at: now,
               is_low_quality: r.lowQuality, quality_score: r.qualityScore, low_quality_reason: r.lowQuality ? r.reason : null }
-          : // Not food, or not sure: park it for 30 days (rules may still map it later).
+          : // Not food, not sure, or refused above: park it for 30 days (rules may still map it later).
             { normalized_at: now },
       ).eq("id", row.id);
       if (error) {
@@ -82,5 +89,5 @@ async function normalizeBatches(): Promise<{ processed: number; mapped: number }
       if (confident) mapped++;
     }
   }
-  return { processed, mapped };
+  return { processed, mapped, refused };
 }

@@ -9,6 +9,7 @@ vi.mock("@supabase/ssr", () => ({ createServerClient }));
 vi.mock("@/lib/config", () => ({ SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "public-test-key" }));
 vi.mock("@/lib/authFeedback", () => ({ classifyAuthFailure: () => "expired_link" }));
 import { GET, POST } from "../app/(bg)/app/auth/callback/route";
+import config from "../next.config";
 
 const token = "a".repeat(64);
 const url = `https://koshiyam.app/app/auth/callback?token_hash=${token}&type=signup`;
@@ -33,7 +34,12 @@ describe("account confirmation prevents cross-site sign-in CSRF", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    // "no-referrer" would make the browser post the form below with "Origin: null", which this route refuses.
+    expect(response.headers.get("referrer-policy")).toBe("strict-origin");
+    // The built-in server keeps the header configured for the path over the route's own; Vercel keeps the route's.
+    const rule = (await config.headers!()).find((entry) => entry.source === "/app/auth/callback");
+    expect(rule?.headers.map((h) => h.key).sort()).toEqual(["Content-Security-Policy", "Referrer-Policy"]);
+    for (const { key, value } of rule!.headers) expect(response.headers.get(key)).toBe(value);
     expect(await response.text()).toContain('method="post"');
     expect(verifyOtp).not.toHaveBeenCalled();
     expect(getUser).not.toHaveBeenCalled();
@@ -41,7 +47,7 @@ describe("account confirmation prevents cross-site sign-in CSRF", () => {
   });
 
   it("rejects cross-origin or originless POST without touching authentication", async () => {
-    for (const origin of ["https://attacker.example", ""]) {
+    for (const origin of ["https://attacker.example", "null", ""]) {
       const headers: Record<string, string> = { "content-type": "application/x-www-form-urlencoded" };
       if (origin) headers.origin = origin;
       const response = await POST(new NextRequest("https://koshiyam.app/app/auth/callback", {

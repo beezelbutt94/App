@@ -1,6 +1,6 @@
-import { API_BASE_URL } from "@/lib/config";
+import { apiBaseUrl } from "@/lib/config";
 import { parseAccountAction, safeStripeUrl, type AccountAction } from "@/lib/billingPlans";
-import { limitedJson, noStore, sameOrigin, userApi } from "@/lib/userApi";
+import { CLEAR_DEVICE_DATA, limitedJson, noStore, sameOrigin, userApi } from "@/lib/userApi";
 
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: noStore });
 
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
 
   const target = upstream(action);
   try {
-    const response = await fetch(`${API_BASE_URL}${target.path}`, {
+    const response = await fetch(`${apiBaseUrl()}${target.path}`, {
       method: "POST", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
       body: JSON.stringify(target.body), signal: AbortSignal.timeout(20000), cache: "no-store",
     });
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     }
     // The account is gone: end this browser's session as well.
     await db.auth.signOut({ scope: "local" });
-    return reply({ deleted: true });
+    return Response.json({ deleted: true }, { status: 200, headers: { ...noStore, ...CLEAR_DEVICE_DATA } });
   } catch {
     return reply({ error: "Няма връзка с услугата. Опитай отново." }, 503);
   }

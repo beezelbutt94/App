@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const { getUser, exchange, verifyOtp, createClient } = vi.hoisted(() => ({
-  getUser: vi.fn(), exchange: vi.fn(), verifyOtp: vi.fn(), createClient: vi.fn(),
+const { getUser, exchange, verifyOtp, signOut, createClient } = vi.hoisted(() => ({
+  getUser: vi.fn(), exchange: vi.fn(), verifyOtp: vi.fn(), signOut: vi.fn(), createClient: vi.fn(),
 }));
 vi.mock("@supabase/ssr", () => ({ createServerClient: createClient }));
 vi.mock("@/lib/config", () => ({ SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "public-test-key" }));
@@ -21,7 +21,8 @@ beforeEach(() => {
       ]);
       return { error: null };
     });
-    return { auth: { exchangeCodeForSession: exchange, verifyOtp, getUser } };
+    signOut.mockResolvedValue({ error: null });
+    return { auth: { exchangeCodeForSession: exchange, verifyOtp, getUser, signOut } };
   });
 });
 
@@ -39,11 +40,19 @@ describe("admin authentication callback cookie propagation", () => {
     expect(response.headers.get("location")).toContain("error=login_failed");
     expect(response.cookies.get("sb-test-code-verifier")?.maxAge).toBe(0);
   });
-  it("propagates the new session cookies when an authenticated account is denied admin access", async () => {
+  it("propagates cookie cleanup but expires the new session when an authenticated account is denied admin access", async () => {
     getUser.mockResolvedValue({ data: { user: { email: "ordinary@example.com", email_confirmed_at: "2026-11-02" } }, error: null });
     const response = await GET(new NextRequest("https://admin.example.com/admin/auth/callback?code=one-time-code"));
     expect(response.headers.get("location")).toContain("denied=1");
     expect(response.cookies.get("sb-test-code-verifier")?.maxAge).toBe(0);
-    expect(response.cookies.get("sb-test-auth-token")?.value).toBe("new-test-session");
+    expect(response.cookies.get("sb-test-auth-token")?.value).toBe("");
+    expect(response.cookies.get("sb-test-auth-token")?.maxAge).toBe(0);
+  });
+  it("expires the denied session even when sign-out cannot reach Supabase", async () => {
+    getUser.mockResolvedValue({ data: { user: { email: "ordinary@example.com", email_confirmed_at: "2026-11-02" } }, error: null });
+    signOut.mockRejectedValue(new Error("network down"));
+    const response = await GET(new NextRequest("https://admin.example.com/admin/auth/callback?code=one-time-code"));
+    expect(response.headers.get("location")).toContain("denied=1");
+    expect(response.cookies.get("sb-test-auth-token")?.maxAge).toBe(0);
   });
 });

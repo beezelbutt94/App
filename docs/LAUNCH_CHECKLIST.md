@@ -213,6 +213,10 @@ This proves the first missing prerequisite; it does not prove the other signing 
 - [ ] **S07 (P1) — Production migration parity.** Agent: reconcile migration names/content between repo and
   production; historical version strings differ. Acceptance: clean-database CI and deployed schema semantics
   agree. Do not replay migrations blindly against existing production data.
+  *Evidence, 12 December 2026 (not yet accepted):* schema semantics were compared read-only, object by object;
+  four production-only migrations were recovered into the repository and a clean replay now matches production
+  except for three recorded differences. The ledger's version strings still differ. See
+  [release/SUPABASE_SCHEMA_PARITY_2026-12-12.md](release/SUPABASE_SCHEMA_PARITY_2026-12-12.md).
 
 ## 7. Full test run and immutable release acceptance
 

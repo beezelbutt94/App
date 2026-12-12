@@ -5,9 +5,40 @@
  */
 export interface ImportedRecipe { title: string; servings: number | null; ingredients: string[]; steps: string[]; source_url: string }
 
+// Every scan below is linear in its input: page text is attacker-controlled, and a backtracking regex over a few
+// hundred KB blocks the server for minutes. Values are cut before any regex runs, and tags never span a "<".
 const strip = (value: unknown, max: number): string =>
-  typeof value === "string" ? value.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, "\"")
-    .replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim().slice(0, max) : "";
+  typeof value === "string" ? value.slice(0, max * 4).replace(/<[^<>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
+    .replace(/&quot;/g, "\"").replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ")
+    .trim().slice(0, max) : "";
+
+/** Bytes of a page that are searched for recipe data; recipe sites put their JSON-LD well inside this. */
+export const MAX_SCANNED_CHARS = 1_000_000;
+const MAX_BLOCKS = 20;
+const MAX_TAG_CHARS = 1000;
+const LD_JSON = /\btype\s*=\s*["']?application\/ld\+json["']?/i;
+
+/** The bodies of <script type="application/ld+json"> blocks, found with indexOf (no regex over the page). */
+function jsonLdBlocks(html: string): string[] {
+  const page = html.slice(0, MAX_SCANNED_CHARS);
+  // Positions found in this copy are used on the page itself, so it must keep every character in place: only ASCII
+  // letters are lowered ("İ".toLowerCase() is two characters and would shift every later position).
+  const lower = page.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+  const blocks: string[] = [];
+  let at = 0;
+  while (blocks.length < MAX_BLOCKS) {
+    const open = lower.indexOf("<script", at);
+    if (open < 0) break;
+    const tagEnd = lower.indexOf(">", open);
+    if (tagEnd < 0) break;
+    const close = lower.indexOf("</script", tagEnd);
+    if (close < 0) break;
+    const tag = page.slice(open, Math.min(tagEnd, open + MAX_TAG_CHARS));
+    if (tagEnd - open <= MAX_TAG_CHARS && LD_JSON.test(tag)) blocks.push(page.slice(tagEnd + 1, close));
+    at = close + 8;
+  }
+  return blocks;
+}
 
 function isRecipe(node: unknown): node is Record<string, unknown> {
   if (!node || typeof node !== "object") return false;
@@ -42,10 +73,9 @@ function servings(raw: unknown): number | null {
 
 /** The first schema.org Recipe in the page's JSON-LD blocks, or null. */
 export function extractRecipe(html: string, url: string): ImportedRecipe | null {
-  const blocks = html.slice(0, 3_000_000).matchAll(/<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi);
-  for (const [, body] of blocks) {
+  for (const body of jsonLdBlocks(html)) {
     let data: unknown;
-    try { data = JSON.parse(body!.trim()); } catch { continue; }
+    try { data = JSON.parse(body.trim()); } catch { continue; }
     const recipe = findRecipe(data);
     if (!recipe) continue;
     const title = strip(recipe.name, 240);

@@ -81,8 +81,9 @@ seed migration with `python tools/gen_seed_sql.py > ../supabase/migrations/20261
 ## Session pooler connection
 
 For this project the owner-confirmed session endpoint is
-`aws-1-eu-central-1.pooler.supabase.com:5432`, database `postgres`, user
-`postgres.vrmcostsvticqtyqycky`. Keep the password in `DATABASE_URL` as a secret.
+`aws-1-eu-central-1.pooler.supabase.com:5432`, database `postgres`. Connect as the scrapers'
+least-privilege role, user `koshiyam_scraper.vrmcostsvticqtyqycky`, never as the owner `postgres` login
+(see `.env.example` for where its password is kept). Keep the password in `DATABASE_URL` as a secret.
 The nightly workflow sets `DATABASE_HOST_OVERRIDE` to override the stale aws-0 host
 without rewriting or exposing credentials. A repository variable of the same name can
 change this endpoint later. Never infer the cluster index from the region.

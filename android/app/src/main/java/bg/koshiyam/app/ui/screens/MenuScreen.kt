@@ -91,6 +91,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -111,12 +112,35 @@ sealed interface GenerateProblem {
     data class Other(val message: String) : GenerateProblem
 }
 
+/**
+ * Waits for a plan this phone asked for: until the server says the generation has ended, however long ago the phone's
+ * own clock thinks it started. A check that fails (no connection) is simply tried again. Gives up after [attempts]
+ * checks; the background sync keeps looking after that.
+ */
+internal suspend fun awaitGeneration(attempts: Int = 40, pauseMillis: Long = 5_000, refresh: suspend () -> MenuDto?) {
+    repeat(attempts) {
+        delay(pauseMillis)
+        val menu = try {
+            refresh()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        if (menu != null && menu.status != "generating") return
+    }
+}
+
 class MenuViewModel(
     private val menus: MenuRepository,
     private val auth: AuthRepository,
     private val prefs: PreferencesRepository,
 ) : ViewModel() {
     val menu = menus.latestMenu.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /** The signed-in user, to tell their own menu from the household owner's. */
+    val currentUserId: String? get() = auth.userId
+    /** The server's time, for showing a menu that was found in the "generating" state. */
+    fun serverNow(): Instant = menus.serverNow()
     private val _problem = MutableStateFlow<GenerateProblem?>(null)
     val problem = _problem.asStateFlow()
     private val _starting = MutableStateFlow(false)
@@ -153,9 +177,15 @@ class MenuViewModel(
         _starting.value = true
         _problem.value = null
         try {
-            menus.generate()
+            try {
+                menus.generate()
+            } catch (e: ApiException) {
+                // The server is already building a plan (asked for a moment ago, or from another phone of this
+                // household's owner): that is not an error to show, it is the plan to wait for.
+                if (e.code != "already_generating") throw e
+            }
             WorkScheduler.pollForPlan(context)
-            pollUntilDone()
+            awaitGeneration { menus.refresh() }
         } catch (e: ApiException) {
             _problem.value = when (e.code) {
                 "budget_too_low" -> e.details?.jsonObject?.let { d ->
@@ -178,21 +208,10 @@ class MenuViewModel(
         }
     }
 
-    private suspend fun pollUntilDone() {
-        repeat(40) {
-            delay(5_000)
-            val m = runCatching { menus.refresh() }.getOrNull()
-            if (m != null && m.status != "generating") return
-        }
-    }
-
     /** One-tap fixes offered when the budget is impossibly low. */
     fun applyBudgetFix(context: Context, budget: Double? = null, days: Int? = null) = viewModelScope.launch {
         val uid = auth.userId ?: return@launch
-        val saved = runCatching {
-            val current = prefs.load(uid) ?: return@launch
-            prefs.save(current.copy(budgetEur = budget ?: current.budgetEur, timeframeDays = days ?: current.timeframeDays))
-        }
+        val saved = runCatching { prefs.saveBudget(uid, budgetEur = budget, timeframeDays = days) }
         saved.exceptionOrNull()?.let { e ->
             if (e is CancellationException) throw e
             _problem.value = GenerateProblem.Other(e.message ?: "")
@@ -236,7 +255,7 @@ fun MenuScreen(onOpenPremium: () -> Unit) {
 
         val m = menu
         when {
-            starting || m?.status == "generating" -> item { GeneratingCard() }
+            starting || m?.isGenerating(vm.serverNow()) == true -> item { GeneratingCard() }
             m == null -> item {
                 SectionCard {
                     Text(stringResource(R.string.no_plan_yet), style = MaterialTheme.typography.bodyLarge)
@@ -244,7 +263,8 @@ fun MenuScreen(onOpenPremium: () -> Unit) {
                     Button(onClick = { vm.generate(context) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.generate_plan)) }
                 }
             }
-            m.status == "failed" -> item {
+            // A "generating" menu that is no longer generating was stopped mid-run: it failed on our side.
+            m.status == "failed" || m.status == "generating" -> item {
                 val err = m.error?.let { runCatching { AppJson.decodeFromString(MenuError.serializer(), it) }.getOrNull() }
                 SectionCard {
                     // The planning codes say why no safe menu fits; the rest are our side, not the user's budget.
@@ -262,7 +282,7 @@ fun MenuScreen(onOpenPremium: () -> Unit) {
             else -> readyMenu(
                 m, onRegenerate = { vm.generate(context) }, swap = swap,
                 onSwap = { day, meal, reason -> vm.swapMeal(m.id, day, meal, reason) }, onDismissSwap = vm::dismissSwap,
-                onOpenPremium = onOpenPremium,
+                onOpenPremium = onOpenPremium, reportMenuId = m.idForSupportTicket(vm.currentUserId),
             )
         }
     }
@@ -275,6 +295,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.readyMenu(
     onSwap: (day: Int, mealIndex: Int, reason: String) -> Unit,
     onDismissSwap: () -> Unit,
     onOpenPremium: () -> Unit,
+    reportMenuId: String?,
 ) {
     val plan = menu.plan ?: return
     val recipes = plan.recipes.associateBy { it.id }
@@ -284,7 +305,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.readyMenu(
         Badge(stringResource(if (holiday) R.string.estimated_prices_holiday else R.string.estimated_prices), Promo)
     }
     item { SwapResult(swap, onDismissSwap, onOpenPremium) }
-    item { DayPlan(menu, recipes, swapping = swap == SwapState.Working, onSwap = onSwap) }
+    item { DayPlan(menu, recipes, swapping = swap == SwapState.Working, onSwap = onSwap, reportMenuId = reportMenuId) }
     if (plan.notes.isNotEmpty()) item {
         SectionCard {
             Text(stringResource(R.string.tips), style = MaterialTheme.typography.titleMedium)
@@ -323,6 +344,7 @@ private fun DayPlan(
     recipes: Map<String, RecipeJson>,
     swapping: Boolean,
     onSwap: (day: Int, mealIndex: Int, reason: String) -> Unit,
+    reportMenuId: String?,
 ) {
     val days = menu.plan?.days ?: return
     val today = LocalDate.now().toString()
@@ -388,7 +410,7 @@ private fun DayPlan(
         ReportIssueDialog(
             locale = currentLocale(),
             onDismiss = { reportRecipe = null },
-            initialCategory = "bad_recipe", menuId = menu.id, recipeName = name.ifBlank { null },
+            initialCategory = "bad_recipe", menuId = reportMenuId, recipeName = name.ifBlank { null },
         )
     }
 }
@@ -448,6 +470,7 @@ private fun SwapResult(state: SwapState, onDismiss: () -> Unit, onOpenPremium: (
                     "unverified_product_labels" -> stringResource(R.string.unverified_product_labels)
                     "subscription_required" -> stringResource(R.string.swap_limit_free)
                     "swap_limit", "rate_limited" -> stringResource(R.string.swap_limit)
+                    "swap_in_progress" -> stringResource(R.string.swap_in_progress)
                     else -> stringResource(R.string.swap_failed)
                 },
                 color = MaterialTheme.colorScheme.error,

@@ -53,6 +53,9 @@ have no client policies/grants. Leaked-password protection remains disabled and 
    TinyFish key. New TinyFish-only mode refuses Vault fallback and owner/bypass credentials. Removal of the
    legacy RPC grant/provider key requires a coordinated credential cutover; complete platform isolation is
    not established by hiding that dependency.
+   *Update, 12 December 2026:* production's ledger shows the grant was removed later on 4 November
+   (`20261104152337_isolate_scraper_provider_credentials`); that migration is now in the repository and CI
+   checks it. The function and the Vault copy of the key remain, and rotating the key is still open.
 5. **Ingestion cutover is gated.** The initial metadata inspection found neither provider secret. The owner has
    since confirmed adding `TINYFISH_API_KEY`; its validity is still awaiting a successful workflow check.
    `GOOGLE_MAPS_API_KEY` remains unverified/previously absent. The schedule stays explicitly in legacy mode. TinyFish-only mode is

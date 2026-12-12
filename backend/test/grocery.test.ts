@@ -254,6 +254,19 @@ describe("quality upgrades when the budget allows", () => {
     expect(up.upgrades).toBe(1);
   });
 
+  it("upgrades only from the shops already on the list, never adding another shop", () => {
+    const base = buildGroceryList(plan, ingredients(), offers, 2, "2026-11-02", true);
+    const elsewhere = offer({ ingredientId: base.lines[0]!.ingredientId, packSize: bds.packSize, price: bds.price,
+      qualityScore: 99, storeId: "store-2", chain: "kaufland" });
+    const withOtherShop = new Map([[base.lines[0]!.ingredientId, [economy, elsewhere]]]);
+    const up = upgradeQuality(base, withOtherShop, 20);
+    expect(up.lines.map((l) => l.offer.storeId)).toEqual(["store-1"]);
+    expect(up.upgrades).toBe(0);
+    // The same better product in a shop already on the list is still taken.
+    const sameShop = upgradeQuality(base, new Map([[base.lines[0]!.ingredientId, [economy, { ...elsewhere, storeId: "store-1", chain: "lidl" }]]]), 20);
+    expect(sameShop.upgrades).toBe(1);
+  });
+
   it("never upgrades loose produce into multiple 10 kg display sacks", () => {
     const producePlan: PlanDraft = {
       recipes: [{ id: "p", name: "Картофи", mealType: "dinner", prepMinutes: 25,

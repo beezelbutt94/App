@@ -47,7 +47,10 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
    After changing mail or URL settings, test delivery to an external address, verify the link destination,
    and confirm that sign-in is denied until the email link is used. The default Site URL must not be localhost.
 4. *Project Settings → API Keys*: copy the **service_role** key (servers only — never in the app).
-5. *Project Settings → Database → Connection string → Session pooler*: copy it for the scrapers.
+5. *Connect → Session pooler*: note the pooler host (`aws-1-eu-central-1.pooler.supabase.com` for this project).
+   The scrapers connect as their own least-privilege role `koshiyam_scraper.<project-ref>`, never as `postgres`;
+   read its password in the SQL editor with
+   `select decrypted_secret from vault.decrypted_secrets where name = 'koshiyam_scraper_db_password'`.
 
 ## 3. Stripe
 
@@ -74,20 +77,26 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
 **API — `koshiyam-api`**
 1. *Add New → Project* → import `beezelbutt94/App`, **Root Directory `backend`** (region `fra1`
    comes from `vercel.json`).
-2. Environment variables (Production + Preview) from `backend/.env.example`: `SUPABASE_URL`,
-   `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `STRIPE_SECRET_KEY`,
-   `PUBLIC_BASE_URL=https://api.koshiyam.app`, `CRON_SECRET` (any long random string),
-   `APP_DEEP_LINK=koshiyam://billing`, optionally `SENTRY_DSN`. Mark secrets as *Sensitive*.
+2. Environment variables from `backend/.env.example`. Secrets target **Production only**: a preview deployment
+   builds unreviewed branch code, so it must never hold a production secret. Public values (the Supabase URL and
+   publishable key, `PUBLIC_BASE_URL`) may also target Preview. Required: `SUPABASE_URL`,
+   `SUPABASE_SECRET_KEY` (or the legacy `SUPABASE_SERVICE_ROLE_KEY`), `PUBLIC_BASE_URL=https://api.koshiyam.app`,
+   `CRON_SECRET` (at least 16 random characters). Billing: `STRIPE_SECRET_KEY`, `STRIPE_REQUIRE_TOS=1`,
+   `APP_DEEP_LINK=koshiyam://billing`, `WEB_APP_URL=https://koshiyam.app`. Optional: AI (`ANTHROPIC_API_KEY` or the
+   AI Gateway), feature switches, `BOARD_BRIDGE_SECRET`, `TINYFISH_API_KEY`, `SENTRY_DSN` — each is explained in the
+   template. Mark secrets as *Sensitive*. A missing required value makes every endpoint answer
+   `Invalid server configuration: <names>`.
    The daily AI product normalisation cron (`/api/cron/normalize`) is off unless
    `AI_NORMALIZATION_ENABLED=1`; set it only after AI credit is funded (it costs money per run).
 3. Deploy, then open `https://<deployment>/api/health` — it should return `{"ok": true, ...}`.
 
 **Website + admin — `koshiyam-web`**
 1. *Add New → Project* → the same repository, **Root Directory `web`** (framework: Next.js).
-2. Environment variables from `web/.env.example`: `SUPABASE_SERVICE_ROLE_KEY` (Sensitive),
-   `ADMIN_EMAILS=bigar1234@gmail.com` (comma-separated), optionally `STRIPE_SECRET_KEY` (a
-   restricted key with read access to Charges is enough) and `NEXT_PUBLIC_PLAY_STORE_URL` once the
-   app is listed. The Supabase URL and public anon key have built-in defaults.
+2. Environment variables from `web/.env.example`: `API_BASE_URL=https://api.koshiyam.app`,
+   `BOARD_BRIDGE_SECRET` (Sensitive, production only, same value as the API's) and `NEXT_PUBLIC_PLAY_STORE_URL`
+   once the app is listed. The Supabase URL and public anon key have built-in defaults. **Never** give the website
+   the Supabase service-role key: it forwards the signed-in user's own session to the API. The dashboard is
+   founder-only in code; `ADMIN_EMAILS` and a website `STRIPE_SECRET_KEY` are not read.
 3. Deploy and check `https://<deployment>/`, `/terms` and `/admin` (preview hosts may open `/admin`).
 
 ## 5. Domains (Vercel-managed `koshiyam.app`)
@@ -104,24 +113,31 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
    Update Android API/website defaults and certificate-pin monitoring in the next accepted signed APK.
 5. Vercel environment settings: API `PUBLIC_BASE_URL=https://api.koshiyam.app` and
    `APP_DOWNLOAD_URL=https://koshiyam.app/download/koshiyam.apk`; web
-   `ADMIN_API_BASE_URL=https://api.koshiyam.app`. Redeploy reviewed code to apply changes.
+   `API_BASE_URL=https://api.koshiyam.app` (the older name `ADMIN_API_BASE_URL` still works). Redeploy reviewed code to apply changes.
 
 ## 6. Railway (price scrapers)
 
 1. https://railway.com → *New Project → Deploy from GitHub repo* → `beezelbutt94/App`,
    **Root Directory `scrapers`** (it picks up `Dockerfile` and `railway.json`).
-2. Variable `DATABASE_URL` = the Supabase session-pooler string from step 2.5. Optional:
+2. Variable `DATABASE_URL` = `postgresql://koshiyam_scraper.<project-ref>:<password>@aws-1-eu-central-1.pooler.supabase.com:5432/postgres`
+   (step 2.5; the role can write only stores, products, prices and run logs). Optional:
    `FOCUS_EKATTE` (default `10135`, Varna — those stores are geocoded first), `SCRAPER_PROXY_URL`.
-3. The cron runs at 01:30 and 13:30 UTC. Trigger the first run manually; the admin dashboard's
-   *Scrapers* table (or `select * from scraper_runs order by id desc`) shows the result.
+   The image ingests the official sources (`SCRAPER_SOURCES=kzp,kaufland,billa`, as the GitHub runner's default);
+   switch to `SCRAPER_SOURCES=tinyfish` (with `TINYFISH_API_KEY` and a separate `TINYFISH_INGEST_SECRET`) only
+   after the TinyFish rollout in `docs/PRICE_PIPELINE_AUDIT.md`.
+3. The cron runs daily at 00:00 UTC (`scrapers/railway.json`). Schedule either Railway or the GitHub workflow
+   `scrapers.yml`, not both. Trigger the first run manually; the admin dashboard's *Scrapers* table (or
+   `select * from scraper_runs order by id desc`) shows the result.
 4. **BILLA**: its price list host forbids crawlers. Ask BILLA Bulgaria for written permission (or a
    data feed); only then set `BILLA_SCRAPE_PERMITTED=1`. Until then BILLA stores use estimated prices.
 
 ## 7. Monitoring and the maintenance agent
 
 1. **Sentry** (optional but recommended): create projects *koshiyam-api* (Node) and
-   *koshiyam-android*. Put the DSNs in Vercel `SENTRY_DSN` and `android/secrets.properties`
-   `SENTRY_DSN`. Personal data is not sent (no e-mails, IPs or allergies).
+   *koshiyam-android*. Put the API DSN in Vercel `SENTRY_DSN`. For Android, set the repository variable
+   `ANDROID_SENTRY_DSN` (GitHub → Settings → Secrets and variables → Actions → Variables; the CircleCI context
+   variable of the same name for that pipeline), which the signed release build bakes in; local builds read
+   `SENTRY_DSN` from `android/secrets.properties`. Personal data is not sent (no e-mails, IPs or allergies).
 2. **GitHub → Settings → Secrets and variables → Actions** for `.github/workflows/maintenance.yml`:
    - secrets `ANTHROPIC_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`;
    - optional secret `SENTRY_AUTH_TOKEN` (scopes `event:read`, `project:read`) and variable
@@ -129,11 +145,18 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
    - recommended secret `MAINTENANCE_GH_TOKEN`: a fine-grained token for this repository with
      *Contents* and *Pull requests* read/write. Without it the agent's PRs are opened with the
      default token, and GitHub does not run CI on those.
-   - Create the label `maintenance-agent`, and protect `main` (require CI and one review) so
-     nothing the agent proposes can merge without you.
+   - variable `ENABLE_PAID_MAINTENANCE_AGENT=true` lets Claude act on the brief (collection runs without it);
+   - Create the label `maintenance-agent`, and protect `main` (require CI and **at least one approving review**)
+     so nothing the agent proposes can merge without you. Use an Anthropic key reserved for this workflow, with
+     a monthly spend limit: the agent runs the repository's tests, so code it writes can read that key.
 3. Every day at 04:17 UTC the agent reads the last 24 h of errors, failed scraper runs, failed
-   menus, failed Stripe webhooks and Sentry issues. When there is something to fix it opens one PR
-   per root cause; you review and merge. Every Monday it checks for a newer Claude model and opens
+   menus, failed Stripe webhooks and Sentry issues, plus *counts* of in-app reports and missing-store requests
+   (users' own words stay in the admin dashboard and never reach the agent). It works with a read-only token
+   and commits fixes to local `maintenance/<date>-<slug>` branches; a separate job, without the agent, pushes
+   each valid branch (never one that changes `.github/`, `.circleci/`, `.claude/`, `.claude.json` or `.mcp.json`) and opens one
+   PR per root cause; you review and merge. If that job fails after a branch is pushed (a missing
+   `maintenance-agent` label, for example), run it again: it opens the pull requests that are missing.
+   Every Monday it checks for a newer Claude model and opens
    an update PR. Run either job by hand from *Actions → Maintenance agent → Run workflow*.
    Scraper failures are read from `scraper_runs` in the database, so no Railway token is needed.
 

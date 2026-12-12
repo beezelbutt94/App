@@ -28,3 +28,4 @@ describe("admin API sharing health entrypoint", () => {
     expect((await result.json()).error.code).toBe("unauthenticated");
   });
 });
+

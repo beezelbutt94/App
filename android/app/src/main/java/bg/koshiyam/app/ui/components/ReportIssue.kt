@@ -1,7 +1,9 @@
 package bg.koshiyam.app.ui.components
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -90,10 +92,14 @@ fun ReportIssueDialog(
                 )
                 if (failed) Text(stringResource(R.string.issue_failed), color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = {
-                    context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$SUPPORT_EMAIL")).apply {
-                        putExtra(Intent.EXTRA_SUBJECT, "КоШиЯм ${BuildConfig.VERSION_NAME}")
-                        putExtra(Intent.EXTRA_TEXT, message)
-                    })
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$SUPPORT_EMAIL")).apply {
+                            putExtra(Intent.EXTRA_SUBJECT, "КоШиЯм ${BuildConfig.VERSION_NAME}")
+                            putExtra(Intent.EXTRA_TEXT, message)
+                        })
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(context, context.getString(R.string.no_email_app, SUPPORT_EMAIL), Toast.LENGTH_LONG).show()
+                    }
                 }) { Text(stringResource(R.string.issue_email_instead)) }
             }
         },

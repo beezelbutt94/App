@@ -53,6 +53,10 @@ export const pairDevice=handle(async(request)=>{
  }
  const user=await requireUser(request);
  const row=must(await admin.from("device_pairings").select("id,claim_hash,device_name,approved_at,consumed_at,expires_at").eq("id",body.id).eq("owner_id",user.id).maybeSingle(),"own pairing");
+ // The phone exchanged the approval: exchange consumes before its expiry, cancel sets consumed_at=expires_at. Report it
+ // (the web stops polling) instead of an "expired" error; whether a session followed is shown on the phone.
+ if(body.action==="status"&&row?.approved_at&&row.consumed_at&&Date.parse(row.consumed_at)<Date.parse(row.expires_at))
+  return json({status:"exchanged",device_name:row.device_name,code:null,expires_at:row.expires_at});
  if(!row||row.consumed_at||row.expires_at<=now)throw new HttpError(410,"pairing_expired","Generate a new QR code.");
  if(body.action==="cancel"){
   must(await admin.from("device_pairings").update({expires_at:now,consumed_at:now}).eq("id",body.id).eq("owner_id",user.id),"cancel pairing");return json({cancelled:true});

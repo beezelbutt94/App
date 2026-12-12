@@ -20,15 +20,32 @@ let rows: Map<string, SubscriptionRow>;
 let events: Map<string, { processed: boolean }>;
 let claims: Map<string, string>; // hash -> user
 let invoice: StripeInvoice;
-const refunds = vi.fn(async (_params: Record<string, unknown>, _opts: { idempotencyKey: string }) => ({ id: "re_1", amount: 2000 }));
+// Stripe's rule for idempotent requests: a reused key must carry the parameters it was first used with.
+let refundRequests: Map<string, string>;
+const refunds = vi.fn(async (params: Record<string, unknown>, opts: { idempotencyKey: string }) => {
+  const body = JSON.stringify(params);
+  const first = refundRequests.get(opts.idempotencyKey);
+  if (first !== undefined && first !== body) {
+    throw Object.assign(new Error("Keys for idempotent requests can only be used with the same parameters they were first used with."),
+      { type: "StripeIdempotencyError" });
+  }
+  refundRequests.set(opts.idempotencyKey, body);
+  return { id: "re_1", amount: 2000 };
+});
 const cancels = vi.fn(async () => ({}));
 const updates = vi.fn(async (_id: string, _params: Record<string, unknown>, _opts: { idempotencyKey: string }) => ({}));
 
+let paidInvoices: StripeInvoice[]; // what Stripe lists as the subscription's paid invoices
+let users: Set<string>; // accounts that still exist
+let otherSubs: Map<string, StripeSubscription>; // other subscriptions Stripe knows, by id
+let card: { fingerprint?: string | null } | null; // the default payment method's card (null: not a card)
+let cardPayment: boolean; // whether the invoice was paid by a card payment Stripe can refund
 const stripe: StripeApi = {
-  subscriptions: { retrieve: async () => sub, update: updates, cancel: cancels },
-  paymentMethods: { retrieve: async () => ({ card: { fingerprint: "fp_card_1" } }) },
-  invoices: { retrieve: async (id) => ({ ...invoice, id }) },
-  invoicePayments: { list: async () => ({ data: [{ status: "paid", payment: { type: "payment_intent", payment_intent: "pi_1" } }] }) },
+  subscriptions: { retrieve: async (id) => otherSubs.get(id) ?? sub, update: updates, cancel: cancels },
+  paymentMethods: { retrieve: async () => ({ card }) },
+  customers: { retrieve: async () => ({ invoice_settings: { default_payment_method: null } }) },
+  invoices: { retrieve: async (id) => ({ ...invoice, id }), list: async () => ({ data: paidInvoices }) },
+  invoicePayments: { list: async () => ({ data: cardPayment ? [{ status: "paid", payment: { type: "payment_intent", payment_intent: "pi_1" } }] : [] }) },
   refunds: { create: refunds },
 };
 const store: Store = {
@@ -39,6 +56,11 @@ const store: Store = {
   },
   async markEvent(id, error) { if (!error) events.get(id)!.processed = true; },
   async userForCustomer() { return "user-1"; },
+  async userExists(userId) { return users.has(userId); },
+  async liveSubscriptions(userId) {
+    return [...rows.values()].filter((r) => r.user_id === userId && ["active", "trialing", "past_due"].includes(r.status))
+      .map((r) => r.stripe_subscription_id);
+  },
   async getSubscription(id) { return rows.get(id) ?? null; },
   async upsertSubscription(row) { rows.set(row.stripe_subscription_id, row); },
   async claimTrial(userId, cardHash, deviceHash) {
@@ -61,6 +83,12 @@ describe("stripe-webhook edge function logic", () => {
     rows = new Map();
     events = new Map();
     claims = new Map();
+    users = new Set(["user-1", "user-2"]);
+    paidInvoices = [];
+    otherSubs = new Map();
+    card = { fingerprint: "fp_card_1" };
+    cardPayment = true;
+    refundRequests = new Map();
     invoice = { id: "in_1", billing_reason: "subscription_create", status: "paid", amount_paid: 2000, status_transitions: { paid_at: PAID_AT } };
     refunds.mockClear();
     cancels.mockClear();
@@ -185,6 +213,125 @@ describe("stripe-webhook edge function logic", () => {
       events.clear(); // simulate redelivery after a lost acknowledgement
       await processEvent(stripe, store, evt("evt_created_1", "customer.subscription.created", { id: "sub_1" }), NOW);
       expect(updates).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("audit regressions", () => {
+    const paidInvoice = (id: string, paidAt: number, amount: number, reason = "subscription_create"): StripeInvoice =>
+      ({ id, billing_reason: reason, status: "paid", amount_paid: amount, status_transitions: { paid_at: paidAt } });
+
+    it("measures the 48 h window at the cancellation, so a delayed or retried delivery still refunds", async () => {
+      await processEvent(stripe, store, paid, NOW);
+      const cancelledAt = PAID_AT + 47 * 3600; // cancelled 47 h after paying
+      sub = makeSub({ cancel_at_period_end: true, canceled_at: cancelledAt });
+      const processedAt = PAID_AT * 1000 + 49 * 3600_000; // first delivery failed; the retry lands at 49 h
+      await processEvent(stripe, store, evt("evt_cancel", "customer.subscription.updated", { id: "sub_1" }), processedAt);
+      expect(refunds).toHaveBeenCalledTimes(1);
+      expect(rows.get("sub_1")).toMatchObject({ status: "canceled" });
+    });
+
+    it("does not refund a cancellation requested after the window, however early it is processed", async () => {
+      await processEvent(stripe, store, paid, NOW);
+      sub = makeSub({ cancel_at_period_end: true, canceled_at: PAID_AT + 49 * 3600 });
+      await processEvent(stripe, store, evt("evt_cancel", "customer.subscription.updated", { id: "sub_1" }), PAID_AT * 1000 + 49 * 3600_000);
+      expect(refunds).not.toHaveBeenCalled();
+    });
+
+    it("refunds within 48 h after the account was deleted, and acknowledges instead of failing on the missing user", async () => {
+      await processEvent(stripe, store, paid, NOW);
+      users.delete("user-1"); // the account deletion removed the profile; its rows cascade away
+      rows.clear();
+      paidInvoices = [paidInvoice("in_1", PAID_AT, 2000)];
+      sub = makeSub({ status: "canceled", canceled_at: NOW / 1000 });
+      const result = await processEvent(stripe, store, evt("evt_deleted", "customer.subscription.deleted", { id: "sub_1" }), NOW);
+      expect(result.status).toBe(200);
+      expect(refunds).toHaveBeenCalledTimes(1);
+      expect(refunds.mock.calls[0]![1]).toEqual({ idempotencyKey: "refund-in_1" });
+      expect(rows.size).toBe(0);
+    });
+
+    it("treats an already refunded charge as refunded instead of failing every retry", async () => {
+      users.delete("user-1");
+      paidInvoices = [paidInvoice("in_1", PAID_AT, 2000)];
+      sub = makeSub({ status: "canceled", canceled_at: NOW / 1000 });
+      refunds.mockRejectedValueOnce(Object.assign(new Error("Charge has already been refunded."), { code: "charge_already_refunded" }));
+      expect((await processEvent(stripe, store, evt("evt_deleted", "customer.subscription.deleted", { id: "sub_1" }), NOW)).status).toBe(200);
+    });
+
+    it("sends the same refund request whichever rule refunds an invoice, so a shared key is never rejected", async () => {
+      // The duplicate rule refunds first, then (its row lost, as after a failed write) the 48-hour rule reaches the same invoice.
+      const older = makeSub({ id: "sub_old", created: PAID_AT - 86400 });
+      otherSubs.set("sub_old", older);
+      rows.set("sub_old", { user_id: "user-1", stripe_subscription_id: "sub_old", stripe_customer_id: "cus_1", plan: "monthly",
+        status: "active", current_period_start: null, current_period_end: null, cancel_at_period_end: false, latest_invoice_id: null,
+        latest_paid_at: null, initial_invoice_id: null, initial_paid_at: null, refunded_at: null, trial_end: null,
+        trial_reminder_sent_at: null, stripe_updated_at: new Date(NOW).toISOString() });
+      sub = makeSub({ id: "sub_new", created: PAID_AT });
+      paidInvoices = [paidInvoice("in_new", PAID_AT, 20000)];
+      await processEvent(stripe, store, evt("evt_dup", "customer.subscription.created", { id: "sub_new" }), NOW);
+      rows.set("sub_new", { ...rows.get("sub_new")!, refunded_at: null });
+      sub = makeSub({ id: "sub_new", created: PAID_AT, status: "canceled", canceled_at: NOW / 1000 });
+      const result = await processEvent(stripe, store, evt("evt_dup_deleted", "customer.subscription.deleted", { id: "sub_new" }), NOW);
+      expect(result.status).toBe(200);
+      expect(refunds.mock.calls.map((c) => c[1].idempotencyKey)).toEqual(["refund-in_new", "refund-in_new"]);
+      expect(refunds.mock.calls[0]![0]).toEqual(refunds.mock.calls[1]![0]);
+      expect(rows.get("sub_new")!.refunded_at).not.toBeNull();
+    });
+
+    it("leaves the subscription running when the initial invoice has no card payment to refund", async () => {
+      await processEvent(stripe, store, paid, NOW);
+      cardPayment = false; // settled outside the card flow: there is nothing Stripe can send back
+      sub = makeSub({ cancel_at_period_end: true });
+      const result = await processEvent(stripe, store, evt("evt_cancel", "customer.subscription.updated", { id: "sub_1" }), NOW);
+      expect(result.status).toBe(200);
+      expect(refunds).not.toHaveBeenCalled();
+      expect(cancels).not.toHaveBeenCalled();
+      expect(rows.get("sub_1")).toMatchObject({ status: "active", cancel_at_period_end: true, refunded_at: null });
+    });
+
+    it("refunds a plan change paid within the window together with the initial payment", async () => {
+      await processEvent(stripe, store, paid, NOW);
+      paidInvoices = [paidInvoice("in_1", PAID_AT, 800), paidInvoice("in_upgrade", PAID_AT + 1800, 20000, "subscription_update")];
+      sub = makeSub({ cancel_at_period_end: true, canceled_at: NOW / 1000 });
+      await processEvent(stripe, store, evt("evt_cancel", "customer.subscription.updated", { id: "sub_1" }), NOW);
+      expect(refunds.mock.calls.map((c) => c[1].idempotencyKey)).toEqual(["refund-in_1", "refund-in_upgrade"]);
+    });
+
+    it("cancels and refunds a second live subscription, and keeps the older one", async () => {
+      const older = makeSub({ id: "sub_old", created: PAID_AT - 86400 });
+      otherSubs.set("sub_old", older);
+      rows.set("sub_old", { user_id: "user-1", stripe_subscription_id: "sub_old", stripe_customer_id: "cus_1", plan: "monthly",
+        status: "active", current_period_start: null, current_period_end: null, cancel_at_period_end: false, latest_invoice_id: null,
+        latest_paid_at: null, initial_invoice_id: null, initial_paid_at: null, refunded_at: null, trial_end: null,
+        trial_reminder_sent_at: null, stripe_updated_at: new Date(NOW).toISOString() });
+      sub = makeSub({ id: "sub_new", created: PAID_AT });
+      paidInvoices = [paidInvoice("in_new", PAID_AT, 20000)];
+      await processEvent(stripe, store, evt("evt_dup", "customer.subscription.created", { id: "sub_new" }), NOW);
+      expect(cancels).toHaveBeenCalledWith("sub_new", { prorate: false, invoice_now: false }, { idempotencyKey: "cancel-duplicate-sub_new" });
+      expect(refunds.mock.calls.map((c) => c[1].idempotencyKey)).toEqual(["refund-in_new"]);
+
+      // The duplicate's own "deleted" event follows: it is already refunded, so Stripe is not asked again.
+      expect(rows.get("sub_new")!.refunded_at).not.toBeNull();
+      sub = makeSub({ id: "sub_new", created: PAID_AT, status: "canceled", canceled_at: NOW / 1000 });
+      const deleted = await processEvent(stripe, store, evt("evt_dup_deleted", "customer.subscription.deleted", { id: "sub_new" }), NOW);
+      expect(deleted.status).toBe(200);
+      expect(refunds).toHaveBeenCalledTimes(1);
+      expect(rows.get("sub_new")).toMatchObject({ status: "canceled" });
+
+      // The older subscription's own events never cancel it.
+      cancels.mockClear();
+      sub = older;
+      otherSubs.set("sub_new", makeSub({ id: "sub_new", created: PAID_AT }));
+      await processEvent(stripe, store, evt("evt_old", "customer.subscription.updated", { id: "sub_old" }), NOW);
+      expect(cancels).not.toHaveBeenCalled();
+    });
+
+    it("ends a trial at once when the payment method has no card fingerprint", async () => {
+      card = null; // Link, SEPA Direct Debit or PayPal
+      sub = makeSub({ status: "trialing", trial_end: PAID_AT + 7 * 86400, default_payment_method: "pm_link" });
+      await processEvent(stripe, store, evt("evt_created", "customer.subscription.created", { id: "sub_1" }), NOW);
+      expect(updates).toHaveBeenCalledWith("sub_1", { trial_end: "now", proration_behavior: "none" }, { idempotencyKey: "end-trial-sub_1" });
+      expect(claims.size).toBe(0);
     });
   });
 });

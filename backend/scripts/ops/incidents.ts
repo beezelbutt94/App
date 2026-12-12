@@ -1,5 +1,8 @@
 // Pure helpers for the maintenance agent: turn raw incident rows into a Markdown brief.
-// Messages can contain user-controlled text, so the brief fences them as data.
+// Messages can contain user-controlled text, so the brief fences them as data. Text that app users write
+// themselves (support ticket messages, store-request notes, free-form cities and recipe names) is never put in the
+// brief at all: the agent can edit and run code, so it only sees counts and values from fixed vocabularies.
+// The admin reads the full text in the dashboard.
 
 export interface ErrorRow { source: string; level: string; route: string | null; message: string; fingerprint: string; created_at: string }
 export interface ScraperRow { source: string; chain_code: string | null; status: string; error: string | null; started_at: string }
@@ -26,6 +29,39 @@ const clip = (s: string | null | undefined, n = 400) => {
 // Keep untrusted text inside a code span that it cannot close.
 const quote = (s: string | null | undefined) => "`" + clip(s).replace(/`/g, "'") + "`";
 
+export interface BriefOptions {
+  /** Library recipe names (bg and en). A reported recipe name outside this set is counted, not shown. */
+  knownRecipes?: ReadonlySet<string>;
+  /** Cities the service already lists (store_cities). A requested city outside this set is counted, not shown. */
+  knownCities?: ReadonlySet<string>;
+}
+
+const HIDDEN = "(other, not shown)";
+// A place name: one to three capitalised words, Cyrillic or Latin, as in "Велико Търново".
+const PLACE = /^\p{Lu}[\p{Ll}.]+(?:[ -]\p{Lu}[\p{Ll}.]+){0,2}$/u;
+const VERSION = /^\d{1,4}(?:\.\d{1,4}){0,3}(?:[+-][0-9A-Za-z.]{1,20})?$/;
+const TAG = /^[a-z_]{1,32}$/;
+// "гр. ШУМЕН", " шумен " and "Шумен" are the same city.
+const cityKey = (city: string) => city.replace(/\s+/g, " ").trim().toLowerCase().replace(/^(?:гр\.|с\.|град)\s*/u, "");
+/**
+ * The city a user asked for, as the brief may show it: the service's own spelling of a city it already lists, and
+ * only when that reads as a place name. The requested city is free text a signed-in user writes, so words that merely
+ * look like a place name ("Ignore Previous Instructions") are counted and never shown.
+ */
+function listedCities(known: ReadonlySet<string> | undefined): (city: string) => string {
+  const listed = new Map<string, string>();
+  for (const name of known ?? []) {
+    const spelling = name.replace(/\s+/g, " ").trim();
+    if (spelling.length <= 40 && PLACE.test(spelling)) listed.set(cityKey(spelling), spelling);
+  }
+  return (city) => listed.get(cityKey(city)) ?? HIDDEN;
+}
+const countBy = <T>(rows: T[], key: (row: T) => string) => {
+  const counts = new Map<string, number>();
+  for (const row of rows) counts.set(key(row), (counts.get(key(row)) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+};
+
 export function hasIncidents(i: Incidents): boolean {
   return i.errors.length + i.scrapers.length + i.failedMenus.length + i.stripeEvents.length + i.sentry.length +
     (i.storeRequests?.length ?? 0) + (i.tickets?.length ?? 0) > 0;
@@ -45,7 +81,7 @@ export function groupByFingerprint(rows: ErrorRow[]) {
   return [...groups.values()].sort((a, b) => b.count - a.count);
 }
 
-export function renderIncidents(i: Incidents, since: string): string {
+export function renderIncidents(i: Incidents, since: string, options: BriefOptions = {}): string {
   const out: string[] = [
     "# КоШиЯм incident brief",
     "",
@@ -83,8 +119,15 @@ export function renderIncidents(i: Incidents, since: string): string {
     out.push("");
   }
   if (i.storeRequests?.length) {
-    out.push("## Missing-store requests from users (store_requests, open)", "", "| Received | Chain | City | Note |", "|---|---|---|---|");
-    for (const r of i.storeRequests) out.push(`| ${r.created_at} | ${r.chain_code ?? "any"} | ${quote(r.city)} | ${quote(r.note)} |`);
+    out.push(`## Missing-store requests from users (store_requests, open): ${i.storeRequests.length}`, "",
+      "Users' notes are not included; the admin reads them in the dashboard.", "",
+      "| Chain | City | Requests |", "|---|---|---|");
+    const chain = (code: string | null) => (code && TAG.test(code) ? code : "any");
+    const placeName = listedCities(options.knownCities);
+    for (const [key, n] of countBy(i.storeRequests, (r) => `${chain(r.chain_code)}\u0000${placeName(r.city)}`)) {
+      const [code, city] = key.split("\u0000");
+      out.push(`| ${code} | ${city} | ${n} |`);
+    }
     out.push("");
   }
   if (i.tickets?.length) {
@@ -94,8 +137,17 @@ export function renderIncidents(i: Incidents, since: string): string {
     out.push(`## Issues reported in the app (support_tickets, open): ${i.tickets.length}`, "");
     if (billing) out.push(`${billing} billing ticket(s) are left to the admin and not listed.`, "");
     if (rest.length) {
-      out.push("| Received | Tag | App version | Recipe | Message |", "|---|---|---|---|---|");
-      for (const t of rest) out.push(`| ${t.created_at} | ${t.tag} | ${quote(t.app_version)} | ${quote(t.recipe_name)} | ${quote(t.message)} |`);
+      out.push("Users' messages are not included; the admin reads them in the dashboard.", "",
+        "| Tag | Tickets | App versions | Reported recipes |", "|---|---|---|---|");
+      for (const [tag, n] of countBy(rest, (t) => (TAG.test(t.tag) ? t.tag : HIDDEN))) {
+        const tickets = rest.filter((t) => (TAG.test(t.tag) ? t.tag : HIDDEN) === tag);
+        const versions = [...new Set(tickets.map((t) => (t.app_version && VERSION.test(t.app_version) ? t.app_version : HIDDEN)))]
+          .sort().join(", ");
+        const named = tickets.filter((t) => t.recipe_name);
+        const recipes = countBy(named, (t) => (options.knownRecipes?.has(t.recipe_name!) ? t.recipe_name! : HIDDEN))
+          .map(([name, count]) => `${name} × ${count}`).join(", ");
+        out.push(`| ${tag} | ${n} | ${versions} | ${recipes} |`);
+      }
     }
     out.push("");
   }

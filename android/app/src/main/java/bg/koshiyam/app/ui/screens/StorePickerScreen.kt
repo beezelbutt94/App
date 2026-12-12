@@ -37,9 +37,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,7 +57,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import bg.koshiyam.app.R
-import bg.koshiyam.app.data.AuthRepository
 import bg.koshiyam.app.data.PreferencesRepository
 import bg.koshiyam.app.data.StoreRepository
 import bg.koshiyam.app.data.remote.CityDto
@@ -63,6 +64,10 @@ import bg.koshiyam.app.data.remote.StoreDto
 import bg.koshiyam.app.ui.components.containerFactory
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -73,11 +78,15 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import java.util.Locale
+import java.util.UUID
+import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
 
 const val MAX_STORES = 3
 
 data class StoreUiState(
+    /** The visit of the picker this state belongs to; see [StorePickerViewModel.open]. */
+    val opening: String? = null,
     val stores: List<StoreDto> = emptyList(),
     val selected: Set<String> = emptySet(),
     val center: Pair<Double, Double>? = null,
@@ -88,6 +97,8 @@ data class StoreUiState(
     val citiesFailed: Boolean = false,
     val locationFailed: Boolean = false,
     val saving: Boolean = false,
+    /** Saved: the picker can close. */
+    val done: Boolean = false,
     val selectionNeedsReview: Boolean = false,
     val requestSent: Boolean = false,
     /** The city the search landed in, and its stores that have prices but no map pin yet (listed by address). */
@@ -107,19 +118,36 @@ internal fun StoreUiState.withVerifiedSelection(checked: Set<String>, active: Li
 }
 
 class StorePickerViewModel(
-    private val auth: AuthRepository,
+    private val userId: () -> String?,
     private val prefsRepo: PreferencesRepository,
     private val storeRepo: StoreRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(StoreUiState())
     val state = _state.asStateFlow()
 
-    init {
+    /** Parent of everything one visit starts, so a new visit is not written to by what the previous one left running. */
+    private var visit: Job = SupervisorJob(viewModelScope.coroutineContext[Job])
+
+    private fun launch(block: suspend CoroutineScope.() -> Unit): Job = viewModelScope.launch(visit, block = block)
+
+    /** [runCatching] for a visit's requests: a visit that was left ends here, it does not report a failure. */
+    private suspend fun <T> attempt(block: suspend () -> T): Result<T> = runCatching { block() }.also { coroutineContext.ensureActive() }
+
+    /**
+     * Called whenever the picker appears, with a value that is new for each visit. This view model outlives the
+     * picker, so every visit starts again from the saved stores: ticks from a visit that was left without saving are
+     * not shown as if they were the household's stores. A rotation keeps its [opening], and with it the ticks so far.
+     */
+    fun open(opening: String) {
+        if (_state.value.opening == opening) return
+        visit.cancel()
+        visit = SupervisorJob(viewModelScope.coroutineContext[Job])
+        _state.value = StoreUiState(opening = opening)
         loadCities()
-        viewModelScope.launch {
-            val prefs = auth.userId?.let { runCatching { prefsRepo.load(it) }.getOrNull() } ?: return@launch
+        launch {
+            val prefs = userId()?.let { attempt { prefsRepo.load(it) }.getOrNull() } ?: return@launch
             _state.update { it.copy(selected = prefs.storeIds.toSet()) }
-            runCatching { storeRepo.byIds(prefs.storeIds) }
+            attempt { storeRepo.byIds(prefs.storeIds) }
                 .onSuccess { active -> _state.update { it.withVerifiedSelection(prefs.storeIds.toSet(), active) } }
                 .onFailure { _state.update { it.copy(error = true) } }
             val lat = prefs.homeLat
@@ -128,8 +156,8 @@ class StorePickerViewModel(
         }
     }
 
-    fun loadCities() = viewModelScope.launch {
-        val result = runCatching { storeRepo.cities() }
+    fun loadCities() = launch {
+        val result = attempt { storeRepo.cities() }
         _state.update { it.copy(cities = result.getOrDefault(it.cities), citiesFailed = result.isFailure) }
     }
 
@@ -144,8 +172,8 @@ class StorePickerViewModel(
     /** Plan for a chosen city: the stores nearest to its centre. */
     fun pickCity(city: CityDto) = load(city.lat to city.lng, city = city.city) { storeRepo.nearest(city.lat, city.lng) }
 
-    fun requestStore(chain: String?, city: String, note: String) = viewModelScope.launch {
-        val ok = runCatching { storeRepo.requestStore(chain, city, note) }.isSuccess
+    fun requestStore(chain: String?, city: String, note: String) = launch {
+        val ok = attempt { storeRepo.requestStore(chain, city, note) }.isSuccess
         _state.update { it.copy(requestSent = ok, error = !ok) }
     }
 
@@ -154,12 +182,12 @@ class StorePickerViewModel(
      * the user picked one, otherwise the city most of the nearest stores are in).
      */
     private fun load(center: Pair<Double, Double>?, city: String?, fetch: suspend () -> List<StoreDto>) {
-        viewModelScope.launch {
+        launch {
             _state.update { it.copy(loading = true, error = false, center = center ?: it.center) }
-            val result = runCatching { fetch() }
+            val result = attempt { fetch() }
             val found = result.getOrDefault(emptyList())
             val area = city ?: found.take(10).mapNotNull { it.city }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
-            val unpinned = area?.let { a -> runCatching { storeRepo.inCity(a) }.getOrDefault(emptyList()) }
+            val unpinned = area?.let { a -> attempt { storeRepo.inCity(a) }.getOrDefault(emptyList()) }
                 .orEmpty().filter { it.lat == null || it.lng == null }
             _state.update {
                 // Chosen stores stay on the list, including ones without a pin from an earlier search.
@@ -179,27 +207,32 @@ class StorePickerViewModel(
         it.copy(selected = sel)
     }
 
-    fun save(onDone: () -> Unit) {
+    /**
+     * Saves the ticked stores. The picker closes when its state says [StoreUiState.done], not from a callback given
+     * here: a callback would belong to the screen as it was when Save was tapped, which a rotation replaces, and it
+     * would still fire after the picker had been left.
+     */
+    fun save() {
         val selected = _state.value.selected
-        if (_state.value.saving || selected.isEmpty()) return
+        if (_state.value.saving || _state.value.done || selected.isEmpty()) return
         _state.update { it.copy(saving = true, error = false) }
-        viewModelScope.launch {
+        launch {
             val center = _state.value.center
             // Coordinates are rounded to ~1 km before they are stored (data minimisation).
             fun round(v: Double) = (v * 100).roundToInt() / 100.0
             // A network error here used to escape the coroutine (crash) or return silently (a dead Save button).
-            val saved = runCatching {
-                val uid = checkNotNull(auth.userId) { "signed out" }
+            val saved = attempt {
+                val uid = checkNotNull(userId()) { "signed out" }
                 val active = storeRepo.byIds(selected.toList())
                 _state.update { it.withVerifiedSelection(selected, active) }
-                if (_state.value.selected != selected) return@runCatching false
+                if (_state.value.selected != selected) return@attempt false
                 val prefs = checkNotNull(prefsRepo.load(uid)) { "no preferences" }
-                prefsRepo.save(prefs.copy(storeIds = selected.toList(),
-                    homeLat = center?.first?.let(::round) ?: prefs.homeLat, homeLng = center?.second?.let(::round) ?: prefs.homeLng))
+                // Only the stores and the search centre change; allergies, consent and the rest stay as they are.
+                prefsRepo.saveStores(uid, selected.toList(),
+                    homeLat = center?.first?.let(::round) ?: prefs.homeLat, homeLng = center?.second?.let(::round) ?: prefs.homeLng)
                 true
             }
-            _state.update { it.copy(saving = false, error = saved.isFailure) }
-            if (saved.getOrDefault(false)) onDone()
+            _state.update { it.copy(saving = false, error = saved.isFailure, done = saved.getOrDefault(false)) }
         }
     }
 }
@@ -213,8 +246,15 @@ private suspend fun currentLocation(context: Context): Pair<Double, Double>? {
 
 @Composable
 fun StorePickerScreen(onDone: () -> Unit) {
-    val vm: StorePickerViewModel = viewModel(factory = containerFactory { StorePickerViewModel(it.auth, it.preferences, it.stores) })
-    val state by vm.state.collectAsStateWithLifecycle()
+    val vm: StorePickerViewModel = viewModel(factory = containerFactory { c -> StorePickerViewModel({ c.auth.userId }, c.preferences, c.stores) })
+    // One value per visit of the picker; a rotation keeps it.
+    val opening = rememberSaveable { UUID.randomUUID().toString() }
+    LaunchedEffect(vm, opening) { vm.open(opening) }
+    val held by vm.state.collectAsStateWithLifecycle()
+    // Until this visit has started, nothing an earlier visit left in the view model is shown.
+    val state = held.takeIf { it.opening == opening } ?: StoreUiState()
+    val finish by rememberUpdatedState(onDone)
+    LaunchedEffect(state.done) { if (state.done) finish() }
     val context = LocalContext.current
     var askMissing by rememberSaveable { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -302,7 +342,7 @@ fun StorePickerScreen(onDone: () -> Unit) {
                 }
             }
         }
-        Button(onClick = { vm.save(onDone) }, enabled = state.selected.isNotEmpty() && !state.saving, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+        Button(onClick = vm::save, enabled = state.selected.isNotEmpty() && !state.saving, modifier = Modifier.fillMaxWidth().height(52.dp)) {
             Text(stringResource(R.string.save))
         }
     }

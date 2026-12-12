@@ -41,7 +41,9 @@ links to these pages.
 ## Admin dashboard
 
 Sign-in uses Supabase Auth (Google, email/password, or a magic link; accounts are never created here). Access is
-granted only to a confirmed e-mail listed in `ADMIN_EMAILS` whose user ID has an `app_admins` grant.
+granted only to the founder's confirmed e-mail, which is fixed in code (`lib/adminAccess.ts`, and again in the API's
+`backend/src/adminAuth.ts`), and only while that user ID has an `app_admins` grant. No deployment setting can add a
+second dashboard user: `ADMIN_EMAILS` is not read.
 The website checks its own grant through the session-bound `am_i_admin` RPC; it needs no service-role key.
 Dashboard data is fetched from the
 KoShiYam API server, which verifies the session JWT and database administrator permission before
@@ -59,10 +61,10 @@ For Google sign-in, add `https://admin.koshiyam.app/admin/auth/callback` to
 ## Develop
 
 ```bash
-cp .env.example .env.local   # configure public auth values and ADMIN_API_BASE_URL
+cp .env.example .env.local   # configure public auth values and API_BASE_URL
 npm install
 npm run dev                  # http://localhost:3000 and http://localhost:3000/admin
 npm run typecheck && npm test && npm run build
 ```
 
-For development, set `ADMIN_API_BASE_URL` to the KoShiYam API address. Its `DASHBOARD_ADMIN_EMAILS` may optionally override the backend owner allowlist. Never put the Supabase service-role key into `NEXT_PUBLIC_` variables.
+For development, set `API_BASE_URL` to the KoShiYam API address (the older name `ADMIN_API_BASE_URL` still works). Never put the Supabase service-role key into `NEXT_PUBLIC_` variables.
