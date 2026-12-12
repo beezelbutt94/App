@@ -114,6 +114,13 @@ class SilentSkipTests(unittest.TestCase):
     def test_finds_the_job_that_was_off_on_main(self):
         self.assertEqual(module.silent_skips(module.parse_jobs(SKIPPED_ON_PUSH)), [("publish", "build", "scope")])
 
+    def test_the_wildcard_is_refused_in_the_publication_condition(self):
+        jobs = module.parse_jobs(CI.read_text(encoding="utf-8"), CI.name)
+        with_wildcard = {**jobs["publish-apk"], "if": jobs["publish-apk"]["if"].replace(
+            "}}", "&& !contains(needs.*.result, 'failure') }}")}
+        self.assertEqual(module.publication_errors({**jobs, "publish-apk": with_wildcard}),
+                         ["publish-apk: name each needed job; needs.* also holds the jobs further up the chain"])
+
     def test_a_status_function_on_the_last_job_clears_it(self):
         fixed = SKIPPED_ON_PUSH.replace(
             "    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n    needs: [build]",
@@ -196,14 +203,21 @@ class RepositoryWorkflowTests(unittest.TestCase):
     def test_the_signing_job_cannot_be_opened_to_other_events(self):
         jobs = module.parse_jobs(CI.read_text(encoding="utf-8"), CI.name)
         good = dict(jobs["publish-apk"])
-        for change in (
+        changes = [
             lambda c: c.replace("github.event_name == 'push'", "github.event_name != 'schedule'"),
             lambda c: c.replace("github.ref == 'refs/heads/main'", "startsWith(github.ref, 'refs/heads/')"),
-            lambda c: c.replace("&& !contains(needs.*.result, 'failure')", ""),
-            lambda c: c.replace("&& !contains(needs.*.result, 'skipped')", ""),
             lambda c: c.replace("!cancelled()", "always()"),
             lambda c: c.replace("}}", "|| github.event_name == 'workflow_dispatch' }}"),
-        ):
+            # The form first tried here: it reads well and is skipped on every push (see the checker's docstring).
+            lambda c: c.replace("needs.android.result == 'success'", "!contains(needs.*.result, 'skipped')"),
+            lambda c: c.replace("needs.apk-download.result == 'success'", "needs.apk-download.result != 'failure'"),
+        ]
+        # Each of the nine jobs has to be named: leaving any one out is refused.
+        changes += [lambda c, job=job: c.replace(f"&& needs.{job}.result == 'success'", "")
+                    for job in module.PUBLICATION_NEEDS if job != "secrets"]
+        changes.append(lambda c: c.replace("needs.secrets.result == 'success' &&", ""))
+        self.assertEqual(len(changes), 6 + len(module.PUBLICATION_NEEDS))
+        for change in changes:
             changed = change(good["if"])
             self.assertNotEqual(changed, good["if"])
             self.assertTrue(module.publication_errors({**jobs, "publish-apk": {**good, "if": changed}}), changed)

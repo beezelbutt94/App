@@ -1,7 +1,10 @@
-# TEMPORARY, removed before pull request #340 is ready. The first version showed that the condition first written for
-# publish-apk in ci.yml is still skipped when a job two levels up was skipped. This version finds out which part of
-# the condition does that, on GitHub's own runner, with the roles of push and pull_request swapped so it can run here.
-# `scope` is skipped, `carries-on` runs after it, and every `t-` job needs only jobs that succeeded.
+# TEMPORARY, removed before pull request #340 is ready. It proves on GitHub's own runner what the publish-apk
+# condition in ci.yml rests on, with the roles of push and pull_request swapped so that it can run here. `scope` is
+# skipped; `carries-on-a` and `carries-on-b` run after it, as android and release-quality do on a push.
+#   new-condition                     the form ci.yml now uses (each needed job named): runs;
+#   new-condition-with-skipped-need   the same form refuses a job it needs that was skipped;
+#   wildcard-form                     the form first tried: skipped, because in a job's `if` needs.* also holds `scope`.
+# Expected: scope skipped; plain, carries-on-a, carries-on-b and new-condition success; the last two skipped.
 name: Needs proof (temporary)
 
 on:
@@ -26,82 +29,41 @@ jobs:
     timeout-minutes: 2
     steps:
       - run: echo "plain ran"
-  carries-on:
+  carries-on-a:
     needs: [scope]
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.scope.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - run: echo "carries-on ran"
-  t-not-cancelled:
-    needs: [plain, carries-on]
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    env:
-      NEEDS: ${{ toJSON(needs) }}
-    steps:
-      - run: printf '%s\n' "$NEEDS"
-  t-always:
-    needs: [plain, carries-on]
-    if: ${{ always() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    env:
-      NEEDS: ${{ toJSON(needs) }}
-    steps:
-      - run: printf '%s\n' "$NEEDS"
-  t-event:
-    needs: [plain, carries-on]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+      - run: echo "carries-on-a ran"
+  carries-on-b:
+    needs: [scope]
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.scope.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - run: echo ran
-  t-no-skipped:
-    needs: [plain, carries-on]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'skipped') }}
+      - run: echo "carries-on-b ran"
+  new-condition:
+    needs: [plain, carries-on-a, carries-on-b]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' && github.base_ref == 'main'
+      && needs.plain.result == 'success' && needs.carries-on-a.result == 'success'
+      && needs.carries-on-b.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - run: echo ran
-  t-no-failure:
-    needs: [plain, carries-on]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+      - run: echo "new-condition ran"
+  new-condition-with-skipped-need:
+    needs: [plain, scope]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' && github.base_ref == 'main'
+      && needs.plain.result == 'success' && needs.scope.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - run: echo ran
-  t-no-cancelled-result:
-    needs: [plain, carries-on]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'cancelled') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - run: echo ran
-  t-named-results:
-    needs: [plain, carries-on]
-    if: ${{ !cancelled() && needs.plain.result == 'success' && needs.carries-on.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - run: echo ran
-  t-always-named-results:
-    needs: [plain, carries-on]
-    if: ${{ always() && needs.plain.result == 'success' && needs.carries-on.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - run: echo ran
-  t-full-one-line:
-    needs: [plain, carries-on]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - run: echo ran
-  t-full-folded:
-    needs: [plain, carries-on]
+      - run: echo "new-condition-with-skipped-need ran"
+  wildcard-form:
+    needs: [plain, carries-on-a, carries-on-b]
     if: >-
       ${{ !cancelled() && github.event_name == 'pull_request'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
@@ -109,18 +71,4 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - run: echo ran
-  t-always-full:
-    needs: [plain, carries-on]
-    if: ${{ always() && github.event_name == 'pull_request' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - run: echo ran
-  t-skipped-need-refused:
-    needs: [plain, scope]
-    if: ${{ always() && needs.plain.result == 'success' && needs.scope.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - run: echo ran
+      - run: echo "wildcard-form ran"

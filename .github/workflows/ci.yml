@@ -313,11 +313,15 @@ jobs:
     # A job without a status function is skipped when any job up its `needs` chain was skipped, and android-scope is
     # skipped on every push. From 14 November that switched this job off on main with every check green. The
     # condition therefore says all of it: not cancelled, a push to main, and each of the nine jobs below succeeded.
-    # .github/scripts/check_workflow_needs.py keeps both this condition and the pattern behind it from coming back.
+    # Each job is named: in a job's `if`, `needs.*.result` also holds the jobs further up, the skipped one included
+    # (seen on the runner, run 48985618315). .github/scripts/check_workflow_needs.py keeps this from coming back.
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
-      && !contains(needs.*.result, 'skipped') }}
+      && needs.secrets.result == 'success' && needs.ops-integrity.result == 'success'
+      && needs.backend.result == 'success' && needs.web.result == 'success'
+      && needs.scrapers.result == 'success' && needs.database.result == 'success'
+      && needs.android.result == 'success' && needs.apk-download.result == 'success'
+      && needs.release-quality.result == 'success' }}
     needs: [secrets, ops-integrity, backend, web, scrapers, database, android, apk-download, release-quality]
     runs-on: ubuntu-latest
     environment: android-release

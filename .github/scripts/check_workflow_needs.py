@@ -12,6 +12,11 @@ Two checks:
   2. the publication job still needs the nine jobs main requires, and its condition still says "not cancelled, a push
      to main, and every one of them succeeded", so signing credentials cannot reach anything else.
 
+The condition has to name each job it needs. In a job's `if`, `needs.*.result` also holds the results of the jobs
+further up the chain, so `!contains(needs.*.result, 'skipped')` is false for exactly the job this is about. Seen on
+GitHub's runner on 12 December 2026 (run 48985618315 of the temporary proof workflow in pull request #340): with both
+needed jobs successful and a skipped job two levels up, the wildcard form was skipped and the named form ran.
+
 The runner has no YAML library, so this reads the two job keys it needs (`needs`, `if`) with a small parser that
 refuses anything it does not understand.
 """
@@ -30,14 +35,8 @@ PUBLICATION_JOB = "publish-apk"
 # The nine checks the `exact-main` ruleset requires; the publication job waits for the same nine.
 PUBLICATION_NEEDS = ("secrets", "ops-integrity", "backend", "web", "scrapers", "database", "android", "apk-download",
                      "release-quality")
-PUBLICATION_TERMS = (
-    "!cancelled()",
-    "github.event_name == 'push'",
-    "github.ref == 'refs/heads/main'",
-    "!contains(needs.*.result, 'failure')",
-    "!contains(needs.*.result, 'cancelled')",
-    "!contains(needs.*.result, 'skipped')",
-)
+PUBLICATION_TERMS = ("!cancelled()", "github.event_name == 'push'", "github.ref == 'refs/heads/main'") + tuple(
+    f"needs.{job}.result == 'success'" for job in PUBLICATION_NEEDS)
 
 
 class WorkflowSyntax(ValueError):
@@ -208,6 +207,8 @@ def publication_errors(jobs):
             errors.append(f"{PUBLICATION_JOB}: condition lacks {term}")
     if "||" in condition or "always()" in condition:
         errors.append(f"{PUBLICATION_JOB}: condition must not offer an alternative (`||`) or use always()")
+    if "needs.*" in condition:
+        errors.append(f"{PUBLICATION_JOB}: name each needed job; needs.* also holds the jobs further up the chain")
     return errors
 
 
@@ -222,7 +223,7 @@ def check(directory=WORKFLOWS):
             for job, carrier, skippable in silent_skips(jobs, path.name):
                 problems.append(
                     f"{path.name}: {job} is skipped whenever {skippable} is skipped, although {carrier} carries on. "
-                    f"Give {job} a condition with !cancelled() that names the results it requires.")
+                    f"Give {job} a condition with !cancelled() that names the result of each job it needs.")
             if path.name == PUBLICATION_WORKFLOW:
                 problems += [f"{path.name}: {error}" for error in publication_errors(jobs)]
         except WorkflowSyntax as error:
