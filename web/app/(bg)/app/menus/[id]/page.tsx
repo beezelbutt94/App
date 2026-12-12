@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import DishNutritionPanel from "@/components/DishNutritionPanel";
 import PrintMenuButton from "@/components/PrintMenuButton";
 import GroceryReviewList from "@/components/GroceryReviewList";
 import WeekAtGlance from "@/components/WeekAtGlance";
@@ -101,10 +102,12 @@ export default async function MenuDetails({ params, searchParams }: Props) {
                         <li key={j}>{ingredient.name} — {ingredient.amount}</li>)}</ul>
                     : <p className="note">Няма записани количества за тази рецепта.</p>}
                 </div>}
+                <DishNutritionPanel nutrition={meal.nutrition} portionLabel={meal.addOns?.length ? "1 порция без допълнения" : undefined} />
                 {meal.addOns?.map((addon, j) => <div key={j}>
                   <p><strong>Допълнение за {dietName[addon.diet] ?? addon.diet}</strong>{addon.note ? ` — ${addon.note}` : ""}</p>
                   <ul>{addon.ingredients.map((ingredient, k) =>
                     <li key={k}>{ingredient.name} — {ingredient.amount}</li>)}</ul>
+                  <DishNutritionPanel nutrition={addon.nutrition} portionLabel="1 порция от допълнението" />
                 </div>)}
                 {meal.steps.length > 0 && <ol>{meal.steps.map((s, j) => <li key={j}>{s}</li>)}</ol>}
                 {meal.culinaryReference && <p><a href={meal.culinaryReference} rel="noreferrer">Кулинарен източник</a></p>}
@@ -132,6 +135,7 @@ export default async function MenuDetails({ params, searchParams }: Props) {
                   <p><strong>Продукти за {group.children === 1 ? "едно дете" : `${group.children} деца`}</strong></p>
                   <ul>{meal.ingredients.map((ingredient, j) => <li key={j}>{ingredient.name} — {ingredient.amount}</li>)}</ul>
                 </div>}
+                <DishNutritionPanel nutrition={meal.nutrition} portionLabel="1 детска порция" />
                 {meal.steps.length > 0 && <ol>{meal.steps.map((s, j) => <li key={j}>{s}</li>)}</ol>}
               </div>
             </details>)}

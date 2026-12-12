@@ -1,10 +1,11 @@
 import culinaryReferences from "../content/culinaryReferences.json";
+import { menuDishNutrition, type DishNutrition } from "./dishNutrition";
 
 /** A read-only projection of the persisted planner output. Unknown legacy data is never trusted as UI markup. */
 export type IngredientView = { name: string; amount: string; approximate: boolean };
-export type RecipeAddonView = { diet: string; note: string; ingredients: IngredientView[] };
+export type RecipeAddonView = { diet: string; note: string; ingredients: IngredientView[]; nutrition?: DishNutrition };
 export type MealView = { kind: string; title: string; steps: string[]; minutes: number | null; recipeId?: string; culinaryReference?: string;
-  ingredients?: IngredientView[]; addOns?: RecipeAddonView[] };
+  ingredients?: IngredientView[]; addOns?: RecipeAddonView[]; nutrition?: DishNutrition };
 export type DayView = { day: number; meals: MealView[] };
 type Obj = Record<string, unknown>;
 const record = (v: unknown): Obj => v !== null && typeof v === "object" && !Array.isArray(v) ? v as Obj : {};
@@ -53,10 +54,12 @@ function recipeAddons(raw: unknown): RecipeAddonView[] {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, 10).map(value => {
     const addon = record(value);
+    const nutrition = menuDishNutrition(addon.ingredients);
     return {
       diet: bounded(addon.diet) || "Отделна диета",
       note: bounded(addon.note),
       ingredients: ingredientViews(addon.ingredients),
+      ...(nutrition ? { nutrition } : {}),
     };
   });
 }
@@ -102,8 +105,10 @@ export function projectWeek(plan: unknown): DayView[] {
         const recipe = recipes.get(text(meal.recipe_id ?? meal.recipeId));
         const recipeId = text(meal.recipe_id ?? meal.recipeId);
         const culinaryReference = lookupCulinaryReference(recipeId, recipe?.culinary_source_id);
+        const nutrition = menuDishNutrition(recipe?.ingredients, recipeId);
         return {
           ...(culinaryReference ? { culinaryReference } : {}),
+          ...(nutrition ? { nutrition } : {}),
           ...(recipe && /^[\w-]{1,120}$/.test(recipeId) ? { recipeId } : {}),
           kind: bounded(meal.meal_type ?? meal.mealType) || "Хранене",
           title: bounded(recipe?.name) || "Рецептата не е налична",
