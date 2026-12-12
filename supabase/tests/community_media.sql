@@ -44,8 +44,8 @@ insert into public.profiles (id) values
  ('00000000-0000-4000-8000-000000000092'),
  ('00000000-0000-4000-8000-000000000093')
 on conflict do nothing;
-insert into public.app_admins(user_id) values ('00000000-0000-4000-8000-000000000093')
-on conflict do nothing;
+insert into public.app_admins(user_id, staff_marker) values ('00000000-0000-4000-8000-000000000093', 'KYM-TEST-0093')
+on conflict (user_id) do nothing;
 insert into public.forum_posts(id,author_id,title,body,status) values
  ('00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000091','Pending subject','Private pending forum post','pending'),
  ('00000000-0000-4000-8000-000000000012','00000000-0000-4000-8000-000000000091','Published subject','Public approved forum post','published');

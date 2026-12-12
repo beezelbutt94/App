@@ -141,6 +141,10 @@ jobs:
         run: |
           set -euo pipefail
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/access_hardening.sql | grep -Fx "access hardening: ok"
+      - name: Production parity (recovered migrations for favourite products, staff marker, reference prices and the price-job secret; price read on the older current_offers)
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -At -f supabase/tests/production_parity.sql | grep -Fx "production parity: ok"
       - name: One trial per card when two accounts claim at the same moment (two sessions)
         run: |
           set -euo pipefail

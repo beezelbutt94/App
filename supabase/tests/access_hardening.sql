@@ -24,7 +24,7 @@ grant select on public.menus, public.grocery_items, public.profiles, public.foru
 grant update (status, reviewed_at) on public.forum_posts to authenticated;
 -- An app administrator (moderates like a moderator, but through app_admins, which a block does not remove) and one
 -- open abuse report: both exist to show what only the restrictive policies stop.
-insert into public.app_admins (user_id) values ('00000000-0000-4000-8000-00000000a504');
+insert into public.app_admins (user_id, staff_marker) values ('00000000-0000-4000-8000-00000000a504', 'KYM-TEST-A504');
 insert into public.forum_reports (reporter_id, post_id, reason)
   values ('00000000-0000-4000-8000-00000000a502', '00000000-0000-4000-8000-00000000f501', 'Реклама и спам в поста');
 
