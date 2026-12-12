@@ -44,6 +44,10 @@ jobs:
         run: python3 -m unittest discover -s .github/scripts -p 'test_ops_freshness.py' -v
       - name: Verify which branches the maintenance publisher lets through
         run: python3 -m unittest discover -s .github/scripts -p 'test_maintenance_publisher.py' -v
+      - name: Verify that no job is silently skipped behind a job that carries on
+        run: |
+          python3 -m unittest discover -s .github/scripts -p 'test_workflow_needs.py' -v
+          python3 .github/scripts/check_workflow_needs.py
 
   backend:
     runs-on: ubuntu-latest
@@ -306,7 +310,14 @@ jobs:
 
   publish-apk:
     # No PR code or PR artifacts ever receive signing or publication credentials.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # A job without a status function is skipped when any job up its `needs` chain was skipped, and android-scope is
+    # skipped on every push. From 14 November that switched this job off on main with every check green. The
+    # condition therefore says all of it: not cancelled, a push to main, and each of the nine jobs below succeeded.
+    # .github/scripts/check_workflow_needs.py keeps both this condition and the pattern behind it from coming back.
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      && !contains(needs.*.result, 'skipped') }}
     needs: [secrets, ops-integrity, backend, web, scrapers, database, android, apk-download, release-quality]
     runs-on: ubuntu-latest
     environment: android-release

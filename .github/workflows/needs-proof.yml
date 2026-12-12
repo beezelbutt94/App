@@ -1,0 +1,60 @@
+# TEMPORARY, removed in the next commit of pull request #340. It proves on GitHub's own runner what the publish-apk
+# condition in ci.yml rests on, with the roles of push and pull_request swapped so that it can run here:
+#   new-condition                     has the condition ci.yml now uses and runs, although `scope` (two jobs up) was
+#                                     skipped;
+#   new-condition-with-skipped-need   shows that the same condition still refuses a job it needs that was skipped.
+# The fault itself needs no reproduction here: publish-apk was skipped on every green main run since 14 November.
+# Expected: scope skipped, plain and carries-on success, new-condition success, new-condition-with-skipped-need skipped.
+name: Needs proof (temporary)
+
+on:
+  pull_request:
+    paths: [".github/workflows/needs-proof.yml"]
+
+permissions: {}
+
+concurrency:
+  group: needs-proof-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "scope ran"
+  plain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "plain ran"
+  carries-on:
+    needs: [scope]
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.scope.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      SCOPE_RESULT: ${{ needs.scope.result }}
+    steps:
+      - run: echo "carries-on ran although scope was $SCOPE_RESULT"
+  new-condition:
+    needs: [plain, carries-on]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      && !contains(needs.*.result, 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "new-condition ran"
+  new-condition-with-skipped-need:
+    needs: [plain, scope]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      && !contains(needs.*.result, 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "new-condition-with-skipped-need ran"
