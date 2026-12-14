@@ -11,11 +11,11 @@ import { PlanningError } from "../../src/planner/generate.js";
 import { loadPreferences } from "../../src/planner/data.js";
 import { requireLabelService } from "../../src/planner/labelInventory.js";
 import { swapMeal } from "../../src/planner/swap.js";
-import { db, must, requireUser } from "../../src/supabase.js";
+import { db, requireUser } from "../../src/supabase.js";
 
 export const config = { maxDuration: 120 };
 
-const SWAPS_PER_MENU = { free: 3, premium: 20 };
+const SWAPS_PER_MENU = 20;
 const SWAPS_PER_DAY = 30;
 
 const Body = z.object({
@@ -37,17 +37,13 @@ export const POST = handle(async (request) => {
   const prefs = await loadPreferences(user.id);
   if (prefs) requireLabelService(prefs);
 
-  const [subRes, perMenuRes, todayRes] = await Promise.all([
-    db().rpc("has_active_subscription", { uid: user.id }),
+  const [perMenuRes, todayRes] = await Promise.all([
     db().from("menu_swaps").select("id", { count: "exact", head: true }).eq("menu_id", body.menu_id).eq("user_id", user.id),
     db().from("menu_swaps").select("id", { count: "exact", head: true }).eq("user_id", user.id)
       .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString()),
   ]);
-  const premium = must(subRes, "subscription check") === true;
-  const limit = premium ? SWAPS_PER_MENU.premium : SWAPS_PER_MENU.free;
-  if ((perMenuRes.count ?? 0) >= limit) {
-    throw new HttpError(premium ? 429 : 402, premium ? "swap_limit" : "subscription_required",
-      `This menu has used its ${limit} swaps${premium ? "" : "; subscribe for more"}`);
+  if ((perMenuRes.count ?? 0) >= SWAPS_PER_MENU) {
+    throw new HttpError(429, "swap_limit", `This menu has used its ${SWAPS_PER_MENU} swaps`);
   }
   if ((todayRes.count ?? 0) >= SWAPS_PER_DAY) throw new HttpError(429, "rate_limited", "Daily swap limit reached");
 
@@ -61,7 +57,7 @@ export const POST = handle(async (request) => {
       recipe: result.recipe,
       extra_cost_eur: result.extraCostEur,
       total_cost_eur: result.totalCostEur,
-      swaps_left: limit - (perMenuRes.count ?? 0) - 1,
+      swaps_left: SWAPS_PER_MENU - (perMenuRes.count ?? 0) - 1,
     });
   } catch (err) {
     if (err instanceof PlanningError) throw new HttpError(422, "swap_failed", err.message, err.details);

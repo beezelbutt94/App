@@ -1,7 +1,7 @@
 /**
  * POST /api/plan/generate  { "start_date"?: "YYYY-MM-DD" }
  *
- * Fast checks run synchronously (auth, entitlement, budget feasibility) so the app gets an
+ * Fast checks run synchronously (auth, daily quota, budget feasibility) so the app gets an
  * immediate, actionable answer. The AI chain then runs in the background (waitUntil) and the
  * app polls `menus` (status generating -> ready | failed) through Supabase.
  */
@@ -22,7 +22,6 @@ import { runBoardPlan } from "../../src/board/controller.js";
 
 export const config = { maxDuration: 300 };
 
-const FREE_PLAN_DAYS = 3;
 
 const Body = z.object({ start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() });
 
@@ -41,26 +40,18 @@ export const POST = handle(async (request) => {
 
   requireLabelService(prefs);
 
-  const [subRes, profileRes, inflightRes, todayRes, adminRes] = await Promise.all([
-    db().rpc("has_active_subscription", { uid: user.id }),
-    db().from("profiles").select("free_plans_used").eq("id", user.id).single(),
+  const [inflightRes, todayRes, adminRes] = await Promise.all([
     db().from("menus").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "generating")
       .gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString()),
     db().from("menus").select("id", { count: "exact", head: true }).eq("user_id", user.id)
       .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString()),
     db().from("app_admins").select("user_id").eq("user_id", user.id).maybeSingle(),
   ]);
-  const premium = must(subRes, "subscription check") === true;
   const isAppAdmin = must(adminRes, "app admin grant") !== null;
-  const freeUsed = (must(profileRes, "profile") as { free_plans_used: number }).free_plans_used;
-  if (!premium && freeUsed >= 1) {
-    throw new HttpError(402, "subscription_required", "Your free plan has been used. Subscribe to generate more.");
-  }
   if ((inflightRes.count ?? 0) > 0) throw new HttpError(409, "already_generating", "A plan is already being generated");
   if (generationQuotaExceeded(todayRes.count ?? 0, isAppAdmin)) {
     throw new HttpError(429, "rate_limited", `Daily plan limit of ${DAILY_GENERATION_LIMIT} reached, try again tomorrow`);
   }
-  if (!premium) prefs.days = Math.min(prefs.days, FREE_PLAN_DAYS);
 
   const startDate = body.start_date ?? sofiaToday();
   let inputs;
@@ -93,7 +84,7 @@ export const POST = handle(async (request) => {
   ) as { id: string };
 
   // Two requests fired at the same moment both pass the in-flight check above. Only the oldest generating menu
-  // proceeds; the others are removed, so parallel calls cannot buy extra free plans or extra AI spend.
+  // proceeds; the others are removed, so parallel calls cannot buy extra AI spend.
   const racing = must(
     await db().from("menus").select("id").eq("user_id", user.id).eq("status", "generating")
       .gte("created_at", new Date(Date.now() - 10 * 60_000).toISOString())
@@ -105,11 +96,11 @@ export const POST = handle(async (request) => {
     throw new HttpError(409, "already_generating", "A plan is already being generated");
   }
 
-  waitUntil(runGeneration(menu.id, user.id, inputs, premium, reviewedResult));
-  return json({ menu_id: menu.id, status: "generating", days: prefs.days, free_plan: !premium }, 202);
+  waitUntil(runGeneration(menu.id, user.id, inputs, reviewedResult));
+  return json({ menu_id: menu.id, status: "generating", days: prefs.days, free_plan: false }, 202);
 });
 
-async function runGeneration(menuId: string, userId: string, inputs: Awaited<ReturnType<typeof loadInputs>>, premium: boolean, reviewedResult?: Awaited<ReturnType<typeof runBoardPlan>>) {
+async function runGeneration(menuId: string, userId: string, inputs: Awaited<ReturnType<typeof loadInputs>>, reviewedResult?: Awaited<ReturnType<typeof runBoardPlan>>) {
   try {
     const allergens = must(await db().from("allergens").select("code, name_en, name_bg"), "allergens") as
       { code: string; name_en: string; name_bg: string }[];
@@ -127,10 +118,5 @@ async function runGeneration(menuId: string, userId: string, inputs: Awaited<Ret
     // The app polls this row: if it cannot be marked failed, it stays "generating" until the 10-minute guard.
     if (error) await reportError(error, { route: "plan/generate:mark-failed", userId, extra: { menuId } });
     return;
-  }
-  // The plan is saved and shown either way; a failed count would hand out another free plan, so it is reported.
-  if (!premium) {
-    const { error } = await db().rpc("increment_free_plans_used", { uid: userId });
-    if (error) await reportError(error, { route: "plan/generate:free-count", userId, extra: { menuId } });
   }
 }

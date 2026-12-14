@@ -54,8 +54,8 @@ describe("what the account page says about a subscription", () => {
 });
 
 describe("account actions", () => {
-  it("accepts only the four known actions with their confirmations", () => {
-    expect(parseAccountAction({ action: "checkout", plan: "yearly", immediate_start_consent: true })).toEqual({ action: "checkout", plan: "yearly" });
+  it("accepts only the three known actions with their confirmations", () => {
+    expect(() => parseAccountAction({ action: "checkout", plan: "yearly", immediate_start_consent: true })).toThrow();
     expect(parseAccountAction({ action: "cancel" })).toEqual({ action: "cancel" });
     expect(parseAccountAction({ action: "portal", extra: 1 })).toEqual({ action: "portal" });
     expect(parseAccountAction({ action: "delete", confirm: DELETE_WORD })).toEqual({ action: "delete" });
