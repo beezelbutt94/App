@@ -40,7 +40,7 @@ export function subscriptionView(row: SubscriptionRow | null, now = Date.now()):
   return { kind: "none" };
 }
 
-export type AccountAction = { action: "checkout"; plan: PlanCode } | { action: "cancel" } | { action: "portal" } | { action: "delete" };
+export type AccountAction = { action: "cancel" } | { action: "portal" } | { action: "delete" };
 
 /** The word a person types to confirm deleting the account. */
 export const DELETE_WORD = "ИЗТРИЙ";
@@ -50,10 +50,6 @@ export function parseAccountAction(raw: unknown): AccountAction {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw Error("Невалидна заявка.");
   const body = raw as Record<string, unknown>;
   switch (body.action) {
-    case "checkout":
-      if (!isPlan(body.plan)) throw Error("Избери план.");
-      if (body.immediate_start_consent !== true) throw Error("Необходимо е съгласието ти услугата да започне веднага.");
-      return { action: "checkout", plan: body.plan };
     case "cancel": return { action: "cancel" };
     case "portal": return { action: "portal" };
     case "delete":

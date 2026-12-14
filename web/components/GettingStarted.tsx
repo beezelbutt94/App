@@ -15,7 +15,7 @@ const COPY = {
     faq: "Questions before you start",
     questions: [
       ["Is there an iPhone or browser app?", "You can sign in at /app on the web to view existing menus and shopping lists. Creating and editing plans is still available on Android only."],
-      ["Do I need to pay to try it?", "Your first menu of up to 3 days is free. Subscriptions are purchased in the Android app. Prices are €8 weekly, €20 monthly or €200 yearly and renew until cancelled."],
+      ["Do I need to pay to try it?", "All menus and meal swaps are free. No subscription or card is required."],
       ["Can I cancel?", "Manage your subscription from the Premium screen in the app. Cancelling within 48 hours of the first purchase qualifies for a full refund; later cancellations keep access until the end of the paid period. See the refund policy for details."],
       ["Are prices and allergy checks guaranteed?", "Prices can change and some estimates use recent historical prices. Check the store price before buying. Always check product labels, including traces and cross-contamination warnings; the planner cannot guarantee an allergen-free meal."],
       ["What if something goes wrong?", "Check your internet connection and try again. In the app, use Report an issue to send a recipe, store-data, billing or app problem. You can delete your account from Profile."],
@@ -34,7 +34,7 @@ const COPY = {
     faq: "Често задавани въпроси",
     questions: [
       ["Има ли версия за iPhone или браузър?", "Можеш да влезеш в /app през браузър, за да прегледаш своите менюта и списъци за покупки. Създаването и редактирането на менюта засега остава само за Android."],
-      ["Трябва ли да платя, за да опитам?", "Първото меню за до 3 дни е безплатно. Абонаментите се купуват в приложението за Android: 8 € седмично, 20 € месечно или 200 € годишно, с автоматично подновяване до прекратяване."],
+      ["Трябва ли да платя, за да опитам?", "Всички менюта и смени на ястия са безплатни. Не се изисква абонамент или карта."],
       ["Мога ли да прекратя абонамента?", "Управлявай абонамента от екрана Premium в приложението. При прекратяване до 48 часа след първата покупка получаваш пълно възстановяване; след това достъпът остава до края на платения период. Виж политиката за подробности."],
       ["Гарантирани ли са цените и проверките за алергии?", "Цените се променят, а някои оценки използват скорошни исторически цени. Провери цената в магазина преди покупка. Винаги проверявай етикетите, включително за следи и кръстосано замърсяване; приложението не може да гарантира ястие без алергени."],
       ["Какво да направя при проблем?", "Провери интернет връзката и опитай отново. Използвай „Докладвай проблем“ в приложението за рецепти, данни за магазини, плащания или грешки. Можеш да изтриеш акаунта си от Профил."],

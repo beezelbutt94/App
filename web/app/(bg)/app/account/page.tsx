@@ -16,10 +16,9 @@ export default async function AccountPage({ searchParams }: Props) {
   const { data: { user }, error: authError } = await db.auth.getUser();
   if (authError || !user) redirect("/app/login");
 
-  const [subscription, premium, roles] = await Promise.all([
+  const [subscription, roles] = await Promise.all([
     db.from("subscriptions").select("plan,status,current_period_end,cancel_at_period_end,trial_end,initial_paid_at,refunded_at")
       .eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    db.rpc("my_subscription_active"),
     // Absent on a database that has not had the roles migration yet: then nobody has a role.
     db.from("user_roles").select("role,expires_at"),
   ]);
@@ -34,6 +33,6 @@ export default async function AccountPage({ searchParams }: Props) {
     <h1>Профил и абонамент</h1>
     <AccountSettings email={user.email ?? ""} pendingEmail={user.new_email ?? null} hasPassword={providers.includes("email")}
       usesGoogle={providers.includes("google")} subscription={subscriptionView(subscription.data as SubscriptionRow | null, now)}
-      subscriptionUnavailable={Boolean(subscription.error)} premium={premium.data === true} roles={activeRoles} billing={billing} />
+      subscriptionUnavailable={Boolean(subscription.error)} roles={activeRoles} billing={billing} />
   </div></AppShell>;
 }
