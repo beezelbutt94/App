@@ -12,9 +12,12 @@ const css = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
 
 describe("design foundations", () => {
   it("defines the design colours, focus outline, radii and display type once", () => {
-    for (const token of ["--ks-paper:#f5f6ef", "--ks-surface:#ffffff", "--ks-ink:#17362e", "--ks-muted:#5a6e63", "--ks-green:#123b30",
-      "--ks-lime:#c8e58a", "--ks-soft:#e8efdb", "--ks-amber:#f4e0b6", "--ks-line:#dce3d9", "--ks-focus:#123b30",
+    // Botanical terracotta palette: cream paper, warm charcoal ink, terracotta actions, sage accents.
+    for (const token of ["--ks-paper:#f6eee3", "--ks-surface:#fffbf5", "--ks-ink:#2b2522", "--ks-muted:#6e625a", "--ks-green:#b4512c",
+      "--ks-lime:#f4dcc9", "--ks-soft:#efe4d4", "--ks-amber:#f1dcc0", "--ks-line:#e6d9c8", "--ks-focus:#3e5c4b",
+      "--ks-terracotta:#c85a32", "--ks-sage-deep:#3e5c4b", "--ks-charcoal:#2b2522",
       "--ks-r-control:12px", "--ks-r-surface:20px", "--ks-r-hero:26px"]) expect(css).toContain(token);
+    expect(css).toContain('--ks-display:"Playfair Display Variable"');
     expect(css).toContain(":focus-visible { outline:3px solid var(--ks-focus)");
     expect(css).toContain("prefers-reduced-motion: reduce");
     expect(css).toMatch(/h1,h2 \{ font-family:var\(--ks-display\)/);

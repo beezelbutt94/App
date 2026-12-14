@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 export type IconName = "brand" | "calendar" | "basket" | "book" | "search" | "arrow" | "users" | "wallet" | "shield" | "store" | "chef" | "news" | "settings" | "check" | "mobile" | "mail" | "home" | "leaf" | "clock" | "lightbulb" | "menu" | "globe";
 const shapes: Record<IconName,ReactNode> = {
- brand:<><path d="M3.5 10.5h17l-1.6 8.5H5.1Z"/><path d="M5.3 10.5 7.2 6M18.7 10.5 16.8 6M7.5 15.6h9"/><path d="M11.8 6.6c-1-3.4 1.1-4.8 4.8-4.6-.6 2.9-2 4.3-4.8 4.6Z" fill="currentColor" stroke="none"/><path d="M10.8 7.4C8.1 6.2 6.4 3.9 7 1.8c3.1.8 4.4 2.7 3.8 5.6Z" fill="currentColor" stroke="none" opacity=".72"/></>,
+ brand:<><path d="M3.5 11h17"/><path d="M5 11c0 5 2.8 8 7 8s7-3 7-8"/><path d="M6 11c.8-2.4 3-3.6 6-3.6s5.2 1.2 6 3.6"/><path d="M11 7.4c0-.9.4-1.4 1-1.4s1 .5 1 1.4"/><path d="M9.5 4.6c-.6-.8.6-1.4 0-2.3M14.5 4.6c-.6-.8.6-1.4 0-2.3"/><path d="M5.1 12.8c-1.6-.1-2.1.7-1.9 1.4.2.7 1 1 2.2.8M18.9 12.8c1.6-.1 2.1.7 1.9 1.4-.2.7-1 1-2.2.8"/></>,
  calendar:<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 15h3M14 15h2"/></>,
  basket:<><path d="m4 10 2 11h12l2-11H4ZM8 10l4-7 4 7M3 10h18M9 14v3m6-3v3"/></>,
  book:<><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1ZM12 6v14"/></>,
@@ -25,5 +25,5 @@ const shapes: Record<IconName,ReactNode> = {
  globe:<><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-6 5-6 13 0 18 6-5 6-13 0-18"/></>
 };
 export function KoIcon({name,size=22,className}:{name:IconName;size?:number;className?:string}){
- return <svg aria-hidden="true" focusable="false" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={className}>{shapes[name]}</svg>;
+ return <svg aria-hidden="true" focusable="false" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className={className}>{shapes[name]}</svg>;
 }
