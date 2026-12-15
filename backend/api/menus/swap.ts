@@ -17,7 +17,7 @@ import { db, must, requireUser } from "../../src/supabase.js";
 
 export const config = { maxDuration: 120 };
 
-const SWAPS_PER_MENU = { free: 3, premium: 20 };
+const SWAPS_PER_MENU = 20;
 const SWAPS_PER_DAY = 30;
 
 const Body = z.object({
@@ -37,21 +37,21 @@ type SwapClaim = "claimed" | "busy" | "menu_limit" | "day_limit" | "not_found";
 /** PostgREST could not find the RPC: the lease migration (20261206090000) is not applied to this database yet. */
 const missingFunction = (error: { code?: string } | null) => error?.code === "PGRST202" || error?.code === "42883";
 
-const limitReached = (premium: boolean, limit: number) => new HttpError(premium ? 429 : 402,
-  premium ? "swap_limit" : "subscription_required", `This menu has used its ${limit} swaps${premium ? "" : "; subscribe for more"}`);
+/** The same limit for every account: swaps are free for everyone. */
+const limitReached = () => new HttpError(429, "swap_limit", `This menu has used its ${SWAPS_PER_MENU} swaps`);
 
 /**
  * Before the lease migration is applied: the original count checks, with query errors treated as failures. They are
  * not serialized; the lease (claim_menu_swap) is what makes the limits and the menu update safe under concurrency.
  */
-async function legacyLimits(menuId: string, userId: string, premium: boolean, limit: number) {
+async function legacyLimits(menuId: string, userId: string) {
   const [perMenu, today] = await Promise.all([
     db().from("menu_swaps").select("id", { count: "exact", head: true }).eq("menu_id", menuId).eq("user_id", userId),
     db().from("menu_swaps").select("id", { count: "exact", head: true }).eq("user_id", userId)
       .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString()),
   ]);
   if (perMenu.error || today.error) throw new Error(`count swaps: ${(perMenu.error ?? today.error)!.message}`);
-  if ((perMenu.count ?? 0) >= limit) throw limitReached(premium, limit);
+  if ((perMenu.count ?? 0) >= SWAPS_PER_MENU) throw limitReached();
   if ((today.count ?? 0) >= SWAPS_PER_DAY) throw new HttpError(429, "rate_limited", "Daily swap limit reached");
 }
 
@@ -64,22 +64,19 @@ export const POST = handle(async (request) => {
   const prefs = await loadPreferences(user.id);
   if (prefs) requireLabelService(prefs);
 
-  const premium = must(await db().rpc("has_active_subscription", { uid: user.id }), "subscription check") === true;
-  const limit = premium ? SWAPS_PER_MENU.premium : SWAPS_PER_MENU.free;
-
   // One swap per menu at a time: the limits are counted and the menu is rewritten under this lease.
   const lease = randomUUID();
   const claim = await db().rpc("claim_menu_swap", {
-    p_menu: body.menu_id, p_user: user.id, p_lease: lease, p_menu_limit: limit, p_day_limit: SWAPS_PER_DAY,
+    p_menu: body.menu_id, p_user: user.id, p_lease: lease, p_menu_limit: SWAPS_PER_MENU, p_day_limit: SWAPS_PER_DAY,
   });
   const leased = !missingFunction(claim.error);
   if (!leased) {
-    await legacyLimits(body.menu_id, user.id, premium, limit);
+    await legacyLimits(body.menu_id, user.id);
   } else {
     const outcome = must(claim, "claim swap") as SwapClaim;
     if (outcome === "not_found") throw new HttpError(404, "not_found", "Menu not found");
     if (outcome === "busy") throw new HttpError(409, "swap_in_progress", "Another meal of this menu is being swapped");
-    if (outcome === "menu_limit") throw limitReached(premium, limit);
+    if (outcome === "menu_limit") throw limitReached();
     if (outcome === "day_limit") throw new HttpError(429, "rate_limited", "Daily swap limit reached");
     if (outcome !== "claimed") throw new Error(`claim swap: unexpected outcome ${String(outcome)}`);
   }
@@ -97,7 +94,7 @@ export const POST = handle(async (request) => {
       recipe: result.recipe,
       extra_cost_eur: result.extraCostEur,
       total_cost_eur: result.totalCostEur,
-      swaps_left: used.error ? null : Math.max(0, limit - (used.count ?? 0)),
+      swaps_left: used.error ? null : Math.max(0, SWAPS_PER_MENU - (used.count ?? 0)),
     });
   } catch (err) {
     if (err instanceof PlanningError) throw new HttpError(422, "swap_failed", err.message, err.details);

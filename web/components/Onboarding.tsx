@@ -142,7 +142,7 @@ export default function Onboarding({ initial, allergens, selectedStores, foods, 
   return <section className="card onboarding">
     <p className="note">{first ? "Добре дошъл · 4 лесни стъпки" : "Настройки на менюто"}</p>
     <h1>{first ? "Да подготвим първото ти меню" : "Твоето домакинство, твоите предпочитания"}</h1>
-    <p>{first ? "Кажи ни за кого готвим, каква е целта, как се храните и откъде пазарувате. Първото меню е безплатно, за до 3 дни."
+    <p>{first ? "Кажи ни за кого готвим, каква е целта, как се храните и откъде пазарувате. Всички менюта са безплатни."
       : "Тези настройки се използват и от свързаното Android приложение."}</p>
     <ol className="stepper">{STEPS.map((label, i) => <li key={label} aria-current={step === i ? "step" : undefined}>{i + 1}. {label}</li>)}</ol>
     <progress value={step + 1} max={STEPS.length} aria-label="Напредък" />

@@ -5,6 +5,8 @@ const state = vi.hoisted(() => ({
   inflight: 0,
   countErrors: {} as { inflight?: { message: string }; today?: { message: string } },
   inserts: [] as string[],
+  tables: [] as string[],
+  rpcs: [] as string[],
   background: [] as Promise<unknown>[],
   deadline: vi.fn(),
   plan: vi.fn(),
@@ -39,7 +41,6 @@ vi.mock("../src/supabase.js", () => {
       if (values) state.updates.push({ table, values, filters });
       const head = filters.some((f) => f[0] === "select" && (f[2] as { head?: boolean } | undefined)?.head);
       const inflight = head && filters.some((f) => f[0] === "eq" && f[1] === "status");
-      if (table === "profiles") return Promise.resolve({ data: { free_plans_used: 0 }, error: null }).then(resolve);
       if (table === "app_admins") return Promise.resolve({ data: null, error: null }).then(resolve);
       if (filters.some((f) => f[0] === "insert")) return Promise.resolve({ data: { id: "m-new" }, error: null }).then(resolve);
       if (head) {
@@ -55,7 +56,10 @@ vi.mock("../src/supabase.js", () => {
   return {
     requireUser: async () => ({ id: "00000000-0000-4000-8000-000000000001" }),
     must: <T>(r: { data: T; error: { message: string } | null }, what: string) => { if (r.error) throw new Error(`${what}: ${r.error.message}`); return r.data; },
-    db: () => ({ rpc: async () => ({ data: false, error: null }), from: (table: string) => query(table) }),
+    db: () => ({
+      rpc: async (name: string) => { state.rpcs.push(name); return { data: false, error: null }; },
+      from: (table: string) => { state.tables.push(table); return query(table); },
+    }),
   };
 });
 
@@ -72,6 +76,8 @@ beforeEach(() => {
   state.inflight = 0;
   state.countErrors = {};
   state.inserts.length = 0;
+  state.tables.length = 0;
+  state.rpcs.length = 0;
   state.deadline.mockReset();
   state.plan.mockReset();
 });
@@ -102,6 +108,19 @@ describe("menu generation that the platform stopped", () => {
     const failed = state.updates.filter((u) => u.table === "menus" && u.values.status === "failed").at(-1)!;
     expect(JSON.parse(failed.values.error as string)).toMatchObject({ code: "ai_failed" });
     expect(failed.filters).toContainEqual(["eq", "id", "m-new"]);
+  });
+});
+
+describe("menu generation is free for every account", () => {
+  it("plans without reading a subscription or a free-plan counter, and without counting a free plan afterwards", async () => {
+    state.plan.mockResolvedValue(undefined);
+    const response = await generate();
+    expect(response.status).toBe(202);
+    expect(await response.json()).toMatchObject({ menu_id: "m-new", status: "generating", days: 7, free_plan: false });
+    await Promise.all(state.background);
+    expect(state.rpcs).toEqual([]);
+    expect(state.tables).not.toContain("profiles");
+    expect(state.tables).not.toContain("subscriptions");
   });
 });
 

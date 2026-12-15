@@ -42,18 +42,7 @@ You may register with an e-mail address and password or with your Google account
 
 ## 6. Free use and subscriptions
 
-- Every new account can generate **one free plan of up to 3 days**.
-- Unlimited plans require an auto-renewing **КоШиЯм Premium** subscription:
-
-| Plan | Price | Billing |
-|---|---|---|
-| Weekly | €8 | every 7 days |
-| Monthly | €20 | every month |
-| Yearly | €200 | every 12 months |
-
-- **7-day free trial.** If you have not had a trial before, your subscription starts with **7 days free**. You enter a card at checkout, but it is **first charged on day 8**; cancel before then and you pay nothing. We remind you in the App 48 hours before the trial ends. There is **one trial per person**: a trial is linked to your account, your card and your device (we store only one-way hashes of the card fingerprint and of an app-specific device identifier). If the card or device has already been used for a trial, the subscription starts without a trial and the first period is charged straight away.
-- Payments are processed securely by **Stripe Payments Europe, Ltd.** (Ireland). We never see or store your card number.
-- The subscription **renews automatically** for the same period at the then-current price until you cancel. We will tell you about any price change at least 30 days in advance; you may cancel before it applies.
+Menu planning and meal swaps are free for all users, subject to usage limits. No payment card is required. New subscriptions are unavailable. Section 7 applies to prior purchases.
 
 ## 7. Cancellation and the 48-hour refund
 

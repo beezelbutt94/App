@@ -6,7 +6,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
-import { DELETE_WORD, PLANS, euro, type PlanCode, type SubscriptionView } from "@/lib/billingPlans";
+import { DELETE_WORD, PLANS, type SubscriptionView } from "@/lib/billingPlans";
 import { isStrongPassword } from "@/lib/passwordPolicy";
 
 type Feedback = { kind: "ok" | "error"; text: string } | null;
@@ -26,9 +26,9 @@ async function accountRequest(body: Record<string, unknown>): Promise<{ ok: bool
   } catch { return { ok: false, data: { error: "Няма връзка. Опитай отново." } }; }
 }
 
-export default function AccountSettings({ email, pendingEmail, hasPassword, usesGoogle, subscription, subscriptionUnavailable, premium, roles, billing }: {
+export default function AccountSettings({ email, pendingEmail, hasPassword, usesGoogle, subscription, subscriptionUnavailable, roles, billing }: {
   email: string; pendingEmail: string | null; hasPassword: boolean; usesGoogle: boolean; subscription: SubscriptionView;
-  subscriptionUnavailable: boolean; premium: boolean; roles: string[]; billing: "success" | "cancelled" | "portal" | null;
+  subscriptionUnavailable: boolean; roles: string[]; billing: "success" | "cancelled" | "portal" | null;
 }) {
   const supabase = useMemo(() => createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY), []);
   const [busy, setBusy] = useState<string | null>(null);
@@ -88,15 +88,13 @@ export default function AccountSettings({ email, pendingEmail, hasPassword, uses
   }
 
   // ---- subscription
-  const [plan, setPlan] = useState<PlanCode>("monthly");
-  const [startNow, setStartNow] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [billingFeedback, setBillingFeedback] = useState<Feedback>(
     billing === "success" ? { kind: "ok", text: "Плащането е прието. Абонаментът се активира до минута; обнови страницата, ако още не се вижда." }
       : billing === "cancelled" ? { kind: "error", text: "Плащането беше отказано и нищо не е таксувано." } : null);
-  async function openStripe(action: "checkout" | "portal") {
+  async function openStripe(action: "portal") {
     setBusy(action); setBillingFeedback(null);
-    const { ok, data } = await accountRequest(action === "checkout" ? { action, plan, immediate_start_consent: startNow } : { action });
+    const { ok, data } = await accountRequest({ action });
     if (ok && typeof data.url === "string") { window.location.assign(data.url); return; }
     setBillingFeedback({ kind: "error", text: typeof data.error === "string" ? data.error : "Опитай отново." });
     setBusy(null);
@@ -177,23 +175,7 @@ export default function AccountSettings({ email, pendingEmail, hasPassword, uses
       {subscription.kind === "trial" && <p>Пробен период на план „{planLabel(subscription.plan)}“ до {date(subscription.until)}. {subscription.cancelling ? "Отказан е и няма да бъдеш таксуван." : "След това планът се таксува автоматично."}</p>}
       {subscription.kind === "active" && <p>Активен план „{planLabel(subscription.plan)}“. {subscription.cancelling ? `Няма да се поднови; достъпът остава до ${date(subscription.until)}.` : `Подновява се на ${date(subscription.until)}.`}</p>}
       {subscription.kind === "past_due" && <p role="alert" className="alert">Последното плащане за план „{planLabel(subscription.plan)}“ не е минало. Обнови начина на плащане.</p>}
-      {subscription.kind === "none" && premium && <p>Имаш пълен достъп без абонамент{roles.includes("tester") ? " (тестер)" : ""}.</p>}
-
-      {subscription.kind === "none" && !premium && <>
-        <p>С абонамент създаваш менюта за до 31 дни, без ограничение на броя. Първите 7 дни са безплатни за нови абонати.</p>
-        <fieldset className="plan-choice">
-          <legend>Избери план</legend>
-          {(Object.entries(PLANS) as [PlanCode, (typeof PLANS)[PlanCode]][]).map(([code, info]) => <label key={code}>
-            <input type="radio" name="plan" value={code} checked={plan === code} onChange={() => setPlan(code)} />
-            <span><strong>{info.label}</strong> · {euro(info.amountCents)} {info.period}</span>
-          </label>)}
-        </fieldset>
-        <label className="consent"><input type="checkbox" checked={startNow} onChange={(e) => setStartNow(e.target.checked)} />
-          <span>Съгласен съм услугата да започне веднага. Мога да се откажа до 48 часа след първото плащане с пълно възстановяване на сумата (<Link href="/refund">условия за отказ</Link>).</span></label>
-        <button type="button" className="btn" disabled={busy !== null || !startNow} onClick={() => void openStripe("checkout")}>{busy === "checkout" ? "Отваряме плащането…" : "Абонирай се"}</button>
-        <p className="note">Плащането се извършва на защитена страница на Stripe. Не съхраняваме данни за карти.</p>
-      </>}
-
+      <p>Всички функции са безплатни за всички потребители. Не е необходим абонамент.</p>
       {(live || subscription.kind === "past_due") && <div className="account-actions">
         <button type="button" className="btn secondary" disabled={busy !== null} onClick={() => void openStripe("portal")}>{busy === "portal" ? "Отваряме…" : "Управление на плащанията"}</button>
         {live && !subscription.cancelling && !confirmCancel && <button type="button" className="btn secondary" disabled={busy !== null} onClick={() => setConfirmCancel(true)}>Откажи абонамента</button>}

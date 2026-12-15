@@ -7,7 +7,6 @@ const REASONS = ["too_difficult", "too_expensive", "dislike_taste"];
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: noStore });
 const MESSAGES: Record<string, string> = {
   unverified_product_labels: productLabelsPending,
-  subscription_required: "Безплатното меню има 3 смени. С абонамент получаваш повече.",
   swap_limit: "Достигнат е лимитът на смени за това меню.",
   rate_limited: "Достигнат е дневният лимит на смени. Опитай утре.",
   swap_in_progress: "Вече се сменя друго ястие от това меню. Изчакай да завърши и опитай отново.",

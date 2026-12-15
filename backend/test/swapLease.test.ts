@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  premium: false,
   claim: { data: "claimed" as unknown, error: null as null | { code?: string; message: string } },
   counts: { perMenu: 0, today: 0, error: null as null | { message: string } },
   rpcs: [] as [string, Record<string, unknown>][],
@@ -31,7 +30,6 @@ vi.mock("../src/supabase.js", () => {
     db: () => ({
       rpc: async (name: string, params: Record<string, unknown>) => {
         state.rpcs.push([name, params]);
-        if (name === "has_active_subscription") return { data: state.premium, error: null };
         if (name === "claim_menu_swap") return state.claim;
         return { data: null, error: null };
       },
@@ -52,7 +50,6 @@ const swap = () => POST(new Request("https://api.example.test/api/menus/swap", {
 const calls = (name: string) => state.rpcs.filter(([n]) => n === name).map(([, p]) => p);
 
 beforeEach(() => {
-  state.premium = false;
   state.claim = { data: "claimed", error: null };
   state.counts = { perMenu: 1, today: 1, error: null };
   state.rpcs.length = 0;
@@ -70,13 +67,18 @@ describe("menu swaps run one at a time per menu", () => {
     expect(state.swap).not.toHaveBeenCalled();
   });
 
-  it("claims a lease with the plan's limits, swaps, and releases the same lease", async () => {
+  it("claims a lease with the limits every account has, swaps, and releases the same lease", async () => {
     const response = await swap();
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ swaps_left: 2, recipe: { name: "Леща" } });
+    expect(await response.json()).toMatchObject({ swaps_left: 19, recipe: { name: "Леща" } });
     const [claim] = calls("claim_menu_swap");
-    expect(claim).toMatchObject({ p_menu: MENU, p_menu_limit: 3, p_day_limit: 30 });
+    expect(claim).toMatchObject({ p_menu: MENU, p_menu_limit: 20, p_day_limit: 30 });
     expect(calls("release_menu_swap")).toEqual([{ p_menu: MENU, p_lease: claim!.p_lease }]);
+  });
+
+  it("never asks whether the account has a subscription: swaps are free for everyone", async () => {
+    expect((await swap()).status).toBe(200);
+    expect(calls("has_active_subscription")).toEqual([]);
   });
 
   it("refuses a second swap of the same menu while one is running, without planning", async () => {
@@ -88,13 +90,11 @@ describe("menu swaps run one at a time per menu", () => {
     expect(calls("release_menu_swap")).toEqual([]);
   });
 
-  it("maps the limits decided under the lock to the paywall and rate-limit answers", async () => {
+  it("maps the limits decided under the lock to rate-limit answers, never to a paywall", async () => {
     state.claim = { data: "menu_limit", error: null };
-    expect((await swap()).status).toBe(402);
-    state.premium = true;
-    const premium = await swap();
-    expect(premium.status).toBe(429);
-    expect(await premium.json()).toMatchObject({ error: { code: "swap_limit" } });
+    const limited = await swap();
+    expect(limited.status).toBe(429);
+    expect(await limited.json()).toMatchObject({ error: { code: "swap_limit" } });
     expect(calls("claim_menu_swap").at(-1)).toMatchObject({ p_menu_limit: 20 });
     state.claim = { data: "day_limit", error: null };
     expect((await swap()).status).toBe(429);
@@ -119,8 +119,14 @@ describe("menu swaps run one at a time per menu", () => {
     state.claim = { data: null, error: { code: "PGRST202", message: "Could not find the function" } };
     expect((await swap()).status).toBe(200);
     expect(calls("release_menu_swap")).toEqual([]);
-    state.counts.perMenu = 3;
-    expect((await swap()).status).toBe(402);
+    state.counts.perMenu = 19;
+    expect((await swap()).status).toBe(200);
+    state.counts.perMenu = 20;
+    const limited = await swap();
+    expect(limited.status).toBe(429);
+    expect(await limited.json()).toMatchObject({ error: { code: "swap_limit" } });
+    state.counts = { perMenu: 0, today: 30, error: null };
+    expect((await swap()).status).toBe(429);
     state.counts = { perMenu: 0, today: 0, error: { message: "timeout" } };
     expect((await swap()).status).toBe(500);
   });

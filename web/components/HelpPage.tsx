@@ -6,7 +6,7 @@ type Topic={id:string;icon:IconName;title:string;items:[string,string][];links?:
 const COPY:{bg:{eyebrow:string;title:string;lead:string;topics:Topic[];stuck:string;stuckText:string;forum:string;blog:string};en:{eyebrow:string;title:string;lead:string;topics:Topic[];stuck:string;stuckText:string;forum:string;blog:string}}={
  bg:{eyebrow:"ПОМОЩ",title:"Как можем да помогнем?",lead:"Кратки отговори за профила, менюто, покупките, абонамента и приложението. Ако не намериш отговор, пиши във форума или от приложението.",
   topics:[
-   {id:"start",icon:"home",title:"Първи стъпки",items:[["Как да започна?","Създай профил, мини през настройката на домакинството (хора, деца, бюджет, режим, алергии, магазини) и създай първото меню. Първото меню за до 3 дни е безплатно."],
+   {id:"start",icon:"home",title:"Първи стъпки",items:[["Как да започна?","Създай профил, мини през настройката на домакинството (хора, деца, бюджет, режим, алергии, магазини) и създай първото меню. Всички менюта и смени на ястия са безплатни. Не се изисква абонамент или карта."],
     ["Мога ли да променя настройките после?","Да. В „Настройки“ можеш да смениш домакинството, целта и стила на менюто, магазините и какво имаш вкъщи. Следващото меню използва новите настройки."]],
     links:[["/app/login?mode=register","Създай профил"],["/app/preferences","Настройки"]]},
    {id:"account",icon:"users",title:"Профил и вход",items:[["Забравих паролата си.","На страницата за вход въведи имейла си и натисни „Забравена парола?“. Ще получиш линк за нова парола; линкът важи ограничено време."],
@@ -20,7 +20,7 @@ const COPY:{bg:{eyebrow:string;title:string;lead:string;topics:Topic[];stuck:str
    {id:"shopping",icon:"basket",title:"Покупки и цени",items:[["Колко точни са цените?","Показваме дали цената е потвърдена от магазина, оценена от скорошни цени или липсва. Проверявай цената на място — промоциите се сменят."],
     ["Защо купувам повече, отколкото рецептата иска?","Продуктите се продават в цели опаковки. Списъкът показва и колко ще използваш, и колко трябва да купиш."]],
     links:[["/app#shopping-list","Покупки"],["/blog?section=food","Познай храната"]]},
-   {id:"billing",icon:"wallet",title:"Абонамент и плащания",items:[["Колко струва?","Първото меню за до 3 дни е безплатно. Абонаментът е 8 € седмично, 20 € месечно или 200 € годишно и се подновява до прекратяване."],
+   {id:"billing",icon:"wallet",title:"Абонамент и плащания",items:[["Колко струва?","Всички менюта и смени на ястия са безплатни. Не се изисква абонамент или карта."],
     ["Как да прекратя?","От „Профил“ → „Абонамент“. При прекратяване до 48 часа след първата покупка получаваш пълно възстановяване; след това достъпът остава до края на платения период."]],
     links:[["/app/account","Управлявай абонамента"]]},
    {id:"android",icon:"mobile",title:"Приложението за Android",items:[["Как да го инсталирам?","Отвори страницата за изтегляне на телефона си и следвай трите стъпки. Нужен е Android 8.0 или по-нов."],
@@ -31,7 +31,7 @@ const COPY:{bg:{eyebrow:string;title:string;lead:string;topics:Topic[];stuck:str
   stuck:"Не намираш отговор?",stuckText:"Опиши проблема във форума или от приложението за Android („Докладвай проблем“). Никога не споделяй пароли или данни за карта.",forum:"Към форума",blog:"Какво ново в приложението"},
  en:{eyebrow:"HELP",title:"How can we help?",lead:"Short answers about your account, menus, shopping, subscriptions and the app. If you don't find an answer, ask in the forum or from the app.",
   topics:[
-   {id:"start",icon:"home",title:"Getting started",items:[["How do I start?","Create an account, go through the household setup (people, children, budget, diet, allergies, stores) and create your first menu. Your first menu of up to 3 days is free."],
+   {id:"start",icon:"home",title:"Getting started",items:[["How do I start?","Create an account, go through the household setup (people, children, budget, diet, allergies, stores) and create your first menu. All menus and meal swaps are free. No subscription or card is required."],
     ["Can I change my settings later?","Yes. In Settings you can change the household, the menu goal and style, your stores and what you have at home. The next menu uses the new settings."]],
     links:[["/en/app/login?mode=register","Create account"],["/app/preferences","Settings"]]},
    {id:"account",icon:"users",title:"Account and sign-in",items:[["I forgot my password.","On the sign-in page enter your email and choose \"Forgot your password?\". You will get a link to set a new password; it is valid for a limited time."],
@@ -45,7 +45,7 @@ const COPY:{bg:{eyebrow:string;title:string;lead:string;topics:Topic[];stuck:str
    {id:"shopping",icon:"basket",title:"Shopping and prices",items:[["How accurate are the prices?","We show whether a price is confirmed by the store, estimated from recent prices or missing. Check the price in the shop: offers change."],
     ["Why do I buy more than the recipe needs?","Products come in whole packs. The list shows both how much you will use and how much to buy."]],
     links:[["/app#shopping-list","Shopping"],["/en/blog?section=food","Know your food"]]},
-   {id:"billing",icon:"wallet",title:"Subscription and payments",items:[["How much does it cost?","Your first menu of up to 3 days is free. The subscription is €8 a week, €20 a month or €200 a year and renews until cancelled."],
+   {id:"billing",icon:"wallet",title:"Subscription and payments",items:[["How much does it cost?","All menus and meal swaps are free. No subscription or card is required."],
     ["How do I cancel?","Account → Subscription. Cancelling within 48 hours of the first purchase gives a full refund; after that you keep access until the end of the paid period."]],
     links:[["/app/account","Manage subscription"]]},
    {id:"android",icon:"mobile",title:"The Android app",items:[["How do I install it?","Open the download page on your phone and follow the three steps. Android 8.0 or later is required."],
