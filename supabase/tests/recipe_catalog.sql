@@ -48,7 +48,7 @@ insert into auth.users(id,email) values
 insert into public.profiles(id,email) values
  ('00000000-0000-4000-8000-000000001110','catalog-review@example.invalid')
 on conflict (id) do nothing;
-insert into public.app_admins(user_id) values ('00000000-0000-4000-8000-000000001110');
+insert into public.app_admins(user_id, staff_marker) values ('00000000-0000-4000-8000-000000001110', 'KYM-TEST-1110');
 insert into public.recipe_version_approvals
  (recipe_version_id,reviewed_by,nutrition_checked,allergen_text_checked,
  quantity_checked,bilingual_steps_checked,evidence)

@@ -3,6 +3,7 @@ import { requireDashboardAdmin, type DashboardAdmin } from "./adminAuth.js";
 import { financeSummary, inRange, toCents, toEurCents, type LedgerRow, type TaxSettings } from "./adminFinance.js";
 import { HttpError, handle, json, readJson } from "./http.js";
 import { db, must } from "./supabase.js";
+import { loadAllRows } from "./pagedRows.js";
 
 
 /** Server-side dashboard API, never returns data without a verified admin JWT and DB grant. */
@@ -185,13 +186,15 @@ export const adminFinance = handle(async (request) => {
   const to = IsoDate.safeParse(params.get("to")).data ?? today;
   if (from > to) throw new HttpError(422, "invalid_range", "The period ends before it starts");
   const database = db();
-  const [entries, settings, recent] = await Promise.all([
-    database.from("finance_entries").select("id, kind, category, vendor, amount_cents, currency, eur_cents, occurred_on, note, source")
-      .order("occurred_on", { ascending: false }).order("id", { ascending: false }).limit(10000),
+  type Entry = LedgerRow & { id: number; amount_cents: number; currency: string; note: string | null; source: string };
+  const [rows, settings, recent] = await Promise.all([
+    // Every entry: the year-to-date and all-time totals must not stop at the API's per-response row cap.
+    loadAllRows<Entry>((first, last) => database.from("finance_entries")
+      .select("id, kind, category, vendor, amount_cents, currency, eur_cents, occurred_on, note, source")
+      .order("occurred_on", { ascending: false }).order("id", { ascending: false }).range(first, last), "load ledger"),
     database.from("finance_settings").select("vat_rate_pct, income_tax_rate_pct, usd_to_eur, updated_at").eq("singleton", true).maybeSingle(),
     database.from("admin_audit").select("id, action, target_user_id, detail, created_at").order("created_at", { ascending: false }).limit(30),
   ]);
-  const rows = must(entries, "load ledger") as (LedgerRow & { id: number; amount_cents: number; currency: string; note: string | null; source: string })[];
   const raw = must(settings, "load finance settings") as { vat_rate_pct: number | string | null; income_tax_rate_pct: number | string | null;
     usd_to_eur: number | string | null; updated_at: string } | null;
   const numeric = (value: number | string | null | undefined) => (value === null || value === undefined ? null : Number(value));

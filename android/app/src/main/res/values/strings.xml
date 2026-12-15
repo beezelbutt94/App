@@ -48,6 +48,15 @@
     <string name="add_on_for">Extra for %1$s</string>
     <string name="onb_allergies_title">Allergies</string>
     <string name="onb_allergies_body">Ingredients with these allergens are removed from every plan, and each plan is checked again before you see it. Always read product labels too.</string>
+    <string name="child_months">Months of child %1$d (under 1 year)</string>
+    <string name="little_ones_title">Menu for the youngest</string>
+    <string name="little_ones_body">For babies of 6 to 11 months and children aged 1 and 2 we plan a separate menu with recipes for their age and add the products to the shared shopping list. This menu is general guidance and does not replace your paediatrician\'s advice. Until the age of 1, breast milk or formula remains the main food. Introduce new foods one at a time.</string>
+    <string name="little_ones_ack">I have read and understand that the menu for the youngest is general guidance, not medical advice.</string>
+    <string name="prefs_conflict">Your settings changed after you opened this form. The latest version is shown: review it and save again.</string>
+    <string name="prefs_load_failed">Your settings could not be loaded. Check your connection and try again.</string>
+    <string name="prefs_months_not_saved">Your main settings are saved. The baby\'s age in months cannot be saved yet. This will be possible after a system update; please enter it again then.</string>
+    <string name="no_app_for_link">No app on this device can open the link: %1$s</string>
+    <string name="no_email_app">No email app is installed. Write to us at %1$s</string>
     <string name="onb_health_consent">I consent to КоШиЯм processing my allergy and diet information to keep unsafe food out of my plans (GDPR Art. 9(2)(a)). I can withdraw this by removing the allergies.</string>
     <string name="onb_budget_title">Budget and timeframe</string>
     <string name="finish">Finish</string>
@@ -248,6 +257,7 @@
     <string name="swap_failed">We could not find a replacement that fits your budget and restrictions. Try another reason.</string>
     <string name="swap_limit">You have used all swaps for this menu.</string>
     <string name="swap_limit_free">The free plan includes 3 swaps per menu. Subscribe for more.</string>
+    <string name="swap_in_progress">Another meal of this menu is being swapped. Wait for it to finish and try again.</string>
     <string name="choose_city">Or choose a city</string>
     <string name="city">City</string>
     <string name="send">Send</string>

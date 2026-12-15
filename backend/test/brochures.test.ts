@@ -47,6 +47,18 @@ describe("printed dates on a single issue", () => {
     ["1 ноември - 31 декември 2026", "2026-11-01", "2026-12-31"],
   ])("reads %s", (label,validFrom,validTo) => expect(parseValidity(label)).toEqual({validFrom,validTo}));
   it.each(["31.02 - 05.03.2026","Нова брошура всяка седмица","от 13.11. до 19.11.","13.11 - 19.11.2026 и 20.11 - 26.11.2026"])("skips missing or ambiguous evidence %s", text => expect(parseValidity(text)).toBeNull());
+  it("never guesses the year of a window around New Year", () => {
+    // Read on 30 December or on 2 January, "29.12 - 04.01" fits two different years: with no printed year it is not dated.
+    expect(parseValidity("29.12 - 04.01")).toBeNull();
+    expect(parseValidity("22.12 - 28.12")).toBeNull();
+    // One printed year, on either end, is enough and carries across New Year.
+    expect(parseValidity("29.12.2026 - 04.01")).toEqual({ validFrom: "2026-12-29", validTo: "2027-01-04" });
+    expect(parseValidity("29.12 - 04.01.2027")).toEqual({ validFrom: "2026-12-29", validTo: "2027-01-04" });
+    const issue = "https://www.lidl.bg/c/broshura/s10020060?flyx=019e88c3-d0e7-7e7f-9951-16a0a490886b";
+    expect(pickBrochures([{ url: issue, pageText: "Брошура 29.12 - 04.01" }], "lidl", "2026-12-30")).toEqual([]);
+    expect(pickBrochures([{ url: issue, pageText: "Брошура 29.12.2026 - 04.01" }], "lidl", "2026-12-30"))
+      .toEqual([expect.objectContaining({ url: issue, validFrom: "2026-12-29", validTo: "2027-01-04" })]);
+  });
   it("requires the retailer issue page and a current period and preserves different editions", () => {
     const issue="https://www.cba.bg/brochures_view.php?id=";
     const h=(url:string,pageText="13.11 - 19.11.2026")=>({url,pageText});

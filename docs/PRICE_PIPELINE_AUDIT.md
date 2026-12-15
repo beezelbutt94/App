@@ -45,13 +45,14 @@ unmapped, so fewer ingredients have a real price.
 |---|---|---|---|
 | `DATABASE_URL` | GitHub secret ([scrapers.yml](../.github/workflows/scrapers.yml)) | [run.py](../scrapers/koshiyam_scrapers/run.py) `run()` | The "Check configuration" step fails the job; nothing is ingested. |
 | `DATABASE_HOST_OVERRIDE` | GitHub variable (defaults to `aws-1-eu-central-1.pooler.supabase.com`) | `run()` → `Database(host=…)` | The host from the DSN is used. |
-| `TINYFISH_API_KEY` | GitHub secret; **fallback:** Supabase Vault `koshiyam_tinyfish_api_key` | [tinyfish.py](../scrapers/koshiyam_scrapers/tinyfish.py) `api_key()`, `run.py ingest_deals()` | Weekly deals and the Kaufland fallback are skipped (a warning, not an error). |
+| `TINYFISH_API_KEY` | GitHub secret. (On 3 November there was also a fallback to Supabase Vault `koshiyam_tinyfish_api_key`; the price job role lost that right on 4 November, `20261104152337_isolate_scraper_provider_credentials.sql`, and the unused fallback code was removed on 12 December.) | [tinyfish.py](../scrapers/koshiyam_scrapers/tinyfish.py) `api_key()`, `run.py ingest_deals()` | Weekly deals and the Kaufland fallback are skipped (a warning, not an error). |
 | `GOOGLE_MAPS_API_KEY` | GitHub secret | `run.py locate_stores()` | Stores are placed with OpenStreetMap. |
 | `TINYFISH_DEALS_DAYS`, `GEOCODE_*`, `GOOGLE_PLACES_MAX_PER_RUN`, `SCRAPER_SOURCES`, `SCRAPER_PROXY_URL`, `BILLA_SCRAPE_PERMITTED` | Workflow `env` or defaults | `run.py`, `http.py`, `sources/billa.py` | The defaults apply. |
 | `ANTHROPIC_API_KEY` | Vercel (koshiyam-api), sensitive | `/api/cron/normalize` | Products are mapped by rules only (about 25%). |
 | `TINYFISH_API_KEY` | Vercel (koshiyam-api), sensitive | `backend/src/onlineSearch.ts` (the in-app "check online") | That feature is off. It is not on the nightly price path. |
 
-**Alternative runner:** [scrapers/railway.json](../scrapers/railway.json) runs the same command on Railway. Only one of
+**Alternative runner:** [scrapers/railway.json](../scrapers/railway.json) runs the same sources on Railway (the
+[Dockerfile](../scrapers/Dockerfile) sets `SCRAPER_SOURCES=kzp,kaufland,billa`, the "legacy" default). Only one of
 the two should be scheduled.
 
 **Not on the price path:** [maintenance.yml](../.github/workflows/maintenance.yml) uses

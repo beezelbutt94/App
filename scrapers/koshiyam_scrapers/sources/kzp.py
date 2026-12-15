@@ -20,13 +20,13 @@ import re
 import zipfile
 from collections.abc import Iterable, Iterator
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from functools import lru_cache
 from urllib.parse import urljoin
-from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
 
+from ..clock import sofia_today
 from ..db import StoreRow
 from ..geo import EKATTE_CITIES
 from ..http import PoliteClient
@@ -174,7 +174,7 @@ def fetch(client: PoliteClient, chains: set[str], day: date | None = None,
           max_lookback_days: int = 3) -> tuple[date, Iterator[RawOffer]]:
     """Read the newest published snapshot. An explicit historical day may look back if absent."""
     if day is None:
-        today = datetime.now(ZoneInfo("Europe/Sofia")).date()
+        today = sofia_today()
         listing = BeautifulSoup(client.get(INDEX_URL).text, "html.parser")
         dates = set()
         for link in listing.select("a[href]"):

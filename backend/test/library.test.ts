@@ -13,6 +13,9 @@ import { prefs } from "./fixtures.js";
 
 const CATALOG = catalog();
 const START = "2026-11-02";
+// These suites plan whole weeks, several per test. The 55 EUR weeks needed 5.4 s on a CI machine: more than the
+// 5 s default, so they get the same room as the other whole-week tests.
+const WEEK_TIMEOUT = 30_000;
 const UNIT = { kg: "g", l: "ml", pc: "pc" } as const;
 
 describe("the recipe library", () => {
@@ -129,7 +132,7 @@ function planned(p: Preferences) {
   return { inp, ...result };
 }
 
-describe("menus from the library", () => {
+describe("menus from the library", { timeout: WEEK_TIMEOUT }, () => {
   it("fills every slot of an omnivore week within budget, varied and fresh", () => {
     const p = prefs({ budgetEur: 90, days: 7, mealsPerDay: 3 });
     const { inp, plan, grocery } = planned(p);
@@ -239,7 +242,7 @@ describe("menus from the library", () => {
   });
 });
 
-describe("swaps from the library", () => {
+describe("swaps from the library", { timeout: WEEK_TIMEOUT }, () => {
   const p = prefs({ budgetEur: 90 });
   const { inp, plan, grocery } = planned(p);
   const existing: ExistingLine[] = grocery.lines.map((l, i) => ({
@@ -286,7 +289,7 @@ describe("swaps from the library", () => {
   });
 });
 
-describe("thin price data (only a chain's fallback prices)", () => {
+describe("thin price data (only a chain's fallback prices)", { timeout: WEEK_TIMEOUT }, () => {
   // Production on 1 Nov: the open-data prices had expired, so each store had only its chain's baseline list.
   it.each(Object.entries(BASELINE_COVERAGE))("%s: a full, safe, varied week, gaps at an approximate price", (_, ids) => {
     for (const p of [prefs({ budgetEur: 200 }), prefs({ adults: 2, children: 2, childrenAges: [5, 1], budgetEur: 300 })]) {
@@ -329,7 +332,7 @@ describe("thin price data (only a chain's fallback prices)", () => {
   });
 });
 
-describe("high-protein households", () => {
+describe("high-protein households", { timeout: WEEK_TIMEOUT }, () => {
   const averageProtein = (p: Preferences) => {
     const { plan } = planned(p);
     const protein = (id: string) => plan.recipes.find((r) => r.id === id)!.ingredients
@@ -357,7 +360,7 @@ describe("high-protein households", () => {
 });
 
 
-describe("shopping coverage for the whole library", () => {
+describe("shopping coverage for the whole library", { timeout: WEEK_TIMEOUT }, () => {
   it("buys enough whole packs for every recipe, including repeated servings", () => {
     const inp = inputsFor(prefs({ budgetEur: 200 }));
     for (const lib of LIBRARY.filter((l) => isProperMeal(l, l.meals[0]!))) {
@@ -386,7 +389,7 @@ describe("shopping coverage for the whole library", () => {
   });
 });
 
-describe("varied and balanced weeks", () => {
+describe("varied and balanced weeks", { timeout: WEEK_TIMEOUT }, () => {
   const family = prefs({ adults: 2, children: 1, childrenAges: [8], budgetEur: 120 });
   const plan = (p: Preferences, seed: string) => {
     const r = planFromLibrary(inputsFor(p), seed);
@@ -440,7 +443,7 @@ describe("varied and balanced weeks", () => {
   });
 });
 
-describe("variety with real-world thin coverage (METRO's open data)", () => {
+describe("variety with real-world thin coverage (METRO's open data)", { timeout: WEEK_TIMEOUT }, () => {
   const FILLER = ["lib-eggs-potatoes-pan", "lib-peas-eggs", "lib-potato-omelette", "lib-tomato-egg-toast", "lib-savory-oats-egg",
     "lib-chicken-rice-pan", "lib-rice-peas-carrots"];
   it("draws on the whole library and differs between generations", () => {
@@ -460,7 +463,7 @@ describe("variety with real-world thin coverage (METRO's open data)", () => {
   });
 });
 
-describe("meat-eating households and real meals (user report, 13 Nov 2026)", () => {
+describe("meat-eating households and real meals (user report, 13 Nov 2026)", { timeout: WEEK_TIMEOUT }, () => {
   const LAND_MEAT = new Set(["chicken", "turkey", "pork", "beef", "mince"]);
   const proteinOf = (name: string) => LIBRARY.find((l) => l.name.bg === name)?.protein;
   for (const [label, p] of [
@@ -482,7 +485,7 @@ describe("meat-eating households and real meals (user report, 13 Nov 2026)", () 
   });
 });
 
-describe("a comfortable budget never breaks a diet", () => {
+describe("a comfortable budget never breaks a diet", { timeout: WEEK_TIMEOUT }, () => {
   // The preference for better proteins (budgetPolicy.ts) once pushed a keto week over its carbohydrate cap.
   it.each(["keto", "low_carb", "vegan", "gluten_free", "high_protein"] as const)("plans %s at 400 EUR", (diet) => {
     const p = prefs({ diet, budgetEur: 400 });

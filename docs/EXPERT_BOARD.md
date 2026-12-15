@@ -127,9 +127,11 @@ run. GOOGLE_MAPS_API_KEY remains unverified/previously absent. The schedule stay
 set PRICE_INGESTION_PROVIDER=tinyfish only after provider validation and verification of the restricted DATABASE_URL. Manual dispatch supports a provider override and `dry_run=true` to parse/map public provider results without
 database writes (provider usage still applies). Required TinyFish-only provider errors or degraded/empty mapping
 fail the job; optional legacy supplements remain warnings. A dry run does not establish the DB identity.
-No silent runtime fallback occurs. The older narrow
-`scraper_secret` capability still exists for legacy jobs; removing it and rotating duplicated provider keys
-requires a coordinated cutover. Do not claim database compromise cannot reach that legacy provider key.
+No silent runtime fallback occurs. The price job role lost its right to call the older narrow
+`scraper_secret` function on 4 November (`20261104152337_isolate_scraper_provider_credentials.sql`), and the
+scrapers' unused Vault fallback was removed on 12 December. The function and the Vault copy of the key remain
+(`service_role` can still call it), and rotating the duplicated provider key is still an owner step. Do not
+claim database compromise cannot reach that legacy provider key.
 
 Both new migrations were applied and their hosted grants/arithmetic verified on 4 November. A fresh
 BOARD_BRIDGE_SECRET was configured in the production web/API projects, never in Android, NEXT_PUBLIC

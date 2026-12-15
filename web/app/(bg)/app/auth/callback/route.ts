@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/config";
 import { classifyAuthFailure, type LoginIssue } from "@/lib/authFeedback";
+import { CONFIRMATION_PAGE_HEADERS } from "@/lib/confirmationPage";
 
 const allowedEmailTypes = ["signup", "email", "magiclink", "recovery", "invite", "email_change"] as const;
 type EmailType = typeof allowedEmailTypes[number];
@@ -59,9 +60,8 @@ a{margin-left:1rem;color:#226a45}p{line-height:1.5}</style>
   return new NextResponse(body, { status: 200, headers: {
     "content-type": "text/html; charset=utf-8",
     "cache-control": "no-store",
-    "referrer-policy": "no-referrer",
     "x-content-type-options": "nosniff",
-    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    ...CONFIRMATION_PAGE_HEADERS,
   } });
 }
 

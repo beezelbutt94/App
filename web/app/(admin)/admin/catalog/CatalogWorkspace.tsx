@@ -246,7 +246,7 @@ export default function CatalogWorkspace({ snapshot, operations }: {
         <h2>Progress, зависимости и грешки</h2>
         <div className="catalog-readiness">
           <article><span>API</span><strong>{operations.apiReady === true ? "ONLINE" : "UNVERIFIED"}</strong>
-            <a href="https://api.koshiyam.app/api/health">Health endpoint</a></article>
+            <a href={operations.apiHealthUrl}>Health endpoint</a></article>
           <article><span>AI Gateway</span><strong>{operations.aiGateway}</strong><small>Library fallback ≠ тест на платен AI</small></article>
           <article><span>Грешки</span><strong>{message(operations.openErrors, "Open")}</strong><a href="/admin">Преглед</a></article>
           <article><span>Support</span><strong>{message(operations.openTickets, "Tickets")}</strong><a href="/admin">Преглед</a></article>

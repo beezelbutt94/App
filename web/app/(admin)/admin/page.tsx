@@ -1,5 +1,5 @@
-import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin";
+import { dashboardChange } from "@/lib/dashboardChange";
 import { formatBytes, loadDashboard, resolveErrors, resolveStoreRequest, resolveTicket, ticketCounts } from "@/lib/dashboard";
 
 export const dynamic = "force-dynamic";
@@ -14,8 +14,7 @@ async function resolve(form: FormData) {
   "use server";
   await requireAdmin();
   const fingerprint = String(form.get("fingerprint") ?? "");
-  if (fingerprint) await resolveErrors(fingerprint);
-  revalidatePath("/admin");
+  if (fingerprint) await dashboardChange(() => resolveErrors(fingerprint));
 }
 
 async function resolveRequest(form: FormData) {
@@ -23,8 +22,7 @@ async function resolveRequest(form: FormData) {
   await requireAdmin();
   const id = Number(form.get("id"));
   const status = form.get("status") === "added" ? "added" : "rejected";
-  if (Number.isInteger(id) && id > 0) await resolveStoreRequest(id, status);
-  revalidatePath("/admin");
+  if (Number.isInteger(id) && id > 0) await dashboardChange(() => resolveStoreRequest(id, status));
 }
 
 async function closeTicket(form: FormData) {
@@ -32,8 +30,7 @@ async function closeTicket(form: FormData) {
   await requireAdmin();
   const id = Number(form.get("id"));
   const note = String(form.get("note") ?? "").trim().slice(0, 500) || null;
-  if (Number.isInteger(id) && id > 0) await resolveTicket(id, note);
-  revalidatePath("/admin");
+  if (Number.isInteger(id) && id > 0) await dashboardChange(() => resolveTicket(id, note));
 }
 
 const TAG_LABEL: Record<string, string> = {
@@ -44,8 +41,9 @@ function Kpi({ label, value, sub }: { label: string; value: string; sub?: string
   return <div className="card kpi"><div className="label">{label}</div><div className="value num">{value}</div>{sub && <div className="sub">{sub}</div>}</div>;
 }
 
-export default async function Dashboard() {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
   const { email } = await requireAdmin();
+  const { notice } = await searchParams;
   const { metrics: m, scrapers, costs, errors, failedEvents, infra, storeRequests, tickets, glitches } = await loadDashboard();
   const changedShare = infra.scraper_24h.rows_written + infra.scraper_24h.rows_unchanged > 0
     ? Math.round((100 * infra.scraper_24h.rows_written) / (infra.scraper_24h.rows_written + infra.scraper_24h.rows_unchanged))
@@ -65,6 +63,7 @@ export default async function Dashboard() {
         <a className="btn" href="/admin/blog">Blog</a>
         <form action="/admin/sign-out" method="post"><span className="note">{email} · </span><button className="link" type="submit">Sign out</button></form>
       </div>
+      {notice === "error" && <p role="alert" className="alert">The change was not saved: the API refused it or did not answer. Try again.</p>}
 
       <div className="kpis">
         <Kpi label="MRR" value={eur(m.mrr_eur)} sub="active, not cancelling" />

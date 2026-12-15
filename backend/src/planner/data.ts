@@ -138,8 +138,13 @@ export const REFERENCE_PRICES: Record<string, number> = {
 export function withEstimates(set: OfferSet, ingredients: Map<string, Ingredient>, stores: StoreInfo[]): OfferSet {
   const pricedChains = new Set([...set.byIngredient.values()].flat().map((o) => o.chain));
   const home = stores.find((s) => pricedChains.has(s.chain)) ?? stores[0];
-  if (!home) return set;
-  const byIngredient = new Map(set.byIngredient);
+  // A baseline price is per kg, l or piece: kg and l goods are weighed out in the amount needed, as below, and never
+  // bought as a whole kilogram or litre (a stale chain's 6 g of pepper must not cost the full per-kg price).
+  const byIngredient = new Map([...set.byIngredient].map(([id, offers]) => {
+    const unit = ingredients.get(id)?.baseUnit;
+    return [id, unit ? offers.map((o) => (o.source === "baseline" && o.soldByWeight === undefined ? { ...o, soldByWeight: unit !== "pc" } : o)) : offers];
+  }));
+  if (!home) return { ...set, byIngredient };
   const estimated: string[] = [];
   for (const ing of ingredients.values()) {
     if (byIngredient.get(ing.id)?.length) continue;

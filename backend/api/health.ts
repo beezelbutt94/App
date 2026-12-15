@@ -2,7 +2,8 @@
 import {pairDevice} from "../src/devicePairing.js";
 import { gatewayStatus, providers } from "../src/ai/client.js";
 import { env } from "../src/env.js";
-import { json } from "../src/http.js";
+import { handle, json } from "../src/http.js";
+import { reportError } from "../src/observability.js";
 import { LIBRARY } from "../src/library/recipes.js";
 import { db, must } from "../src/supabase.js";
 import { adminDashboard, adminAction, adminFinance, adminUsers } from "../src/adminApi.js";
@@ -46,20 +47,33 @@ export async function GET(request: Request): Promise<Response> {
   if (params.get("admin") === "finance") return adminFinance(request);
   if (params.get("admin") === "board") return boardAdmin(request);
   // GET /api/version is rewritten here (vercel.json) for the same function limit; installed apps keep that path.
-  if (params.has("version") || new URL(request.url).pathname === "/api/version") return json(await currentVersionPolicy(), 200, { "cache-control": "public, max-age=300" });
-  const rows = must(await db().from("chains").select("code").order("code"), "load chains") as { code: string }[];
-  const chains = rows.map((r) => r.code);
-  const [fresh, gateway] = await Promise.all([
-    Promise.all(chains.map((c) => db().rpc("chain_data_fresh", { p_chain: c, p_max_age_hours: 48 }))),
-    gatewayStatus(),
-  ]);
-  return json({
-    ok: true,
-    time: new Date().toISOString(),
-    price_data_fresh: Object.fromEntries(chains.map((c, i) => [c, fresh[i]?.data === true])),
-    ai: { providers: providers(), gateway },
-    planner: { mode: env().PLANNER, library_recipes: LIBRARY.length },
-  });
+  if (params.has("version") || new URL(request.url).pathname === "/api/version") return versionPolicy(request);
+  return publicHealth();
+}
+
+const versionPolicy = handle(async (_request: Request) => json(await currentVersionPolicy(), 200, { "cache-control": "public, max-age=300" }));
+
+/** Public liveness: a structured 503 (never a raw crash) when the database or configuration is down, so uptime
+ * monitors alert on it and the failure is recorded. */
+async function publicHealth(): Promise<Response> {
+  try {
+    const rows = must(await db().from("chains").select("code").order("code"), "load chains") as { code: string }[];
+    const chains = rows.map((r) => r.code);
+    const [fresh, gateway] = await Promise.all([
+      Promise.all(chains.map((c) => db().rpc("chain_data_fresh", { p_chain: c, p_max_age_hours: 48 }))),
+      gatewayStatus(),
+    ]);
+    return json({
+      ok: true,
+      time: new Date().toISOString(),
+      price_data_fresh: Object.fromEntries(chains.map((c, i) => [c, fresh[i]?.data === true])),
+      ai: { providers: providers(), gateway },
+      planner: { mode: env().PLANNER, library_recipes: LIBRARY.length },
+    });
+  } catch (err) {
+    await reportError(err, { route: "/api/health" }).catch(() => undefined);
+    return json({ ok: false, time: new Date().toISOString(), error: { code: "unavailable" } }, 503);
+  }
 }
 
 /** Shared entrypoint preserves user authentication for store matching and admin auth for dashboard actions. */

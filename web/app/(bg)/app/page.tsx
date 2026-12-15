@@ -10,7 +10,7 @@ import AppOverviewNav from "@/components/AppOverviewNav";
 import { todayInSofia, chooseRelevantMenu } from "@/lib/todayOverview";
 import { sessionClient } from "@/lib/supabase";
 import { priceCoverage } from "@/lib/groceryPriceCoverage";
-import { canShowFirstFreePlan } from "@/lib/menuUi";
+import { canShowFirstFreePlan, isGenerating } from "@/lib/menuUi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Моят ден · КоШиЯм" };
@@ -87,7 +87,7 @@ export default async function MyMenus() {
         </div>
 
       </div>
-      {prefsError?<p role="alert">Настройките не могат да се заредят. Опитай отново.</p>:<GenerateMenu freeAvailable={canShowFirstFreePlan(profile?.free_plans_used,list)} pendingId={list.find(m=>m.status==="generating"&&Date.parse(m.created_at)>Date.now()-600000)?.id??null}/>}
+      {prefsError?<p role="alert">Настройките не могат да се заредят. Опитай отново.</p>:<GenerateMenu freeAvailable={canShowFirstFreePlan(profile?.free_plans_used,list)} pendingId={list.find(m=>isGenerating(m))?.id??null}/>}
       <AppOverviewNav hasToday={Boolean(latestReady && planRecord?.data && !planRecord.error)} hasShopping={Boolean(latestReady)} />
       {latestReady && (planRecord?.error || !planRecord?.data
         ? <p className="alert" role="status">Не успяхме да заредим подробностите за дневното меню. Записаните менюта остават достъпни по-долу.</p>

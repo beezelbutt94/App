@@ -1,7 +1,9 @@
 package bg.koshiyam.app.ui.components
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.net.Uri
+import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,11 +20,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -49,8 +51,13 @@ inline fun <reified VM : ViewModel> containerFactory(crossinline create: (AppCon
         }
     }
 
+/** Opens [url] in a Custom Tab; with no app that can show web pages, says so instead of crashing. */
 fun openInBrowser(context: Context, url: String) {
-    CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, Uri.parse(url))
+    try {
+        CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, Uri.parse(url))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, context.getString(R.string.no_app_for_link, url), Toast.LENGTH_LONG).show()
+    }
 }
 
 fun legalUrl(doc: String, locale: String) = Legal.url(BuildConfig.WEBSITE_URL, doc, locale)

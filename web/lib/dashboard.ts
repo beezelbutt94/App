@@ -1,3 +1,4 @@
+import { apiBaseUrl } from "./config";
 import { sessionClient } from "./supabase";
 
 export interface Metrics {
@@ -80,27 +81,40 @@ export function groupErrors(rows: { id: number; created_at: string; source: stri
 /** Backend owns the service-role key. The website forwards only the user's existing session.
  * The backend validates the JWT, confirmed email, dashboard allowlist AND app_admins membership.
  */
+export const ADMIN_API_TIMEOUT_MS = 20_000;
+
 export async function adminApi(path: string, body?: Record<string, unknown>): Promise<unknown> {
   const client = await sessionClient();
   const { data, error } = await client.auth.getSession();
   if (error || !data.session?.access_token) throw new Error("Your administrator session expired. Please sign in again.");
 
-  const base = (process.env.ADMIN_API_BASE_URL || "https://api.koshiyam.app").replace(new RegExp("/$"), "");
-  const response = await fetch(`${base}${path}`, {
-    method: body ? "POST" : "GET",
-    headers: {
-      Authorization: `Bearer ${data.session.access_token}`,
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    if (response.status === 401) throw new Error("Your session expired. Sign in again.");
-    if (response.status === 403) throw new Error("This account is not authorized to view the dashboard.");
-    throw new Error(`Dashboard backend is unavailable (HTTP ${response.status}).`);
+  // Bounded, like the board bridge: a hung API must not hold the admin page until the function's own limit.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ADMIN_API_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${apiBaseUrl()}${path}`, {
+      method: body ? "POST" : "GET",
+      headers: {
+        Authorization: `Bearer ${data.session.access_token}`,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      cache: "no-store",
+      redirect: "error", // the session token never follows a redirect
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      if (response.status === 401) throw new Error("Your session expired. Sign in again.");
+      if (response.status === 403) throw new Error("This account is not authorized to view the dashboard.");
+      throw new Error(`Dashboard backend is unavailable (HTTP ${response.status}).`);
+    }
+    return await response.json();
+  } catch (err) {
+    if (controller.signal.aborted) throw new Error("Dashboard backend did not answer in time. Try again in a minute.");
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
-  return response.json();
 }
 
 interface AdminSnapshot {

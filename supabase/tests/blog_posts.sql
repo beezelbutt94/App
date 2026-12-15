@@ -20,7 +20,7 @@ insert into auth.users (id, email, email_confirmed_at) values
   ('00000000-0000-4000-8000-0000000000d2', 'blog-reader@example.invalid', now())
 on conflict do nothing;
 insert into public.profiles (id) values ('00000000-0000-4000-8000-0000000000d1'), ('00000000-0000-4000-8000-0000000000d2') on conflict do nothing;
-insert into public.app_admins (user_id) values ('00000000-0000-4000-8000-0000000000d1') on conflict do nothing;
+insert into public.app_admins (user_id, staff_marker) values ('00000000-0000-4000-8000-0000000000d1', 'KYM-TEST-00D1') on conflict (user_id) do nothing;
 
 insert into public.blog_posts (section, locale, slug, translation_key, title, summary, body, food_category, sources, status, origin, published_at)
 values

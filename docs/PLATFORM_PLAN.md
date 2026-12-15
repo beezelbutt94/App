@@ -71,7 +71,7 @@ Android companion `bg.koshiyam.app` (QR-paired from the web, offline shopping li
 | Piece | Where | State |
 |---|---|---|
 | Database + Auth + Storage | Supabase project `vrmcostsvticqtyqycky` (EU, Free plan) | Healthy. 5 users (3 e-mail, 3 Google identities), 1 316 stores (717 with coordinates), 17 012 products, 1.55 M price rows, newest price 12 Nov 06:58 UTC, 68 ingredients, 35 menus (20 ready, all from the code library; 15 failed between 28 Oct and 4 Nov with `ai_unavailable`/`internal`). 0 subscriptions, 0 Stripe events, 0 AI usage rows. |
-| Migrations in production | Supabase ledger | 50 applied. **Not applied:** `20261105090000_recipe_catalog_v1`, `20261105091000_recipe_catalog_publisher` (catalog tables absent, issue #182), and the two new ones from PR #259. Production also has ledger entries without a repo file (`regional_reference_prices`, `owner_staff_audit_marker`, `preferred_ingredients`, `recipe_source_candidates_staging_20261107`): reconcile before relying on a clean replay (step P0.2). |
+| Migrations in production | Supabase ledger | 50 applied. **Not applied:** `20261105090000_recipe_catalog_v1`, `20261105091000_recipe_catalog_publisher` (catalog tables absent, issue #182), and the two new ones from PR #259. Production also has ledger entries without a repo file (`regional_reference_prices`, `owner_staff_audit_marker`, `preferred_ingredients`, `recipe_source_candidates_staging_20261107`): reconcile before relying on a clean replay (step P0.2). **Update 12 Dec 2026:** 57 ledger records. The four records that had no file and changed the schema (`isolate_scraper_provider_credentials`, `regional_reference_prices`, `owner_staff_audit_marker`, `preferred_ingredients`) are now files with production's versions, and a clean replay matches production object by object except for three recorded differences: see `docs/release/SUPABASE_SCHEMA_PARITY_2026-12-12.md`. Not applied in production on that day: the two catalog files and the four files dated 6 December. |
 | API | Vercel project `koshiyam-api` (`backend/`, region fra1) | Deploys. 12 function files. Two crons: `/api/cron/normalize` daily 07:15 UTC and `?job=board` Mondays. **The daily normalize cron has failed every day since 5 Nov: the AI gateway returns 403 "Free tier users do not have access to this model".** |
 | Web | Vercel project `koshiyam-web` (`web/`, Next.js 16) | Deploys; PR previews work. |
 | Scrapers | Python in `scrapers/`, run by GitHub Actions (`.github/workflows/scrapers.yml`), Vercel project `scrapers` has deployments disabled | Prices are fresh (newest row today). |
@@ -281,6 +281,11 @@ Proof: `list_tables` shows `user_roles`, `user_blocks`, `finance_entries`, `fina
 `select menu_goal from preferences limit 1` works; `get_advisors(security)` shows no new warnings;
 `supabase/tests/founder_roles_finance.sql` passes against a branch copy. *Owner approves the apply.*
 Order matters: migrations first, then deploy. (The code tolerates missing columns, but the admin pages need the tables.)
+*Reconcile part done on 12 December 2026 for the schema (not for the ledger's version numbers): the production-only
+records were recovered from `supabase_migrations.schema_migrations` into files with the same versions,
+`supabase/tests/production_parity.sql` keeps them in CI, and `docs/release/SUPABASE_SCHEMA_PARITY_2026-12-12.md`
+records the comparison and how to repeat it. Rewriting the ledger so that `supabase db push` works stays an owner
+decision behind the backup gate in `docs/release/SUPABASE_MIGRATION_DRIFT_20261114.md`.*
 
 **P0.3 Stop the failing paid AI cron.** *Code part done in PR #259: the cron now records one warning and returns
 "skipped" when no provider is available. Still the owner's choice: add AI credit or leave AI off.* The normalize cron fails daily on a free-tier gateway. Do one of:
@@ -446,6 +451,9 @@ admin `web/app/(admin)/admin/*`; shared web logic `web/lib/*` (pure, tested in `
 ## 8. Known gaps and risks (be honest about these)
 
 1. Two new migrations and catalog migrations are not in production; production has ledger entries the repo lacks.
+   *12 Dec 2026: the schema-changing ledger entries are now in the repository and a clean replay matches production
+   (`docs/release/SUPABASE_SCHEMA_PARITY_2026-12-12.md`). Still true: the catalog migrations and the four migrations
+   of 6 December are not applied, and the ledger's version numbers differ from the file names.*
 2. AI path is broken in production (gateway free tier); menus work only through the code library.
 3. Variety is limited by 121 family recipes and 68 ingredients; restrictive diets (keto, milk + gluten allergy) repeat
    within one to two weeks. The fix is P1.1–P1.3, not more code rules.

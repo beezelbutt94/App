@@ -89,3 +89,27 @@ def test_output_schema_uses_nullable_not_type_arrays():
     fields = deals.OUTPUT_SCHEMA["properties"]["offers"]["items"]["properties"]
     assert all(isinstance(f["type"], str) for f in fields.values())
     assert fields["regular_price_eur"] == {"type": "number", "nullable": True}
+
+
+def test_one_malformed_poll_does_not_lose_the_finished_runs(monkeypatch):
+    """A run whose status page answers HTML (or a non-object) is retried; the completed run is still returned."""
+    monkeypatch.setattr("koshiyam_scrapers.tinyfish.time.sleep", lambda s: None)
+    polls = {"run-b": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/runs/run-a"):
+            return httpx.Response(200, json={"status": "COMPLETED", "result": {"offers": []}, "num_of_steps": 3})
+        if request.url.path.endswith("/runs/run-b"):
+            polls["run-b"] += 1
+            if polls["run-b"] == 1:
+                return httpx.Response(200, text="<html>gateway</html>")
+            if polls["run-b"] == 2:
+                return httpx.Response(200, json=["not", "an", "object"])
+            return httpx.Response(200, json={"status": "COMPLETED", "result": None, "num_of_steps": "n/a"})
+        return httpx.Response(200, json={})
+
+    with TinyFish("test-key", transport=httpx.MockTransport(handler)) as agent:
+        results = agent.wait_all(["run-a", "run-b"], timeout_s=60, poll_s=0)
+    assert results["run-a"].status == "COMPLETED"
+    assert results["run-b"].status == "COMPLETED"
+    assert polls["run-b"] == 3

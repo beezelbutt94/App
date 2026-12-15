@@ -234,3 +234,46 @@ describe("a family menu with small children", () => {
     expect(littleMenuProblems(restored.little, CATALOG, family)).toEqual([]);
   });
 });
+
+describe("small children in a diet group", () => {
+  const meatOrFish = (ids: string[]) => ids.filter((id) => CATALOG.get(id)!.isMeat || CATALOG.get(id)!.isFish);
+  const littleIngredients = (p: Preferences, seed: string) =>
+    little(p, seed).menus.flatMap((m) => m.recipes.flatMap((r) => r.ingredients.map((i) => i.ingredientId)));
+  // An omnivore household whose vegetarian (or halal) member eats with a toddler: the toddler's menu keeps that diet.
+  const withGroup = (diet: "vegetarian" | "halal"): Preferences => prefs({
+    adults: 2, children: 1, childrenAges: [1], childrenMonths: [4], diet: "omnivore", budgetEur: 250, days: 7,
+    dietGroups: [{ diet, adults: 1, children: 1, childrenAges: [1] }],
+  });
+
+  it("keeps a vegetarian group's toddler off meat and fish", () => {
+    const p = withGroup("vegetarian");
+    for (const seed of ["a", "b", "c"]) {
+      const menus = little(p, seed).menus;
+      expect(menus.map((m) => m.stage)).toEqual(["toddler"]);
+      expect(meatOrFish(littleIngredients(p, seed)), seed).toEqual([]);
+    }
+  });
+
+  it("keeps a halal group's toddler off pork", () => {
+    const p = withGroup("halal");
+    for (const seed of ["a", "b", "c"]) {
+      expect(littleIngredients(p, seed).filter((id) => CATALOG.get(id)!.isPork), seed).toEqual([]);
+    }
+  });
+
+  it("rejects a toddler menu with meat for a vegetarian group in the final check", () => {
+    const omnivore = prefs({ adults: 2, children: 1, childrenAges: [1], childrenMonths: [4], diet: "omnivore", budgetEur: 250, days: 7 });
+    const menus = little(omnivore, "meat").menus;
+    const withMeat = menus.find((m) => m.recipes.some((r) => meatOrFish(r.ingredients.map((i) => i.ingredientId)).length));
+    if (!withMeat) throw new Error("expected an omnivore toddler menu with meat or fish");
+    expect(littleMenuProblems([withMeat], CATALOG, omnivore)).toEqual([]);
+    expect(littleMenuProblems([withMeat], CATALOG, withGroup("vegetarian")).some((p) => p.includes("diet:vegetarian"))).toBe(true);
+  });
+
+  it("does not hold the toddler to an adult-only group's diet or an adult regime", () => {
+    const p = prefs({ adults: 2, children: 1, childrenAges: [1], childrenMonths: [4], diet: "omnivore", budgetEur: 250, days: 7,
+      dietGroups: [{ diet: "vegetarian", adults: 1, children: 0 }, { diet: "keto", adults: 1, children: 1, childrenAges: [1] }] });
+    const ids = ["a", "b", "c"].flatMap((seed) => littleIngredients(p, seed));
+    expect(meatOrFish(ids).length).toBeGreaterThan(0);
+  });
+});

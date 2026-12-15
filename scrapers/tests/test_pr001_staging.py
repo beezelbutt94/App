@@ -126,3 +126,12 @@ def test_dry_run_does_not_need_database_or_send_capture(stage_setup, monkeypatch
     with patch.object(staged_ingestion.httpx, "post") as post:
         assert staged_ingestion.run_staged(dry_run=True, today=date(2026, 11, 5)) == 0
         post.assert_not_called()
+
+
+def test_impossible_dates_are_dropped_not_forwarded():
+    input_result = {"offers": [{
+        "name": "Мляко", "pack_size": "1 l", "promo_price_eur": 1.4, "regular_price_eur": 2.1,
+        "loyalty_card_only": False, "valid_from": "2026-11-05", "valid_to": "2026-11-31",
+    }]}
+    items = staged_ingestion.candidate_items("lidl", input_result, date(2026, 11, 5))
+    assert [(i["valid_from"], i["valid_to"]) for i in items] == [("2026-11-05", None)]
