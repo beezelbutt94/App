@@ -1,0 +1,52 @@
+{
+  "cornmeal": {
+    "name": "Биосвят · Царевичен грис, 500 г",
+    "url": "https://biosviat.com/product/bio-tsarevichen-gris-500-g",
+    "per100g": {"energy_kj": 1595, "energy_kcal": 377, "fat": 1.8, "saturates": 0.6, "carbs": 78, "sugars": 1.2, "protein": 7.5, "salt": 0}
+  },
+  "filo_pastry": {
+    "name": "София Мел · Фини пшенични кори",
+    "url": "https://www.sofiamel.bg/bg/products/produkti-za-doma/kori",
+    "per100g": {"energy_kj": 1233, "energy_kcal": 290, "fat": 0.7, "saturates": "<0.1", "carbs": 63, "sugars": 1.6, "protein": 8, "salt": 1}
+  },
+  "kashkaval": {
+    "name": "Маджаров · Краве кашкавал БДС, 800 г",
+    "url": "https://madjarov.bg/product/balgarski-kashkaval-ot-krave-mlyako-bds-800g-%E2%84%AE/",
+    "per100g": {"energy_kj": 1393, "energy_kcal": 336, "fat": 28, "saturates": 18.2, "carbs": 1, "sugars": 1, "protein": 20, "salt": [1.8, 2.6]}
+  },
+  "kebapcheta": {
+    "name": "ORION · Охладено свинско кебапче, 60 г",
+    "url": "https://www.orion.bg/produkti/%D1%81%D0%B2%D0%B8%D0%BD%D1%81%D0%BA%D0%B8-%D0%BA%D0%B5%D0%B1%D0%B0%D0%B1%D1%87%D0%B5%D1%82%D0%B0",
+    "per100g": {"energy_kj": 903, "energy_kcal": 217, "fat": 15, "saturates": 9, "carbs": 2, "sugars": 0.5, "protein": 18, "salt": 1.5}
+  },
+  "lukanka": {
+    "name": "Маджаров · Луканка, 190 г",
+    "url": "https://madjarov.bg/product/lukanka-madzharov/",
+    "per100g": {"energy_kj": 1550, "energy_kcal": 373, "fat": 32, "saturates": 15, "carbs": 1.8, "sugars": 0.7, "protein": 25, "salt": 3.2}
+  },
+  "lutenitsa": {
+    "name": "Булконс · Едросмляна лютеница Премиум, 5 кг",
+    "url": "https://bulcons.com/21-horeka/207-edrosmlyana-lyutenitsa-premium-horeka-5-kg",
+    "per100g": {"energy_kj": 342.2, "energy_kcal": 81.78, "fat": 3.36, "saturates": 0.4, "carbs": 13.97, "sugars": 8.86, "protein": 1.13, "salt": 1.3}
+  },
+  "mixed_mince": {
+    "name": "Тандем · Кайма смес, 450 г",
+    "url": "https://www.tandem.bg/products/kajma-smes",
+    "per100g": {"energy_kj": 1052, "energy_kcal": 253, "fat": 20, "saturates": 9, "carbs": 2, "sugars": 0.7, "fibre": 0.7, "protein": 16, "salt": 2}
+  },
+  "pork_neck": {
+    "name": "Амброзия · Суров свински врат без кост, 1 кг",
+    "url": "https://www.ambrosia.bg/bg-product-details-106.html",
+    "per100g": {"energy_kj": 890, "energy_kcal": 214, "fat": 14.5, "saturates": 5.8, "carbs": 0, "sugars": 0, "protein": 20.8, "salt": 0.15}
+  },
+  "wheat_semolina": {
+    "name": "София Мел · Пшеничен грис",
+    "url": "https://www.sofiamel.bg/bg/products/produkti-za-doma/8",
+    "per100g": {"energy_kj": 1435, "energy_kcal": 338, "fat": 0.8, "saturates": 0.2, "carbs": 71.6, "sugars": 1.8, "fibre": 3.5, "protein": 10.1, "salt": 0.01}
+  },
+  "white_cheese": {
+    "name": "Маджаров · Краве саламурено сирене ЗНП",
+    "url": "https://madjarov.bg/product/balgarsko-byalo-salamureno-sirene-ot-krave-mlyako-znp-vakuum/",
+    "per100g": {"energy_kj": 1095, "energy_kcal": 264, "fat": 22.5, "saturates": 14.63, "carbs": 1.2, "sugars": 1.2, "protein": 14.25, "salt": [3, 4]}
+  }
+}

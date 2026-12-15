@@ -18,7 +18,8 @@ describe("expanded meal details", () => {
     const id = "10000000-0000-4000-8000-000000000001";
     const sourceId = "lib-bg-main-patatnik";
     const recipes = [
-      { id: sourceId + "-lunch", name: "Пататник", culinary_source_id: sourceId, prep_minutes: 25, steps: ["Сервирайте."] },
+      { id: sourceId + "-lunch", name: "Пататник", culinary_source_id: sourceId, prep_minutes: 25, steps: ["Сервирайте."],
+        ingredients: [{ ingredient_id: "potatoes", name: "Картофи", quantity_per_portion: 100, quantity_household: 500, unit: "g" }] },
       { id: "book-user-s1", name: "Домашна рецепта", culinary_source_id: sourceId, culinary_reference: "https://example.org/recipe" },
       { id: "legacy", name: "Стара рецепта" },
     ];
@@ -33,15 +34,21 @@ describe("expanded meal details", () => {
       },
     });
     const html = renderToStaticMarkup(await MenuDetails({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }));
-    const cards = html.match(/<details\b[\s\S]*?<\/details>/g) ?? [];
+    const cards = html.split('<details class="recipe-meal"').slice(1);
     expect(cards).toHaveLength(3);
-    const [summary, body] = cards[0]!.split("</summary>");
+    const boundary = cards[0]!.indexOf("</summary>");
+    const summary = cards[0]!.slice(0, boundary);
+    const body = cards[0]!.slice(boundary);
     expect(summary).toContain('dateTime="PT25M"');
     expect(summary).toContain('aria-label="Приготвяне за 25 минути"');
     expect(summary).not.toContain("Кулинарен източник");
     expect(body).toContain('href="https://www.bonapeti.bg/recepti/patatnik2/"');
     expect(body).toContain("Кулинарен източник");
     expect(body).not.toContain("25 мин");
+    expect(body).toContain("Хранителна стойност · 1 порция");
+    expect(body).toContain("ANSES · Ciqual 2025");
+    expect(body).toContain("Витамин C");
+    expect(cards[2]).toContain("Няма достатъчно данни");
     expect(cards.slice(1).join("")).not.toContain("Кулинарен източник");
     expect(html).toContain("2 декември 2026 г.");
     expect(html).not.toContain("https://example.org/recipe");

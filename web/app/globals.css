@@ -535,16 +535,25 @@ button,a,summary { -webkit-tap-highlight-color:transparent; }
 .recipe-day{min-width:0;scroll-margin-top:96px}
 .recipe-day h3{margin:0 0 16px;font-size:19px}
 .recipe-meal{border-top:1px solid var(--line)}
-.recipe-meal summary{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;cursor:pointer;padding:16px 0;list-style:none;min-height:56px}
-.recipe-meal summary::-webkit-details-marker{display:none}
-.recipe-meal summary::after{content:"+";font-size:23px;color:var(--brand);margin-left:auto;font-weight:500}
-.recipe-meal[open] summary::after{content:"−"}
+.recipe-meal > summary{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;cursor:pointer;padding:16px 0;list-style:none;min-height:56px}
+.recipe-meal > summary::-webkit-details-marker{display:none}
+.recipe-meal > summary::after{content:"+";font-size:23px;color:var(--brand);margin-left:auto;font-weight:500}
+.recipe-meal[open] > summary::after{content:"−"}
 .recipe-meal-kind{color:var(--muted);font-size:12px;flex-basis:100%}
-.recipe-meal summary strong{flex:1;min-width:0;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+.recipe-meal > summary strong{flex:1;min-width:0;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
 .recipe-meal-duration{font-size:12px;color:var(--muted)}
 .recipe-meal-body{padding:4px 0 20px;overflow-wrap:anywhere}
 .recipe-meal-body li{padding:3px 0;line-height:1.6}
-.recipe-meal summary:focus-visible,.app-bottom-nav a:focus-visible{outline:3px solid var(--ks-focus);outline-offset:3px}
+.dish-nutrition{margin:12px 0;padding:0 12px;border:1px solid var(--line);border-radius:8px}
+.dish-nutrition > summary{padding:12px 0;cursor:pointer;font-weight:600;line-height:1.4}
+.dish-nutrition-energy{display:inline-block;margin-inline-start:8px;color:var(--muted);font-size:.875rem;white-space:nowrap}
+.dish-nutrition table{width:100%;margin:12px 0;border-collapse:collapse;font-size:.875rem}
+.dish-nutrition caption{text-align:start;font-weight:600;margin-bottom:4px}
+.dish-nutrition th,.dish-nutrition td{padding:5px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.dish-nutrition th{text-align:start;font-weight:400;padding-inline-end:8px}
+.dish-nutrition td{text-align:end;font-variant-numeric:tabular-nums}
+.dish-nutrition > summary:focus-visible{outline:3px solid var(--ks-focus);outline-offset:3px}
+.recipe-meal > summary:focus-visible,.app-bottom-nav a:focus-visible{outline:3px solid var(--ks-focus);outline-offset:3px}
 .grocery-mobile-list{display:none}
 .grocery-mobile-section{margin:18px 0}
 .grocery-mobile-section h3{font-size:18px;margin:0 0 10px}

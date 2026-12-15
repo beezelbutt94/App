@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import DishNutritionPanel from "@/components/DishNutritionPanel";
+import { personalDishNutrition } from "@/lib/dishNutrition";
 import RecipeBookForm from "@/components/RecipeBookForm";
 import { loadCatalog } from "@/lib/recipeBook";
 import { sessionClient } from "@/lib/supabase";
@@ -53,6 +55,7 @@ export default async function RecipeBook({ searchParams }: Props) {
           {row.source_url && <p><a href={row.source_url} target="_blank" rel="noopener noreferrer nofollow">Отвори оригиналната рецепта</a></p>}
           {row.ingredients_text && <details><summary>Съставки</summary><p style={{ whiteSpace: "pre-wrap" }}>{row.ingredients_text.slice(0, 2000)}</p></details>}
           {row.instructions_text && <details><summary>Приготвяне</summary><p style={{ whiteSpace: "pre-wrap" }}>{row.instructions_text.slice(0, 3000)}</p></details>}
+          <DishNutritionPanel nutrition={personalDishNutrition(row.ingredients_json, row.servings)} />
           <form action={deletePersonalRecipe}><input type="hidden" name="id" value={row.id} /><button className="btn secondary" type="submit">Изтрий</button></form>
         </article>)}</div>}
     </section>
