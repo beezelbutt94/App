@@ -50,7 +50,8 @@ class IngredientMatcher:
             if ing.retail_identities is not None:
                 for chain, source, code, label in ing.retail_identities:
                     self._retail[(chain, source, code, " ".join(label.casefold().split()))] = ing
-                continue
+                if not ing.allow_name_matching_with_identities:
+                    continue
             for alias in dict.fromkeys([*ing.aliases, ing.name_bg.lower(), ing.name_en.lower()]):
                 self._entries.append((_norm(alias).rstrip(), ing))
         # Longer aliases first: "кайма смес" must beat "кайма".

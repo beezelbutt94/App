@@ -277,7 +277,7 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
         .sort((a, b) => effectivePrice(a) - effectivePrice(b)).slice(0, 3)
         .map((o) => `${o.packSize} ${i.baseUnit} @ ${effectivePrice(o).toFixed(2)} EUR${o.source === "baseline" ? " estimated" : ""}${o.validTo ? ` valid through ${o.validTo}` : ""}`).join("; ");
       return `${i.id} | ${prefs.locale === "bg" ? i.nameBg : i.nameEn} | unit ${unitFor(i)} | ` +
-        `${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""}${groups ? addOnMark(i, prefs) : ""} | ${i.perishability}, keeps ${i.shelfLifeDays}d | ` +
+        `${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""}${prefs.preferredIngredients?.includes(i.id) ? " HOUSEHOLD FAVORITE (optional)" : ""}${groups ? addOnMark(i, prefs) : ""} | ${i.perishability}, keeps ${i.shelfLifeDays}d | ` +
         `${nutrient(i.kcalPerUnit, i)} kcal, P ${nutrient(i.proteinPerUnit, i)}g C ${nutrient(i.carbsPerUnit, i)}g F ${nutrient(i.fatPerUnit, i)}g per ${i.baseUnit === "pc" ? "pc" : "100" + unitFor(i)}${packs ? ` | PACKS ${packs}` : ""}`;
     })
     .join("\n");
@@ -404,7 +404,7 @@ export async function draftReplacement(ctx: SwapContext): Promise<Omit<Recipe, "
     const p = ctx.prices.get(i.id)!;
     const left = ctx.leftovers.get(i.id) ?? 0;
     const free = left > 0 ? ` | FREE LEFTOVER ${i.baseUnit === "pc" ? Math.floor(left) : Math.round(left * 1000)} ${unitFor(i)} for the household` : "";
-    return `${i.id} | ${name(i)} | unit ${unitFor(i)} | ${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""}${groups ? addOnMark(i, prefs) : ""}${free}`;
+    return `${i.id} | ${name(i)} | unit ${unitFor(i)} | ${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""}${prefs.preferredIngredients?.includes(i.id) ? " HOUSEHOLD FAVORITE (optional)" : ""}${groups ? addOnMark(i, prefs) : ""}${free}`;
   }).join("\n");
   const rejected = `${ctx.rejected.name} (${ctx.rejected.difficulty}, ${ctx.rejected.cuisine}, ${ctx.rejected.prepMinutes} min; ` +
     `ingredients: ${ctx.rejected.ingredients.map((x) => x.ingredientId).join(", ")})`;

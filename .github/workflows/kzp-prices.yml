@@ -1,0 +1,17 @@
+name: Official KZP prices
+
+on:
+  push:
+    branches: [main]
+    paths: ["scrapers/koshiyam_scrapers/sources/kzp.py"]
+
+permissions:
+  contents: read
+
+jobs:
+  prices:
+    uses: ./.github/workflows/scrapers.yml
+    with:
+      provider: kzp
+    secrets:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}

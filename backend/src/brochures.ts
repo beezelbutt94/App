@@ -1,93 +1,118 @@
-/**
- * Weekly store brochures for the Brochures tab (koshiyam.app/broshuri). A scheduled agent searches the web (TinyFish
- * Search) for each chain's brochure page on the chain's OWN website, reads the validity window ("13.11 - 19.11.2026"),
- * and keeps the list current: new brochures are added, expired ones archived. Only official chain sites are used:
- * third-party aggregators are not copied. The tab shows the link to the chain's page; nothing is republished.
- */
-import { CHAIN_HOSTS } from "./onlineSearch.js";
+/** Select dated Bulgarian supermarket issues, using text fetched from the issue itself. */
+import { issueLink, STORES, type Chain } from "./brochure-sources.js";
 
-export const CHAIN_NAMES: Record<string, string> = {
-  lidl: "Lidl", kaufland: "Kaufland", billa: "BILLA", fantastico: "Фантастико", tmarket: "T Market", cba: "CBA", metro: "METRO",
-};
-
-export interface BrochureHit { url: string; title: string; snippet: string }
-export interface Brochure { chain: string; url: string; title: string; validFrom: string; validTo: string }
-
-const BROCHURE_WORD = /брошур|broshur|brochure|katalog|каталог|leaflet|flyer|predlozheni|предложения|oferti|оферти|promoc|промоц/i;
-const BROCHURE_PAGE = /брошур|broshur|brochure|katalog|каталог|special-offers/i;
-
-/** The chain whose official site a link belongs to (main site or a subdomain of it), or null. */
-export function chainOfUrl(url: string): string | null {
-  try {
-    const u = new URL(url);
-    if (u.protocol !== "https:" || u.username || u.password || u.port) return null;
-    const host = u.hostname.toLowerCase();
-    return Object.entries(CHAIN_HOSTS).find(([, h]) => host === h || host.endsWith("." + h))?.[0] ?? null;
-  } catch {
-    return null;
-  }
-}
+export interface BrochureHit { url: string; pageText: string; title?: string; directoryWindow?: Period }
+export type Period = { validFrom: string; validTo: string };
+export interface Brochure { chain: Chain; url: string; title: string; validFrom: string; validTo: string }
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (y: number, m: number, d: number) => {
   const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d ? `${y}-${pad(m)}-${pad(d)}` : null;
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d ? [y,pad(m),pad(d)].join("-") : null;
 };
+const months = ["януари","февруари","март","април","май","юни","юли","август","септември","октомври","ноември","декември"];
+const range = /(?<!\d)(\d{1,2})\.(\d{1,2})\.?(?:(\d{4})\s*(?:г\.?)?)?\s*(?:-|–|—|до)\s*(\d{1,2})\.(\d{1,2})\.?(?:(\d{4}))?(?!\d)/g;
 
-/**
- * The validity window in a brochure title or text: "13.11 - 19.11.2026", "от 13.11. до 19.11.", "13.11.2026 – 19.11.2026".
- * The year comes from the end date, else from `today`; a window may cross New Year. Windows longer than 45 days are
- * rejected (that is a catalogue for the season, not a weekly brochure, or a misread).
- */
-export function parseValidity(text: string, today: string): { validFrom: string; validTo: string } | null {
-  const re = /(\d{1,2})\.(\d{1,2})\.?(?:(\d{4})\s*(?:г\.?)?)?\s*(?:-|–|—|до)\s*(\d{1,2})\.(\d{1,2})\.?(?:(\d{4}))?/g;
-  const year = Number(today.slice(0, 4));
-  for (const m of text.matchAll(re)) {
-    const [d1, m1, d2, m2] = [m[1], m[2], m[4], m[5]].map(Number) as [number, number, number, number];
-    const y2 = m[6] ? Number(m[6]) : m[3] ? Number(m[3]) : year;
-    const y1 = m[3] ? Number(m[3]) : m1 > m2 ? y2 - 1 : y2;
-    const from = iso(y1, m1, d1), to = iso(y2, m2, d2);
-    if (!from || !to || to < from) continue;
-    const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
-    if (days > 45) continue;
-    return { validFrom: from, validTo: to };
+/** Require an unambiguous date range and a year printed by the retailer. Distinct advertised periods on
+ * one page cannot be safely assigned to one issue. Explicit season-long catalogs remain eligible. */
+export function parseValidity(text: string): { validFrom: string; validTo: string } | null {
+  const numeric = text.toLowerCase().replace(/(\d{1,2})\s+(януари|февруари|март|април|май|юни|юли|август|септември|октомври|ноември|декември)(?:\s+(\d{4}))?/g,
+    (_, d: string, month: string, y?: string) => d+"."+pad(months.indexOf(month)+1)+(y ? "."+y : ""));
+  let result: { validFrom: string; validTo: string } | null = null;
+  for (const m of numeric.matchAll(range)) {
+    if (!m[3] && !m[6]) return null;
+    const [d1,m1,d2,m2] = [m[1],m[2],m[4],m[5]].map(Number) as [number,number,number,number];
+    const y1 = m[3] ? Number(m[3]) : Number(m[6]) - Number(m1 > m2);
+    const y2 = m[6] ? Number(m[6]) : y1 + Number(m1 > m2);
+    const from = iso(y1,m1,d1), to = iso(y2,m2,d2);
+    if (!from || !to || to < from || Date.parse(to)-Date.parse(from) > 366*86_400_000) return null;
+    if (result && (result.validFrom !== from || result.validTo !== to)) return null;
+    result = { validFrom: from, validTo: to };
   }
-  return null;
+  return result;
 }
 
-/** Current or upcoming brochures among search hits: official chain site, brochure page, readable window not yet over. */
 export function pickBrochures(hits: BrochureHit[], chain: string, today: string): Brochure[] {
-  const out: Brochure[] = [];
+  const out = new Map<string, Brochure>();
   for (const h of hits) {
-    // The word is often only in the snippet (a home page announcing "брошури и оферти, валидно от … до …").
-    if (chainOfUrl(h.url) !== chain || !BROCHURE_WORD.test(`${h.url} ${h.title} ${h.snippet}`)) continue;
-    const window = parseValidity(`${h.title} ${h.snippet}`, today);
+    const link = issueLink(h.url);
+    if (!link || link.chain !== chain || out.has(link.key)) continue;
+    const direct = parseValidity(h.pageText);
+    if (direct && h.directoryWindow && (direct.validFrom !== h.directoryWindow.validFrom || direct.validTo !== h.directoryWindow.validTo)) continue;
+    const window = direct ?? h.directoryWindow;
     if (!window || window.validTo < today) continue;
-    if (out.some((b) => b.url === h.url && b.validFrom === window.validFrom)) continue;
-    const name = CHAIN_NAMES[chain] ?? chain;
-    out.push({ chain, url: h.url, ...window,
-      title: `Брошура ${name}: ${window.validFrom.slice(8)}.${window.validFrom.slice(5, 7)} – ${window.validTo.slice(8)}.${window.validTo.slice(5, 7)}` });
+    const ddmm = (s: string) => s.slice(8)+"."+s.slice(5,7);
+    out.set(link.key, { chain: link.chain, url: link.url, ...window,
+      title: h.title && h.title.length >= 5 && h.title.length <= 180 ? h.title : "Брошура "+STORES[link.chain].name+": "+ddmm(window.validFrom)+" – "+ddmm(window.validTo) });
   }
-  return out.slice(0, 4);
-}
-
-/** Monday to Sunday of the week that contains `today` (YYYY-MM-DD). */
-export function currentWeek(today: string): { validFrom: string; validTo: string } {
-  const d = new Date(`${today}T00:00:00Z`);
-  const monday = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86_400_000);
-  const sunday = new Date(monday.getTime() + 6 * 86_400_000);
-  return { validFrom: monday.toISOString().slice(0, 10), validTo: sunday.toISOString().slice(0, 10) };
-}
-
-/**
- * The chain's own brochure page as this week's brochure when no dated brochure was found: chains keep one address that
- * always shows the current issue. Listed for Monday to Sunday and archived when the week ends.
- */
-export function weeklyBrochurePage(hits: BrochureHit[], chain: string, today: string): Brochure | null {
-  const page = hits.find((h) => chainOfUrl(h.url) === chain && BROCHURE_PAGE.test(`${h.url} ${h.title}`));
-  if (!page) return null;
-  const week = currentWeek(today);
-  return { chain, url: page.url, ...week, title: `Брошура ${CHAIN_NAMES[chain] ?? chain}: текущата седмица` };
+  return [...out.values()];
 }
 
 export const sofiaToday = (now = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(now);
+
+type Entry = { url: string; key: string; window?: Period };
+const plain = (html: string) => html.replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/\s+/g," ").trim();
+const attr = (tag: string, name: string) => (tag.match(new RegExp("\\s"+name+"\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')","i"))?.slice(1).find(x=>x!==undefined) || "").replace(/&amp;/gi,"&");
+
+/** Dates may be on the anchor itself (Kaufland), or in a Fantastico card explicitly bound to its
+ * data-href. Never attach a date from adjacent cards, navigation, or a full directory's text. */
+export function directoryIssues(html: string, directory: string, chain: Chain): Entry[] {
+  const links = new Map<string,Entry>(), conflicts = new Set<string>();
+  const add = (raw: string, label: string) => {
+    if (!raw) return;
+    try {
+      const link = issueLink(new URL(raw,directory).href);
+      if (!link || link.chain !== chain) return;
+      const window = parseValidity(label), prior = links.get(link.key);
+      if (window && prior?.window && (window.validFrom !== prior.window.validFrom || window.validTo !== prior.window.validTo)) conflicts.add(link.key);
+      links.set(link.key,{url:link.url,key:link.key,window:conflicts.has(link.key)?undefined:prior?.window ?? window ?? undefined});
+    } catch { /* malformed anchor */ }
+  };
+  const clean = html.replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,"");
+  for (const a of clean.matchAll(/(<a\b[^>]*>)([\s\S]*?)<\/a\s*>/gi)) add(attr(a[1]!,"href"),plain(a[2]!));
+  if (chain === "fantastico") {
+    const cards = [...clean.matchAll(/<div\b[^>]*\bclass=["'][^"']*\bbrochure-switch\b[^"']*["'][^>]*>/gi)];
+    for (let i=0; i<cards.length; i++) {
+      const card=cards[i]!, start=card.index!+card[0].length;
+      const section=clean.slice(start,cards[i+1]?.index ?? clean.length);
+      const desc=section.match(/<div\b[^>]*\bclass=["'][^"']*\bbrochure-description\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i)?.[1];
+      if (desc) add(attr(card[0],"data-href"),plain(desc));
+    }
+  }
+  return [...links.values()];
+}
+
+/** Bounded HTML reader. Same-issue redirects may change www or tracking but cannot lend a different
+ * page's dates to this one. Check Location before following. Directory URLs are curated and exact. */
+export async function readRetailHtml(url: string, issueKey?: string, fetcher: typeof fetch = fetch): Promise<string> {
+  const maxBytes = 1_500_000;
+  let next = url;
+  const signal = AbortSignal.timeout(12_000);
+  for (let i=0; i<3; i++) {
+    const res = await fetcher(next, { redirect: "manual", signal, headers: { Accept: "text/html", "User-Agent": "KoShiYamBrochures/1.0 (+https://koshiyam.app/broshuri)" } });
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get("location");
+      await res.body?.cancel();
+      if (!location) throw new Error("Missing redirect location");
+      const dest = new URL(location, next);
+      if (!issueKey || issueLink(dest.href)?.key !== issueKey) throw new Error("Redirected to another page");
+      next = dest.href; continue;
+    }
+    if (!res.ok || !/text\/html/i.test(res.headers.get("content-type") || "") ||
+        Number(res.headers.get("content-length") || "0") > maxBytes || !res.body) {
+      await res.body?.cancel(); throw new Error("Unavailable retailer HTML");
+    }
+    const reader=res.body.getReader(), decoder=new TextDecoder();
+    let size=0, html="";
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) return html+decoder.decode();
+        size+=value.length;
+        if (size>maxBytes) { await reader.cancel(); throw new Error("Retailer HTML too large"); }
+        html+=decoder.decode(value,{stream:true});
+      }
+    } finally { reader.releaseLock(); }
+  }
+  throw new Error("Too many redirects");
+}

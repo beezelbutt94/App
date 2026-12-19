@@ -115,6 +115,46 @@ export function evaluateSourceCi(
     : { status: "pass", detail: "All nine source CI quality jobs passed on current main" };
 }
 
+/** Legal-draft fields only the owner can fill in; mirrors DRAFT_FIELDS in web/lib/legal.ts. */
+export const LEGAL_DRAFT_FIELDS = [
+  "DATE OF LAUNCH", "SUPPORT E-MAIL", "PRIVACY E-MAIL", "NUMBER",
+  "ADDRESS", "PHONE", "VAT NUMBER", "DATA PROTECTION OFFICER",
+  "ДАТА НА СТАРТИРАНЕ", "ИМЕЙЛ ЗА ПОДДРЪЖКА", "ИМЕЙЛ ЗА ПОВЕРИТЕЛНОСТ",
+  "НОМЕР", "АДРЕС", "ТЕЛЕФОН", "ДДС НОМЕР", "ДЛЪЖНОСТНО ЛИЦЕ",
+] as const;
+
+/**
+ * Unfilled legal-draft placeholders in a page, e.g. "[ДАТА НА СТАРТИРАНЕ]". Ordinary square brackets
+ * (Markdown links, inline framework data such as `push([1,"…"])`) are not placeholders.
+ */
+export function legalPlaceholders(page: string): string[] {
+  const found = new Set<string>();
+  for (const match of page.matchAll(/\[([^\]\r\n]{2,120})\]/g)) {
+    const label = match[1]?.trim().toLocaleUpperCase() ?? "";
+    if (LEGAL_DRAFT_FIELDS.some((field) => label === field || label.startsWith(field + " ") || label.startsWith(field + ",")))
+      found.add(match[0]);
+  }
+  return [...found];
+}
+
+export function landingStatus(httpStatus: number, page: string): { status: "pass" | "fail"; detail: string } {
+  const branded = page.includes("КоШиЯм");
+  return {
+    status: httpStatus === 200 && branded ? "pass" : "fail",
+    detail: "Homepage HTTP " + httpStatus + (httpStatus === 200 && !branded ? "; brand name missing" : ""),
+  };
+}
+
+export function legalStatus(httpStatus: number, page: string): { status: "pass" | "warn" | "fail"; detail: string } {
+  if (httpStatus !== 200) return { status: "fail", detail: "Legal HTTP " + httpStatus };
+  const placeholders = legalPlaceholders(page);
+  return {
+    status: placeholders.length ? "warn" : "pass",
+    detail: "Legal HTTP 200; placeholder detected: " + (placeholders.length > 0) +
+      (placeholders.length ? " (" + placeholders.length + " kind" + (placeholders.length === 1 ? "" : "s") + ")" : ""),
+  };
+}
+
 export interface WorkflowRun {
   status: string;
   conclusion: string | null;

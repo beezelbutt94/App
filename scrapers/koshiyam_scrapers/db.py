@@ -73,7 +73,7 @@ class Database:
             role = cur.fetchone()
         self.conn.rollback()
         if role != ("koshiyam_scraper", False, False):
-            raise PermissionError("TinyFish ingestion requires the restricted koshiyam_scraper database role")
+            raise PermissionError("Ingestion requires the restricted koshiyam_scraper database role")
 
     # --- runs -----------------------------------------------------------------------------
     def start_run(self, source: str, chain: str | None) -> int:

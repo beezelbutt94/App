@@ -6,6 +6,34 @@
 import type { LibraryRecipe } from "./recipes.js";
 
 export const BULGARIAN_RECIPES: LibraryRecipe[] = [
+  {
+    id: "lib-bg-kachamak-sirene", name: { bg: "Качамак със сирене и масло", en: "Kachamak with white cheese and butter" },
+    meals: ["breakfast", "lunch"], prepMinutes: 30, difficulty: "novice", cuisine: "bulgarian", protein: "dairy",
+    culinaryReference: "https://www.bonapeti.bg/recepti/kachamak/", retailLabelReview: "pending",
+    ingredients: [["cornmeal", 65, "g"], ["white_cheese", 40, "g"], ["butter", 7, "g"], ["salt", 0.5, "g"]],
+    steps: {
+      bg: ["Кипнете по 400 мл вода на 100 г едро смляна царевица и добавете солта. Намалете котлона и сипвайте смляната царевица на тънка струя, като бъркате.",
+        "Варете на слаб огън според указанията на пакета, докато зрънцата омекнат и лъжицата оставя следа по дъното. Ако се сгъсти по-рано, долейте малко гореща вода.",
+        "Сложете половината качамак в топла чиния, поръсете с част от натрошеното сирене и покрийте с останалия качамак. Добавете маслото и останалото сирене."],
+      en: ["Bring 4 ml of water per gram of maize grits to the boil and add the salt. Turn the heat down and whisk in the grits in a steady stream.",
+        "Stir over low heat for the cooking time on the packet. When the grains soften and a spoon leaves a trail across the base, the kachamak is ready. Loosen it with hot water if it thickens too soon.",
+        "Spoon half into a warm bowl, scatter pieces of white cheese over it and cover with the remaining kachamak. Finish with the butter and the rest of the cheese."],
+    },
+  },
+  {
+    id: "lib-bg-mlyako-s-gris", name: { bg: "Мляко с грис", en: "Bulgarian milk and semolina pudding" },
+    meals: ["breakfast", "snack"], prepMinutes: 15, difficulty: "novice", cuisine: "bulgarian", protein: "dairy",
+    culinaryReference: "https://az-gotvia.bg/recepta/mliako-s-gris", retailLabelReview: "pending",
+    ingredients: [["milk", 200, "ml"], ["wheat_semolina", 22, "g"], ["sugar", 5, "g"], ["butter", 3, "g"]],
+    steps: {
+      bg: ["Загрейте прясното мляко със захарта в малка тенджера и разбъркайте, докато захарта се разтвори.",
+        "Щом млякото започне да къкри, сипете пшеничния грис постепенно и разбивайте с тел. Варете на слаб огън, докато зрънцата омекнат и кремът покрие гърба на лъжицата.",
+        "Дръпнете от огъня, добавете маслото и разбъркайте. Разсипете в купички и оставете няколко минути да се стегне."],
+      en: ["Warm the milk and sugar in a small saucepan, stirring until the sugar dissolves.",
+        "As the milk begins to simmer, whisk in the wheat semolina little by little. Cook gently until the grains are tender and the pudding coats the back of a spoon.",
+        "Take off the heat and stir in the butter. Divide between bowls and leave for a few minutes to set."],
+    },
+  },
   // ------------------------------------------------------------------------------------------------ breakfast
   {
     id: "lib-tutmanik", name: { bg: "Тутманик със сирене", en: "Tutmanik (cheese bread)" },

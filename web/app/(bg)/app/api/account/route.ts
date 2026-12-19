@@ -6,7 +6,6 @@ const reply = (body: unknown, status = 200) => Response.json(body, { status, hea
 
 function upstream(action: AccountAction): { path: string; body: Record<string, unknown> } {
   switch (action.action) {
-    case "checkout": return { path: "/api/billing/checkout", body: { plan: action.plan, locale: "bg", immediate_start_consent: true, client: "web" } };
     case "cancel": return { path: "/api/billing/cancel", body: {} };
     case "portal": return { path: "/api/billing/portal?client=web", body: {} };
     case "delete": return { path: "/api/account/delete", body: {} };
@@ -22,7 +21,7 @@ const MESSAGES: Record<string, string> = {
 };
 
 /**
- * Subscribe, cancel, open the billing portal or delete the account. The website only forwards the signed-in user's
+ * Cancel, open the billing portal or delete the account. The website only forwards the signed-in user's
  * own session to the API, which owns Stripe and the service role; nothing privileged happens here.
  */
 export async function POST(request: Request) {
@@ -46,7 +45,7 @@ export async function POST(request: Request) {
       const code = typeof (body?.error as { code?: unknown } | undefined)?.code === "string" ? (body!.error as { code: string }).code : "";
       return reply({ error: MESSAGES[code] ?? "Действието не може да се изпълни в момента. Опитай отново." }, response.status >= 500 ? 503 : response.status);
     }
-    if (action.action === "checkout" || action.action === "portal") {
+    if (action.action === "portal") {
       const url = safeStripeUrl(body?.url);
       return url ? reply({ url }) : reply({ error: "Плащанията временно не са достъпни. Опитай по-късно." }, 503);
     }

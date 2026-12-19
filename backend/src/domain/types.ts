@@ -30,6 +30,7 @@ export interface Ingredient {
   id: string;
   nameEn: string;
   nameBg: string;
+  aliases?: string[];
   category: string;
   baseUnit: BaseUnit;
   perishability: Perishability;
@@ -74,6 +75,8 @@ export interface Preferences {
   childrenAges: number[];
   allergies: string[];
   excludedIngredients: string[];
+  /** Catalog IDs of foods the household likes. Used only for ranking already eligible dishes. */
+  preferredIngredients?: string[];
   mealsPerDay: number;
   avoidLowQuality: boolean;
   allowFromScratch: boolean;
@@ -85,7 +88,7 @@ export interface Preferences {
   dietGroups?: DietGroup[];
   menuGoal?: MenuGoal;
   menuStyle?: MenuStyle;
-  /** Tofu is left out of menus unless the household is vegetarian/vegan or opts in here. */
+  /** Tofu is left out of menus unless the household explicitly opts in here. */
   allowTofu?: boolean;
   /** Months past the last birthday (0-11) for each entry of `childrenAges`; decides a baby's stage under 1 year. */
   childrenMonths?: number[];

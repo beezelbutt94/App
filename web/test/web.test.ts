@@ -27,6 +27,14 @@ describe("routeFor", () => {
     expect(routeFor("koshiyam.app", "/terms")).toEqual({ kind: "next" });
     expect(routeFor("koshiyam.app", "/en/privacy")).toEqual({ kind: "next" });
   });
+  it("answers 404, not a server error, for paths with a backslash", () => {
+    // Production logged HTTP 500 (MODULE_NOT_FOUND) for these scanner paths on 3 Dec 2026.
+    for (const path of ["/en%5C", "/%5C%5C%5C", "/forum%5C", "/blog%5c", "/en/blog%5C", "/media\\"]) {
+      expect(routeFor("koshiyam.app", path)).toEqual({ kind: "not_found" });
+      expect(routeFor("admin.koshiyam.app", path)).toEqual({ kind: "not_found" });
+    }
+    expect(routeFor("koshiyam.app", "/download/koshiyam.apk%5C")).toEqual({ kind: "not_found" });
+  });
 });
 
 describe("legal documents", () => {

@@ -122,3 +122,26 @@ def test_juice_exclusion_does_not_reject_longer_unrelated_word():
     assert match is not None
     assert match.ingredient.id == "tomatoes"
     assert matcher.match("Доматен сок 1л") is None
+
+
+@pytest.mark.parametrize("label", [
+    "Пшеничен грис", "Грис СОФИЯ МЕЛ 500 гр.", "Десерт грис с мляко", "Грис от ориз 250 г",
+    "Царевичен грис за качамак Fiorre 450 г", "Царевично брашно Фино Arriva 500 гр",
+    "Оризово брашно 500 г", "Брашно без глутен 500 г",
+])
+def test_unverified_cereals_do_not_become_physical_store_offers(label):
+    assert matcher.match(label, chain="kaufland", source="kzp_open_data", code="unknown") is None
+
+
+@pytest.mark.parametrize(("chain", "code", "name"), [
+    ("kaufland", "09700203", "Гъби печурка кг"),
+    ("cba", "84004", "ГЪБИ ПЕЧУРКА БЯЛА КГ"),
+    ("cba", "89004", "ГЪБИ ПЕЧУРКА БЯЛА КГ"),
+    ("kome", "019272", "гъби печурка кг"),
+])
+def test_verified_mushroom_kilogram_labels_are_source_bound(chain, code, name):
+    assert matcher.match(name, chain=chain, source="kzp_open_data", code=code).ingredient.id == "mushrooms"
+    assert matcher.match(name, chain=chain, source="scraper", code=code) is None
+    assert matcher.match(name, chain=chain, source="kzp_open_data", code="other") is None
+    assert matcher.match("мариновани " + name, chain=chain, source="kzp_open_data", code=code) is None
+    assert matcher.match("Бели печурки 500 г").ingredient.id == "mushrooms"
