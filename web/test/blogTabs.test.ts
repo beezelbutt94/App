@@ -112,9 +112,9 @@ describe("loading posts", () => {
     const posts = await getBlogPosts("bg", respond([row]));
     expect(posts.map((p) => p.slug)).toEqual(["ot-bazata"]);
   });
-  it("falls back to the shipped articles when the database is empty or unreachable", async () => {
+  it("never republishes withdrawn seed content when the public list is empty or unavailable", async () => {
     const { getBlogPosts } = await import("../lib/blog");
-    expect((await getBlogPosts("bg", respond([]))).length).toBe(seedPosts("bg").length);
-    expect((await getBlogPosts("en", respond({ message: "missing" }, 404))).length).toBe(seedPosts("en").length);
+    expect(await getBlogPosts("bg", respond([]))).toEqual([]);
+    expect(await getBlogPosts("en", respond({ message: "missing" }, 404))).toEqual([]);
   });
 });

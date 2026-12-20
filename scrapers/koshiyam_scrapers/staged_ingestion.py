@@ -65,13 +65,22 @@ def run_staged(*, dry_run: bool = False, today: date | None = None) -> int:
     Never create a Database connection here. A missing secret, provider error or failed
     Edge confirmation is a nonzero result, not a quiet fallback to legacy direct writes.
     """
+    if dry_run:
+        if not _endpoint() or not deals.SITES or any(
+            name != site.chain or not site.url.startswith("https://") for name, site in deals.SITES.items()
+        ):
+            log.error("Invalid TinyFish receiver or retailer configuration")
+            return 2
+        log.info("DRY RUN: checked %d retailer definitions only. No provider, network or database access.",
+                 len(deals.SITES))
+        return 0
     key = tinyfish.api_key()
     if not key:
         log.error("TINYFISH_API_KEY missing; PR-001 staging not started")
         return 2
     destination = _endpoint()
     secret = (os.getenv("TINYFISH_INGEST_SECRET") or "").strip()
-    if not dry_run and (not destination or len(secret) < 32):
+    if not destination or len(secret) < 32:
         log.error("PR-001 requires pinned Supabase receiver and TINYFISH_INGEST_SECRET before scraping")
         return 2
     today = today or date.today()
@@ -106,10 +115,6 @@ def run_staged(*, dry_run: bool = False, today: date | None = None) -> int:
                 "provider_raw": outcome.result,
                 "items": items,
             }
-            if dry_run:
-                log.info("DRY RUN %s: %d candidates; no database writes", chain, len(items))
-                failed += int(not items)
-                continue
             try:
                 response = httpx.post(destination, json=payload,
                     headers={"x-ingest-secret": secret}, timeout=45)

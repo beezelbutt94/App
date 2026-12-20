@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { isoDate } from "@/lib/founderAdmin";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
 import { sessionClient } from "@/lib/supabase";
@@ -25,10 +26,11 @@ export async function submitEditorialAsset(form: FormData) {
     const parsed = new URL(source_url);
     allowed = parsed.protocol === "https:" && !parsed.username && !parsed.password &&
       parsed.hostname.length > 3 && parsed.port === "";
-  } catch { /* malformed URL */ }
+  } catch { redirect("/admin/media?notice=invalid"); }
   if (!["video","brochure"].includes(kind) || title.length<5 || title.length>180 ||
       source_label.length<2 || source_label.length>150 || description.length>3000 ||
       !allowed || source_url.length>2048 ||
+      (valid_from && !isoDate(valid_from)) || (valid_to && !isoDate(valid_to)) ||
       (kind==="brochure" && (!valid_from || !valid_to || valid_to<valid_from)) ||
       (valid_to && (!valid_from || valid_to<valid_from)))
     redirect("/admin/media?notice=invalid");
@@ -45,9 +47,11 @@ export async function moderateEditorialAsset(form: FormData) {
   if (!uuid.test(id) || !["published","archived","draft"].includes(status))
     redirect("/admin/media?notice=invalid");
   const db=await sessionClient();
-  const { error } = await db.from("media_library")
-    .update({ status, reviewed_at:new Date().toISOString() }).eq("id",id);
+  const { data, error } = await db.from("media_library")
+    .update({ status, reviewed_at:new Date().toISOString() }).eq("id",id).select("id").maybeSingle();
+  if (error || !data) redirect("/admin/media?notice=error");
+  updateTag("brochures");
   revalidatePath("/admin/media");
   revalidatePath("/media");
-  redirect("/admin/media?notice="+(error ? "error":"saved"));
+  redirect("/admin/media?notice=saved");
 }

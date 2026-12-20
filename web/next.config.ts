@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
-const SUPABASE = "vrmcostsvticqtyqycky.supabase.co";
+import { deployment } from "./lib/deployment";
+
+const SUPABASE = new URL(deployment(process.env).db).host;
 
 // Next.js hydrates with inline scripts, so script-src keeps 'unsafe-inline'; everything else is locked to this site
 // and Supabase (admin sign-in and data). No plugins, no framing, no foreign form targets, HTTPS only.
@@ -41,7 +43,7 @@ const config: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
         ],
       },
       {

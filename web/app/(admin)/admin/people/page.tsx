@@ -41,7 +41,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
     <div className="bar"><h1>People</h1><a href="/admin">← Dashboard</a></div>
     {query.notice && NOTICES[query.notice] && <p role={query.notice === "saved" ? "status" : "alert"} className={query.notice === "saved" ? "" : "alert"}>{NOTICES[query.notice]}</p>}
     <form method="get" className="form" role="search"><label htmlFor="q">Search by e-mail</label><input id="q" name="q" defaultValue={q} maxLength={80} /><button type="submit">Search</button></form>
-    <p className="note">{data.total} accounts · page {page + 1} of {pages}. Testers get Premium without paying; moderators review the forum. Neither can open this dashboard.</p>
+    <p className="note">{data.total} accounts · page {page + 1} of {pages}. Planning and swaps are free. Tester and moderator roles do not grant dashboard access.</p>
     <div className="table-wrap"><table className="data">
       <thead><tr><th>Account</th><th>Joined</th><th>Plan</th><th>Roles</th><th>Status</th><th>Actions</th></tr></thead>
       <tbody>{data.users.map((u) => {
@@ -49,7 +49,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
         return <tr key={u.id}>
           <td>{u.email ?? <span className="note">{u.id}</span>}{u.display_name && <div className="note">{u.display_name}</div>}</td>
           <td>{date(u.created_at)}</td>
-          <td>{u.subscription ? `${u.subscription.plan} · ${u.subscription.status}` : u.free_plans_used ? "free plan used" : "—"}</td>
+          <td>{u.subscription ? `${u.subscription.plan} · ${u.subscription.status}` : "Free"}</td>
           <td>{u.is_founder ? "founder" : u.is_admin ? "admin" : active.map((r) => `${r.role}${r.expires_at ? ` until ${date(r.expires_at)}` : ""}`).join(", ") || "—"}</td>
           <td className={u.blocked ? "bad" : ""}>{u.blocked ? `blocked ${date(u.blocked.blocked_at)}${u.blocked.reason ? `: ${u.blocked.reason}` : ""}` : "active"}</td>
           <td>{u.is_founder || u.is_admin ? <span className="note">protected</span> : <div className="admin-actions">

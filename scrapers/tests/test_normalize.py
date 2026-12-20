@@ -115,3 +115,13 @@ def test_bulgarian_pack_size_regression_matrix(name, hint, quantity, unit, loose
     assert size is not None, name
     assert (size.quantity, size.unit, size.loose) == (quantity, unit, loose)
 
+
+@pytest.mark.parametrize("raw", ["-1.23", "−2,45 €", "1.99 лв", "2 за 3,99", "1.234,56", "€1.50€", "1.009"])
+def test_price_rejects_ambiguous_or_non_eur_amounts(raw):
+    assert parse_price(raw) is None
+
+
+def test_approximate_litres_and_euro_prefix():
+    size = parse_pack_size("около 1 л")
+    assert size and size.loose and size.unit == "l"
+    assert parse_price("EUR 2,19") == Decimal("2.19")

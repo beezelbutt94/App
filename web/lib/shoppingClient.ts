@@ -11,12 +11,15 @@ export const SNAPSHOT_MIN_INTERVAL_MS = 5 * 60000;
 
 export type FlushResult = { sent: number; left: number; signedOut: boolean };
 
-let flushing: Promise<FlushResult> | null = null;
+const flushing = new Map<string, Promise<FlushResult>>();
 
 /** Send every queued tick. Concurrent callers share one run; ticks made meanwhile stay queued for the next. */
 export function flushChecks(userId: string, fetcher: typeof fetch = fetch): Promise<FlushResult> {
-  flushing ??= run(userId, fetcher).finally(() => { flushing = null; });
-  return flushing;
+  const existing = flushing.get(userId);
+  if (existing) return existing;
+  const task = run(userId, fetcher).finally(() => { flushing.delete(userId); });
+  flushing.set(userId, task);
+  return task;
 }
 
 async function run(userId: string, fetcher: typeof fetch): Promise<FlushResult> {
@@ -28,18 +31,25 @@ async function run(userId: string, fetcher: typeof fetch): Promise<FlushResult> 
     try {
       response = await fetcher("/app/api/grocery-check", {
         method: "POST", credentials: "same-origin", cache: "no-store",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-koshiyam-user": userId },
         body: JSON.stringify({ changes: batch.map(({ id, checked }) => ({ id, checked })) }),
       });
     } catch { break; } // offline again: keep the rest queued
     if (response.status === 401) return { sent, left: pending.length - sent, signedOut: true };
-    // 200: applied, or the row is gone / not ours (a retry cannot fix either). 400: this payload can never succeed.
-    if (response.ok || response.status === 400) {
-      await settleChecks(batch).catch(() => undefined);
-      sent += batch.length;
-      continue;
+    if (!response.ok) break;
+    try {
+      const result: unknown = await response.json();
+      if (!result || typeof result !== "object" || !("updated" in result) || !Array.isArray(result.updated)) break;
+      const ids = new Set(result.updated);
+      const acknowledged = batch.filter(item => ids.has(item.id));
+      if (acknowledged.length > 0) {
+        await settleChecks(acknowledged);
+        sent += acknowledged.length;
+      }
+    } catch {
+      console.warn("Shopping changes could not be confirmed");
+      break;
     }
-    break; // 403/429/5xx: try again on the next trigger
   }
   return { sent, left: pending.length - sent, signedOut: false };
 }

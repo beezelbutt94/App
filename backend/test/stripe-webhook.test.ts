@@ -67,6 +67,24 @@ describe("stripe-webhook edge function logic", () => {
     updates.mockClear();
   });
 
+  it("requests a retry if the processed marker fails and deduplicates after recovery", async () => {
+    let fail = true;
+    const unreliable: Store = {
+      ...store,
+      async markEvent(id, error) {
+        if (fail && error === null) {
+          fail = false;
+          throw new Error("storage interrupted");
+        }
+        await store.markEvent(id, error);
+      },
+    };
+    expect((await processEvent(stripe, unreliable, paid, NOW)).status).toBe(500);
+    expect((await processEvent(stripe, unreliable, paid, NOW)).status).toBe(200);
+    expect((await processEvent(stripe, unreliable, paid, NOW)).body).toMatchObject({ duplicate: true });
+    expect(rows.size).toBe(1);
+  });
+
   it("records the initial payment and plan", async () => {
     await processEvent(stripe, store, paid, NOW);
     const row = rows.get("sub_1")!;

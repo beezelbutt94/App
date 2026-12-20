@@ -12,6 +12,11 @@ export async function POST(request: Request) {
   const { db, user } = await userApi();
   if (!user) return Response.json({ error: "Влез отново." }, { status: 401, headers: noStore });
 
+  const owner = request.headers.get("x-koshiyam-user");
+  if (owner !== null && owner !== user.id) {
+    return Response.json({ error: "Профилът е сменен. Презареди списъка." }, { status: 409, headers: noStore });
+  }
+
   let body: unknown;
   try { body = await limitedJson(request); }
   catch { return Response.json({ error: "Невалидна заявка." }, { status: 400, headers: noStore }); }

@@ -1,3 +1,4 @@
+import { deployment } from "@/lib/deployment";
 import { productLabelsPending } from "@/lib/retailLabelMessage";
 import {noStore,sameOrigin,userApi} from "@/lib/userApi";
 export async function POST(request:Request){
@@ -6,7 +7,7 @@ export async function POST(request:Request){
  const {data:{session}}=await db.auth.getSession();if(!session)return Response.json({error:"Влез отново."},{status:401,headers:noStore});
  try{
   // Fixed upstream, verified session; the existing API enforces free allowance, RLS, household roles and quotas.
-  const response=await fetch("https://api.koshiyam.app/api/plan/generate",{method:"POST",headers:{Authorization:`Bearer ${session.access_token}`,"Content-Type":"application/json"},body:"{}",signal:AbortSignal.timeout(20000),cache:"no-store"});
+  const response=await fetch(`${deployment(process.env).api}/api/plan/generate`,{method:"POST",redirect:"error",headers:{Authorization:`Bearer ${session.access_token}`,"Content-Type":"application/json"},body:"{}",signal:AbortSignal.timeout(20000),cache:"no-store"});
   const body=await response.json();
   if(response.status===202 && typeof body.menu_id==="string")return Response.json({menu_id:body.menu_id,status:"generating"},{status:202,headers:noStore});
   if(body?.error?.code==="unverified_product_labels")return Response.json({error:productLabelsPending},{status:409,headers:noStore});

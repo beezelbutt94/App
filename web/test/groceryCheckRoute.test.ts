@@ -37,6 +37,12 @@ describe("POST /app/api/grocery-check", () => {
     expect(res.status).toBe(403);
     expect(state.calls).toHaveLength(0);
   });
+  it("keeps queued ticks out of a different account", async () => {
+    const stale = request({ changes: [{ id: A, checked: true }] });
+    stale.headers.set("x-koshiyam-user", "another-user");
+    expect((await POST(stale)).status).toBe(409);
+    expect(state.calls).toHaveLength(0);
+  });
   it("requires a signed-in session", async () => {
     state.user = null;
     expect((await POST(request({ changes: [{ id: A, checked: true }] }))).status).toBe(401);

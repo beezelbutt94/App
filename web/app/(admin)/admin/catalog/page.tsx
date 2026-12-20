@@ -1,3 +1,4 @@
+import { deployment } from "@/lib/deployment";
 import { requireAdmin } from "@/lib/admin";
 import { loadDashboard } from "@/lib/dashboard";
 import { loadCatalog } from "@/lib/catalogData";
@@ -30,11 +31,12 @@ export default async function CatalogPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requireAdmin();
+  const { api, qa } = deployment(process.env);
   const [catalog, health, version, provider, dashboard] = await Promise.all([
     loadCatalog(await searchParams),
-    publicJson("https://api.koshiyam.app/api/health"),
-    publicJson("https://api.koshiyam.app/api/version"),
-    publicJson("https://admin.koshiyam.app/admin/auth/provider"),
+    publicJson(`${api}/api/health`),
+    publicJson(`${api}/api/version`),
+    qa ? null : publicJson("https://admin.koshiyam.app/admin/auth/provider"),
     loadDashboard().catch(() => null),
   ]);
   const fresh = health?.price_data_fresh;

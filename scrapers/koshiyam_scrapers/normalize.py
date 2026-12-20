@@ -79,7 +79,7 @@ def parse_pack_size(name: str, unit_hint: str | None = None) -> PackSize | None:
     if approx and not numeric_hint:
         # A variable-weight item priced per kg ("~10КГ КАРТОФИ", "около 2 кг"): the shopper takes what the week's
         # menu needs and pays the per-kg price for it, so it is bought by weight.
-        return PackSize(1.0, "l" if approx.group(1).lower() in ("л", "l") else "kg", loose=True)
+        return PackSize(1.0, "l" if approx.group(2).lower() in ("л", "l") else "kg", loose=True)
     # The retailer's price-unit hint takes precedence over weight in the title:
     # "10КГ КАРТОФИ" can describe a bulk batch, while a shelf tile marked "кг"
     # explicitly prices one kilogram. Never reinterpret a "бр." tile this way.
@@ -121,15 +121,15 @@ from .quality import Quality, assess_quality  # noqa: F401
 
 def parse_price(raw: str | None) -> Decimal | None:
     """Parse '2,79', '2.79 €', '0' or '' into a Decimal EUR amount (None for empty/zero)."""
-    if raw is None:
+    if not isinstance(raw, str):
         return None
-    cleaned = re.sub(r"[^\d,.]", "", raw.strip())
-    if not cleaned:
+    match = re.fullmatch(
+        r"(?:(€|EUR)\s*)?([0-9]+(?:[.,][0-9]{1,2})?|[0-9]{1,3}(?:,[0-9]{3})+\.[0-9]{2})(?:\s*(€|EUR))?",
+        raw.strip(), re.IGNORECASE,
+    )
+    if not match or (match[1] and match[3]):
         return None
-    if cleaned.count(",") == 1 and cleaned.count(".") == 0:
-        cleaned = cleaned.replace(",", ".")
-    elif cleaned.count(",") >= 1 and cleaned.count(".") == 1:
-        cleaned = cleaned.replace(",", "")
+    cleaned = match[2].replace(",", "") if "." in match[2] else match[2].replace(",", ".")
     try:
         value = Decimal(cleaned).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     except InvalidOperation:

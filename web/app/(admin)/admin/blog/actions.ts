@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
 import { sessionClient } from "@/lib/supabase";
@@ -17,7 +17,7 @@ export async function setBlogStatus(form: FormData) {
   if (!KEY.test(key) || key.length > 90 || !["published", "withdrawn", "review"].includes(status)) redirect(`/admin/blog?tab=${tab}&notice=invalid`);
   const db = await sessionClient();
   const { data, error } = await db.rpc("founder_set_blog_status", { p_translation_key: key, p_status: status });
-  revalidateTag("blog", "max");
+  if (!error && data) updateTag("blog");
   revalidatePath("/admin/blog");
   redirect(`/admin/blog?tab=${tab}&notice=${error || !data ? "error" : status}`);
 }

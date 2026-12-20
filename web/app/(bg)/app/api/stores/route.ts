@@ -14,7 +14,9 @@ export async function GET(request: Request) {
 
   if (params.has("lat") || params.has("lng")) {
     const lat = Number(params.get("lat")), lng = Number(params.get("lng"));
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    if (!params.get("lat")?.trim() || !params.get("lng")?.trim() ||
+        params.getAll("lat").length !== 1 || params.getAll("lng").length !== 1 ||
+        !Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
       return Response.json({ error: "Невалидно местоположение." }, { status: 400, headers: noStore });
     }
     const { data, error } = await db.rpc("nearest_stores", { p_lat: lat, p_lng: lng, p_limit: 30 });

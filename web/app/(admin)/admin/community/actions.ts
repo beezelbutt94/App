@@ -18,10 +18,11 @@ export async function moderateCommunity(form: FormData) {
   const allowed = table === "forum_reports" ? ["reviewed","dismissed"] : ["published","hidden"];
   if (!allowed.includes(status)) redirect("/admin/community?notice=invalid");
   const target = table as (typeof TYPES)[number];
-  const { error } = await db.from(target).update({ status, reviewed_at: new Date().toISOString() }).eq("id", id);
+  const { data, error } = await db.from(target).update({ status, reviewed_at: new Date().toISOString() })
+    .eq("id", id).select("id").maybeSingle();
   revalidatePath("/admin/community");
   revalidatePath("/forum");
-  redirect("/admin/community?notice=" + (error ? "error" : "saved"));
+  redirect("/admin/community?notice=" + (error || !data ? "error" : "saved"));
 }
 
 /**

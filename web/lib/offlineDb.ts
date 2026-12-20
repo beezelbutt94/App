@@ -157,3 +157,25 @@ export async function settleChecks(sent:readonly Pick<OutboxRecord,"id"|"at">[])
   await done(tx);
  }finally{db.close();}
 }
+
+/** Remove previous accounts even when the new account has no saved menu. */
+export async function keepOfflineOwner(userId: string | null): Promise<void> {
+  const db = await openOfflineDb();
+  try {
+    const tx = db.transaction(ALL_STORES, "readwrite");
+    const finished = done(tx);
+    for (const name of ALL_STORES) {
+      const store = tx.objectStore(name);
+      const cursor = store.index("userId").openKeyCursor();
+      cursor.onsuccess = () => {
+        const row = cursor.result;
+        if (!row) return;
+        if (row.key !== userId) store.delete(row.primaryKey);
+        row.continue();
+      };
+    }
+    await finished;
+  } finally {
+    db.close();
+  }
+}

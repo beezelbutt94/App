@@ -145,3 +145,22 @@ def test_verified_mushroom_kilogram_labels_are_source_bound(chain, code, name):
     assert matcher.match(name, chain=chain, source="kzp_open_data", code="other") is None
     assert matcher.match("мариновани " + name, chain=chain, source="kzp_open_data", code=code) is None
     assert matcher.match("Бели печурки 500 г").ingredient.id == "mushrooms"
+
+
+@pytest.mark.parametrize("label", [
+    "BIO пюре HIPP морков, картоф, дива сьомга 190гр",
+    "Plasmon Пюре зел,паста,риба тон200гр,7м+",
+    "Pasta tuna purée 200g",
+])
+@pytest.mark.parametrize("prior", ["manual", "ai"])
+def test_mixed_fish_puree_is_never_a_plain_ingredient(label, prior):
+    from datetime import date
+    from decimal import Decimal
+
+    from koshiyam_scrapers.models import RawOffer
+    from koshiyam_scrapers.pipeline import build_batch
+
+    assert matcher.match(label) is None
+    offer = RawOffer("billa", "kzp_open_data", "known", label, Decimal("1.95"), None, date.today(), None)
+    batch = build_batch([offer], matcher, {"known": ("pasta", 0.2, "kg", prior)})
+    assert not batch.products and not batch.prices

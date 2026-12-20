@@ -11,7 +11,7 @@ from statistics import median
 from .catalog_data import by_id
 from .db import PriceRow, ProductRow, StoreRow
 from .geo import city_for
-from .matcher import IngredientMatcher
+from .matcher import IngredientMatcher, is_fish_puree
 from .models import RawOffer
 from .normalize import assess_quality, parse_pack_size
 
@@ -66,6 +66,11 @@ def build_batch(offers: Iterable[RawOffer], matcher: IngredientMatcher,
     known = known or {}
     batch = Batch()
     raw = list(offers)
+    # Reject the entire identity, including conflicting labels and pre-existing mappings.
+    blocked = {(o.chain, o.product_code) for o in raw if is_fish_puree(o.name)}
+    if blocked:
+        log.warning("Withheld %d fish purée product identities", len(blocked))
+        raw = [o for o in raw if (o.chain, o.product_code) not in blocked]
     identities: dict[str, str] = {}
     conflicting: set[str] = set()
     for offer in raw:

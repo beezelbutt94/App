@@ -21,7 +21,7 @@ export default async function AdminBlog({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const tab = (Object.keys(TABS).includes(params.tab ?? "") ? params.tab : "review") as keyof typeof TABS;
   const db = await sessionClient();
-  const [{ data: rows, error }, { data: topics }] = await Promise.all([
+  const [{ data: rows, error }, { data: topics, error: topicsError }] = await Promise.all([
     db.from("blog_posts").select("translation_key,locale,slug,section,title,summary,status,check_notes,origin,food_category,sources,published_at,created_at,agent_run")
       .order("created_at", { ascending: false }).limit(600),
     db.from("blog_topics").select("section,status,food_category,topic_en,priority,last_error").order("priority", { ascending: false }).limit(400),
@@ -41,10 +41,9 @@ export default async function AdminBlog({ searchParams }: { searchParams: Promis
   return <main className="wrap admin" id="main-content">
     <p><Link href="/admin">← Admin dashboard</Link></p>
     <h1>Blog</h1>
-    <p>The agents write <strong>maintenance notes</strong> after every merged change, a <strong>know-your-food</strong> article on Monday, Wednesday and Friday,
-      and a <strong>tricks</strong> article on Tuesday (workflow “Blog agents”). An article goes live by itself only when every automatic check passes;
-      otherwise it waits here. Publishing or withdrawing changes both languages and is recorded in the audit log.</p>
-    {error && <p role="alert">The blog tables cannot be read. Apply the migration <code>20261113090000_blog_posts.sql</code>; until then the site shows the shipped articles.</p>}
+    <p>Review existing maintenance, food and cooking articles here. Changing the status applies to both languages and is recorded in the audit log.</p>
+    {error && <p role="alert">Blog posts could not be loaded.</p>}
+    {topicsError && <p role="alert">Topic counts are unavailable. Reload before reviewing the queue.</p>}
     {params.notice && NOTICE[params.notice] && <p role={params.notice === "error" || params.notice === "invalid" ? "alert" : "status"}>{NOTICE[params.notice]}</p>}
     <nav className="catalog-tabs" aria-label="Article status">{(Object.keys(TABS) as (keyof typeof TABS)[]).map((k) =>
       <Link key={k} href={`/admin/blog?tab=${k}`} aria-current={k === tab ? "page" : undefined} className="btn secondary">{TABS[k]} ({counts[k] ?? 0})</Link>)}
@@ -63,8 +62,8 @@ export default async function AdminBlog({ searchParams }: { searchParams: Promis
             const url = safeSourceUrl(s.url);
             return <li key={i}>{url ? <a href={url} target="_blank" rel="noopener noreferrer nofollow">{s.title ?? url}</a> : "invalid link"} — {s.publisher}</li>;
           })}</ul></details>}
-          <p>{bg && any.status === "published" && <a href={`/blog/${bg.slug}`} target="_blank" rel="noopener">Open BG</a>}{" "}
-            {en && any.status === "published" && <a href={`/en/blog/${en.slug}`} target="_blank" rel="noopener">Open EN</a>}
+          <p>{bg && any.status === "published" && <a href={`https://koshiyam.app/blog/${encodeURIComponent(bg.slug)}`} target="_blank" rel="noopener">Open BG</a>}{" "}
+            {en && any.status === "published" && <a href={`https://koshiyam.app/en/blog/${encodeURIComponent(en.slug)}`} target="_blank" rel="noopener">Open EN</a>}
             {any.agent_run && /^https:\/\/github\.com\//.test(any.agent_run) && <> · <a href={any.agent_run} target="_blank" rel="noopener noreferrer">Agent run</a></>}</p>
           <div className="platform-actions">
             {(["published", "review", "withdrawn"] as const).filter((s) => s !== any.status).map((s) =>
@@ -77,7 +76,7 @@ export default async function AdminBlog({ searchParams }: { searchParams: Promis
       })}</ul>}
     </section>
     <section className="block"><h2>Research queue</h2>
-      <p>{queued.length} topics queued, {failed.length} gave up after three attempts. Food categories take turns; inside a category the most-searched question goes first.</p>
+      {!topicsError && <p>{queued.length} topics queued, {failed.length} gave up after three attempts. Food categories take turns; inside a category the most-searched question goes first.</p>}
       <h3>Know-your-food coverage (published articles)</h3>
       <ul className="admin-chips">{Object.entries(FOOD_CATEGORIES).map(([k, c]) => <li key={k}>{c.emoji} {c.en}: <strong>{coverage.get(k) ?? 0}</strong></li>)}</ul>
       <details><summary>Next 15 topics</summary><ol>{queued.slice(0, 15).map((t) => <li key={t.section + t.topic_en}>[{t.section}{t.food_category ? `/${t.food_category}` : ""}, {t.priority}] {t.topic_en}</li>)}</ol></details>

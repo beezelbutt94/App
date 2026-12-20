@@ -38,7 +38,7 @@ on:
         type: choice
         options: [configured, tinyfish, legacy, kaufland, kzp]
       dry_run:
-        description: "Parse and map without database writes (provider usage still applies)"
+        description: "No writes. TinyFish checks configuration only without provider usage."
         required: true
         default: false
         type: boolean
@@ -58,19 +58,19 @@ jobs:
       run:
         working-directory: scrapers
     env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DATABASE_URL: ${{ github.event.inputs.dry_run != 'true' && github.ref == 'refs/heads/main' && secrets.DATABASE_URL || '' }}
       # Owner-confirmed session endpoint; keep the existing credentials secret.
       DATABASE_HOST_OVERRIDE: ${{ vars.DATABASE_HOST_OVERRIDE || 'aws-1-eu-central-1.pooler.supabase.com' }}
       GEOCODE_MAX_PER_RUN: "900"  # OpenStreetMap lookups at 1 per second, shop matching included
       GEOCODE_STORES_PER_RUN: "300"
       # Optional: Google Places API key (Places API (New) enabled). Without it stores are placed with OpenStreetMap.
-      GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+      GOOGLE_MAPS_API_KEY: ${{ github.event.inputs.dry_run != 'true' && github.ref == 'refs/heads/main' && secrets.GOOGLE_MAPS_API_KEY || '' }}
       GOOGLE_PLACES_MAX_PER_RUN: "600"
       # Optional: TinyFish web agent key. Reads the weekly deals of Lidl, T Market and CBA on Mondays and Thursdays,
       # and stands in for the Kaufland scraper when it fails (scrapers/koshiyam_scrapers/sources/deals.py).
-      TINYFISH_API_KEY: ${{ secrets.TINYFISH_API_KEY }}
+      TINYFISH_API_KEY: ${{ github.event.inputs.dry_run != 'true' && github.ref == 'refs/heads/main' && secrets.TINYFISH_API_KEY || '' }}
       # Separate staging intake secret; never reuse the provider key.
-      TINYFISH_INGEST_SECRET: ${{ secrets.TINYFISH_INGEST_SECRET }}
+      TINYFISH_INGEST_SECRET: ${{ github.event.inputs.dry_run != 'true' && github.ref == 'refs/heads/main' && secrets.TINYFISH_INGEST_SECRET || '' }}
       SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://vrmcostsvticqtyqycky.supabase.co' }}
       # Explicit migration switch: current schedule keeps its existing sources until the owner provisions
       # a dedicated TinyFish key and verifies the restricted DATABASE_URL. Never silently fall back on error.
@@ -86,12 +86,12 @@ jobs:
           if [ "$MANUAL_INGESTION_PROVIDER" != 'configured' ]; then
             provider="$MANUAL_INGESTION_PROVIDER"
           fi
-          if [[ "$provider" == 'kaufland' || "$provider" == 'kzp' ]] && [ "$INGESTION_DRY_RUN" != 'true' ] && [ "$GITHUB_REF" != 'refs/heads/main' ]; then
+          if [ "$INGESTION_DRY_RUN" != 'true' ] && [ "$GITHUB_REF" != 'refs/heads/main' ]; then
             echo "::error::Run the scoped price writer on main or select dry run"; exit 2
           fi
           case "$provider" in
             tinyfish)
-              if [ -z "$TINYFISH_API_KEY" ]; then
+              if [ "$INGESTION_DRY_RUN" != 'true' ] && [ -z "$TINYFISH_API_KEY" ]; then
                 echo "::error::Missing TINYFISH_API_KEY"; exit 2
               fi
               if [ "$INGESTION_DRY_RUN" != 'true' ] && [ -z "$TINYFISH_INGEST_SECRET" ]; then

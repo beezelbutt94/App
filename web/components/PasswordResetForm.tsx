@@ -1,4 +1,5 @@
 "use client";
+import { purgeOfflineCache } from "@/lib/offlineDb";
 
 import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
@@ -54,11 +55,13 @@ export default function PasswordResetForm({ lang = "bg" }: { lang?: "bg" | "en" 
         setError(true);
         return;
       }
-      setFinished(true);
       setPassword("");
       setConfirmation("");
       // End the recovery session so the changed password must be used to sign in again.
-      await supabase.auth.signOut();
+      await purgeOfflineCache().catch(() => console.warn("Offline cache unavailable during password reset"));
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (signOutError) throw signOutError;
+      setFinished(true);
     } catch {
       setError(true);
     } finally {

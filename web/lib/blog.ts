@@ -5,9 +5,7 @@
  *   tricks       light, entertaining tips for cooking, shopping and getting more out of the app
  *   food         "know your food": how to choose, check, store and use every kind of food
  *
- * Posts are read from Supabase (published rows only, via the public anon key and RLS). If the database cannot be
- * reached or has no published article yet, the articles shipped in content/blog are shown instead, so the blog is
- * never empty because of an outage or before the agents' first run.
+ * Only published Supabase rows are eligible, including during an outage.
  * Everything read here is treated as untrusted: it is validated, length-limited and rendered as plain text.
  */
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./config";
@@ -64,8 +62,8 @@ export const isFoodCategory = (v: unknown): v is FoodCategory => typeof v === "s
 
 export const SECTION_COPY = {
   maintenance: {
-    bg: { tab: "Поддръжка и промени", title: "Какво ново и какво оправихме", lead: "Всяка промяна в приложението, обяснена на човешки език: нови възможности, поправени грешки и планирана поддръжка. Пише и публикува агентът по поддръжката след всяка одобрена промяна.", icon: "settings" },
-    en: { tab: "Maintenance & changes", title: "What's new and what we fixed", lead: "Every change to the app in plain words: new features, bug fixes and planned maintenance. Written and published by the maintenance agent after every approved change.", icon: "settings" },
+    bg: { tab: "Поддръжка и промени", title: "Какво ново и какво оправихме", lead: "Всяка промяна в приложението, обяснена на човешки език: нови възможности, поправени грешки и планирана поддръжка.", icon: "settings" },
+    en: { tab: "Maintenance & changes", title: "What's new and what we fixed", lead: "Every change to the app in plain words: new features, bug fixes and planned maintenance.", icon: "settings" },
   },
   tricks: {
     bg: { tab: "Трикове", title: "Трикове, които правят готвенето по-забавно", lead: "Малки хитрости за кухнята, пазаруването и приложението — събрани от проверени източници и разказани с усмивка.", icon: "lightbulb" },
@@ -156,7 +154,7 @@ export const newestFirst = (a: BlogPost, b: BlogPost) => Date.parse(b.publishedA
 // ------------------------------------------------------------------------------------------------ loading
 const COLUMNS = "section,locale,slug,translation_key,title,summary,body,food_category,tags,sources,reading_minutes,published_at,origin";
 
-/** Published posts of one language, newest first. Falls back to the shipped articles when the database is unreachable. */
+/** Published posts of one language, newest first. */
 export async function getBlogPosts(lang: BlogLang, fetcher: typeof fetch = fetch): Promise<BlogPost[]> {
   const url = `${SUPABASE_URL}/rest/v1/blog_posts?select=${COLUMNS}&status=eq.published&locale=eq.${lang}&order=published_at.desc&limit=500`;
   try {
@@ -169,10 +167,11 @@ export async function getBlogPosts(lang: BlogLang, fetcher: typeof fetch = fetch
     const rows: unknown = await res.json();
     if (!Array.isArray(rows)) throw new Error("blog: not a list");
     const posts = rows.map(parsePost).filter((p): p is BlogPost => p !== null).sort(newestFirst);
-    // Before the agents' first run the table is empty: show the shipped articles rather than an empty blog.
-    return posts.length ? posts : seedPosts(lang);
+    return posts;
   } catch {
-    return seedPosts(lang);
+    // A withdrawn seed article must stay withdrawn even when the status cannot be checked.
+    console.warn("Blog publication status unavailable", lang);
+    return [];
   }
 }
 

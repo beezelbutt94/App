@@ -1,3 +1,4 @@
+import { deployment } from "./deployment";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { requireAdmin } from "./admin";
 import { sessionClient } from "./supabase";
@@ -20,9 +21,7 @@ export async function boardRequest(body?: Record<string, unknown>): Promise<Boar
   const { data, error } = await client.auth.getSession();
   if (error || !data.session?.access_token) throw new Error("Administrator session expired");
   const path = "/api/health?admin=board", method = body ? "POST" : "GET";
-  const base = new URL(process.env.ADMIN_API_BASE_URL || "https://api.koshiyam.app");
-  // Credentials never follow redirects or go to an environment-supplied arbitrary origin.
-  if (base.origin !== "https://api.koshiyam.app") throw new Error("Unexpected administrator API origin");
+  const base = new URL(deployment(process.env).api);
   const raw = body ? JSON.stringify(body) : "";
   const stamp = String(Date.now()), nonce = randomUUID();
   const authorization = `Bearer ${data.session.access_token}`;

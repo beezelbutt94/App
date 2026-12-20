@@ -4,7 +4,7 @@ import { legalHref } from "./SiteShell";
 
 const COPY = {
   en: {
-    title: "Start with your free menu", intro: "Create menus in the Android app. A browser view of your existing menus and shopping lists is being introduced at /app.",
+    title: "Start with your free menu", intro: "Plan meals, swap dishes and check off groceries in your browser at /app.",
     web: "Open web app", signIn: "Log in to your account",
     download: "Download for Android", version: `Test version ${APK_VERSION}`,
     steps: [
@@ -14,16 +14,16 @@ const COPY = {
     ],
     faq: "Questions before you start",
     questions: [
-      ["Is there an iPhone or browser app?", "You can sign in at /app on the web to view existing menus and shopping lists. Creating and editing plans is still available on Android only."],
+      ["Is there an iPhone or browser app?", "Open /app in your browser to create menus and manage your shopping list."],
       ["Do I need to pay to try it?", "All menus and meal swaps are free. No subscription or card is required."],
-      ["Can I cancel?", "Manage your subscription from the Premium screen in the app. Cancelling within 48 hours of the first purchase qualifies for a full refund; later cancellations keep access until the end of the paid period. See the refund policy for details."],
+      ["Can I cancel?", "If you have an older subscription, manage it in your account. Cancelling within 48 hours of the first purchase qualifies for a full refund; later cancellations keep access until the end of the paid period. See the refund policy for details."],
       ["Are prices and allergy checks guaranteed?", "Prices can change and some estimates use recent historical prices. Check the store price before buying. Always check product labels, including traces and cross-contamination warnings; the planner cannot guarantee an allergen-free meal."],
       ["What if something goes wrong?", "Check your internet connection and try again. In the app, use Report an issue to send a recipe, store-data, billing or app problem. You can delete your account from Profile."],
     ],
     policy: "Read the refund policy", safety: "Health and allergy disclaimer",
   },
   bg: {
-    title: "Започни с безплатно меню", intro: "Създаването на меню е достъпно за Android. В браузъра вече можеш да преглеждаш своите записани менюта и покупки от /app.",
+    title: "Започни с безплатно меню", intro: "Влез в /app през браузъра, за да създадеш меню, да смениш ястие или да отбележиш покупките си.",
     web: "Отвори уеб приложението", signIn: "Вход в профила",
     download: "Изтегли за Android", version: `Тестова версия ${APK_VERSION}`,
     steps: [
@@ -33,9 +33,9 @@ const COPY = {
     ],
     faq: "Често задавани въпроси",
     questions: [
-      ["Има ли версия за iPhone или браузър?", "Можеш да влезеш в /app през браузър, за да прегледаш своите менюта и списъци за покупки. Създаването и редактирането на менюта засега остава само за Android."],
+      ["Има ли версия за iPhone или браузър?", "Отвори /app в браузъра, за да създаваш менюта и да управляваш списъка си за покупки."],
       ["Трябва ли да платя, за да опитам?", "Всички менюта и смени на ястия са безплатни. Не се изисква абонамент или карта."],
-      ["Мога ли да прекратя абонамента?", "Управлявай абонамента от екрана Premium в приложението. При прекратяване до 48 часа след първата покупка получаваш пълно възстановяване; след това достъпът остава до края на платения период. Виж политиката за подробности."],
+      ["Мога ли да прекратя абонамента?", "Ако имаш предишен абонамент, можеш да го управляваш в профила си. При прекратяване до 48 часа след първата покупка получаваш пълно възстановяване; след това достъпът остава до края на платения период. Виж политиката за подробности."],
       ["Гарантирани ли са цените и проверките за алергии?", "Цените се променят, а някои оценки използват скорошни исторически цени. Провери цената в магазина преди покупка. Винаги проверявай етикетите, включително за следи и кръстосано замърсяване; приложението не може да гарантира ястие без алергени."],
       ["Какво да направя при проблем?", "Провери интернет връзката и опитай отново. Използвай „Докладвай проблем“ в приложението за рецепти, данни за магазини, плащания или грешки. Можеш да изтриеш акаунта си от Профил."],
     ],

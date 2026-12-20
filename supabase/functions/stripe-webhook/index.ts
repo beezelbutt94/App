@@ -35,19 +35,23 @@ const store: Store = {
       .upsert({ id, type }, { onConflict: "id", ignoreDuplicates: true }).select("id");
     if (error) throw new Error(`stripe_events: ${error.message}`);
     if (data?.length) return "new";
-    const { data: prior } = await db.from("stripe_events").select("processed_at").eq("id", id).single();
+    const { data: prior, error: priorError } = await db.from("stripe_events").select("processed_at").eq("id", id).single();
+    if (priorError || !prior) throw new Error("Cannot read recorded Stripe event");
     return prior?.processed_at ? "processed" : "retry";
   },
   async markEvent(id, error) {
-    await db.from("stripe_events")
-      .update(error ? { error } : { processed_at: new Date().toISOString(), error: null }).eq("id", id);
+    const result = await db.from("stripe_events")
+      .update(error ? { error } : { processed_at: new Date().toISOString(), error: null }).eq("id", id).select("id").single();
+    if (result.error || !result.data) throw new Error("Cannot persist Stripe event status");
   },
   async userForCustomer(customerId) {
-    const { data } = await db.from("profiles").select("id").eq("stripe_customer_id", customerId).maybeSingle();
+    const { data, error } = await db.from("profiles").select("id").eq("stripe_customer_id", customerId).maybeSingle();
+    if (error) throw new Error("Cannot resolve Stripe customer");
     return data?.id ?? null;
   },
   async getSubscription(subscriptionId) {
-    const { data } = await db.from("subscriptions").select("*").eq("stripe_subscription_id", subscriptionId).maybeSingle();
+    const { data, error } = await db.from("subscriptions").select("*").eq("stripe_subscription_id", subscriptionId).maybeSingle();
+    if (error) throw new Error("Cannot read subscription history");
     return (data as SubscriptionRow | null) ?? null;
   },
   async upsertSubscription(row) {
@@ -86,8 +90,8 @@ Deno.serve(async (req) => {
   try {
     const result = await processEvent(billing.stripe as unknown as StripeApi, store, event);
     return json(result.body, result.status);
-  } catch (err) {
-    console.error("webhook failed", event.type, err);
+  } catch {
+    console.error("webhook storage unavailable", event.type);
     return json({ error: "storage unavailable" }, 500);
   }
 });

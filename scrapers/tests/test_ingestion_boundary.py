@@ -49,3 +49,32 @@ def test_ai_deals_cannot_write_canonical_catalog_even_on_success(monkeypatch, so
         assert run.ingest_deals(None, [source], set(), IngredientMatcher(), object()) == 1
         writer.assert_not_called()
         database.assert_not_called()
+
+
+@pytest.mark.parametrize("selection", ["", "oops", "kzp,", "deals", "kzp,kzp", "kzp,tinyfish"])
+def test_reject_invalid_selection_before_io(selection, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "unused")
+    with patch.object(run, "Database") as db, patch.object(run, "PoliteClient") as client:
+        assert run.main(["--sources", selection]) == 2
+        db.assert_not_called()
+        client.assert_not_called()
+
+
+def test_legacy_requires_restricted_role_before_maintenance(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "unused")
+    with patch.object(run, "Database") as factory, patch.object(run, "PoliteClient") as client:
+        db = factory.return_value
+        db.assert_ingestion_scope.side_effect = PermissionError("restricted role required")
+        assert run.run(["kzp", "kaufland", "billa"]) == 2
+        db.assert_ingestion_scope.assert_called_once_with()
+        db.refresh_baselines_and_prune.assert_not_called()
+        db.close.assert_called_once_with()
+        client.assert_not_called()
+
+
+def test_staged_dry_run_never_starts_provider(monkeypatch):
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    with patch.object(run.staged_ingestion.tinyfish, "TinyFish") as provider, patch.object(run, "Database") as db:
+        assert run.main(["--sources", "tinyfish", "--dry-run"]) == 0
+        provider.assert_not_called()
+        db.assert_not_called()

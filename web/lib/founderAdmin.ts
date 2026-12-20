@@ -34,6 +34,7 @@ export const money = (cents: number | null) => cents === null ? "— (задай
   : new Intl.NumberFormat("bg-BG", { style: "currency", currency: "EUR" }).format(cents / 100);
 
 export const isoDate = (value: unknown): string | null =>
-  typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(`${value}T00:00:00Z`)) ? value : null;
+  typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(`${value}T00:00:00Z`)) &&
+  new Date(value).toISOString().slice(0, 10) === value ? value : null;
 export const uuid = (value: unknown): string | null =>
   typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value) ? value : null;

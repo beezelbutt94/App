@@ -50,7 +50,8 @@ def _ingest(db: Database | None, source: str, chain: str, produce: Callable[[], 
             db.upsert_products(batch.products.values())
             written, unchanged, current = db.write_prices(batch.prices)
         else:
-            written, unchanged = len(batch.prices), 0
+            written, unchanged = 0, 0
+            log.info("DRY RUN %s/%s: %d candidate prices, no database writes", source, chain, len(batch.prices))
             today = datetime.now(ZoneInfo("Europe/Sofia")).date()
             oldest = today - timedelta(days=14)  # same lookback as public.current_offers
             current = len({
@@ -107,19 +108,21 @@ def run(sources: list[str], dry_run: bool = False, *, kaufland_only: bool = Fals
             return 2
         # No DATABASE_URL or owner credential; only the isolated Edge staging boundary.
         return staged_ingestion.run_staged(dry_run=dry_run)
+    if not sources or set(sources) - {"kzp", "kaufland", "billa"} or len(set(sources)) != len(sources):
+        log.error("Select each canonical source once (kzp, kaufland, billa), or tinyfish alone")
+        return 2
     dsn = os.getenv("DATABASE_URL")
     if not dry_run and not dsn:
         log.error("DATABASE_URL is not set")
         return 2
     db = None if dry_run else Database(dsn, host=os.getenv("DATABASE_HOST_OVERRIDE", "").strip() or None)
     if db:
-        if scoped:
-            try:
-                db.assert_ingestion_scope()
-            except PermissionError as exc:
-                log.error("%s", exc)
-                db.close()
-                return 2
+        try:
+            db.assert_ingestion_scope()
+        except PermissionError as exc:
+            log.error("%s", exc)
+            db.close()
+            return 2
         missing = db.missing_columns(REQUIRED_COLUMNS)
         if missing:
             log.error("the database is missing %s; apply the migrations in supabase/migrations first", ", ".join(missing))
@@ -362,14 +365,14 @@ def main(argv: list[str] | None = None) -> int:
                            help="refresh only Kaufland store reports and official offers, without global maintenance")
     selection.add_argument("--kzp-only", action="store_true",
                            help="refresh official daily prices for all supported chains without store maintenance")
-    parser.add_argument("--dry-run", action="store_true", help="parse and map, but do not write to the database")
+    parser.add_argument("--dry-run", action="store_true", help="no writes. TinyFish checks configuration only")
     args = parser.parse_args(argv)
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     if args.kzp_only:
         return run(["kzp"], dry_run=args.dry_run, kzp_only=True)
     if args.kaufland_only:
         return run(["kzp", "kaufland"], dry_run=args.dry_run, kaufland_only=True)
-    return run([s.strip() for s in args.sources.split(",") if s.strip()], dry_run=args.dry_run)
+    return run([s.strip() for s in args.sources.split(",")], dry_run=args.dry_run)
 
 
 if __name__ == "__main__":

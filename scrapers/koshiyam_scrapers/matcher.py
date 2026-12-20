@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from .catalog_data import GLOBAL_EXCLUDE, INGREDIENTS, Ingredient
@@ -23,6 +24,14 @@ def _norm(text: str) -> str:
     text = " ".join(_fix_homoglyphs(w) for w in text.split())
     text = re.sub(r"[^\w\s%/]", " ", text)
     return f" {' '.join(text.split())} "
+
+
+def is_fish_puree(label: str) -> bool:
+    text = unicodedata.normalize("NFKC", label).casefold()
+    return bool(
+        re.search(r"(?<![^\W\d_])(?:пюре|pur[eé]e)(?![^\W\d_])", text)
+        and re.search(r"(?<![^\W\d_])(?:сьомга|salmon|риба\s+тон|tuna)(?![^\W\d_])", text)
+    )
 
 
 def _matches_exclusion(name: str, term: str) -> bool:
@@ -61,6 +70,8 @@ class IngredientMatcher:
     def match(self, raw_name: str, *, chain: str = "", source: str = "", code: str = "") -> Match | None:
         """Pick the alias that appears earliest in the name (Bulgarian product names lead with the
         head noun: "Кашкавал от краве мляко" is cheese, not milk); ties go to the longest alias."""
+        if is_fish_puree(raw_name):
+            return None
         label = " ".join(raw_name.casefold().split())
         retail = self._retail.get((chain, source, code, label))
         if retail is not None:
