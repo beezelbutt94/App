@@ -49,6 +49,11 @@ export function env(): Env {
       const missing = parsed.error.issues.map((i) => i.path.join(".")).join(", ");
       throw new Error(`Invalid server configuration: ${missing}`);
     }
+    const preview = process.env.VERCEL_ENV === "preview" ||
+      (process.env.VERCEL_TARGET_ENV && !["production", "development"].includes(process.env.VERCEL_TARGET_ENV));
+    if (preview && parsed.data.SUPABASE_URL.replace(/\/$/, "") !== "https://bzetosmkckoqnbcrgmwd.supabase.co") {
+      throw new Error("Invalid server configuration: SUPABASE_URL must target the isolated QA project for Preview");
+    }
     cached = parsed.data;
   }
   return cached;

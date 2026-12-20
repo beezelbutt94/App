@@ -8,6 +8,13 @@ const base = {
 describe("env", () => {
   afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
 
+  it("refuses a Preview API with an unrelated database", async () => {
+    for (const [k, v] of Object.entries(base)) vi.stubEnv(k, v);
+    vi.stubEnv("VERCEL_ENV", "preview");
+    const { env } = await import("../src/env.js");
+    expect(() => env()).toThrow("SUPABASE_URL must target the isolated QA project");
+  });
+
   it("resolves the public signup key alias", async () => {
     for (const [k, v] of Object.entries(base)) vi.stubEnv(k, v);
     vi.stubEnv("SUPABASE_ANON_KEY", " ");

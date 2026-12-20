@@ -22,8 +22,11 @@ async function resolveRequest(form: FormData) {
   "use server";
   await requireAdmin();
   const id = Number(form.get("id"));
-  const status = form.get("status") === "added" ? "added" : "rejected";
-  if (Number.isInteger(id) && id > 0) await resolveStoreRequest(id, status);
+  const status = form.get("status");
+  if (!Number.isSafeInteger(id) || id < 1 || (status !== "added" && status !== "rejected")) {
+    throw new Error("Invalid store request resolution");
+  }
+  await resolveStoreRequest(id, status);
   revalidatePath("/admin");
 }
 

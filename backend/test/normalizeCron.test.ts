@@ -11,6 +11,7 @@ vi.mock("../src/supabase.js", () => ({
   must: (r: { data: unknown; error: unknown }) => { if (r.error) throw new Error("db"); return r.data; },
 }));
 import { AiError } from "../src/ai/client.js";
+import { createMarketingDraft } from "../src/board/admin.js";
 import { GET } from "../api/cron/normalize.js";
 
 const call = () => GET(new Request("https://api.example.com/api/cron/normalize", { headers: { authorization: `Bearer ${"x".repeat(32)}` } }));
@@ -54,5 +55,37 @@ describe("daily product normalisation", () => {
     const response = await GET(new Request("https://api.example.com/api/cron/normalize"));
     expect(response.status).toBe(401);
     expect(structureProducts).not.toHaveBeenCalled();
+  });
+});
+
+describe("existing board schedule", () => {
+  const board = () => GET(new Request("https://api.example.com/api/cron/normalize?job=board", {
+    headers: { authorization: "Bearer " + "x".repeat(32) },
+  }));
+
+  it("does no work when disabled", async () => {
+    vi.stubEnv("BOARD_CMO_SCHEDULED", "0");
+    expect(await (await board()).json()).toEqual({status: "disabled"});
+    expect(createMarketingDraft).not.toHaveBeenCalled();
+    expect(structureProducts).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, "1", "unexpected", "0"])("defaults to read only with flag %s", async flag => {
+    vi.stubEnv("BOARD_CMO_SCHEDULED", "1");
+    vi.stubEnv("BOARD_CMO_DRY_RUN", flag);
+    const dryRun = flag !== "0";
+    vi.mocked(createMarketingDraft).mockResolvedValueOnce({ status: dryRun ? "dry_run" : "duplicate", published: false });
+    expect((await board()).status).toBe(200);
+    expect(createMarketingDraft).toHaveBeenCalledWith({dryRun});
+    expect(structureProducts).not.toHaveBeenCalled();
+  });
+
+  it("reports failed submissions without exposing details", async () => {
+    vi.stubEnv("BOARD_CMO_SCHEDULED", "1");
+    vi.mocked(createMarketingDraft).mockRejectedValueOnce(new Error("private diagnostic"));
+    const response = await board();
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("private diagnostic");
+    expect(reportError).toHaveBeenCalledTimes(1);
   });
 });

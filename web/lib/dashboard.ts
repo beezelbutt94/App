@@ -100,6 +100,7 @@ export async function adminApi(path: string, body?: Record<string, unknown>): Pr
   if (!response.ok) {
     if (response.status === 401) throw new Error("Your session expired. Sign in again.");
     if (response.status === 403) throw new Error("This account is not authorized to view the dashboard.");
+    if (response.status === 409) throw new Error("This item was already handled or removed. Refresh the dashboard.");
     throw new Error(`Dashboard backend is unavailable (HTTP ${response.status}).`);
   }
   return response.json();

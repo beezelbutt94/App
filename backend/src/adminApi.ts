@@ -44,7 +44,7 @@ export const adminDashboard = handle(async (request) => {
 
 const UserId = z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
 const Role = z.enum(["tester", "moderator"]);
-const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => Number.isFinite(Date.parse(`${d}T00:00:00Z`)), "invalid date");
+const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => Number.isFinite(Date.parse(`${d}T00:00:00Z`)) && new Date(d).toISOString().slice(0, 10) === d, "invalid date");
 const Rate = z.number().min(0).max(100).nullable();
 
 const Action = z.discriminatedUnion("action", [
@@ -219,15 +219,21 @@ export const adminAction = handle(async (request) => {
   } else if (body.action === "add_finance_entry" || body.action === "delete_finance_entry" || body.action === "set_finance_settings") {
     await financeAction(admin, body);
   } else if (body.action === "resolve_errors") {
-    must(await database.from("app_errors").update({ resolved_at: new Date().toISOString() })
-      .eq("fingerprint", body.fingerprint).is("resolved_at", null), "resolve errors");
+    const changed = must(await database.from("app_errors").update({ resolved_at: new Date().toISOString() })
+      .eq("fingerprint", body.fingerprint).is("resolved_at", null).select("id"), "resolve errors");
+    if (!changed?.length) throw new HttpError(409, "already_resolved", "No matching open errors");
+    await audit(admin, body.action, null, { count: changed.length, first_id: changed[0]!.id });
   } else if (body.action === "resolve_store_request") {
-    must(await database.from("store_requests").update({ status: body.status, resolved_at: new Date().toISOString() })
-      .eq("id", body.id).eq("status", "open"), "resolve store request");
+    const changed = must(await database.from("store_requests").update({ status: body.status, resolved_at: new Date().toISOString() })
+      .eq("id", body.id).eq("status", "open").select("id"), "resolve store request");
+    if (!changed?.length) throw new HttpError(409, "already_resolved", "No matching open store request");
+    await audit(admin, body.action, null, { id: body.id, status: body.status });
   } else {
-    must(await database.from("support_tickets")
+    const changed = must(await database.from("support_tickets")
       .update({ status: "resolved", resolved_at: new Date().toISOString(), admin_note: body.note })
-      .eq("id", body.id).eq("status", "open"), "resolve support ticket");
+      .eq("id", body.id).eq("status", "open").select("id"), "resolve support ticket");
+    if (!changed?.length) throw new HttpError(409, "already_resolved", "No matching open ticket");
+    await audit(admin, body.action, null, { id: body.id });
   }
   return json({ ok: true });
 });

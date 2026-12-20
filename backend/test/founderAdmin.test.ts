@@ -30,7 +30,7 @@ vi.mock("../src/supabase.js", () => {
     state.calls.push(call);
     const result = () => ({ data: state.rows[`${table}:${op}`] ?? (op === "select" ? [] : null), error: null, count: null });
     const chain: Record<string, unknown> = {};
-    for (const method of ["eq", "in", "ilike", "order", "range", "limit", "select"]) {
+    for (const method of ["eq", "is", "in", "ilike", "order", "range", "limit", "select"]) {
       chain[method] = (...a: unknown[]) => { call.filters.push([method, ...a]); return chain; };
     }
     chain.maybeSingle = async () => ({ data: state.rows[`${table}:${op}:one`] ?? null, error: null });
@@ -62,6 +62,21 @@ beforeEach(() => {
   state.calls.length = 0; state.rpcs.length = 0; state.bans.length = 0; state.banError = null;
   state.admin = { id: FOUNDER, email: "bigar1234@gmail.com" };
   state.rows = { "profiles:select:one": { id: USER, email: "user@example.com" } };
+});
+
+describe("dashboard resolutions", () => {
+  it.each([
+    { table: "support_tickets", input: { action: "resolve_ticket", id: 8, note: "internal text" } },
+    { table: "store_requests", input: { action: "resolve_store_request", id: 8, status: "added" } },
+    { table: "app_errors", input: { action: "resolve_errors", fingerprint: "group" } },
+  ])("rejects a stale $table action and audits a confirmed change", async ({table, input}) => {
+    expect((await post(input)).status).toBe(409);
+    expect(audited()).toEqual([]);
+    state.rows[table + ":update"] = [{id: 8}];
+    expect((await post(input)).status).toBe(200);
+    expect(audited()).toEqual([input.action]);
+    expect(JSON.stringify(did("admin_audit", "insert"))).not.toContain("internal text");
+  });
 });
 
 describe("the founder API refuses everyone else", () => {
