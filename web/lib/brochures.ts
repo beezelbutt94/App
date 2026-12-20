@@ -27,7 +27,7 @@ export function parseBrochure(row: unknown, today: string): BrochureItem | null 
 /** Return null for an unavailable feed; the component independently renders the seven directory links. */
 export async function getBrochures(fetcher: typeof fetch = fetch): Promise<BrochureItem[] | null> {
   const today = sofiaToday();
-  const url = SUPABASE_URL+"/rest/v1/media_library?select=id,title,description,source_url,valid_from,valid_to&kind=eq.brochure&status=eq.published&valid_to=gte."+today+"&order=valid_from.desc&limit=200";
+  const url = SUPABASE_URL+"/rest/v1/media_library?select=id,title,description,source_url,valid_from,valid_to&kind=eq.brochure&status=eq.published&valid_from=lte."+today+"&valid_to=gte."+today+"&order=valid_from.desc&limit=200";
   try {
     const res = await fetcher(url, { headers: { apikey: SUPABASE_ANON_KEY, Authorization: "Bearer "+SUPABASE_ANON_KEY },
       next: { revalidate: 900, tags: ["brochures"] }, signal: AbortSignal.timeout(8000) } as RequestInit);
@@ -42,7 +42,10 @@ export async function getBrochures(fetcher: typeof fetch = fetch): Promise<Broch
       if (!previous || (!previous.validFrom && item.validFrom)) issues.set(item.key, item);
     }
     return [...issues.values()];
-  } catch { return null; }
+  } catch {
+    console.warn("Brochure feed unavailable");
+    return null;
+  }
 }
 
 export const shortDate = (iso: string) => iso.slice(8,10)+"."+iso.slice(5,7)+"."+iso.slice(0,4);

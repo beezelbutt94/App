@@ -2,6 +2,8 @@
 
 **Version 1.2 · effective [DATE OF LAUNCH]**
 
+This policy covers existing subscriptions and earlier payments. Menu planning and meal swaps are free within usage limits. New subscriptions are currently unavailable.
+
 ## How to cancel
 
 Open **Settings → Subscription → Cancel subscription** in the app, or use **Invoices & payment method** to open the Stripe billing portal and cancel there. You can also e-mail **[SUPPORT E-MAIL]** from the address of your account.

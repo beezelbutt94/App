@@ -13,7 +13,8 @@ beforeEach(() => {
 });
 
 it("settles only acknowledged edits and keeps a concurrent account separate", async () => {
-  const request = vi.fn(async () => Response.json({ updated: ["two"] }));
+  const request = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ updated: ["two"] }))
+    .mockResolvedValueOnce(Response.json({ updated: ["two"] }));
   const [a, b] = await Promise.all([flushChecks("a", request), flushChecks("b", request)]);
   expect(request).toHaveBeenCalledTimes(2);
   expect(a).toEqual({ sent: 1, left: 1, signedOut: false });
