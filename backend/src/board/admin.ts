@@ -1,3 +1,5 @@
+import { brochureDraft } from "./brochureDraft.js";
+import { sofiaToday } from "../brochures.js";
 import { z } from "zod";
 import { structuredCall } from "../ai/client.js";
 import { BOARD_PROMPTS, BOARD_PROMPT_VERSION } from "../ai/boardPrompts.js";
@@ -54,8 +56,39 @@ export const boardAdmin = handle(async (request) => {
 });
 
 /** Internal job; invoke only after a dashboard gate or the independently verified cron credential. */
-export async function createMarketingDraft() {
+export async function createMarketingDraft(options?: { dryRun: boolean }) {
   const database = db();
+  // This scheduled path is deterministic. It cannot reach TinyFish or an AI provider.
+  if (options) {
+    const today = sofiaToday();
+    const result = await database.from("media_library")
+      .select("kind,status,source_url,source_label,description,valid_from,valid_to")
+      .eq("kind", "brochure").eq("status", "published")
+      .lte("valid_from", today).gte("valid_to", today)
+      .order("valid_from", { ascending: false }).order("source_url").limit(200);
+    const rows = must(result, "read current brochures") as unknown[] | null;
+    const draft = (rows ?? []).map(row => brochureDraft(row, today)).find(d => d !== null);
+    if (!draft) return { status: "no_verified_issue", published: false };
+    Draft.parse(draft);
+    const existing = must(await database.from("board_content_drafts")
+      .select("id").eq("id", draft.id).maybeSingle(), "check draft identity");
+    if (existing) return { status: "duplicate", published: false };
+    if (options.dryRun) return { status: "dry_run", published: false };
+    const slot = must(await database.rpc("board_claim_cmo_run"), "claim marketing run");
+    if (!slot) throw new HttpError(429, "board_daily_limit", "Daily board limit reached");
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (sofiaToday() !== today) throw new Error("Brochure day changed during processing");
+      // The board primary key arbitrates concurrent retries. Never update a reviewed draft.
+      const saved = await database.from("board_content_drafts").insert(draft);
+      if (!saved.error) return { id: draft.id, status: "pending", published: false };
+      if (saved.error.code === "23505") return { status: "duplicate", published: false };
+      if (attempt === 2 || (saved.status !== 429 && saved.status !== 0 && saved.status < 500)) {
+        throw new Error("Could not save board brochure draft");
+      }
+      await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** attempt));
+    }
+    throw new Error("Board draft retries exhausted");
+  }
   // Atomic DB slot, not a count-then-insert race. Daily cap also bounds provider/token costs.
   const runId = must(await database.rpc("board_claim_cmo_run"), "claim marketing run") as string | null;
   if (!runId) throw new HttpError(429, "board_daily_limit", "The daily marketing draft limit has been reached");

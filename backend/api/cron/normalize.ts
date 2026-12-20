@@ -5,7 +5,7 @@
 import { structureProducts } from "../../src/ai/agents.js";
 import { aiUnavailable } from "../../src/ai/client.js";
 import { env } from "../../src/env.js";
-import { json } from "../../src/http.js";
+import { HttpError, json } from "../../src/http.js";
 import { loadIngredients } from "../../src/planner/data.js";
 import { db, must } from "../../src/supabase.js";
 import { reportError } from "../../src/observability.js";
@@ -26,9 +26,10 @@ export async function GET(request: Request): Promise<Response> {
   try {
     if (new URL(request.url).searchParams.get("job") === "board") {
       if (process.env.BOARD_CMO_SCHEDULED !== "1") return json({status: "disabled"});
-      await createMarketingDraft();
-      // Operational status only; CMO content stays in the protected admin queue.
-      return json({status: "queued_for_admin_review"});
+      const result = await createMarketingDraft({ dryRun: process.env.BOARD_CMO_DRY_RUN !== "0" });
+      const status = result.status === "pending" ? "queued_for_admin_review" : result.status;
+      console.info("Board brochure run", { status, published: false, aiCalls: 0 });
+      return json({ status });
     }
     // Never spend on AI product enrichment without an explicit FinOps opt-in.
     // The rule-based price ingestion remains independent and all products stay queued.
@@ -37,6 +38,13 @@ export async function GET(request: Request): Promise<Response> {
     }
     return json(await normalizeBatches());
   } catch (err) {
+    if (new URL(request.url).searchParams.get("job") === "board") {
+      await reportError(err, { route: "cron/normalize?job=board" });
+      if (err instanceof HttpError && err.status === 429) {
+        return json({ error: "Board daily limit reached" }, 429);
+      }
+      return json({ error: "Board draft unavailable" }, 503);
+    }
     // No AI credit or provider: the rule-based matcher keeps working and nothing is lost (products stay queued).
     // Record one warning instead of a daily error, and report success so the cron is not retried in a loop.
     if (aiUnavailable(err)) {

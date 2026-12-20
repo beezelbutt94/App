@@ -1,11 +1,7 @@
-# Brochures agent (koshiyam.app/broshuri): daily, finds the current weekly brochures on each chain's own website,
-# adds new ones and archives expired ones. See backend/scripts/brochures/run.ts.
-# Secrets: SUPABASE_SERVICE_ROLE_KEY, TINYFISH_API_KEY. TinyFish Search is free; no AI is used.
+# Official-directory discovery only. No writer credential or paid search.
 name: Brochures agent
 
 on:
-  schedule:
-    - cron: "41 4 * * *"   # 06:41/07:41 Sofia, after chains publish the new week's brochure
   workflow_dispatch: {}
 
 permissions:
@@ -22,13 +18,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: { node-version: 22, cache: npm, cache-dependency-path: backend/package-lock.json }
+        with: { node-version: 24, cache: npm, cache-dependency-path: backend/package-lock.json }
       - run: npm ci --ignore-scripts
         working-directory: backend
-      - name: Refresh brochures
+      - name: Check official brochure issues without publishing
         working-directory: backend
-        env:
-          SUPABASE_URL: https://vrmcostsvticqtyqycky.supabase.co
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          TINYFISH_API_KEY: ${{ secrets.TINYFISH_API_KEY }}
-        run: npx tsx scripts/brochures/run.ts
+        run: npx --no-install tsx scripts/brochures/run.ts --dry-run

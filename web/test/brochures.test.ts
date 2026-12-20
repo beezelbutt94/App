@@ -15,6 +15,7 @@ describe("public brochures", () => {
     expect(await getBrochures((async()=>new Response("",{status:500})) as typeof fetch)).toBeNull();
   });
   it("only shows dates matching evidence on an official issue; keeps legitimate older issue links available",()=>{
+    expect(parseBrochure(row,"2026-11-12")).toBeNull();
     expect(parseBrochure(row,"2026-11-15")).toMatchObject({chain:"lidl",validTo:row.valid_to});
     expect(parseBrochure({...row,description:""}, "2026-11-15")).toMatchObject({validFrom:null,validTo:null});
     expect(parseBrochure({...row,valid_to:"2026-11-25"}, "2026-11-15")).toMatchObject({validFrom:null,validTo:null});

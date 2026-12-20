@@ -16,7 +16,7 @@ export function parseBrochure(row: unknown, today: string): BrochureItem | null 
   if (!row || typeof row !== "object") return null;
   const r = row as Record<string, unknown>;
   if (typeof r.id !== "string" || typeof r.source_url !== "string" || !isoDate(r.valid_from) ||
-    !isoDate(r.valid_to) || r.valid_from > r.valid_to || r.valid_to < today) return null;
+    !isoDate(r.valid_to) || r.valid_from > r.valid_to || r.valid_from > today || r.valid_to < today) return null;
   const link = issueLink(r.source_url);
   if (!link) return null;
   // Retain genuine legacy issue links, but their old synthetic or snippet-based periods are unverified.
