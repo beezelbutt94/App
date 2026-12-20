@@ -14,6 +14,11 @@ describe("deployment boundaries", () => {
     expect(deployment({ VERCEL_ENV: "production" }).qa).toBe(false);
     expect(deployment(preview)).toMatchObject({ qa: true, db: qaDb, api: qaApis[0] });
   });
+  it.each(qaApis)("allows only the exact reviewed API %s paired with QA", (api) => {
+    expect(deployment({ ...preview, API_BASE_URL: api, ADMIN_API_BASE_URL: api })).toEqual({ api, db: qaDb, qa: true });
+    const impostor = api + ".invalid";
+    expect(() => deployment({ ...preview, API_BASE_URL: impostor, ADMIN_API_BASE_URL: impostor })).toThrow();
+  });
   it.each([
     { VERCEL_ENV: "preview" },
     { ...preview, VERCEL_ENV: "production" },

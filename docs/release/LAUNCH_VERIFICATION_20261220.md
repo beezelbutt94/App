@@ -69,6 +69,21 @@ All dashboard operations use the existing server checks. The host is admin.koshi
 
 Each line stays open until its acceptance result is recorded. Candidate means a change exists for review. Only the verified subchecks listed in section 5 have passed. Work through blockers before enabling dependent workflows.
 
+### First remote verification · c817010c89
+
+[CircleCI verify](https://app.circleci.com/workflow/822ac064-df80-4603-888e-54016c5c49b3) reported five passing jobs and four failed jobs. The similarly named status contexts from two auxiliary workflows do not override the verify workflow.
+
+| Check on the first assembled candidate | Result |
+|---|---|
+| ops-integrity, production-anonymous-auth, signed-apk-integrity | Passed. The existing APK integrity result covers the published binary |
+| android-compile, android-release-quality | Passed. See .circleci/config.yml for the build, release unit test and lint commands. No device claim |
+| web-quality, backend-contract, scrapers-quality, database-quality | Failed. The check summary provides job names only. Check the first failing step of each in CircleCI. The database job also runs the scraper tests |
+| Vercel API Preview | Build succeeded including tsc -p tsconfig.json --noEmit. Service authentication remains unverified |
+| Vercel web Preview | Rejected an unmatched Preview configuration in web/lib/deployment.ts. Candidate follow-up pairs only the branch's exact Vercel API alias with the existing QA database origin and validates the public key format |
+| Supabase Preview | Automatic branch skipped. The existing isolated project did not respond to a read-only SQL request |
+
+The results in this table supersede local execution gaps in section 5 for this specific SHA. Recheck all gates on the final branch head. The existing QA service credential and cron and Board secrets must be set through approved Preview secret handling only. Do not copy production keys.
+
 ### P0 — Launch blockers
 
 | ID and target | Change or action | Dependencies | Done When |

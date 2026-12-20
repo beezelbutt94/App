@@ -4,6 +4,7 @@ const productionApi = "https://api.koshiyam.app";
 const productionDb = "https://vrmcostsvticqtyqycky.supabase.co";
 export const qaDb = "https://bzetosmkckoqnbcrgmwd.supabase.co";
 export const qaApis = [
+  "https://koshiyam-api-git-codex-launch-repair-20261220-bigar1234-7811.vercel.app",
   "https://koshiyam-api-git-audit-web-pwa-integratio-aa57f5-bigar1234-7811.vercel.app",
   "https://koshiyam-api-git-fix-backend-npm-script-approval-bigar1234-7811.vercel.app",
   "https://koshiyam-api-git-fix-koshiyam-pwa-20261206-bigar1234-7811.vercel.app",
