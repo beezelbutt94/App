@@ -125,7 +125,6 @@
     <string name="ingredients">Продукти</string>
     <string name="steps">Приготвяне</string>
     <string name="tips">Съвети</string>
-    <string name="free_plan_used">Безплатното ви меню е използвано. Абонирайте се за неограничени менюта.</string>
     <string name="offline_banner">Офлайн — показваме запазеното меню.</string>
     <string name="read_labels">Винаги проверявайте етикетите за алергени.</string>
 
@@ -164,22 +163,13 @@
     <string name="cat_plant_protein">Растителен протеин</string>
     <string name="cat_other">Други</string>
 
-    <string name="premium_title">КоШиЯм Premium</string>
-    <string name="premium_benefits">Неограничени менюта · до 31 дни · ново планиране всяка седмица с новите промоции</string>
     <string name="plan_weekly">Седмичен</string>
     <string name="plan_monthly">Месечен</string>
     <string name="plan_yearly">Годишен</string>
-    <string name="per_week">8 € / седмица</string>
-    <string name="per_month">20 € / месец</string>
-    <string name="per_year">200 € / година</string>
-    <string name="subscribe">Абонирай се</string>
-    <string name="start_trial">Започни %1$d дни безплатно</string>
-    <string name="trial_offer">Пробвайте Premium безплатно за %1$d дни. Картата ви се таксува на %2$d-ия ден, освен ако не прекратите преди това.</string>
     <string name="trial_active">Безплатен пробен период до %1$s, след това %2$s</string>
     <string name="trial_note">Прекратете преди края на пробния период и няма да бъдете таксувани. След първото плащане имате 48 часа за пълно възстановяване.</string>
     <string name="cancel_confirm_trial">В безплатния пробен период сте. Ако прекратите сега, няма да бъдете таксувани, а Premium остава активен до %1$s.</string>
     <string name="trial_cancelled_message">Пробният период е прекратен. Няма да бъдете таксувани; Premium остава активен до края му.</string>
-    <string name="immediate_start_consent">Искам услугата да започне веднага. Разбирам, че мога да прекратя до 48 часа с пълно възстановяване на сумата, а до 14 дни — с възстановяване след приспадане на използваните дни.</string>
     <string name="refund_note">Прекратете до 48 часа след първото плащане за пълно възстановяване.</string>
     <string name="active_plan">Активен: %1$s · подновяване %2$s</string>
     <string name="ends_on">Изтича на %1$s</string>
@@ -189,8 +179,6 @@
     <string name="refunded_message">Възстановяването на %1$s € е в процес. Може да отнеме 5–10 работни дни.</string>
     <string name="cancelled_message">Прекратено. Premium е активен до края на платения период.</string>
     <string name="manage_billing">Фактури и начин на плащане</string>
-    <string name="payment_success">Плащането е успешно — добре дошли в Premium!</string>
-    <string name="payment_cancelled">Плащането е отказано.</string>
 
     <string name="language">Език</string>
     <string name="edit_preferences">Промени диета, бюджет и алергии</string>
@@ -234,8 +222,6 @@
     <string name="swap_done_free">Сменено с %1$s — от продукти, които вече купувате.</string>
     <string name="swap_done_extra">Сменено с %1$s. Списъкът за пазаруване се увеличи с %2$s €.</string>
     <string name="swap_failed">Не намерихме заместител, който да пасва на бюджета и ограниченията ви. Опитайте с друга причина.</string>
-    <string name="swap_limit">Използвахте всички смени за това меню.</string>
-    <string name="swap_limit_free">Безплатният план включва 3 смени на меню. Абонирайте се за повече.</string>
     <string name="choose_city">Или изберете град</string>
     <string name="city">Град</string>
     <string name="send">Изпрати</string>
@@ -285,13 +271,10 @@
     <string name="per_portion">на порция</string>
     <string name="subscription">Абонамент</string>
     <string name="subscription_none">Безплатен план</string>
-    <string name="admin_access">Администратор: всички Premium функции са включени</string>
-    <string name="admin_access_note">Не е нужен абонамент. Можете да опитате плащане, за да тествате абонаментите.</string>
     <string name="subscription_trial">План %1$s · безплатен пробен период</string>
     <string name="subscription_ends">План %1$s · изтича в края на периода</string>
     <string name="subscription_active">План %1$s · активен</string>
     <string name="manage_subscription">Управление на абонамента</string>
-    <string name="go_premium">Вземи Premium</string>
     <string name="group_by_day">По пазаруване</string>
     <string name="group_by_aisle">По щанд</string>
     <string name="pending_sync">Запазено на телефона, синхронизира се при връзка</string>
@@ -336,7 +319,6 @@
     <string name="stores_unpinned_body">Тези магазини имат актуални цени; липсва само мястото им на картата. Изберете своя по адреса.</string>
     <string name="stores_unpinned_search">Търсене по улица или верига</string>
     <string name="payments_unavailable">Плащанията все още не са налични. Настройваме ги; моля, опитайте по-късно.</string>
-    <string name="already_subscribed">Вече имате активен абонамент. Можете да го управлявате по-долу.</string>
     <string name="check_online">Провери онлайн</string>
     <string name="online_title">%1$s онлайн</string>
     <string name="online_none">Нищо не е намерено на сайтовете на вашите магазини.</string>

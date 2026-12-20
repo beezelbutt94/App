@@ -47,11 +47,18 @@ fun PairingScreen(locale: String) {
      if (status["status"]?.jsonPrimitive?.content == "paired") {
       val access = status["access_token"]?.jsonPrimitive?.content ?: throw IllegalStateException("Missing session")
       val refresh = status["refresh_token"]?.jsonPrimitive?.content ?: throw IllegalStateException("Missing session")
-      container.menus.clearLocal()
-      container.wallet.clear()
-      container.personalRecipes.clear()
-      bg.koshiyam.app.work.WorkScheduler.cancelAll(context)
-      container.supabase.auth.importAuthToken(access, refresh, retrieveUser = true)
+      val scheduler = bg.koshiyam.app.work.WorkScheduler
+      kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+       scheduler.cancelAll(context).result.get()
+      }
+      try {
+       container.menus.clearLocal()
+       container.wallet.clear()
+       container.personalRecipes.clear()
+       container.supabase.auth.importAuthToken(access, refresh, retrieveUser = true)
+      } finally {
+       scheduler.schedule(context)
+      }
       done = true
      }
     }

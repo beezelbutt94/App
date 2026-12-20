@@ -218,9 +218,6 @@ data class SubscriptionDto(
 )
 
 @Serializable
-data class TrialFlag(@SerialName("has_used_trial") val hasUsedTrial: Boolean)
-
-@Serializable
 data class ApiErrorBody(val error: ApiErrorDetail)
 
 @Serializable

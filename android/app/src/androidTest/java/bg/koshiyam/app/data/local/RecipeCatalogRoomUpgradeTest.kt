@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -26,6 +27,31 @@ class RecipeCatalogRoomUpgradeTest {
         InstrumentationRegistry.getInstrumentation(), AppDatabase::class.java,
     )
     private val context: Context get() = ApplicationProvider.getApplicationContext()
+
+    @Test fun replacementDropsRemovedRowsAndPreservesOfflineChanges() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val dao = db.grocery()
+            val row = GroceryItemEntity("one", "a", "tomatoes", "Домати", null, 1, "2026-11-05",
+                1, 0.89, 0.89, 1.29, true, "high", "2026-11-06", "vegetables", false)
+            dao.replaceForMenu("a", listOf(row, row.copy(id = "removed")))
+            dao.setChecked("one", true)
+            dao.replaceForMenu("a", listOf(row))
+            assertTrue(dao.forMenu("a").first().single().checked)
+            dao.markSynced("one", false)
+            dao.applyRemoteCheck("one", false)
+            assertTrue(dao.pending().single().checked)
+            dao.replaceForMenu("b", emptyList())
+            assertEquals("one", dao.pending().single().id)
+            assertTrue(dao.dueOn("2026-11-06").isEmpty())
+            dao.markSynced("one", true)
+            dao.replaceForMenu("b", emptyList())
+            assertTrue(dao.pending().isEmpty())
+            assertTrue(dao.forMenu("a").first().isEmpty())
+        } finally {
+            db.close()
+        }
+    }
 
     private fun seedVersion3(name: String): SupportSQLiteDatabase =
         helper.createDatabase(name, 3).apply {

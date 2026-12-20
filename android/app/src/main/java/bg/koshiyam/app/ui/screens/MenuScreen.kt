@@ -105,7 +105,6 @@ sealed interface SwapState {
 sealed interface GenerateProblem {
     data class BudgetTooLow(val budget: Double, val days: Int, val minimum: Int, val maxDays: Int) : GenerateProblem
     data object UnverifiedProductLabels : GenerateProblem
-    data object SubscriptionRequired : GenerateProblem
     /** A household member: the owner plans for everyone. */
     data object HouseholdMember : GenerateProblem
     data class Other(val message: String) : GenerateProblem
@@ -166,7 +165,6 @@ class MenuViewModel(
                         maxDays = d["max_days_for_budget"]?.jsonPrimitive?.int ?: 0,
                     )
                 } ?: GenerateProblem.Other(e.message)
-                "subscription_required" -> GenerateProblem.SubscriptionRequired
                 "unverified_product_labels" -> GenerateProblem.UnverifiedProductLabels
                 "household_member" -> GenerateProblem.HouseholdMember
                 else -> GenerateProblem.Other(e.message)
@@ -217,7 +215,7 @@ fun mealLabel(type: String) = stringResource(
 private val dayFormat: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
 @Composable
-fun MenuScreen(onOpenPremium: () -> Unit) {
+fun MenuScreen() {
     val vm: MenuViewModel = viewModel(factory = containerFactory { MenuViewModel(it.menus, it.auth, it.preferences) })
     val menu by vm.menu.collectAsStateWithLifecycle()
     val problem by vm.problem.collectAsStateWithLifecycle()
@@ -232,7 +230,7 @@ fun MenuScreen(onOpenPremium: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (offline) item { Badge(stringResource(R.string.offline_banner), MaterialTheme.colorScheme.secondary) }
-        problem?.let { p -> item { ProblemCard(p, onOpenPremium, onFix = { b, d -> vm.applyBudgetFix(context, b, d) }, onDismiss = vm::dismissProblem) } }
+        problem?.let { p -> item { ProblemCard(p, onFix = { b, d -> vm.applyBudgetFix(context, b, d) }, onDismiss = vm::dismissProblem) } }
 
         val m = menu
         when {
@@ -262,7 +260,6 @@ fun MenuScreen(onOpenPremium: () -> Unit) {
             else -> readyMenu(
                 m, onRegenerate = { vm.generate(context) }, swap = swap,
                 onSwap = { day, meal, reason -> vm.swapMeal(m.id, day, meal, reason) }, onDismissSwap = vm::dismissSwap,
-                onOpenPremium = onOpenPremium,
             )
         }
     }
@@ -274,7 +271,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.readyMenu(
     swap: SwapState,
     onSwap: (day: Int, mealIndex: Int, reason: String) -> Unit,
     onDismissSwap: () -> Unit,
-    onOpenPremium: () -> Unit,
 ) {
     val plan = menu.plan ?: return
     val recipes = plan.recipes.associateBy { it.id }
@@ -283,7 +279,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.readyMenu(
         val holiday = menu.costBreakdown?.estimateReason == "holiday"
         Badge(stringResource(if (holiday) R.string.estimated_prices_holiday else R.string.estimated_prices), Promo)
     }
-    item { SwapResult(swap, onDismissSwap, onOpenPremium) }
+    item { SwapResult(swap, onDismissSwap) }
     item { DayPlan(menu, recipes, swapping = swap == SwapState.Working, onSwap = onSwap) }
     if (plan.notes.isNotEmpty()) item {
         SectionCard {
@@ -425,7 +421,7 @@ private fun SwapSheet(onDismiss: () -> Unit, onReason: (String) -> Unit, onRepor
 }
 
 @Composable
-private fun SwapResult(state: SwapState, onDismiss: () -> Unit, onOpenPremium: () -> Unit) {
+private fun SwapResult(state: SwapState, onDismiss: () -> Unit) {
     when (state) {
         SwapState.Idle -> Unit
         SwapState.Working -> SectionCard {
@@ -446,14 +442,12 @@ private fun SwapResult(state: SwapState, onDismiss: () -> Unit, onOpenPremium: (
             Text(
                 when (state.code) {
                     "unverified_product_labels" -> stringResource(R.string.unverified_product_labels)
-                    "subscription_required" -> stringResource(R.string.swap_limit_free)
-                    "swap_limit", "rate_limited" -> stringResource(R.string.swap_limit)
+                    "subscription_required", "swap_limit", "rate_limited" -> stringResource(R.string.error_generic)
                     else -> stringResource(R.string.swap_failed)
                 },
                 color = MaterialTheme.colorScheme.error,
             )
             Row {
-                if (state.code == "subscription_required") TextButton(onClick = onOpenPremium) { Text(stringResource(R.string.subscribe)) }
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
             }
         }
@@ -589,7 +583,7 @@ private fun GeneratingCard() {
 }
 
 @Composable
-private fun ProblemCard(problem: GenerateProblem, onOpenPremium: () -> Unit, onFix: (Double?, Int?) -> Unit, onDismiss: () -> Unit) {
+private fun ProblemCard(problem: GenerateProblem, onFix: (Double?, Int?) -> Unit, onDismiss: () -> Unit) {
     SectionCard {
         when (problem) {
             is GenerateProblem.BudgetTooLow -> {
@@ -606,11 +600,6 @@ private fun ProblemCard(problem: GenerateProblem, onOpenPremium: () -> Unit, onF
                         Text(stringResource(R.string.use_suggested_days, problem.maxDays))
                     }
                 }
-            }
-            GenerateProblem.SubscriptionRequired -> {
-                Text(stringResource(R.string.free_plan_used))
-                Spacer(Modifier.height(8.dp))
-                Button(onClick = onOpenPremium) { Text(stringResource(R.string.subscribe)) }
             }
             GenerateProblem.UnverifiedProductLabels -> Text(stringResource(R.string.unverified_product_labels))
             GenerateProblem.HouseholdMember -> Text(stringResource(R.string.household_member_generate))

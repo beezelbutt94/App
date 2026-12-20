@@ -25,7 +25,6 @@ import bg.koshiyam.app.data.remote.PantryDto
 import bg.koshiyam.app.data.remote.PreferencesDto
 import bg.koshiyam.app.data.remote.StoreDto
 import bg.koshiyam.app.data.remote.SubscriptionDto
-import bg.koshiyam.app.data.remote.TrialFlag
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import io.github.jan.supabase.SupabaseClient
@@ -51,6 +50,8 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -319,11 +320,13 @@ class MenuRepository(
             order("created_at", Order.DESCENDING)
             limit(1)
         }.decodeList<MenuDto>().firstOrNull() ?: return null
+        if (supabase.auth.currentUserOrNull()?.id != uid) return null
         db.menus().upsert(MenuEntity(menu.id, menu.status, AppJson.encodeToString(MenuDto.serializer(), menu), menu.createdAt))
         db.menus().deleteAllExcept(menu.id)
         if (menu.status == "ready") {
             val items = supabase.from("grocery_items").select { filter { eq("menu_id", menu.id) } }.decodeList<GroceryItemDto>()
             val storeNames = stores.byIds(items.mapNotNull { it.storeId }.distinct()).associate { it.id to it.name }
+            if (supabase.auth.currentUserOrNull()?.id != uid) return null
             db.grocery().replaceForMenu(menu.id, items.map { it.toEntity(storeNames[it.storeId]) })
         }
         return menu
@@ -363,10 +366,22 @@ class MenuRepository(
         }
     }
 
-    suspend fun pushPendingChecks() {
+    private val pushLock = Mutex()
+
+    suspend fun pushPendingChecks() = pushLock.withLock {
+        val uid = supabase.auth.currentUserOrNull()?.id ?: return@withLock
         for (item in db.grocery().pending()) {
-            supabase.from("grocery_items").update({ set("checked", item.checked) }) { filter { eq("id", item.id) } }
-            db.grocery().markSynced(item.id, item.checked)
+            if (supabase.auth.currentUserOrNull()?.id != uid) return@withLock
+            val saved = supabase.from("grocery_items").update({ set("checked", item.checked) }) {
+                select(Columns.list("id", "checked"))
+                filter { eq("id", item.id); eq("menu_id", item.menuId) }
+            }.decodeList<GroceryCheckDto>().singleOrNull()
+            if (saved != null && saved.id == item.id && saved.checked == item.checked &&
+                supabase.auth.currentUserOrNull()?.id == uid) {
+                db.grocery().markSynced(item.id, item.checked)
+            } else {
+                android.util.Log.w("KoShiYam", "Grocery update was not acknowledged. Pending edit retained.")
+            }
         }
     }
 
@@ -395,18 +410,7 @@ class MenuRepository(
 class BillingRepository(
     private val supabase: SupabaseClient,
     private val api: BackendApi,
-    /** SHA-256 of the per-app Android ID: one free trial per device without storing the id. */
-    private val deviceHash: String,
 ) {
-    /** Whether this account has not had its free trial yet (the server also checks device and card). */
-    suspend fun trialAvailable(): Boolean {
-        val uid = supabase.auth.currentUserOrNull()?.id ?: return false
-        return supabase.from("profiles").select(Columns.list("has_used_trial")) {
-            filter { eq("id", uid) }
-        }.decodeSingleOrNull<TrialFlag>()?.hasUsedTrial == false
-    }
-
-    /** Administrators get every Premium feature without a subscription (public.app_admins). */
     suspend fun isAdmin(): Boolean = supabase.postgrest.rpc("am_i_admin").decodeAs<Boolean>()
 
     suspend fun current(): SubscriptionDto? {
@@ -417,14 +421,6 @@ class BillingRepository(
             limit(1)
         }.decodeList<SubscriptionDto>().firstOrNull()
     }
-
-    suspend fun checkoutUrl(plan: String, locale: String): String =
-        api.post("/api/billing/checkout", buildJsonObject {
-            put("plan", plan)
-            put("locale", locale)
-            put("immediate_start_consent", true)
-            put("device_hash", deviceHash)
-        })["url"].toString().trim('"')
 
     suspend fun cancel(): JsonObject = api.post("/api/billing/cancel")
 

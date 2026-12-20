@@ -2,20 +2,14 @@ package bg.koshiyam.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -39,10 +32,8 @@ import bg.koshiyam.app.data.remote.ApiException
 import bg.koshiyam.app.data.remote.SubscriptionDto
 import bg.koshiyam.app.domain.Billing
 import bg.koshiyam.app.domain.Money
-import bg.koshiyam.app.domain.Trial
 import bg.koshiyam.app.ui.components.SectionCard
 import bg.koshiyam.app.ui.components.containerFactory
-import bg.koshiyam.app.ui.components.legalUrl
 import bg.koshiyam.app.ui.components.openInBrowser
 import bg.koshiyam.app.work.WorkScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,8 +44,6 @@ import kotlinx.serialization.json.jsonPrimitive
 
 data class PremiumState(
     val subscription: SubscriptionDto? = null,
-    val trialAvailable: Boolean = false,
-    val admin: Boolean = false,
     val busy: Boolean = false,
     val message: String? = null,
     val messageRes: Int? = null,
@@ -67,13 +56,14 @@ class PremiumViewModel(private val billing: BillingRepository) : ViewModel() {
     init { refresh() }
 
     fun refresh() = viewModelScope.launch {
-        runCatching { billing.current() }.onSuccess { s -> _state.update { it.copy(subscription = s) } }
-        runCatching { billing.trialAvailable() }.onSuccess { t -> _state.update { it.copy(trialAvailable = t) } }
-        runCatching { billing.isAdmin() }.onSuccess { a -> _state.update { it.copy(admin = a) } }
-    }
-
-    fun checkout(plan: String, locale: String, open: (String) -> Unit) = busy {
-        open(billing.checkoutUrl(plan, locale))
+        try {
+            val current = billing.current()
+            _state.update { it.copy(subscription = current) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            _state.update { it.copy(subscription = null, messageRes = R.string.error_generic) }
+        }
     }
 
     fun portal(open: (String) -> Unit) = busy { open(billing.portalUrl()) }
@@ -92,17 +82,12 @@ class PremiumViewModel(private val billing: BillingRepository) : ViewModel() {
         refresh()
     }
 
-    fun paymentResult(success: Boolean) {
-        _state.update { it.copy(messageRes = if (success) R.string.payment_success else R.string.payment_cancelled) }
-        refresh()
-    }
-
     private fun busy(block: suspend () -> Unit) = viewModelScope.launch {
         _state.update { it.copy(busy = true, message = null, messageRes = null) }
         runCatching { block() }.onFailure { e ->
+            if (e is kotlinx.coroutines.CancellationException) throw e
             val res = when ((e as? ApiException)?.code) {
                 "billing_not_configured" -> R.string.payments_unavailable
-                "already_subscribed" -> R.string.already_subscribed
                 else -> R.string.error_generic
             }
             _state.update { s -> s.copy(messageRes = res) }
@@ -112,33 +97,24 @@ class PremiumViewModel(private val billing: BillingRepository) : ViewModel() {
 }
 
 @Composable
-fun PremiumScreen(locale: String, billingReturn: String?, onBillingReturnHandled: () -> Unit) {
+fun PremiumScreen(billingReturn: String?, onBillingReturnHandled: () -> Unit) {
     val vm: PremiumViewModel = viewModel(factory = containerFactory { PremiumViewModel(it.billing) })
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var plan by rememberSaveable { mutableStateOf("monthly") }
-    var consent by rememberSaveable { mutableStateOf(false) }
     var confirmCancel by rememberSaveable { mutableStateOf(false) }
     val refundedTemplate = stringResource(R.string.refunded_message, "%s")
 
     LaunchedEffect(billingReturn) {
         if (billingReturn != null) {
-            vm.paymentResult(billingReturn == "success" || billingReturn == "portal")
+            vm.refresh()
             WorkScheduler.syncNow(context)
             onBillingReturnHandled()
         }
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.premium_title), style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(R.string.premium_benefits), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.manage_subscription), style = MaterialTheme.typography.headlineSmall)
         val sub = state.subscription
-        if (state.admin && (sub == null || !Billing.isActive(sub.status))) {
-            SectionCard {
-                Text(stringResource(R.string.admin_access), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.admin_access_note), style = MaterialTheme.typography.bodySmall)
-            }
-        }
         if (sub != null && Billing.isActive(sub.status)) {
             val inTrial = sub.status == "trialing" && sub.initialPaidAt == null
             SectionCard {
@@ -181,35 +157,6 @@ fun PremiumScreen(locale: String, billingReturn: String?, onBillingReturnHandled
                     },
                     dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text(stringResource(R.string.close)) } },
                 )
-            }
-        } else {
-            if (state.trialAvailable) {
-                Text(stringResource(R.string.trial_offer, Trial.DAYS, Trial.DAYS + 1), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-            }
-            SectionCard {
-                listOf("weekly" to R.string.per_week, "monthly" to R.string.per_month, "yearly" to R.string.per_year).forEach { (code, price) ->
-                    Row(
-                        Modifier.fillMaxWidth().selectable(selected = plan == code, onClick = { plan = code }).padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = plan == code, onClick = { plan = code })
-                        Text(planLabel(code), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                        Text(stringResource(price), style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-            }
-            Row(verticalAlignment = Alignment.Top) {
-                Checkbox(checked = consent, onCheckedChange = { consent = it })
-                Text(stringResource(R.string.immediate_start_consent), style = MaterialTheme.typography.bodySmall)
-            }
-            Button(
-                onClick = { vm.checkout(plan, locale) { openInBrowser(context, it) } },
-                enabled = consent && !state.busy,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text(if (state.trialAvailable) stringResource(R.string.start_trial, Trial.DAYS) else stringResource(R.string.subscribe)) }
-            Row {
-                TextButton(onClick = { openInBrowser(context, legalUrl("refund", locale)) }) { Text(stringResource(R.string.doc_refund)) }
-                TextButton(onClick = { openInBrowser(context, legalUrl("terms", locale)) }) { Text(stringResource(R.string.doc_terms)) }
             }
         }
         state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }

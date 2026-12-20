@@ -211,10 +211,10 @@ private fun MainTabs(locale: String, pendingBilling: String?, onBillingHandled: 
         Box(Modifier.padding(padding)) {
             when (tab) {
                 Tab.Dashboard -> DashboardScreen(onOpenMenu = { tab = Tab.Menu }, onOpenGrocery = { tab = Tab.Grocery })
-                Tab.Menu -> MenuScreen(onOpenPremium = openPremium)
+                Tab.Menu -> MenuScreen()
                 Tab.Grocery -> GroceryScreen()
                 Tab.Recipes -> RecipesScreen()
-                Tab.Profile -> if (premium) PremiumScreen(locale, pendingBilling, onBillingHandled)
+                Tab.Profile -> if (premium) PremiumScreen(pendingBilling, onBillingHandled)
                 else if(walletOpen) CardWalletScreen(onBack={walletOpen=false})
                 else SettingsScreen(
                     locale, onOpenCards = { walletOpen = true }, onEditPreferences = { onEdit("prefs") }, onChangeStores = { onEdit("stores") }, onOpenPremium = openPremium,

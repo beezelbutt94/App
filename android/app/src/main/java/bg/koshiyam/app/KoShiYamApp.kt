@@ -1,10 +1,8 @@
 package bg.koshiyam.app
 
-import android.annotation.SuppressLint
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.provider.Settings
 import bg.koshiyam.app.data.AuthRepository
 import bg.koshiyam.app.data.BillingRepository
 import bg.koshiyam.app.data.HouseholdRepository
@@ -22,7 +20,6 @@ import bg.koshiyam.app.data.remote.OpenFoodFacts
 import bg.koshiyam.app.data.remote.VersionPolicyDto
 import bg.koshiyam.app.data.remote.PromotionSnapshotDto
 import bg.koshiyam.app.data.remote.createSupabase
-import bg.koshiyam.app.domain.Trial
 import bg.koshiyam.app.work.WorkScheduler
 import io.sentry.Sentry
 import io.sentry.android.core.SentryAndroid
@@ -44,7 +41,7 @@ class AppContainer(private val app: Application) {
     val support = SupportRepository(supabase)
     val household = HouseholdRepository(supabase)
     val menus = MenuRepository(supabase, api, database, stores, household) { WorkScheduler.pushChecksWhenOnline(app) }
-    val billing = BillingRepository(supabase, api, deviceHash(app))
+    val billing = BillingRepository(supabase, api)
 
     /** Lightweight flyer snapshot over Wi-Fi. User-selected stores only; no image prefetch yet. */
     suspend fun refreshPromotions() {
@@ -85,11 +82,6 @@ class AppContainer(private val app: Application) {
         AppJson.decodeFromJsonElement(VersionPolicyDto.serializer(), api.getPublic("/api/version"))
     }.getOrNull()
 }
-
-// ANDROID_ID is scoped to this app's signing key and the user, so it cannot track people across apps.
-@SuppressLint("HardwareIds")
-private fun deviceHash(app: Application): String =
-    Trial.deviceHash(Settings.Secure.getString(app.contentResolver, Settings.Secure.ANDROID_ID) ?: "")
 
 class KoShiYamApp : Application() {
     lateinit var container: AppContainer

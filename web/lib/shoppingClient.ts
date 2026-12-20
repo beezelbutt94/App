@@ -62,7 +62,7 @@ export async function saveSnapshot(
   stores: Record<string, string> = {},
 ): Promise<void> {
   const expiresAt = Date.now() + SNAPSHOT_TTL_MS;
-  const pending = await pendingChecks(userId).catch(() => [] as OutboxRecord[]);
+  const pending = await pendingChecks(userId);
   const list = applyPending(groceries, pending.filter((p) => p.menuId === menu.id));
   await putOffline("menus", { id: menu.id, userId, version: 1, expiresAt, payload: menu });
   await putOffline("groceries", { id: menu.id, userId, version: 1, expiresAt, payload: list });

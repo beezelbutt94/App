@@ -18,7 +18,7 @@ import logging
 import os
 import re
 from collections.abc import Iterator
-from datetime import date, timedelta
+from datetime import date
 
 from bs4 import BeautifulSoup
 
@@ -57,11 +57,12 @@ def permitted() -> bool:
 def parse_validity(text: str, today: date) -> tuple[date, date]:
     m = _VALIDITY.search(text)
     if not m:
-        thursday = today - timedelta(days=(today.weekday() - 3) % 7)  # BILLA weeks run Thu-Wed
-        return thursday, thursday + timedelta(days=6)
+        raise LayoutChanged("BILLA brochure validity could not be verified")
     year_end = int(m.group(6))
     start = date(int(m.group(3) or year_end), int(m.group(2)), int(m.group(1)))
     end = date(year_end, int(m.group(5)), int(m.group(4)))
+    if end < start:
+        raise LayoutChanged("BILLA validity ends before it starts")
     return start, end
 
 
@@ -93,12 +94,16 @@ def parse_brochure(html: str, today: date) -> list[RawOffer]:
         before, after = _euro_prices(cells[2]), _euro_prices(cells[5])
         if not after:
             continue
+        card_only = bool(re.search(r"\bbilla\s+card\b", row.get_text(" "), re.IGNORECASE))
         lowered = name.lower()
         for prefix in _NOISE_PREFIXES:
             if lowered.startswith(prefix):
                 name, lowered = name[len(prefix):], lowered[len(prefix):]
         promo = after[0]
         regular = before[0] if before and before[0] > promo else promo
+        if card_only and regular <= promo:
+            # There is no confirmed public price on this row.
+            continue
         offers.append(
             RawOffer(
                 chain="billa",
@@ -106,7 +111,8 @@ def parse_brochure(html: str, today: date) -> list[RawOffer]:
                 product_code=hashlib.sha1(lowered.encode()).hexdigest()[:16],
                 name=name,
                 price_eur=regular,
-                promo_price_eur=promo if regular > promo else None,
+                promo_price_eur=promo if not card_only and regular > promo else None,
+                loyalty_price_eur=promo if card_only else None,
                 valid_from=valid_from,
                 valid_to=valid_to,
             )

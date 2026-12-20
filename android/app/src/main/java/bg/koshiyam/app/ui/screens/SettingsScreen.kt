@@ -82,7 +82,14 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
             val ids = container.preferences.load(uid)?.storeIds.orEmpty()
             container.stores.byIds(ids).mapNotNull { it.city }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
         }.getOrNull()
-        subscription = runCatching { container.billing.current() }.getOrNull()
+        subscription = try {
+            container.billing.current()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            error = true
+            null
+        }
         admin = runCatching { container.billing.isAdmin() }.getOrDefault(false)
     }
 
@@ -110,7 +117,6 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
             val sub = subscription
             Text(
                 when {
-                    admin && (sub == null || !Billing.isActive(sub.status)) -> stringResource(R.string.admin_access)
                     sub == null || !Billing.isActive(sub.status) -> stringResource(R.string.subscription_none)
                     sub.status == "trialing" -> stringResource(R.string.subscription_trial, planLabel(sub.plan))
                     sub.cancelAtPeriodEnd -> stringResource(R.string.subscription_ends, planLabel(sub.plan))
@@ -118,7 +124,9 @@ fun SettingsScreen(locale: String, onEditPreferences: () -> Unit, onChangeStores
                 },
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Link(stringResource(if (sub != null && Billing.isActive(sub.status)) R.string.manage_subscription else R.string.go_premium), onClick = onOpenPremium)
+            if (sub != null && Billing.isActive(sub.status)) {
+                Link(stringResource(R.string.manage_subscription), onClick = onOpenPremium)
+            }
         }
         // Authorization is verified again by the admin website.
         if (admin) {

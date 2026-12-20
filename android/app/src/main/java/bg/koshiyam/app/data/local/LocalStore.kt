@@ -74,7 +74,7 @@ interface GroceryDao {
     @Query("SELECT * FROM grocery_items WHERE menuId = :menuId ORDER BY trip, category, displayName")
     fun forMenu(menuId: String): Flow<List<GroceryItemEntity>>
 
-    @Query("SELECT * FROM grocery_items WHERE cookBy = :date AND risk = 'high'")
+    @Query("SELECT * FROM grocery_items WHERE cookBy = :date AND risk = 'high' AND menuId IN (SELECT id FROM menus)")
     suspend fun dueOn(date: String): List<GroceryItemEntity>
 
     @Query("SELECT * FROM grocery_items WHERE pendingSync = 1")
@@ -94,8 +94,8 @@ interface GroceryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<GroceryItemEntity>)
 
-    @Query("DELETE FROM grocery_items WHERE menuId != :keepMenuId")
-    suspend fun deleteOtherMenus(keepMenuId: String)
+    @Query("DELETE FROM grocery_items WHERE pendingSync = 0")
+    suspend fun deleteSyncedRows()
 
     @Query("DELETE FROM grocery_items")
     suspend fun clear()
@@ -103,9 +103,10 @@ interface GroceryDao {
     /** Replace the cached list but keep checks the user made offline that are not synced yet. */
     @Transaction
     suspend fun replaceForMenu(menuId: String, items: List<GroceryItemEntity>) {
+        require(items.all { it.menuId == menuId })
         val local = pending().associateBy { it.id }
+        deleteSyncedRows()
         upsertAll(items.map { remote -> local[remote.id]?.let { remote.copy(checked = it.checked, pendingSync = true) } ?: remote })
-        deleteOtherMenus(menuId)
     }
 }
 

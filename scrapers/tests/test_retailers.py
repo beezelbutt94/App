@@ -118,6 +118,22 @@ def test_billa_parses_rows_and_validity():
     assert (o.valid_from, o.valid_to) == (date(2026, 10, 22), date(2026, 10, 28))
 
 
+def test_billa_missing_or_reversed_period_is_not_guessed():
+    for label in ("Брошура", "от сряда 28.10.2026 до четвъртък 22.10.2026"):
+        with pytest.raises(billa.LayoutChanged):
+            billa.parse_validity(label, date(2026, 10, 27))
+
+
+def test_billa_card_price_is_not_a_public_discount(monkeypatch):
+    monkeypatch.setattr(billa, "MIN_EXPECTED_ROWS", 1)
+    row = BILLA_ROW.format(n=1).replace("Супер цена", "Само с BILLA Card")
+    page = '<div class="productSection">от четвъртък 22.10.2026 до сряда 28.10.2026' + row + "</div>"
+    offer, = billa.parse_brochure(page, date(2026, 10, 27))
+    assert offer.effective_price == Decimal("10.99")
+    assert offer.promo_price_eur is None
+    assert offer.loyalty_price_eur == Decimal("8.99")
+
+
 def test_billa_requires_permission(monkeypatch):
     monkeypatch.delenv("BILLA_SCRAPE_PERMITTED", raising=False)
     with pytest.raises(billa.SourceNotPermitted):
