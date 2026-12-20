@@ -8,6 +8,21 @@ const base = {
 describe("env", () => {
   afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
 
+  it("resolves the public signup key alias", async () => {
+    for (const [k, v] of Object.entries(base)) vi.stubEnv(k, v);
+    vi.stubEnv("SUPABASE_ANON_KEY", " ");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "p".repeat(32));
+    const { env } = await import("../src/env.js");
+    expect(env().SUPABASE_ANON_KEY).toBe("p".repeat(32));
+  });
+
+  it("rejects a whitespace-only cron secret by name", async () => {
+    for (const [k, v] of Object.entries(base)) vi.stubEnv(k, v);
+    vi.stubEnv("CRON_SECRET", " ".repeat(24));
+    const { env } = await import("../src/env.js");
+    expect(() => env()).toThrow("Invalid server configuration: CRON_SECRET");
+  });
+
   it("boots whatever the Stripe key looks like, and trims it", async () => {
     for (const [k, v] of Object.entries(base)) vi.stubEnv(k, v);
     vi.stubEnv("STRIPE_SECRET_KEY", "  pk_live_publishable  ");

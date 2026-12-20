@@ -5,7 +5,7 @@ const optional = z.preprocess((v) => (typeof v === "string" && v.trim() !== "" ?
 const EnvSchema = z.object({
   SUPABASE_URL: z.string().url(),
   SUPABASE_ANON_KEY: optional,
-  // Admin access: the new secret key (sb_secret_…) when set, else the legacy service-role JWT.
+  // Admin access: the new secret key (server only) when set, else the legacy service-role JWT.
   SUPABASE_SECRET_KEY: optional,
   SUPABASE_SERVICE_ROLE_KEY: optional,
   // Direct Anthropic API key; optional, since Vercel AI Gateway (below) can serve every call on its own.
@@ -26,7 +26,7 @@ const EnvSchema = z.object({
   APP_DEEP_LINK: z.string().default("koshiyam://billing"),
   // Where a checkout or portal session started on the website returns to.
   WEB_APP_URL: z.string().url().default("https://koshiyam.app"),
-  CRON_SECRET: z.string().min(16),
+  CRON_SECRET: z.string().trim().min(16),
   // Legacy 0 stays parseable so other API routes keep working; checkout rejects it before Stripe calls.
   STRIPE_REQUIRE_TOS: z.enum(["0", "1"]).default("1"),
   AI_MODEL: z.string().default("claude-opus-5-5"),
@@ -41,7 +41,10 @@ export function env(): Env {
   if (!cached) {
     const parsed = EnvSchema.refine((e) => e.SUPABASE_SECRET_KEY || e.SUPABASE_SERVICE_ROLE_KEY, {
       path: ["SUPABASE_SECRET_KEY"], message: "set SUPABASE_SECRET_KEY (or the legacy SUPABASE_SERVICE_ROLE_KEY)",
-    }).safeParse(process.env);
+    }).safeParse({
+      ...process.env,
+      SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY?.trim() || process.env.SUPABASE_PUBLISHABLE_KEY,
+    });
     if (!parsed.success) {
       const missing = parsed.error.issues.map((i) => i.path.join(".")).join(", ");
       throw new Error(`Invalid server configuration: ${missing}`);

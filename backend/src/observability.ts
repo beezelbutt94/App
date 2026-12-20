@@ -60,7 +60,7 @@ export async function reportError(
   e.stack = original.stack ? redactSecrets(original.stack) : undefined;
   console.error(context.route ?? "error", e);
   try {
-    await db().from("app_errors").insert({
+    const result = await db().from("app_errors").insert({
       source: "backend",
       level: billing ? "warning" : context.level ?? "error",
       route: context.route ?? null,
@@ -70,13 +70,18 @@ export async function reportError(
         ...(context.extra ? redactContext(context.extra) as Record<string, unknown> : {}) },
       user_id: context.userId ?? null,
     });
+    if (result.error) throw result.error;
   } catch (logErr) {
     console.error("could not record error", redactSecrets(toError(logErr).message));
   }
   const s = sentry();
   if (s) {
     s.captureException(e, { tags: { route: context.route ?? "unknown" }, user: context.userId ? { id: context.userId } : undefined });
-    await s.flush(2000).catch(() => undefined);
+    try {
+      if (!(await s.flush(2000))) console.warn("Error reporting flush timed out");
+    } catch (flushError) {
+      console.warn("Error reporting flush failed", redactSecrets(toError(flushError).message));
+    }
   }
 }
 
@@ -113,7 +118,7 @@ export async function recordUsage(
   const output = usage.output_tokens ?? 0;
   const cacheRead = usage.cache_read_input_tokens ?? 0;
   try {
-    await db().from("ai_usage").insert({
+    const result = await db().from("ai_usage").insert({
       agent: ctx.agent,
       user_id: ctx.userId ?? null,
       menu_id: ctx.menuId ?? null,
@@ -124,7 +129,8 @@ export async function recordUsage(
       cost_usd: Number(costUsd(model, input, output, cacheRead).toFixed(6)),
       stop_reason: stopReason,
     });
+    if (result.error) throw result.error;
   } catch (err) {
-    console.error("could not record AI usage", err);
+    console.error("could not record AI usage", redactSecrets(toError(err).message));
   }
 }
