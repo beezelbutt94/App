@@ -27,19 +27,19 @@ export const boardAdmin = handle(async (request) => {
   const claimed = await database.from("board_request_nonces").insert({ nonce });
   if (claimed.error) throw new HttpError(409, "board_request_replayed", "Administrator request could not be claimed");
   if (request.method === "GET") {
-    const [queue, metrics, scrapers, usage, glitches] = await Promise.all([
-      database.from("board_content_drafts").select("id, kind, title, body, sources, status, cost_status, costing, created_at").order("created_at", { ascending: false }).limit(30),
-      database.rpc("admin_metrics"), database.rpc("admin_scraper_health", { p_days: 7 }),
+    const [queue, metrics, usage] = await Promise.all([
+      database.from("board_content_drafts").select("id, kind, title, body, sources, status, cost_status, created_at").order("created_at", { ascending: false }).limit(30),
+      database.rpc("admin_metrics"),
       database.from("ai_usage").select("agent, model, input_tokens, output_tokens, cost_usd, created_at")
         .gte("created_at", new Date(Date.now() - 86400_000).toISOString()).limit(1000),
-      database.from("prices").select("id, quarantine_reason, observed_at").eq("quarantined", true)
-        .order("observed_at", { ascending: false }).limit(30),
     ]);
     // CEO metrics are deterministic aggregates. No model needs credentials or user-level financial data.
+    // The service only makes recipes: nothing about price collection or a draft's old basket price is read.
+    // `scrapers` and `quarantined` stay in the answer as empty lists because the website build released before
+    // this change refuses a snapshot without them.
     return json({ audience: "admin", prompt_version: BOARD_PROMPT_VERSION,
       queue: must(queue, "board queue"), ceo: { metrics: must(metrics, "board metrics"),
-        scrapers: must(scrapers, "board scraper health"), usage: must(usage, "board usage"),
-        usage_limit: 1000, quarantined: must(glitches, "board quarantine") } });
+        scrapers: [], usage: must(usage, "board usage"), usage_limit: 1000, quarantined: [] } });
   }
   const body = await readJson(request, Action);
   if (body.action === "analyse_operations") return json(await createOperationsBriefing(), 201);

@@ -37,7 +37,7 @@ vi.mock("../src/supabase.js", () => {
       return { data: state.rows[`${table}:${op}`] ?? (op === "select" ? [] : null), error: null, count: null };
     };
     const chain: Record<string, unknown> = {};
-    for (const method of ["eq", "in", "ilike", "order", "range", "limit", "select"]) {
+    for (const method of ["eq", "in", "is", "not", "ilike", "order", "range", "limit", "select"]) {
       chain[method] = (...a: unknown[]) => { call.filters.push([method, ...a]); return chain; };
     }
     chain.maybeSingle = async () => ({ data: state.rows[`${table}:${op}:one`] ?? null, error: null });
@@ -58,7 +58,7 @@ vi.mock("../src/supabase.js", () => {
     must: (result: { data: unknown; error: { message: string } | null }, what: string) => { if (result.error) throw new Error(`${what}: ${result.error.message}`); return result.data; },
   };
 });
-import { adminAction, adminFinance, adminUsers } from "../src/adminApi.js";
+import { adminAction, adminDashboard, adminFinance, adminUsers } from "../src/adminApi.js";
 
 const post = (body: unknown) => adminAction(new Request("https://api.example.com/api/health?admin=action", {
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
@@ -78,6 +78,22 @@ describe("the founder API refuses everyone else", () => {
       await adminFinance(new Request("https://api.example.com/api/health?admin=finance"))]) expect(response.status).toBe(403);
     expect(state.calls).toEqual([]);
     expect(state.bans).toEqual([]);
+  });
+});
+
+describe("the dashboard of a recipe-only service", () => {
+  it("reads users, costs, errors, payments and tickets, and nothing about price collection", async () => {
+    const response = await adminDashboard(new Request("https://api.example.com/api/health?admin=dashboard"));
+    expect(response.status).toBe(200);
+    expect(Object.keys(await response.json()).sort()).toEqual(["costs", "errors", "events", "infra", "metrics", "tickets"]);
+    expect(state.rpcs.map(([name]) => name).sort()).toEqual(["admin_ai_cost_by_user", "admin_infra_metrics", "admin_metrics"]);
+    expect([...new Set(state.calls.map((call) => call.table))].sort()).toEqual(["app_errors", "stripe_events", "support_tickets"]);
+  });
+
+  it("no longer resolves missing-shop requests", async () => {
+    const response = await post({ action: "resolve_store_request", id: 7, status: "added" });
+    expect(response.status).toBe(400);
+    expect(state.calls).toEqual([]);
   });
 });
 
