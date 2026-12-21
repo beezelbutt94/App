@@ -11,7 +11,7 @@
 // An article is published only when checks.ts passes; otherwise it waits as 'review' for the founder (/admin/blog).
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { aiUnavailable } from "../../src/ai/client.ts";
-import { checkArticle } from "../../src/blog/checks.ts";
+import { checkArticle, moneyTalk } from "../../src/blog/checks.ts";
 import { research, type Source } from "../../src/blog/sources.ts";
 import { TOPIC_SEEDS, bgSlug, topicKey } from "../../src/blog/topics.ts";
 import { writeArticle, writeChangeNote, type ArticleTextDraft, type MergedChange } from "../../src/blog/writer.ts";
@@ -61,8 +61,10 @@ async function seed(db: SupabaseClient) {
 interface TopicRow { id: number; section: "food" | "tricks"; food_category: string | null; topic_en: string; topic_bg: string; queries: string[]; priority: number; attempts: number }
 
 async function nextTopics(db: SupabaseClient, section: "food" | "tricks", n: number): Promise<TopicRow[]> {
-  const queued = must(await db.from("blog_topics").select("id,section,food_category,topic_en,topic_bg,queries,priority,attempts")
+  const all = must(await db.from("blog_topics").select("id,section,food_category,topic_en,topic_bg,queries,priority,attempts")
     .eq("section", section).eq("status", "queued").lt("attempts", 3).order("priority", { ascending: false }).limit(200), "topics") as TopicRow[];
+  // A topic queued before the site became recipe-only (prices, promotions, budgets) is left unwritten.
+  const queued = all.filter((topic) => !moneyTalk(`${topic.topic_en}\n${topic.topic_bg}`));
   if (section === "tricks") return queued.slice(0, n);
   // Categories take turns: the one with the fewest articles first, so every kind of food gets covered.
   const rows = must(await db.from("blog_posts").select("food_category").eq("section", "food").eq("locale", "en").neq("status", "withdrawn"), "coverage") as { food_category: string | null }[];
@@ -109,7 +111,7 @@ async function writeOne(db: SupabaseClient | null, topic: TopicRow, tinyfishKey:
   must(await db.from("blog_posts").insert(rows), "save article");
   must(await db.from("blog_topics").update({ status: "written", translation_key: key, last_error: null }).eq("id", topic.id), "mark topic");
   // Readers' next questions join the queue a little lower, so the encyclopedia grows where people look.
-  const follow = draft.related_questions.map((q) => ({
+  const follow = draft.related_questions.filter((q) => !moneyTalk(`${q.en}\n${q.bg}`)).map((q) => ({
     section: topic.section, food_category: topic.section === "food" ? topic.food_category : null, topic_en: q.en, topic_bg: q.bg,
     queries: [q.en, q.bg], priority: Math.max(20, topic.priority - 15),
   }));

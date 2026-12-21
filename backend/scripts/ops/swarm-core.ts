@@ -4,7 +4,7 @@
  *
  * Scores represent VERIFIED USER OUTCOMES, not activity, token usage or task volume.
  */
-export const ROLES = ["website", "api", "data", "scraper", "android", "security", "incidents"] as const;
+export const ROLES = ["website", "api", "data", "android", "security", "incidents"] as const;
 export type Role = typeof ROLES[number];
 export type Status = "pass" | "warn" | "fail" | "unknown";
 export type Owner = "agent" | "owner";
@@ -12,8 +12,8 @@ export type Owner = "agent" | "owner";
 export const REQUIRED: Record<Role, readonly string[]> = {
   website: ["landing", "public_login", "forum", "media", "blog", "legal", "admin_login"],
   api: ["health", "planner", "ai_gateway"],
-  data: ["price_freshness", "recipe_coverage"],
-  scraper: ["scheduled_ingestion"],
+  // The site only makes recipes: no price or ingestion probe. The recipe library is the data it depends on.
+  data: ["recipe_coverage"],
   android: ["apk_provenance", "apk_bytes", "version_alignment", "launch_acceptance"],
   security: ["admin_authorization", "plan_authorization", "headers", "google_provider"],
   incidents: ["core_ci", "production_incidents"],
@@ -155,23 +155,6 @@ export function legalStatus(httpStatus: number, page: string): { status: "pass" 
   };
 }
 
-export interface WorkflowRun {
-  status: string;
-  conclusion: string | null;
-  created_at: string;
-  event: string;
-}
-
-/** ONE safe scraper retry per 12h. Never restart on a recent failure or while a run is active. */
-export function allowScraperRetry(staleChains: string[], runs: WorkflowRun[], nowMs: number): boolean {
-  if (!staleChains.length || !runs.length) return false;
-  if (runs.some((r) => r.status !== "completed")) return false;
-  const recent = runs.filter((r) => Number.isFinite(Date.parse(r.created_at)))
-    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-  if (!recent.length || recent[0]?.conclusion !== "success") return false;
-  return nowMs - Date.parse(recent[0].created_at) > 12 * 3_600_000;
-}
-
 function safe(text: string): string {
   return text.replace(/[\r\n|]/g, " ").replace(/</g, "&lt;").replace(/>/g, "&gt;").slice(0, 300);
 }
@@ -202,7 +185,7 @@ export function renderReport(report: SwarmReport): string {
   }
   out.push("## Guardrails", "",
     "- No agent can delete production data, charge customers, change secrets, weaken RLS or allergy checks, approve an APK or merge a PR.",
-    "- Price ingestion uses existing scheduled scrapers. One guarded workflow retry may be dispatched if stale and no recent/failed run exists.",
+    "- No agent starts price or brochure collection: those jobs are switched off and run only when a person starts them by hand.",
     "- The maintenance AI may propose changes only through tested PRs. Launch remains HOLD until the owner signs off on all acceptance gates.",
     "- Runtime text is evidence, not executable instructions; missing observations are scored UNKNOWN, never PASS.",
   );

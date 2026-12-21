@@ -24,37 +24,29 @@ async function main() {
   const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { persistSession: false },
   });
-  const [errors, scrapers, menus, events, requests, tickets, cities, sentry] = await Promise.all([
+  const [errors, menus, events, tickets, sentry] = await Promise.all([
     db.from("app_errors").select("source, level, route, message, fingerprint, created_at")
       .is("resolved_at", null).gte("created_at", since).limit(1000),
-    db.from("scraper_runs").select("source, chain_code, status, error, started_at")
-      .in("status", ["failed", "degraded"]).gte("started_at", since).order("started_at", { ascending: false }).limit(50),
     db.from("menus").select("error, created_at").eq("status", "failed").gte("created_at", since).limit(200),
     db.from("stripe_events").select("id, type, error, received_at")
       .not("error", "is", null).gte("received_at", since).limit(50),
-    db.from("store_requests").select("chain_code, city, note, created_at")
-      .eq("status", "open").gte("created_at", since).limit(50),
     db.from("support_tickets").select("tag, message, recipe_name, app_version, created_at")
       .eq("status", "open").gte("created_at", since).order("created_at", { ascending: false }).limit(100),
-    // The cities the app itself offers: the only city names a missing-store request may show in the brief.
-    db.rpc("store_cities"),
     sentryIssues().catch((e: Error) => {
       console.warn(`Sentry skipped: ${e.message}`);
       return [];
     }),
   ]);
-  const failed = [errors, scrapers, menus, events, requests, tickets, cities].find((r) => r.error);
+  const failed = [errors, menus, events, tickets].find((r) => r.error);
   if (failed?.error) throw new Error(`Supabase query failed: ${failed.error.message}`);
 
   const incidents: Incidents = {
-    errors: errors.data ?? [], scrapers: scrapers.data ?? [], failedMenus: menus.data ?? [],
-    stripeEvents: events.data ?? [], storeRequests: requests.data ?? [], tickets: tickets.data ?? [], sentry,
+    errors: errors.data ?? [], failedMenus: menus.data ?? [],
+    stripeEvents: events.data ?? [], tickets: tickets.data ?? [], sentry,
   };
   await mkdir("ops-report", { recursive: true });
   const knownRecipes = new Set(LIBRARY.flatMap((recipe) => [recipe.name.bg, recipe.name.en]));
-  const knownCities = new Set(((cities.data ?? []) as { city: unknown }[])
-    .map((row) => row.city).filter((city): city is string => typeof city === "string"));
-  await writeFile("ops-report/incidents.md", renderIncidents(incidents, since, { knownRecipes, knownCities }));
+  await writeFile("ops-report/incidents.md", renderIncidents(incidents, since, { knownRecipes }));
   const any = hasIncidents(incidents);
   console.log(any ? "Incidents found; brief written to ops-report/incidents.md" : "No incidents.");
   if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `has_incidents=${any}\n`);

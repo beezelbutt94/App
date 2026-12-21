@@ -5,7 +5,7 @@ on:
     - cron: "19 */4 * * *" # independent checks every four hours
   workflow_dispatch:
 
-# Jobs widen this only where they need to (issues, dispatching the price workflow).
+# Jobs widen this only where they need to (issues).
 permissions:
   contents: read
 
@@ -22,7 +22,6 @@ jobs:
       actions: read
     outputs:
       critical: ${{ steps.probe.outputs.critical }}
-      retry_scrapers: ${{ steps.probe.outputs.retry_scrapers }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
@@ -40,8 +39,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          # No retries by default. An owner must explicitly set this to true.
-          ENABLE_SCRAPER_RETRY: ${{ vars.ENABLE_SWARM_SCRAPER_RETRY == 'true' && 'true' || 'false' }}
         run: npx tsx scripts/ops/swarm-run.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -81,18 +78,3 @@ jobs:
             gh issue edit "$existing" --body-file report/swarm.md
             echo "Updated operations issue #$existing with the latest report."
           fi
-
-  retry-stale-prices:
-    needs: observe
-    if: needs.observe.outputs.retry_scrapers == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: write
-    steps:
-      - name: Dispatch existing single-flight Nightly prices workflow
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: gh workflow run scrapers.yml --ref main

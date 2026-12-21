@@ -1,6 +1,10 @@
 # КоШиЯм price ingestion
 
-Python 3.11+ pipeline that keeps the `stores`, `products` and `prices` tables fresh.
+> **Switched off on 21 December 2026.** КоШиЯм only makes menus and recipes and no longer shows or uses prices.
+> Nothing starts this pipeline by itself: the GitHub workflows have no schedule or push trigger and
+> `railway.json` has no cron. The code and the collected data stay; a run happens only when a person starts one.
+
+Python 3.11+ pipeline that fills the `stores`, `products` and `prices` tables.
 
 | Source | Chains | How | Granularity |
 |---|---|---|---|
@@ -69,8 +73,8 @@ python -m koshiyam_scrapers.run --dry-run        # parse + map without writing
 DATABASE_URL=... python -m koshiyam_scrapers.run # full run
 ```
 
-Deployment: the `Nightly prices` GitHub Actions workflow (needs the `DATABASE_URL` secret) or a Railway
-service from this folder; both run at 00:00 UTC, which is 02:00 in Sofia in winter.
+Running it: start the `Nightly prices` GitHub Actions workflow by hand (Actions → Nightly prices → Run workflow;
+it needs the `DATABASE_URL` secret), or run the image from this folder. Neither is scheduled.
 This is a batch job, not a web app: a Vercel project pointed at this folder has nothing to serve, so
 `vercel.json` turns off its Git deployments.
 Termux works for local runs too (`pkg install python libxml2 libxslt && pip install -e .`).

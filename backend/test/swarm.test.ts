@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { allowScraperRetry, assess, renderReport, evaluateSourceCi, landingStatus, LEGAL_DRAFT_FIELDS, legalPlaceholders, legalStatus, REQUIRED, type Check, type Role, type Status, type WorkflowRun } from "../scripts/ops/swarm-core.ts";
+import { assess, renderReport, evaluateSourceCi, landingStatus, LEGAL_DRAFT_FIELDS, legalPlaceholders, legalStatus, REQUIRED, ROLES, type Check, type Role, type Status } from "../scripts/ops/swarm-core.ts";
 
 const known = (role: Role, id: string, status: Status = "pass", launchBlocker = false): Check => ({
   role, id, status, launchBlocker, owner: "agent",
@@ -30,7 +30,7 @@ describe("orchestrator reward policy", () => {
     const all = complete();
     const result = assess(all, "a".repeat(40));
     expect(result).toMatchObject({ score: 100, launchReady: true, status: "healthy" });
-    expect(result.agents).toHaveLength(7);
+    expect(result.agents).toHaveLength(6);
   });
   it("never rewards absent checks or a self-asserted blank evidence URL", () => {
     const all = complete().filter((c) => c.id !== "launch_acceptance");
@@ -58,33 +58,42 @@ describe("orchestrator reward policy", () => {
   });
   it("reports actionable remedies without trusting HTML in operational text", () => {
     const checks = complete();
-    const issue = checks.find((x) => x.id === "price_freshness")!;
+    const issue = checks.find((x) => x.id === "recipe_coverage")!;
     issue.status = "warn";
     issue.detail = "<script>bad</script> | malicious\nextra";
     const md = renderReport(assess(checks, "d".repeat(40)));
     expect(md).not.toContain("<script>");
     expect(md).toContain("&lt;script&gt;");
-    expect(md).toContain("price_freshness");
+    expect(md).toContain("recipe_coverage");
     expect(md).toContain("Fix it");
   });
 });
 
-const run = (status: string, conclusion: string | null, hoursAgo: number, now: number): WorkflowRun => ({
-  status, conclusion, event: "schedule",
-  created_at: new Date(now - hoursAgo * 3_600_000).toISOString(),
-});
-describe("guarded scraper workflow retries", () => {
-  const now = Date.parse("2026-11-03T18:00:00Z");
-  it("runs only for stale data when the latest completed success is over 12h old", () => {
-    expect(allowScraperRetry(["lidl"], [run("completed", "success", 14, now)], now)).toBe(true);
-    expect(allowScraperRetry([], [run("completed", "success", 14, now)], now)).toBe(false);
-    expect(allowScraperRetry(["lidl"], [run("completed", "success", 2, now)], now)).toBe(false);
+describe("a recipe-only service has no price monitoring", () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+  it("scores no price, shop or ingestion probe", () => {
+    expect(ROLES).not.toContain("scraper");
+    expect(REQUIRED.data).toEqual(["recipe_coverage"]);
+    const ids = Object.values(REQUIRED).flat();
+    expect(ids.filter((id) => /price|scrap|ingest|brochure|store/.test(id))).toEqual([]);
+    // A stale price reading can no longer hold the launch gate or raise the operations issue.
+    expect(() => assess([...complete(), known("data", "price_freshness")], "x")).toThrow("Unexpected agent");
   });
-  it("never retries an in-progress or failed latest workflow", () => {
-    expect(allowScraperRetry(["lidl"], [run("in_progress", null, 4, now)], now)).toBe(false);
-    expect(allowScraperRetry(["lidl"], [run("completed", "failure", 15, now)], now)).toBe(false);
-    expect(allowScraperRetry(["lidl"], [run("completed", "failure", 5, now), run("completed", "success", 30, now)], now)).toBe(false);
-    expect(allowScraperRetry(["lidl"], [], now)).toBe(false);
+  it("reads no price freshness from the health answer and starts no price job", () => {
+    const runner = read("../scripts/ops/swarm-run.ts");
+    expect(runner).not.toMatch(/price_data_fresh|scrapers\.yml|retry_scrapers|ENABLE_SCRAPER_RETRY/);
+    const workflow = read("../../.github/workflows/operations-swarm.yml");
+    expect(workflow).not.toMatch(/gh workflow run|retry|scrapers\.yml|actions: write/);
+    expect(renderReport(assess(complete(), "e".repeat(40)))).toContain("No agent starts price or brochure collection");
+  });
+  it("leaves the price and brochure jobs to a person: no schedule and no push trigger", () => {
+    for (const file of ["scrapers.yml", "brochures.yml", "kzp-prices.yml"]) {
+      const text = read("../../.github/workflows/" + file);
+      const triggers = text.slice(text.indexOf("\non:\n"), text.indexOf("\npermissions:"));
+      expect(triggers, file).toContain("workflow_dispatch");
+      expect(triggers, file).not.toMatch(/schedule:|cron:|push:|pull_request/);
+    }
   });
 });
 

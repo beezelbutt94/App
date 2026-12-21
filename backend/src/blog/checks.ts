@@ -47,6 +47,30 @@ const SENSITIVE: [RegExp, string][] = [
   [/hypoallergenic|allergy[- ]friendly|safe for (?:people with )?allerg|хипоалерген|(?:безопасн|подходящ)\w* за алергични|не предизвиква алергия/i, "promises something about allergies"],
 ];
 
+/**
+ * KoShiYam only makes menus and recipes. An article or a topic about prices, promotions, brochures, budgets or
+ * saving money does not belong on the site, so it is never published without a human and never queued.
+ */
+const MONEY: [RegExp, string][] = [
+  [/€\s*\d|\d[\d.,]*\s*(?:€|(?:лв|лева|лев|евро)(?!\p{L})|(?:eur|bgn|euros?|leva?)(?![a-z]))/iu, "states an amount of money"],
+  [/\b(?:prices?|priced|pricing|pricey|costs?|costly|cheap(?:er|est|ly)?|expensive|inexpensive|affordable|bargains?)\b/i, "talks about prices"],
+  [/(?<!\p{L})цен(?:а|и|ата|ите|ово|ова|ови)(?!\p{L})|(?<!\p{L})(?:по-|най-)?(?:евтин|скъп)|(?<!\p{L})изгодн|колко струва(?!\s+си)/iu,
+    "talks about prices"],
+  [/\b(?:promotions?|promo|discount(?:s|ed)?|special offers?|on sale|coupons?|vouchers?|brochures?|leaflets?|flyers?|loyalty cards?)\b/i,
+    "talks about promotions"],
+  [/промоци|отстъпк|оферт|брошур|ваучер|купон|клиентск\p{L}* карт/iu, "talks about promotions"],
+  [/\b(?:budgets?|save(?:s|d)? (?:you )?money|saving (?:you )?money|savings|cut(?:s|ting)? (?:the|your) (?:bill|costs?)|lower (?:the |your )?bill)\b/i,
+    "talks about budgets or saving money"],
+  [/бюджет|(?<!\p{L})с?пест\p{L}*\s+(?:\p{L}+\s+)?(?:пари|лев\p{L}*|евро|средства)|намаля\p{L}*\s+сметката|по-малка сметка/iu,
+    "talks about budgets or saving money"],
+];
+
+/** Why a text is about money (prices, promotions, budgets, savings), or null when it is not. */
+export function moneyTalk(text: string): string | null {
+  for (const [re, why] of MONEY) if (re.test(text)) return why;
+  return null;
+}
+
 const words = (s: string) => s.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
 
 /** Any run of `n` words the article shares with a source counts as copied text. */
@@ -89,6 +113,8 @@ export function checkArticle(input: CheckInput): CheckResult {
   if (input.section !== "maintenance") {
     for (const [re, why] of MEDICAL_CLAIMS) if (re.test(text)) notes.push(why);
     for (const [re, why] of SENSITIVE) if (re.test(text)) notes.push(`needs a human: ${why}`);
+    const money = moneyTalk(text);
+    if (money) notes.push(`needs a human: ${money}`);
     if (input.foodCategory === "baby_food") notes.push("needs a human: baby food");
     if (/(baby|infant|бебе|кърмач)/i.test(text) && /(honey|\bмед\b|меда)/i.test(text) && !/(12 months|1 year|12 месеца|1 година|една година)/i.test(text)) {
       notes.push("honey and babies without the 12-month rule");

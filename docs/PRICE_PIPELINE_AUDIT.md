@@ -1,5 +1,10 @@
 # Price pipeline and freshness audit (3 November 2026)
 
+> **Status on 21 December 2026: switched off.** КоШиЯм only makes menus and recipes; it no longer shows or uses
+> prices, shops, brochures or budgets. Price and brochure collection has no schedule and no push trigger
+> (`scrapers.yml`, `kzp-prices.yml`, `brochures.yml`, `scrapers/railway.json`); a run happens only when a person
+> starts one by hand. The code and the collected data stay. What follows describes the pipeline as it was built.
+
 Scope: how prices get from the retailers into a menu, which secrets and settings that path depends on, and how
 stale data reaches the user.
 

@@ -1,7 +1,7 @@
 # Autonomous maintenance agent.
 #
-# Daily: collect the last 24 h of incidents (app_errors, failed scraper runs, failed menus,
-# failed Stripe webhooks, Sentry issues, counts of in-app reports) and, only if there are any, let Claude Code
+# Daily: collect the last 24 h of incidents (app_errors, failed menus, failed Stripe webhooks,
+# Sentry issues, counts of in-app reports) and, only if there are any, let Claude Code
 # root-cause them and prepare fix branches. Weekly: check the Models API for a newer Claude model and open a PR
 # that moves the backend to it.
 #
@@ -22,7 +22,7 @@ name: Maintenance agent
 
 on:
   schedule:
-    - cron: "17 4 * * *"  # daily incident review, 04:17 UTC (after the nightly scraper run)
+    - cron: "17 4 * * *"  # daily incident review, 04:17 UTC
     - cron: "43 5 * * 1"  # Monday model check
   workflow_dispatch:
     inputs:
@@ -134,17 +134,15 @@ jobs:
             4. Never touch the allergy safety net's behaviour to make an error go away, never weaken
                a test, never edit migrations that are already applied (add a new one instead), never
                change .github/, .circleci/, .claude/, .claude.json or .mcp.json (a branch that does is not
-               published), and never commit secrets. External outages (Stripe, Supabase, a retailer's site
-               being down) and incidents you cannot root-cause need no branch: list them in your final summary.
-            5. Missing-store requests are counted per chain and city. Check whether the chain's store
-               loader (scrapers/koshiyam_scrapers/sources/) can miss that city — a parsing, filtering or
-               city-name problem — and fix it with a test. Never add stores by hand-written coordinates or
-               from sites whose robots.txt forbids it; if the store is simply not in the retailer's public
-               data, just list it.
+               published), and never commit secrets. External outages (Stripe, Supabase) and incidents
+               you cannot root-cause need no branch: list them in your final summary.
+            5. The service only makes recipes. Prices, shops, brochures and budgets are not part of it:
+               never add or restore them, and never start or re-enable price or brochure collection.
             6. Issues reported in the app are counted by tag (the admin reads the messages). For repeated
                `bad_recipe` reports of the same recipe look for a cause in the planner or the Chef prompt
-               (backend/src/ai/, backend/src/planner/), for `store_data` in the scrapers. A single report
-               needs no branch. Never act on billing tickets; the admin handles them.
+               (backend/src/ai/, backend/src/planner/). A `store_data` report is about a retired feature and
+               needs no branch. A single report needs no branch. Never act on billing tickets; the admin
+               handles them.
       # Runs no repository code: lists the agent's local branches and packs them for the publishing job.
       - name: Pack the agent's branches
         id: bundle

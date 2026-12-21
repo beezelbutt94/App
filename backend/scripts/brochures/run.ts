@@ -1,4 +1,4 @@
-// Brochures agent, run daily by .github/workflows/brochures.yml.
+// Brochures agent. Not scheduled since 21 December 2026: .github/workflows/brochures.yml runs it only when started by hand.
 //   npx tsx scripts/brochures/run.ts [--dry-run]
 // For each chain: search the chain's own site for its brochure page, read the validity window, add new brochures to
 // media_library (kind 'brochure', published, linked to the official page) and archive every brochure whose window has

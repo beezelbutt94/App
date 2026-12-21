@@ -6,10 +6,10 @@ This guide describes configuration; connecting a domain does not mean the APK is
 | Address | What runs there | Where it is hosted |
 |---|---|---|
 | `koshiyam.app` | Landing page + legal documents (`/terms`, `/privacy`, `/eula`, `/refund`, `/disclaimer`, English under `/en/…`) | Vercel project **koshiyam-web** (`web/`) |
-| `admin.koshiyam.app` | Admin dashboard (MRR, scrapers, AI cost per user, errors) | same project **koshiyam-web** |
+| `admin.koshiyam.app` | Admin dashboard (MRR, AI cost per user, errors, tickets, service status) | same project **koshiyam-web** |
 | `api.koshiyam.app` | App API (plans, billing, account deletion, crons) | Vercel project **koshiyam-api** (`backend/`) |
 | `…supabase.co/functions/v1/stripe-webhook` | Stripe webhooks + automatic 48-hour refunds | Supabase Edge Function (already deployed) |
-| Railway | Price scrapers, twice a day | Railway service (`scrapers/`) |
+| Railway | Nothing: the price scrapers are switched off (section 6) | — |
 
 ## 0. Domain ownership and compatibility
 
@@ -117,6 +117,10 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
 
 ## 6. Railway (price scrapers)
 
+> **Not needed since 21 December 2026.** КоШиЯм only makes menus and recipes and does not use prices. Skip this
+> section: `scrapers/railway.json` has no cron any more and the GitHub price workflows run only when started by
+> hand. The steps below are kept for a manual run of the old pipeline.
+
 1. https://railway.com → *New Project → Deploy from GitHub repo* → `beezelbutt94/App`,
    **Root Directory `scrapers`** (it picks up `Dockerfile` and `railway.json`).
 2. Variable `DATABASE_URL` = `postgresql://koshiyam_scraper.<project-ref>:<password>@aws-1-eu-central-1.pooler.supabase.com:5432/postgres`
@@ -125,9 +129,7 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
    The image ingests the official sources (`SCRAPER_SOURCES=kzp,kaufland,billa`, as the GitHub runner's default);
    switch to `SCRAPER_SOURCES=tinyfish` (with `TINYFISH_API_KEY` and a separate `TINYFISH_INGEST_SECRET`) only
    after the TinyFish rollout in `docs/PRICE_PIPELINE_AUDIT.md`.
-3. The cron runs daily at 00:00 UTC (`scrapers/railway.json`). Schedule either Railway or the GitHub workflow
-   `scrapers.yml`, not both. Trigger the first run manually; the admin dashboard's *Scrapers* table (or
-   `select * from scraper_runs order by id desc`) shows the result.
+3. Nothing is scheduled. Trigger a run manually; `select * from scraper_runs order by id desc` shows the result.
 4. **BILLA**: its price list host forbids crawlers. Ask BILLA Bulgaria for written permission (or a
    data feed); only then set `BILLA_SCRAPE_PERMITTED=1`. Until then BILLA stores use estimated prices.
 
@@ -149,16 +151,15 @@ See [DOMAIN_MIGRATION.md](DOMAIN_MIGRATION.md) for the cutover and outstanding p
    - Create the label `maintenance-agent`, and protect `main` (require CI and **at least one approving review**)
      so nothing the agent proposes can merge without you. Use an Anthropic key reserved for this workflow, with
      a monthly spend limit: the agent runs the repository's tests, so code it writes can read that key.
-3. Every day at 04:17 UTC the agent reads the last 24 h of errors, failed scraper runs, failed
-   menus, failed Stripe webhooks and Sentry issues, plus *counts* of in-app reports and missing-store requests
-   (users' own words stay in the admin dashboard and never reach the agent). It works with a read-only token
+3. Every day at 04:17 UTC the agent reads the last 24 h of errors, failed menus, failed Stripe webhooks
+   and Sentry issues, plus *counts* of in-app reports (users' own words stay in the admin dashboard and never
+   reach the agent). Price-collection runs and missing-shop requests are not incidents and are not read. It works with a read-only token
    and commits fixes to local `maintenance/<date>-<slug>` branches; a separate job, without the agent, pushes
    each valid branch (never one that changes `.github/`, `.circleci/`, `.claude/`, `.claude.json` or `.mcp.json`) and opens one
    PR per root cause; you review and merge. If that job fails after a branch is pushed (a missing
    `maintenance-agent` label, for example), run it again: it opens the pull requests that are missing.
    Every Monday it checks for a newer Claude model and opens
    an update PR. Run either job by hand from *Actions → Maintenance agent → Run workflow*.
-   Scraper failures are read from `scraper_runs` in the database, so no Railway token is needed.
 
 ## 8. Android app
 

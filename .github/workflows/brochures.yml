@@ -1,11 +1,12 @@
-# Brochures agent (koshiyam.app/broshuri): daily, finds the current weekly brochures on each chain's own website,
-# adds new ones and archives expired ones. See backend/scripts/brochures/run.ts.
+# Brochures agent: finds the current weekly brochures on each chain's own website, adds new ones and archives
+# expired ones. See backend/scripts/brochures/run.ts.
+#
+# Switched off on 21 December 2026: the site only makes recipes and the brochure pages are gone, so this job has no
+# daily schedule. It runs only when a person starts it by hand. The code and the collected data stay as they are.
 # Secrets: SUPABASE_SERVICE_ROLE_KEY, TINYFISH_API_KEY. TinyFish Search is free; no AI is used.
 name: Brochures agent
 
 on:
-  schedule:
-    - cron: "41 4 * * *"   # 06:41/07:41 Sofia, after chains publish the new week's brochure
   workflow_dispatch: {}
 
 permissions:
