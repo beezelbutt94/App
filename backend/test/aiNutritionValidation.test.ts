@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlanDraft } from "../src/domain/types.js";
-import { catalog, catalogOffers } from "./catalog.js";
+import { catalog, libraryInputs } from "./catalog.js";
 import { prefs } from "./fixtures.js";
 
 const ai = vi.hoisted(() => ({ review: vi.fn(), draft: vi.fn() }));
@@ -18,24 +18,25 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
 
-const input = () => ({ prefs: prefs({ budgetEur: 300 }), startDate: "2026-11-02", stores: [],
-  ingredients: catalog(), offers: { byIngredient: catalogOffers(), staleChains: [] } });
+const input = () => ({ prefs: prefs(), startDate: "2026-11-02", ingredients: catalog() });
 
-describe("AI drafts pass real nutrition, structural and basket checks", () => {
+describe("AI drafts pass real nutrition and structural checks", () => {
   it("recalculates invented calorie labels and keeps the configured adult target", async () => {
-    const { checkFeasibility, generatePlan } = await import("../src/planner/generate.js");
+    const { generatePlan } = await import("../src/planner/generate.js");
     const { planFromLibrary } = await import("../src/library/planner.js");
-    const inp = input(), f = checkFeasibility(inp);
-    const lib = planFromLibrary({ ...inp, prices: f.prices, allowedIds: new Set(f.allowed.map((i) => i.id)),
-      offersByIngredient: inp.offers.byIngredient }, "ai-validation");
+    const inp = input();
+    const lib = planFromLibrary(libraryInputs(inp.prefs, inp.startDate, inp.ingredients), "ai-validation");
     if (!lib.ok) throw new Error(lib.problems.join("; "));
     ai.draft.mockResolvedValue({ ...lib.plan, recipes: lib.plan.recipes.map((r) => ({ ...r, kcalPerPortion: 999999 })) });
     const result = await generatePlan(inp, new Map());
     expect(result.source).toBe("ai");
     expect(result.plan.recipes.every((r) => r.kcalPerPortion < 2000)).toBe(true);
-    expect(ai.draft.mock.calls[0]![0].dailyKcalPerAdult).toBe(2200);
-    expect(ai.draft.mock.calls[0]![0].offersByIngredient).toBe(inp.offers.byIngredient);
-    expect(result.grocery.total).toBeLessThanOrEqual(300);
+    const context = ai.draft.mock.calls[0]![0];
+    expect(context.dailyKcalPerAdult).toBe(2200);
+    // The Chef is told who eats and what may be cooked: nothing about prices, offers, shops or a budget.
+    expect(Object.keys(context).sort()).toEqual(["dailyKcalPerAdult", "feedback", "guidance", "history", "ingredients", "owner", "portions", "prefs", "startDate"]);
+    expect(result.list.late).toEqual([]);
+    expect(result.list.lines.length).toBeGreaterThan(0);
   });
 
   it("rejects calorie starvation even when an AI labels a rice-only week as adequate", async () => {

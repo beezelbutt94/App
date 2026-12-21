@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { mappingProblem, sizesInName, withoutAllergenProducts } from "../src/domain/productChecks.js";
-import type { Ingredient, Offer } from "../src/domain/types.js";
+import { mappingProblem, sizesInName } from "../src/domain/productChecks.js";
+import type { Ingredient } from "../src/domain/types.js";
 
 const ing = (id: string, nameBg: string, nameEn: string, baseUnit: Ingredient["baseUnit"], allergens: string[]): Ingredient => ({
   id, nameBg, nameEn, baseUnit, allergens, category: "x", perishability: "medium" as Ingredient["perishability"], shelfLifeDays: 5,
@@ -52,37 +52,5 @@ describe("an AI mapping of a product to an ingredient", () => {
     expect(mappingProblem("Пълнозърнест хляб", 400, bread)).toMatch(/implausible/);
     expect(mappingProblem("Яйца 10 бр", 0.5, eggs)).toMatch(/implausible/);
     expect(mappingProblem("Яйца М 10 бр", 10, eggs)).toBeNull();
-  });
-});
-
-describe("offers for a household with allergies", () => {
-  const offer = (productId: string | null, name: string): Offer => ({
-    ingredientId: "bread_wholegrain", productId, storeId: null, chain: "lidl", name, packSize: 0.5, price: 2, promoPrice: null,
-    lowQuality: false, qualityScore: null, source: productId ? "scraper" : "baseline", validTo: null,
-  } as Offer);
-  const set = { byIngredient: new Map([["bread_wholegrain", [offer("p1", "Хляб с орехи 500г"), offer("p2", "Пълнозърнест хляб 500г")]]]) };
-  const ingredients = new Map([[bread.id, bread]]);
-
-  it("drops real products whose names name one of the household's allergens", () => {
-    const kept = withoutAllergenProducts(set, ingredients, ["nuts"]).byIngredient.get("bread_wholegrain")!;
-    expect(kept.map((o) => o.productId)).toEqual(["p2"]);
-  });
-
-  it("drops them in retailer spelling too, and keeps a catalogue name that only sounds like the allergen", () => {
-    const mixed = { byIngredient: new Map([["bread_wholegrain", [offer("p1", "Хляб с opexи 500г"), offer("p2", "Пълнозърнест хляб 500г")]]]) };
-    expect(withoutAllergenProducts(mixed, ingredients, ["nuts"]).byIngredient.get("bread_wholegrain")!.map((o) => o.productId)).toEqual(["p2"]);
-    const paste = { byIngredient: new Map([["tomato_passata", [offer("p3", "Доматена паста 200г")]]]) };
-    expect(withoutAllergenProducts(paste, new Map([[passata.id, passata]]), ["gluten"]).byIngredient.get("tomato_passata")).toHaveLength(1);
-  });
-
-  it("keeps everything for a household without allergies, and estimates whose name is an ingredient id", () => {
-    expect(withoutAllergenProducts(set, ingredients, []).byIngredient.get("bread_wholegrain")).toHaveLength(2);
-    const estimate = { byIngredient: new Map([["bread_wholegrain", [offer(null, "bread_wholegrain with nuts")]]]) };
-    expect(withoutAllergenProducts(estimate, ingredients, ["nuts"]).byIngredient.get("bread_wholegrain")).toHaveLength(1);
-  });
-
-  it("leaves an ingredient with no product offer so the estimate step can price it", () => {
-    const only = { byIngredient: new Map([["bread_wholegrain", [offer("p1", "Хляб с орехи 500г")]]]) };
-    expect(withoutAllergenProducts(only, ingredients, ["nuts"]).byIngredient.has("bread_wholegrain")).toBe(false);
   });
 });

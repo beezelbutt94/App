@@ -1,14 +1,13 @@
 import { createHash, createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { verifyBoardBridge } from "../src/board/bridge.js";
-import { cartQuantityProblems, scrapsProblems, shortLifeIngredients } from "../src/board/guards.js";
+import { shortLifeIngredients } from "../src/board/guards.js";
 import { exclusionReason } from "../src/domain/safety.js";
 import { searchFoodTrends } from "../src/board/tinyfish.js";
 import { redactContext, redactSecrets } from "../src/security/redact.js";
 import { BOARD_PROMPTS } from "../src/ai/boardPrompts.js";
 import { catalog } from "./catalog.js";
 import { prefs } from "./fixtures.js";
-import type { PlanDraft, Recipe } from "../src/domain/types.js";
 
 afterEach(() => vi.unstubAllEnvs());
 const key = "local-test-bridge-".repeat(3);
@@ -44,28 +43,18 @@ describe("administrator server channel", () => {
   });
 });
 
-const rice: Recipe = {id: "r", name: "Rice", mealType: "dinner", ingredients: [
-  {ingredientId: "rice", quantityPerPortion: 100, unit: "g"}], steps: ["Boil."], prepMinutes: 20,
-  kcalPerPortion: 360, difficulty: "novice", cuisine: "international"};
-describe("strict diets, short-life routing and scraps", () => {
+describe("strict diets and short-life routing", () => {
   it("excludes high-starch sources from strict low-carb while preserving absolute allergies", () => {
     const c = catalog();
     for (const id of ["rice", "potatoes", "bread_wholegrain", "sugar"])
       expect(exclusionReason(c.get(id)!, prefs({diet: "low_carb"}))).toBe("diet:low_carb");
     expect(exclusionReason(c.get("eggs")!, prefs({diet: "keto", allergies: ["eggs"]}))).toBe("allergen:eggs");
   });
-  it("does not turn promotion validity into food shelf life or mutate shared catalogue references", () => {
+  it("plans fresh food for the first two days without changing the shared catalogue", () => {
     const c = catalog(); const before = c.get("bread_white")!.shelfLifeDays;
     expect(shortLifeIngredients(c).get("bread_white")!.shelfLifeDays).toBeLessThanOrEqual(2);
     expect(c.get("bread_white")!.shelfLifeDays).toBe(before);
     expect(shortLifeIngredients(c).get("rice")!.shelfLifeDays).toBe(c.get("rice")!.shelfLifeDays);
-  });
-  it("allows a cart-only alternative with sufficient packs, and rejects new ingredients or excess quantities", () => {
-    const p: PlanDraft = {recipes: [rice], days: [{day: 0, meals: [{mealType: "dinner", recipeId: "r"}]}], notes: []};
-    expect(scrapsProblems(rice, new Set(["rice"]))).toEqual([]);
-    expect(scrapsProblems(rice, new Set(["eggs"]))).toHaveLength(1);
-    expect(cartQuantityProblems(p, catalog(), prefs({adults: 2}), new Map([["0:rice", 0.2]]), new Set())).toEqual([]);
-    expect(cartQuantityProblems(p, catalog(), prefs({adults: 2}), new Map([["0:rice", 0.1]]), new Set())).toHaveLength(1);
   });
 });
 
@@ -85,11 +74,17 @@ describe("untrusted web content and secret minimization", () => {
     expect(redactContext({api_key: "sensitive", info: ["password=secret", {ok: 3}]}))
       .toEqual({api_key: "[REDACTED]", info: ["password=[REDACTED]", {ok: 3}]});
   });
-  it("keeps all six expert contracts explicit and denies tool or permission authority", () => {
-    expect(Object.keys(BOARD_PROMPTS)).toHaveLength(6);
-    for (const prompt of Object.values(BOARD_PROMPTS)) expect(prompt).toContain("UNTRUSTED DATA");
+  it("keeps all four expert contracts explicit, recipe-only, and without tool or permission authority", () => {
+    expect(Object.keys(BOARD_PROMPTS).sort()).toEqual(["ceo", "chef", "cmo", "dietologist"]);
+    for (const prompt of Object.values(BOARD_PROMPTS)) {
+      expect(prompt).toContain("UNTRUSTED DATA");
+      expect(prompt).toContain("KoShiYam plans recipes only");
+      expect(prompt).toContain("never state or estimate\na price, a budget, a saving, a shop, a brand or a pack size");
+    }
     expect(BOARD_PROMPTS.cmo).toContain("ADMIN DASHBOARD ONLY");
+    expect(BOARD_PROMPTS.cmo).toContain("State no price, cost, saving, shop or brand");
     expect(BOARD_PROMPTS.ceo).toContain("ADMIN DASHBOARD ONLY");
-    expect(BOARD_PROMPTS.chef).toContain("SCRAPS MODE");
+    // The roles that read prices and shopping carts are gone with the prices.
+    for (const prompt of [BOARD_PROMPTS.dietologist, BOARD_PROMPTS.chef]) expect(prompt).not.toMatch(/SCRAPS MODE|budget_eur|promo/i);
   });
 });

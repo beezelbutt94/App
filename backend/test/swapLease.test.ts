@@ -53,7 +53,7 @@ beforeEach(() => {
   state.claim = { data: "claimed", error: null };
   state.counts = { perMenu: 1, today: 1, error: null };
   state.rpcs.length = 0;
-  state.swap.mockReset().mockResolvedValue({ recipe: { name: "Леща" }, extraCostEur: 0, totalCostEur: 42 });
+  state.swap.mockReset().mockResolvedValue({ recipe: { name: "Леща" }, attempts: 1 });
   state.prefs.mockReset().mockResolvedValue(prefs());
 });
 
@@ -70,7 +70,8 @@ describe("menu swaps run one at a time per menu", () => {
   it("claims a lease with the limits every account has, swaps, and releases the same lease", async () => {
     const response = await swap();
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ swaps_left: 19, recipe: { name: "Леща" } });
+    // The whole answer: the menu, the new dish and the swaps left. Nothing about prices.
+    expect(await response.json()).toEqual({ menu_id: MENU, swaps_left: 19, recipe: { name: "Леща" } });
     const [claim] = calls("claim_menu_swap");
     expect(claim).toMatchObject({ p_menu: MENU, p_menu_limit: 20, p_day_limit: 30 });
     expect(calls("release_menu_swap")).toEqual([{ p_menu: MENU, p_lease: claim!.p_lease }]);
@@ -104,8 +105,10 @@ describe("menu swaps run one at a time per menu", () => {
   });
 
   it("releases the lease when the planner cannot find a replacement", async () => {
-    state.swap.mockRejectedValue(new PlanningError("over_budget", "nothing fits"));
-    expect((await swap()).status).toBe(422);
+    state.swap.mockRejectedValue(new PlanningError("no_recipes", "nothing fits"));
+    const response = await swap();
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ error: { code: "swap_failed", message: "nothing fits" } });
     expect(calls("release_menu_swap")).toHaveLength(1);
   });
 

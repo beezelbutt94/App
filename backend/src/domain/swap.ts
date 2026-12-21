@@ -1,21 +1,19 @@
 /**
  * Recipe swapping: replace ONE meal of a finished menu without disturbing the rest.
  *
- * The shopping list that already exists is treated as fixed state: packs on it are paid for (or
- * about to be), so the new recipe uses their leftovers for free; only the extra packs it needs cost
- * money, and they must fit the unspent budget. Items no meal needs any more are dropped from the
- * list, but only if the user has not ticked them off as bought.
+ * The ingredient list follows the menu. It is worked out again for the swapped week and compared with the list
+ * that already exists: a line the household has ticked off always stays, a line that still says the right amount
+ * is left exactly as it is, and the rest is replaced.
  */
 import { difficultyRank } from "./culinary.js";
-import { addDays, chooseOffer, computeNeeds, freshness, offersForShoppingDate, TRIP_LENGTH_DAYS, type GroceryLine } from "./grocery.js";
-import {
-  effectivePrice, type Cuisine, type Diet, type Difficulty, type Ingredient, type MealType, type Offer, type PlanDraft, type Recipe,
-  type RecipeUnit,
-} from "./types.js";
+import { buildIngredientList, listQuantity, SAME_AMOUNT, type ListLine } from "./grocery.js";
+import type { Cuisine, Diet, Difficulty, Ingredient, MealType, PlanDraft, Recipe, RecipeUnit } from "./types.js";
 
+/**
+ * Why the household rejected a dish. "too_expensive" is still sent by the published Android app; there are no
+ * prices any more, so it only means "give me another dish".
+ */
 export type SwapReason = "too_difficult" | "too_expensive" | "dislike_taste";
-const EPS = 1e-9;
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** The shape recipes and days are stored in (menus.plan). */
 export interface StoredPlan {
@@ -58,7 +56,7 @@ export function planFromStored(stored: StoredPlan): PlanDraft {
     recipes: stored.recipes.map(recipe),
     days: days(stored.days),
     notes: stored.notes ?? [],
-    // The babies' and toddlers' menu stays on the shopping list when a family dish is swapped.
+    // The babies' and toddlers' menu stays on the ingredient list when a family dish is swapped.
     ...(stored.little_ones?.length ? {
       little: stored.little_ones.map((m) => ({ stage: m.stage, children: m.children, fromMonths: m.from_months,
         recipes: m.recipes.map(recipe), days: days(m.days), notes: m.notes ?? [] })),
@@ -80,129 +78,65 @@ export function applySwap(plan: PlanDraft, day: number, mealIndex: number, recip
   return { ...plan, recipes: [...plan.recipes.filter((r) => used.has(r.id)), recipe], days };
 }
 
-/** Plan with one slot emptied: what the rest of the week still needs. */
-export function withoutSlot(plan: PlanDraft, day: number, mealIndex: number): PlanDraft {
-  return { ...plan, days: plan.days.map((d) => (d.day !== day ? d : { ...d, meals: d.meals.filter((_, i) => i !== mealIndex) })) };
-}
-
-/** A line of the existing shopping list (grocery_items). */
+/** A line of the existing ingredient list (grocery_items). */
 export interface ExistingLine {
   id: string;
   ingredientId: string;
   trip: number;
-  packs: number;
-  packSize: number;
-  cost: number;
-  regularCost: number;
+  /** The amount written on the line, in base units (quantity_needed). */
+  quantity: number;
   checked: boolean;
 }
 
 const key = (ingredientId: string, trip: number) => `${ingredientId}:${trip}`;
 
-function purchasedByKey(existing: ExistingLine[]): Map<string, number> {
-  const bought = new Map<string, number>();
-  for (const l of existing) bought.set(key(l.ingredientId, l.trip), (bought.get(key(l.ingredientId, l.trip)) ?? 0) + l.packs * l.packSize);
-  return bought;
-}
-
-/** Already-bought quantity the rest of the plan does not use, per ingredient (base units). */
-export function leftovers(
-  rest: PlanDraft, existing: ExistingLine[], ingredients: Map<string, Ingredient>, portions: number,
-): Map<string, number> {
-  const bought = purchasedByKey(existing);
-  for (const need of computeNeeds(rest, ingredients, portions)) {
-    const k = key(need.ingredientId, need.trip);
-    bought.set(k, (bought.get(k) ?? 0) - need.quantity);
-  }
-  const out = new Map<string, number>();
-  for (const [k, qty] of bought) {
-    if (qty <= EPS) continue;
-    const id = k.slice(0, k.lastIndexOf(":"));
-    out.set(id, (out.get(id) ?? 0) + qty);
-  }
-  return out;
-}
-
 export interface Reconciled {
+  /** The whole list of the swapped week, as it would be written from nothing. */
+  lines: ListLine[];
   keep: ExistingLine[];
-  drop: ExistingLine[]; // unticked lines no meal needs any more
-  add: GroceryLine[]; // extra packs for the new recipe
-  missing: string[];
+  drop: ExistingLine[]; // unticked lines the swapped week does not need as they are written
+  add: ListLine[]; // new lines for the swapped week
   late: { ingredientId: string; day: number; cookBy: string }[];
   /** Meat and fish the swapped plan keeps past their fridge life: the household must freeze them on shopping day. */
   freeze: string[];
-  total: number;
-  extraCost: number;
 }
 
-/** The shopping list for the swapped plan, starting from what is already on it. */
-export function reconcileGrocery(
+/** The ingredient list for the swapped plan, starting from what is already on it. */
+export function reconcileList(
   plan: PlanDraft,
   existing: ExistingLine[],
   ingredients: Map<string, Ingredient>,
-  offersByIngredient: Map<string, Offer[]>,
   portions: number,
   startDate: string,
-  avoidLowQuality: boolean,
-  atHome: Set<string> = new Set(),
 ): Reconciled {
-  const bought = purchasedByKey(existing);
-  const needs = computeNeeds(plan, ingredients, portions);
-  const needed = new Set(needs.map((n) => key(n.ingredientId, n.trip)));
-  const add: GroceryLine[] = [];
-  const missing: string[] = [];
-  const late: Reconciled["late"] = [];
-  const freeze = new Set<string>();
-
-  for (const need of needs) {
-    if (atHome.has(need.ingredientId)) continue; // already in the pantry
-    const ing = ingredients.get(need.ingredientId)!;
-    const tripStart = need.trip * TRIP_LENGTH_DAYS;
-    // The same rule as the shopping list (fresh meat and fish frozen on shopping day keep the whole trip).
-    const { cookBy, freezeBy, late: spoils } = freshness(ing, tripStart, need.lastDay, startDate);
-    if (spoils) late.push(spoils);
-    // Also for packs already on the list: a swap can move a meal that uses them to a later day.
-    if (freezeBy) freeze.add(ing.id);
-    const extra = need.quantity - (bought.get(key(need.ingredientId, need.trip)) ?? 0);
-    if (extra <= EPS) continue;
-    const choice = chooseOffer(extra, offersForShoppingDate(offersByIngredient.get(need.ingredientId) ?? [],
-      addDays(startDate, tripStart)), avoidLowQuality, ing.baseUnit);
-    if (!choice) {
-      missing.push(need.ingredientId);
+  const list = buildIngredientList(plan, ingredients, portions, startDate);
+  const rowsByKey = new Map<string, ExistingLine[]>();
+  for (const row of existing) {
+    const k = key(row.ingredientId, row.trip);
+    rowsByKey.set(k, [...(rowsByKey.get(k) ?? []), row]);
+  }
+  const kept = new Set<string>();
+  const add: ListLine[] = [];
+  for (const line of list.lines) {
+    const rows = rowsByKey.get(key(line.ingredientId, line.trip)) ?? [];
+    const open = rows.filter((row) => !row.checked);
+    // What the household has ticked off is already at home, whether or not the swapped week still uses it all.
+    const remainder = line.quantityNeeded - rows.filter((row) => row.checked).reduce((sum, row) => sum + row.quantity, 0);
+    if (remainder <= SAME_AMOUNT) continue;
+    if (open.length === 1 && Math.abs(open[0]!.quantity - remainder) <= SAME_AMOUNT) {
+      kept.add(open[0]!.id);
       continue;
     }
-    const unitPrice = effectivePrice(choice.offer);
-    add.push({
-      ingredientId: ing.id,
-      baseUnit: ing.baseUnit,
-      trip: need.trip,
-      shopOn: addDays(startDate, tripStart),
-      offer: choice.offer,
-      packs: choice.packs,
-      quantityNeeded: extra,
-      unitPrice: round2(unitPrice),
-      cost: round2(choice.packs * unitPrice),
-      regularCost: round2(choice.packs * choice.offer.price),
-      isPromo: choice.offer.promoPrice !== null && choice.offer.promoPrice < choice.offer.price,
-      risk: ing.perishability,
-      cookBy,
-      ...(freezeBy ? { freezeBy } : {}),
-      leftover: choice.packs * choice.offer.packSize - extra,
-      priceSource: choice.offer.source,
-    });
+    add.push({ ...line, quantityNeeded: listQuantity(remainder, line.baseUnit) });
   }
-
-  const keep = existing.filter((l) => l.checked || needed.has(key(l.ingredientId, l.trip)));
-  const drop = existing.filter((l) => !keep.includes(l));
-  const extraCost = round2(add.reduce((s, l) => s + l.cost, 0));
-  const total = round2(keep.reduce((s, l) => s + l.cost, 0) + extraCost);
-  return { keep, drop, add, missing, late, freeze: [...freeze], total, extraCost };
+  const keep = existing.filter((row) => row.checked || kept.has(row.id));
+  const drop = existing.filter((row) => !row.checked && !kept.has(row.id));
+  const freeze = [...new Set(list.lines.filter((line) => line.freezeBy).map((line) => line.ingredientId))];
+  return { lines: list.lines, keep, drop, add, late: list.late, freeze };
 }
 
 /** Does the replacement honour why the user rejected the meal? Returns feedback for the Chef. */
-export function reasonProblems(
-  reason: SwapReason, oldRecipe: Recipe, newRecipe: Recipe, oldTotal: number, newTotal: number,
-): string[] {
+export function reasonProblems(reason: SwapReason, oldRecipe: Recipe, newRecipe: Recipe): string[] {
   const problems: string[] = [];
   if (newRecipe.name.trim().toLowerCase() === oldRecipe.name.trim().toLowerCase()) {
     problems.push(`"${newRecipe.name}" is the meal the user rejected; suggest a different dish.`);
@@ -214,10 +148,6 @@ export function reasonProblems(
       problems.push(`The user found a ${oldRecipe.difficulty} recipe too difficult; the new one must be an easier tier ` +
         `(it is ${newRecipe.difficulty}, ${newRecipe.prepMinutes} min).`);
     }
-  }
-  if (reason === "too_expensive" && newTotal > oldTotal + 0.005) {
-    problems.push(`The swap must not make the shopping list more expensive: it would go from ${oldTotal.toFixed(2)} to ` +
-      `${newTotal.toFixed(2)} EUR. Build the meal from the leftovers and the cheapest items.`);
   }
   return problems;
 }

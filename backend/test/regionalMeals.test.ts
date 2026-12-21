@@ -7,8 +7,7 @@ import { BULGARIAN_PLANT_MAINS } from "../src/library/plantRecipes.js";
 import { candidates } from "../src/library/planner.js";
 import { LIBRARY, type LibraryRecipe } from "../src/library/recipes.js";
 import { REGIONAL_DINNER_RECIPES } from "../src/library/regionalDinnerRecipes.js";
-import { checkFeasibility } from "../src/planner/generate.js";
-import { catalog, catalogOffers } from "./catalog.js";
+import { catalog, libraryInputs } from "./catalog.js";
 import { prefs } from "./fixtures.js";
 
 const ingredients = catalog();
@@ -17,13 +16,11 @@ const added = ids([...BULGARIAN_PLANT_MAINS, ...REGIONAL_DINNER_RECIPES]);
 const mains = LIBRARY.filter(r => added.has(r.id));
 const plant = mains.filter(r => r.ingredients.every(([id]) => !ingredients.get(id)!.isAnimal && id !== "honey"));
 
+/** `missing` is a food taken out of the catalogue altogether. */
 function dinnerPool(overrides: Partial<Preferences>, missing?: string) {
-  const preferences = prefs({ adults: 1, children: 0, budgetEur: 100, ...overrides });
-  const startDate = "2026-12-03";
-  const offers = { byIngredient: catalogOffers(id => id !== missing), staleChains: [] };
-  const { prices, allowed } = checkFeasibility({ prefs: preferences, ingredients, startDate, offers, stores: [] });
-  return candidates({ prefs: preferences, ingredients, prices, startDate, offersByIngredient: offers.byIngredient,
-    allowedIds: new Set(allowed.map(i => i.id)) }, "dinner").filter(c => added.has(c.lib.id));
+  const preferences = prefs({ adults: 1, children: 0, ...overrides });
+  const known = new Map([...ingredients].filter(([id]) => id !== missing));
+  return candidates(libraryInputs(preferences, "2026-12-03", known), "dinner").filter(c => added.has(c.lib.id));
 }
 
 describe("regional plant-based and lower-carbohydrate dinners", () => {

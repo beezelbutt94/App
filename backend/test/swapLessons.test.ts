@@ -9,15 +9,17 @@ describe("learning from swaps", () => {
     expect(lessons).toEqual(["They rejected these dishes for their taste; do not serve them or close variations: Леща чорба; Таратор."]);
   });
 
-  it("turns repeated 'too hard' and 'too expensive' swaps into rules, but not a single one", () => {
-    expect(swapLessons([swap("too_difficult", "Мусака"), swap("too_expensive", "Сьомга")])).toEqual([]);
-    const lessons = swapLessons([
-      swap("too_difficult", "Мусака"), swap("too_difficult", "Баница"),
-      swap("too_expensive", "Сьомга"), swap("too_expensive", "Телешко"), swap("too_expensive", "Агнешко"),
-    ]);
-    expect(lessons).toHaveLength(2);
+  it("turns repeated 'too hard' swaps into a rule, but not a single one", () => {
+    expect(swapLessons([swap("too_difficult", "Мусака")])).toEqual([]);
+    const lessons = swapLessons([swap("too_difficult", "Мусака"), swap("too_difficult", "Баница")]);
+    expect(lessons).toHaveLength(1);
     expect(lessons[0]).toContain("2 meals for being too hard to cook (Мусака; Баница)");
-    expect(lessons[1]).toContain("3 meals for being too expensive");
+  });
+
+  it("learns nothing about money from 'too expensive' swaps of older menus", () => {
+    const lessons = swapLessons([swap("too_expensive", "Сьомга"), swap("too_expensive", "Телешко"), swap("too_expensive", "Агнешко")]);
+    expect(lessons).toEqual([]);
+    expect(swapLessons([swap("too_expensive", "Сьомга"), swap("dislike_taste", "Таратор")]).join(" ")).not.toMatch(/expensive|cheap|budget/i);
   });
 
   it("says nothing without swaps", () => {

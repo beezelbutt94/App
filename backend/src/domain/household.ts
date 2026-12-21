@@ -7,7 +7,7 @@ export const DEFAULT_ADULT_KCAL = 2200;
  * general planning references (a moderate deficit or surplus around the default), not individual prescriptions.
  */
 export const GOAL_ADULT_KCAL: Record<MenuGoal, number> = {
-  balanced: DEFAULT_ADULT_KCAL, save_money: DEFAULT_ADULT_KCAL, lose_weight: 1800, gain_weight: 2600,
+  balanced: DEFAULT_ADULT_KCAL, lose_weight: 1800, gain_weight: 2600,
 };
 
 /** A planning reference or an explicit adult preference, never a model-generated prescription. */

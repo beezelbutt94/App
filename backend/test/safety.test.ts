@@ -39,6 +39,18 @@ describe("allergy safety net", () => {
     expect(validatePlanSafety(plan(["potatoes", "rice"]), all, allowed, prefs({ allergies: ["milk", "eggs"] }))).toEqual([]);
   });
 
+  it("rejects negative, nonfinite and excessive recipe quantities, whoever wrote the recipe", () => {
+    for (const [quantity, unit] of [[-1, "g"], [0, "g"], [Infinity, "g"], [Number.NaN, "g"], [100000, "g"], [25, "pc"]] as const) {
+      const bad = plan(["rice"]);
+      bad.recipes[0]!.ingredients = [{ ingredientId: unit === "pc" ? "eggs" : "rice", quantityPerPortion: quantity, unit }];
+      expect(validatePlanSafety(bad, all, allowed, prefs()).some((v) => v.kind === "quantity"), `${quantity} ${unit}`).toBe(true);
+    }
+    // The largest amounts still accepted: 5 kg of a weighed food and 24 pieces per portion.
+    const large = plan(["rice"]);
+    large.recipes[0]!.ingredients = [{ ingredientId: "rice", quantityPerPortion: 5000, unit: "g" }, { ingredientId: "eggs", quantityPerPortion: 24, unit: "pc" }];
+    expect(validatePlanSafety(large, all, allowed, prefs()).filter((v) => v.kind === "quantity")).toEqual([]);
+  });
+
   it("matches keywords at word starts only", () => {
     expect(findAllergenWords("Пилешки крака с ориз", ["crustaceans"])).toEqual([]);
     expect(findAllergenWords("Салата с раци", ["crustaceans"])).toHaveLength(1);

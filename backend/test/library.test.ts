@@ -1,27 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { mealTypesFor } from "../src/ai/agents.js";
 import { ALLERGEN_KEYWORDS, exclusionReason, findAllergenWords, validatePlanSafety } from "../src/domain/safety.js";
-import { buildGroceryList } from "../src/domain/grocery.js";
-import { leftovers, type ExistingLine } from "../src/domain/swap.js";
+import { buildIngredientList, SAME_AMOUNT } from "../src/domain/grocery.js";
+import { applySwap, type ExistingLine } from "../src/domain/swap.js";
+import { difficultyRank } from "../src/domain/culinary.js";
 import type { Preferences } from "../src/domain/types.js";
-import { candidates, isProperMeal, librarySwap, planFromLibrary, type LibraryInputs } from "../src/library/planner.js";
+import { ALL_RECIPES, candidates, isProperMeal, librarySwap, planFromLibrary, type LibraryInputs } from "../src/library/planner.js";
 import { LIBRARY } from "../src/library/recipes.js";
-import { checkFeasibility, type PlanInputs } from "../src/planner/generate.js";
-import { BASELINE_COVERAGE } from "./baselines.js";
-import { catalog, catalogOffers, estimatedOffers } from "./catalog.js";
+import { allowedIngredients } from "../src/planner/generate.js";
+import { catalog } from "./catalog.js";
 import { prefs } from "./fixtures.js";
 
 const CATALOG = catalog();
 const START = "2026-11-02";
-// These suites plan whole weeks, several per test. The 55 EUR weeks needed 5.4 s on a CI machine: more than the
-// 5 s default, so they get the same room as the other whole-week tests.
+// These suites plan whole weeks, several per test. Some needed 5.4 s on a CI machine: more than the 5 s default,
+// so they get the same room as the other whole-week tests.
 const WEEK_TIMEOUT = 30_000;
 const UNIT = { kg: "g", l: "ml", pc: "pc" } as const;
 
 describe("the recipe library", () => {
   it("uses only catalog ingredients, in their base units", () => {
-    expect(new Set(LIBRARY.map((r) => r.id)).size).toBe(LIBRARY.length);
-    for (const r of LIBRARY) {
+    // Every recipe a menu can be built from: the cooked dishes and the quick plates put together from ready products.
+    expect(new Set(ALL_RECIPES.map((r) => r.id)).size).toBe(ALL_RECIPES.length);
+    for (const r of ALL_RECIPES) {
       expect(r.meals.length, r.id).toBeGreaterThan(0);
       expect(r.steps.bg.length, r.id).toBe(r.steps.en.length);
       expect(r.steps.bg.length, r.id).toBeGreaterThan(0);
@@ -37,7 +38,7 @@ describe("the recipe library", () => {
 
   it("never names a food with an allergen the recipe does not contain", () => {
     const all = Object.keys(ALLERGEN_KEYWORDS);
-    for (const r of LIBRARY) {
+    for (const r of ALL_RECIPES) {
       const contains = new Set(r.ingredients.flatMap(([id]) => CATALOG.get(id)!.allergens));
       const text = [r.name.bg, r.name.en, ...r.steps.bg, ...r.steps.en].join(" \n ");
       expect(findAllergenWords(text, all.filter((a) => !contains.has(a))), r.id).toEqual([]);
@@ -55,13 +56,10 @@ describe("the recipe library", () => {
   });
 });
 
-const estimated = estimatedOffers;
-
-function inputsFor(p: Preferences, offers = catalogOffers()): LibraryInputs {
-  const planInputs: PlanInputs = { prefs: p, startDate: START, stores: [], ingredients: CATALOG,
-    offers: { byIngredient: offers, staleChains: [] } };
-  const { prices, allowed } = checkFeasibility(planInputs);
-  return { prefs: p, startDate: START, ingredients: CATALOG, offersByIngredient: offers, prices, allowedIds: new Set(allowed.map((i) => i.id)) };
+/** What the planner is given for one household. `inCatalogue` leaves ingredients out of the catalogue altogether. */
+function inputsFor(p: Preferences, inCatalogue: (id: string) => boolean = () => true): LibraryInputs {
+  const ingredients = new Map([...CATALOG].filter(([id]) => inCatalogue(id)));
+  return { prefs: p, startDate: START, ingredients, allowedIds: new Set(allowedIngredients({ prefs: p, ingredients }).map((i) => i.id)) };
 }
 
 it("filters a household's excluded dish title before planning and swapping", () => {
@@ -90,11 +88,11 @@ describe("researched Bulgarian recipes", () => {
     }
   });
 
-  it("requires a priced grain before proposing either semolina recipe", () => {
-    const p = prefs({ adults: 1, budgetEur: 200 });
+  it("proposes a semolina recipe only when its grain is in the catalogue", () => {
+    const p = prefs({ adults: 1 });
     for (const [ingredient, recipe] of [["cornmeal", "lib-bg-kachamak-sirene"], ["wheat_semolina", "lib-bg-mlyako-s-gris"]]) {
       expect(candidates(inputsFor(p), "breakfast").some(c => c.lib.id === recipe)).toBe(true);
-      const withoutGrain = inputsFor(p, catalogOffers(id => id !== ingredient));
+      const withoutGrain = inputsFor(p, id => id !== ingredient);
       expect(candidates(withoutGrain, "breakfast").some(c => c.lib.id === recipe)).toBe(false);
     }
   });
@@ -111,7 +109,7 @@ describe("researched Bulgarian recipes", () => {
     const allergens = Object.keys(ALLERGEN_KEYWORDS);
     expect(allergens).toHaveLength(14);
     for (const allergen of allergens) {
-      const p = prefs({ allergies: [allergen], budgetEur: 300 });
+      const p = prefs({ allergies: [allergen] });
       for (const meal of ["breakfast", "lunch", "dinner", "snack"] as const) {
         expect(candidates(inputsFor(p), meal).some(x => x.lib.retailLabelReview === "pending"), allergen).toBe(false);
       }
@@ -133,15 +131,13 @@ function planned(p: Preferences) {
 }
 
 describe("menus from the library", { timeout: WEEK_TIMEOUT }, () => {
-  it("fills every slot of an omnivore week within budget, varied and fresh", () => {
-    const p = prefs({ budgetEur: 90, days: 7, mealsPerDay: 3 });
-    const { inp, plan, grocery } = planned(p);
+  it("fills every slot of an omnivore week, varied and fresh", () => {
+    const p = prefs({ days: 7, mealsPerDay: 3 });
+    const { inp, plan, list } = planned(p);
     expect(plan.days).toHaveLength(7);
     for (const d of plan.days) expect(d.meals.map((m) => m.mealType)).toEqual(mealTypesFor(3));
     expect(validatePlanSafety(plan, CATALOG, inp.allowedIds, p)).toEqual([]);
-    expect(grocery.missing).toEqual([]);
-    expect(grocery.late).toEqual([]);
-    expect(grocery.total).toBeLessThanOrEqual(90);
+    expect(list.late).toEqual([]);
     const mains = plan.days.flatMap((d) => d.meals.filter((m) => m.mealType !== "breakfast").map((m) => m.recipeId));
     expect(new Set(mains).size).toBeGreaterThanOrEqual(8);
     for (const d of plan.days) expect(new Set(d.meals.map((m) => m.recipeId)).size).toBe(d.meals.length);
@@ -159,27 +155,40 @@ describe("menus from the library", { timeout: WEEK_TIMEOUT }, () => {
     }
   });
 
+  it("lists every ingredient of the week with its amount, and nothing about products or prices", () => {
+    const { plan, list } = planned(prefs());
+    const used = new Set(plan.recipes.flatMap((r) => [...r.ingredients, ...(r.addOns ?? []).flatMap((a) => a.ingredients)].map((x) => x.ingredientId)));
+    expect(new Set(list.lines.map((l) => l.ingredientId))).toEqual(used);
+    for (const line of list.lines) {
+      expect(Object.keys(line).sort(), line.ingredientId)
+        .toEqual(expect.arrayContaining(["baseUnit", "cookBy", "ingredientId", "quantityNeeded", "risk", "shopOn", "trip"]));
+      expect(Object.keys(line).filter((k) => !["baseUnit", "cookBy", "freezeBy", "ingredientId", "quantityNeeded", "risk", "shopOn", "trip"].includes(k)))
+        .toEqual([]);
+      expect(line.quantityNeeded, line.ingredientId).toBeGreaterThan(0);
+    }
+  });
+
   it("is deterministic", () => {
-    const p = prefs({ budgetEur: 90 });
+    const p = prefs();
     expect(planned(p).plan).toEqual(planned(p).plan);
   });
 
   it.each([
-    ["vegan", prefs({ diet: "vegan", budgetEur: 80 })],
-    ["vegetarian, 4 meals", prefs({ diet: "vegetarian", budgetEur: 90, mealsPerDay: 4 })],
-    ["pescatarian", prefs({ diet: "pescatarian", budgetEur: 100 })],
-    ["halal", prefs({ diet: "halal", budgetEur: 90 })],
-    ["keto", prefs({ diet: "keto", budgetEur: 200 })],
-    ["strict low-carb", prefs({ diet: "low_carb", budgetEur: 150 })],
-    ["gluten-free", prefs({ diet: "gluten_free", budgetEur: 90 })],
-    ["milk and egg allergy", prefs({ allergies: ["milk", "eggs"], budgetEur: 90 })],
-    ["toddler (no honey, no walnuts)", prefs({ children: 1, childrenAges: [0], budgetEur: 90 })],
-    ["two weeks, 5 meals", prefs({ days: 14, mealsPerDay: 5, budgetEur: 260 })],
+    ["vegan", prefs({ diet: "vegan" })],
+    ["vegetarian, 4 meals", prefs({ diet: "vegetarian", mealsPerDay: 4 })],
+    ["pescatarian", prefs({ diet: "pescatarian" })],
+    ["halal", prefs({ diet: "halal" })],
+    ["keto", prefs({ diet: "keto" })],
+    ["strict low-carb", prefs({ diet: "low_carb" })],
+    ["gluten-free", prefs({ diet: "gluten_free" })],
+    ["high protein", prefs({ diet: "high_protein" })],
+    ["milk and egg allergy", prefs({ allergies: ["milk", "eggs"] })],
+    ["toddler (no honey, no walnuts)", prefs({ children: 1, childrenAges: [0] })],
+    ["two weeks, 5 meals", prefs({ days: 14, mealsPerDay: 5 })],
   ])("builds a safe menu: %s", (_, p) => {
-    const { inp, plan, grocery } = planned(p);
+    const { inp, plan, list } = planned(p);
     expect(validatePlanSafety(plan, CATALOG, inp.allowedIds, p)).toEqual([]);
-    expect(grocery.late).toEqual([]);
-    expect(grocery.total).toBeLessThanOrEqual(p.budgetEur);
+    expect(list.late).toEqual([]);
     const used = plan.recipes.flatMap((r) => r.ingredients.map((x) => x.ingredientId));
     if (p.diet === "vegan") expect(used.filter((id) => CATALOG.get(id)!.isAnimal || id === "honey")).toEqual([]);
     if (p.diet === "keto") expect(used.filter((id) => ["rice", "potatoes", "pasta", "bread_white", "sugar"].includes(id))).toEqual([]);
@@ -192,7 +201,7 @@ describe("menus from the library", { timeout: WEEK_TIMEOUT }, () => {
   });
 
   it("gives meat eaters a side with a vegan's shared dish", () => {
-    const p = prefs({ adults: 3, budgetEur: 120, dietGroups: [{ diet: "vegan", adults: 1, children: 0 }] });
+    const p = prefs({ adults: 3, dietGroups: [{ diet: "vegan", adults: 1, children: 0 }] });
     const { inp, plan } = planned(p);
     expect(validatePlanSafety(plan, CATALOG, inp.allowedIds, p)).toEqual([]);
     for (const r of plan.recipes) expect(r.ingredients.filter((x) => CATALOG.get(x.ingredientId)!.isAnimal), r.id).toEqual([]);
@@ -201,39 +210,23 @@ describe("menus from the library", { timeout: WEEK_TIMEOUT }, () => {
     expect(sides.every((a) => a.diet === "omnivore" && a.portions === 2)).toBe(true);
   });
 
-  it("swaps a dish too expensive for the budget for cheaper ones", () => {
-    const p = prefs({ budgetEur: 55 });
-    const { grocery } = planned(p);
-    expect(grocery.total).toBeLessThanOrEqual(55);
-  });
-
-  it.each(["request-1", "request-2", "request-3", "request-4", "request-5"])("keeps a 55 EUR menu complete with variation %s", (seed) => {
-    const inp = inputsFor(prefs({ budgetEur: 55 }));
-    const result = planFromLibrary(inp, seed);
+  it.each(["request-1", "request-2", "request-3", "request-4", "request-5"])("keeps a menu complete with variation %s", (seed) => {
+    const result = planFromLibrary(inputsFor(prefs()), seed);
     if (!result.ok) throw new Error(result.problems.join("; "));
-    expect(result.grocery.total).toBeLessThanOrEqual(55);
-    expect(result.grocery.missing).toEqual([]);
-    expect(result.grocery.late).toEqual([]);
+    expect(result.list.late).toEqual([]);
+    expect(result.plan.days).toHaveLength(7);
     expect(result.plan.days.every((d) => d.meals.length === 3)).toBe(true);
   });
 
-  it("says when no library menu fits the budget", () => {
-    // Past the up-front budget check (which needs a realistic budget), then squeezed: no menu can fit.
-    const inp = inputsFor(prefs({ budgetEur: 200 }));
-    const result = planFromLibrary({ ...inp, prefs: { ...inp.prefs, budgetEur: 20 } });
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.reason).toBe("over_budget");
-  });
-
   it("says when a meal type has no recipe the household may eat", () => {
-    const offers = catalogOffers((id) => !["oats", "eggs", "yogurt", "potatoes", "bread_white", "bread_wholegrain", "milk",
-      "tofu", "cottage_cheese", "kashkaval", "flour", "rice", "cornmeal", "wheat_semolina"].includes(id));
-    const result = planFromLibrary(inputsFor(prefs({ budgetEur: 200 }), offers));
+    const gone = ["oats", "eggs", "yogurt", "potatoes", "bread_white", "bread_wholegrain", "milk",
+      "tofu", "cottage_cheese", "kashkaval", "flour", "rice", "cornmeal", "wheat_semolina"];
+    const result = planFromLibrary(inputsFor(prefs(), (id) => !gone.includes(id)));
     expect(result).toMatchObject({ ok: false, reason: "no_recipes" });
   });
 
   it("plans meat on any day of the shopping week (frozen on shopping day)", () => {
-    const p = prefs({ budgetEur: 120, days: 7 });
+    const p = prefs({ days: 7 });
     const inp = inputsFor(p);
     const chicken = candidates(inp, "dinner").find((c) => c.lib.id === "lib-chicken-veg-pan")!;
     expect([0, 1, 2, 3, 7, 8].map(chicken.fitsDay)).toEqual([true, true, true, true, true, true]);
@@ -243,92 +236,57 @@ describe("menus from the library", { timeout: WEEK_TIMEOUT }, () => {
 });
 
 describe("swaps from the library", { timeout: WEEK_TIMEOUT }, () => {
-  const p = prefs({ budgetEur: 90 });
-  const { inp, plan, grocery } = planned(p);
-  const existing: ExistingLine[] = grocery.lines.map((l, i) => ({
-    id: `g${i}`, ingredientId: l.ingredientId, trip: l.trip, packs: l.packs, packSize: l.offer.packSize, cost: l.cost,
-    regularCost: l.regularCost, checked: false,
+  const p = prefs();
+  const { inp, plan, list } = planned(p);
+  const existing: ExistingLine[] = list.lines.map((l, i) => ({
+    id: `g${i}`, ingredientId: l.ingredientId, trip: l.trip, quantity: l.quantityNeeded, checked: false,
   }));
   const day = 3;
   const mealIndex = 1;
-  const base = { ...inp, plan, day, mealIndex, existing, portions: 2, oldTotal: grocery.total };
+  const base = { ...inp, plan, day, mealIndex, existing, portions: 2 };
+  const old = plan.recipes.find((r) => r.id === plan.days[day]!.meals[mealIndex]!.recipeId)!;
 
-  it("does not add packs merely to replace a disliked dish in a tightly allocated cart", () => {
-    const result = librarySwap({ ...base, reason: "dislike_taste" });
-    // New scraps contract: when all alternate recipes need additional food, explain the shortage.
-    if (!result.ok) {
-      expect(result.problems.some((p) => p.includes("Scraps mode") || p.includes("scraps mode"))).toBe(true);
-      return;
-    }
-    const old = plan.recipes.find((r) => r.id === plan.days[day]!.meals[mealIndex]!.recipeId)!;
+  it.each(["dislike_taste", "too_expensive"] as const)("replaces the dish with another one of the same meal (%s)", (reason) => {
+    const result = librarySwap({ ...base, reason });
+    if (!result.ok) throw new Error(result.problems.join("; "));
     expect(result.recipe.name).not.toBe(old.name);
     expect(result.recipe.mealType).toBe(old.mealType);
-    expect(result.reconciled.total).toBeLessThanOrEqual(90);
-    expect(result.reconciled.extraCost).toBeLessThanOrEqual(0.005);
     expect(validatePlanSafety(result.next, CATALOG, inp.allowedIds, p)).toEqual([]);
     expect(new Set(result.next.recipes.map((r) => r.id)).size).toBe(result.next.recipes.length);
+    // The list follows the menu: what the new dish needs is on it, and no line is both kept and replaced.
+    const onList = new Set([...result.reconciled.keep, ...result.reconciled.add].map((l) => l.ingredientId));
+    for (const item of result.recipe.ingredients) expect(onList.has(item.ingredientId), item.ingredientId).toBe(true);
+    const dropped = new Set(result.reconciled.drop.map((l) => l.id));
+    expect(result.reconciled.keep.filter((l) => dropped.has(l.id))).toEqual([]);
   });
 
-  it("never makes the list dearer when the dish was too expensive", () => {
-    const result = librarySwap({ ...base, reason: "too_expensive" });
-    if (result.ok) expect(result.reconciled.total).toBeLessThanOrEqual(grocery.total + 0.005);
-    else expect(result.problems.length).toBeGreaterThan(0);
+  it("does not offer a dish the household already turned down for this meal", () => {
+    const first = librarySwap({ ...base, reason: "dislike_taste" });
+    if (!first.ok) throw new Error(first.problems.join("; "));
+    const second = librarySwap({ ...base, reason: "dislike_taste", rejectedNames: [first.recipe.name] });
+    if (!second.ok) throw new Error(second.problems.join("; "));
+    expect(second.recipe.name).not.toBe(first.recipe.name);
+    expect(second.recipe.name).not.toBe(old.name);
   });
 
-  it("cannot waive full-day carbohydrate checks during a cart-only swap", () => {
+  it("gives an easier dish when the old one was too difficult", () => {
+    // A dinner that takes some skill is put on day 4, then rejected as too difficult.
+    const hard = candidates(inp, "dinner").find((c) => c.recipe.difficulty !== "novice" && c.fitsDay(day)
+      && !plan.recipes.some((r) => r.name === c.recipe.name));
+    expect(hard, "the library has a dinner above novice level").toBeDefined();
+    const dinner = plan.days[day]!.meals.findIndex((m) => m.mealType === "dinner");
+    const withHard = applySwap(plan, day, dinner, { ...hard!.recipe, id: "hard-dinner" });
+    const result = librarySwap({ ...base, plan: withHard, mealIndex: dinner, reason: "too_difficult" });
+    if (!result.ok) throw new Error(result.problems.join("; "));
+    expect(difficultyRank(result.recipe.difficulty)).toBeLessThan(difficultyRank(hard!.recipe.difficulty));
+  });
+
+  it("cannot waive full-day carbohydrate checks during a swap", () => {
     // An existing unrestricted week needs regeneration when the household switches to strict low-carb.
     // A one-meal swap cannot silently approve the remaining high-carbohydrate meals or use a new partial preference.
     const result = librarySwap({ ...base, prefs: { ...p, diet: "low_carb", mealsPerDay: 1 }, reason: "dislike_taste" });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.problems.some((problem) => problem.includes("130 g planning cap"))).toBe(true);
-  });
-
-  it("uses what the rest of the week leaves over", () => {
-    const rest = { ...plan, days: plan.days.map((d) => (d.day !== day ? d : { ...d, meals: d.meals.filter((_, i) => i !== mealIndex) })) };
-    expect(leftovers(rest, existing, CATALOG, 2).size).toBeGreaterThan(0);
-  });
-});
-
-describe("thin price data (only a chain's fallback prices)", { timeout: WEEK_TIMEOUT }, () => {
-  // Production on 1 Nov: the open-data prices had expired, so each store had only its chain's baseline list.
-  it.each(Object.entries(BASELINE_COVERAGE))("%s: a full, safe, varied week, gaps at an approximate price", (_, ids) => {
-    for (const p of [prefs({ budgetEur: 200 }), prefs({ adults: 2, children: 2, childrenAges: [5, 1], budgetEur: 300 })]) {
-      const offers = estimated(ids);
-      const inp = inputsFor(p, offers);
-      const result = planFromLibrary(inp);
-      if (!result.ok) throw new Error(`${result.reason}: ${result.problems.join("; ")}`);
-      expect(validatePlanSafety(result.plan, CATALOG, inp.allowedIds, p)).toEqual([]);
-      expect(result.grocery.missing).toEqual([]);
-      expect(result.grocery.late).toEqual([]);
-      // What the chain does not price is still on the list, at the national estimate (labelled as approximate).
-      for (const l of result.grocery.lines) if (!ids.includes(l.ingredientId)) expect(l.offer.source, l.ingredientId).toBe("baseline");
-      const mains = result.plan.days.flatMap((d) => d.meals.filter((m) => m.mealType !== "breakfast").map((m) => m.recipeId));
-      expect(new Set(mains).size, "distinct lunches and dinners").toBeGreaterThanOrEqual(10);
-    }
-  });
-
-  it("swaps in a close substitute and leaves seasonings to the household", () => {
-    const ids = BASELINE_COVERAGE.metro!;
-    const inp = inputsFor(prefs({ budgetEur: 200 }), catalogOffers((id) => ids.includes(id)));
-    const stew = candidates(inp, "dinner").find((c) => c.lib.id === "lib-bean-stew")!;
-    expect(stew.fromHome).toEqual(["paprika"]);
-    expect(stew.recipe.ingredients.map((x) => x.ingredientId)).toEqual(["dry_beans", "canned_tomatoes", "onions", "sunflower_oil", "salt"]);
-    const bolognese = candidates(inp, "dinner").find((c) => c.lib.id === "lib-spaghetti-bolognese");
-    expect(bolognese).toBeUndefined(); // needs beef mince, which has no stand-in
-    // Minimart sells fresh tomatoes but no tinned ones: the stew uses fresh ones, with the onion from home.
-    const mini = inputsFor(prefs({ budgetEur: 200 }), catalogOffers((id) => BASELINE_COVERAGE.minimart!.includes(id)));
-    const miniStew = candidates(mini, "dinner").find((c) => c.lib.id === "lib-bean-stew")!;
-    expect(miniStew.recipe.ingredients.map((x) => x.ingredientId)).toEqual(["dry_beans", "tomatoes", "sunflower_oil", "salt"]);
-    expect(miniStew.fromHome).toEqual(["onions", "paprika"]);
-    const result = planFromLibrary(inp);
-    if (!result.ok) throw new Error(result.problems.join("; "));
-    expect(result.plan.notes.some((n) => n.includes("от вкъщи"))).toBe(true);
-  });
-
-  it("plans a full week from one chain's fallback prices now that meat can be frozen", () => {
-    // Before freezing was counted, fresh meat fitted only days 1-2 and this pool could not fill a varied week.
-    const inp = inputsFor(prefs({ budgetEur: 200 }), catalogOffers((id) => BASELINE_COVERAGE.kaufland!.includes(id)));
-    expect(planFromLibrary(inp)).toMatchObject({ ok: true });
   });
 });
 
@@ -342,7 +300,7 @@ describe("high-protein households", { timeout: WEEK_TIMEOUT }, () => {
   };
 
   it("gets clearly more protein than the same household eating everything", () => {
-    const household = { adults: 2, children: 1, childrenAges: [8], budgetEur: 180 };
+    const household = { adults: 2, children: 1, childrenAges: [8] };
     const high = averageProtein(prefs({ ...household, diet: "high_protein" }));
     const normal = averageProtein(prefs({ ...household, diet: "omnivore" }));
     expect(high.average).toBeGreaterThanOrEqual(120);
@@ -352,20 +310,21 @@ describe("high-protein households", { timeout: WEEK_TIMEOUT }, () => {
     expect(high.plan.notes.some((n) => n.includes("g протеин на възрастен на ден"))).toBe(false);
   });
 
-  it("says how much protein a tight budget allows", () => {
-    const { plan, average } = averageProtein(prefs({ adults: 2, children: 1, childrenAges: [8], budgetEur: 90, diet: "high_protein" }));
+  it("says how much protein a small calorie target allows", () => {
+    // 1500 kcal a day leaves no room for 120 g of protein: the menu says what it reached instead of promising it.
+    const { plan, average } = averageProtein(prefs({ diet: "high_protein", calorieTargetPerAdult: 1500 }));
     expect(average).toBeLessThan(120);
     expect(plan.notes.find((n) => n.includes("g протеин на възрастен на ден"))).toContain(`${Math.round(average)} g`);
   });
 });
 
 
-describe("shopping coverage for the whole library", { timeout: WEEK_TIMEOUT }, () => {
-  it("buys enough whole packs for every recipe, including repeated servings", () => {
-    const inp = inputsFor(prefs({ budgetEur: 200 }));
+describe("list coverage for the whole library", { timeout: WEEK_TIMEOUT }, () => {
+  it("lists enough of every ingredient for every recipe, including repeated servings", () => {
+    const inp = inputsFor(prefs());
     for (const lib of LIBRARY.filter((l) => isProperMeal(l, l.meals[0]!))) {
       const recipeInputs = lib.ingredients.some(([id]) => id === "tofu")
-        ? inputsFor(prefs({ budgetEur: 200, diet: "vegan", allowTofu: true }))
+        ? inputsFor(prefs({ diet: "vegan", allowTofu: true }))
         : inp;
       const c = candidates(recipeInputs, lib.meals[0]!).find((x) => x.lib.id === lib.id);
       expect(c, lib.id).toBeDefined();
@@ -375,22 +334,21 @@ describe("shopping coverage for the whole library", { timeout: WEEK_TIMEOUT }, (
         { mealType: recipe.mealType, recipeId: recipe.id },
         { mealType: recipe.mealType, recipeId: recipe.id },
       ] }], notes: [] };
-      const grocery = buildGroceryList(plan, CATALOG, inp.offersByIngredient, 2, START, true);
-      expect(grocery.missing, lib.id).toEqual([]);
-      expect(grocery.late, lib.id).toEqual([]);
+      const list = buildIngredientList(plan, CATALOG, 2, START);
+      expect(list.late, lib.id).toEqual([]);
+      expect(new Set(list.lines.map((l) => l.ingredientId)).size, `${lib.id}: one line per ingredient`).toBe(list.lines.length);
       for (const item of recipe.ingredients) {
         const required = item.quantityPerPortion * 4 / (item.unit === "pc" ? 1 : 1000);
-        const lines = grocery.lines.filter((l) => l.ingredientId === item.ingredientId);
-        expect(lines.reduce((sum, l) => sum + l.packs * l.offer.packSize, 0), `${lib.id}: ${item.ingredientId}`)
-          .toBeGreaterThanOrEqual(required - 1e-9);
+        const lines = list.lines.filter((l) => l.ingredientId === item.ingredientId);
+        expect(lines.reduce((sum, l) => sum + l.quantityNeeded, 0), `${lib.id}: ${item.ingredientId}`)
+          .toBeGreaterThanOrEqual(required - SAME_AMOUNT);
       }
-      expect(grocery.total, lib.id).toBe(Math.round(grocery.lines.reduce((sum, l) => sum + l.cost, 0) * 100) / 100);
     }
   });
 });
 
 describe("varied and balanced weeks", { timeout: WEEK_TIMEOUT }, () => {
-  const family = prefs({ adults: 2, children: 1, childrenAges: [8], budgetEur: 120 });
+  const family = prefs({ adults: 2, children: 1, childrenAges: [8] });
   const plan = (p: Preferences, seed: string) => {
     const r = planFromLibrary(inputsFor(p), seed);
     if (!r.ok) throw new Error(`${r.reason}: ${r.problems.join("; ")}`);
@@ -423,8 +381,8 @@ describe("varied and balanced weeks", { timeout: WEEK_TIMEOUT }, () => {
     }
   });
 
-  it("keeps eggs to about ten per adult a week when the stores offer other protein", () => {
-    const pl = plan(prefs({ adults: 2, children: 2, childrenAges: [5, 1], budgetEur: 300 }), "eggs");
+  it("keeps eggs to about ten per adult a week when the household eats other protein", () => {
+    const pl = plan(prefs({ adults: 2, children: 2, childrenAges: [5, 1] }), "eggs");
     const eggs = pl.days.flatMap((d) => d.meals).reduce((sum, m) =>
       sum + pl.recipes.find((r) => r.id === m.recipeId)!.ingredients.filter((x) => x.ingredientId === "eggs")
         .reduce((n, x) => n + x.quantityPerPortion, 0), 0);
@@ -443,12 +401,10 @@ describe("varied and balanced weeks", { timeout: WEEK_TIMEOUT }, () => {
   });
 });
 
-describe("variety with real-world thin coverage (METRO's open data)", { timeout: WEEK_TIMEOUT }, () => {
-  const FILLER = ["lib-eggs-potatoes-pan", "lib-peas-eggs", "lib-potato-omelette", "lib-tomato-egg-toast", "lib-savory-oats-egg",
-    "lib-chicken-rice-pan", "lib-rice-peas-carrots"];
+describe("variety for a family with small children", { timeout: WEEK_TIMEOUT }, () => {
   it("draws on the whole library and differs between generations", () => {
-    const p = prefs({ adults: 2, children: 2, childrenAges: [5, 1], budgetEur: 300 });
-    const inp = inputsFor(p, estimated(BASELINE_COVERAGE.metro!));
+    const p = prefs({ adults: 2, children: 2, childrenAges: [5, 1] });
+    const inp = inputsFor(p);
     expect(candidates(inp, "lunch").length).toBeGreaterThanOrEqual(50);
     expect(candidates(inp, "breakfast").length).toBeGreaterThanOrEqual(20);
     const weeks = ["menu-a", "menu-b", "menu-c"].map((seed) => {
@@ -456,7 +412,6 @@ describe("variety with real-world thin coverage (METRO's open data)", { timeout:
       if (!r.ok) throw new Error(r.problems.join("; "));
       return new Set(r.plan.days.flatMap((d) => d.meals.map((m) => m.recipeId.replace(/-(breakfast|lunch|dinner|snack)$/, ""))));
     });
-    for (const w of weeks) for (const id of FILLER) expect(w.has(id), id).toBe(false);
     const jaccard = (a: Set<string>, b: Set<string>) => [...a].filter((x) => b.has(x)).length / new Set([...a, ...b]).size;
     expect(jaccard(weeks[0]!, weeks[1]!)).toBeLessThan(0.5);
     expect(jaccard(weeks[1]!, weeks[2]!)).toBeLessThan(0.5);
@@ -465,10 +420,10 @@ describe("variety with real-world thin coverage (METRO's open data)", { timeout:
 
 describe("meat-eating households and real meals (user report, 13 Nov 2026)", { timeout: WEEK_TIMEOUT }, () => {
   const LAND_MEAT = new Set(["chicken", "turkey", "pork", "beef", "mince"]);
-  const proteinOf = (name: string) => LIBRARY.find((l) => l.name.bg === name)?.protein;
+  const proteinOf = (name: string) => ALL_RECIPES.find((l) => l.name.bg === name)?.protein;
   for (const [label, p] of [
-    ["two adults, 300 EUR, 6 days", prefs({ adults: 2, budgetEur: 300, days: 6 })],
-    ["family 2+2, 300 EUR, 7 days", prefs({ adults: 2, children: 2, childrenAges: [9, 6], budgetEur: 300, days: 7 })],
+    ["two adults, 6 days", prefs({ adults: 2, days: 6 })],
+    ["family 2+2, 7 days", prefs({ adults: 2, children: 2, childrenAges: [9, 6], days: 7 })],
   ] as const) {
     it(`puts meat on the table every day: ${label}`, () => {
       const { plan } = planned(p);
@@ -480,17 +435,7 @@ describe("meat-eating households and real meals (user report, 13 Nov 2026)", { t
     });
   }
   it("never serves a single item as a meal", () => {
-    const { plan } = planned(prefs({ adults: 2, budgetEur: 300, days: 7, mealsPerDay: 4 }));
+    const { plan } = planned(prefs({ adults: 2, days: 7, mealsPerDay: 4 }));
     for (const r of plan.recipes) expect(r.ingredients.length, r.name).toBeGreaterThanOrEqual(2);
-  });
-});
-
-describe("a comfortable budget never breaks a diet", { timeout: WEEK_TIMEOUT }, () => {
-  // The preference for better proteins (budgetPolicy.ts) once pushed a keto week over its carbohydrate cap.
-  it.each(["keto", "low_carb", "vegan", "gluten_free", "high_protein"] as const)("plans %s at 400 EUR", (diet) => {
-    const p = prefs({ diet, budgetEur: 400 });
-    const { inp, plan, grocery } = planned(p);
-    expect(validatePlanSafety(plan, CATALOG, inp.allowedIds, p)).toEqual([]);
-    expect(grocery.total).toBeLessThanOrEqual(p.budgetEur);
   });
 });

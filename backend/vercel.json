@@ -37,10 +37,6 @@
     {
       "path": "/api/cron/normalize?job=board",
       "schedule": "30 8 * * 1"
-    },
-    {
-      "path": "/api/cron/normalize",
-      "schedule": "15 7 * * *"
     }
   ],
   "headers": [

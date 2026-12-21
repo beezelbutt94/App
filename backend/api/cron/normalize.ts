@@ -1,6 +1,10 @@
 /**
- * GET /api/cron/normalize — Vercel cron (daily). Sends products the rule-based matcher could not
- * map or size to the AI Data Structurer, in batches, and stores confident results.
+ * GET /api/cron/normalize?job=board — Vercel cron (weekly): a marketing draft for the administrator's review queue.
+ *
+ * GET /api/cron/normalize — the product normaliser of the former price pipeline: it sends products the rule-based
+ * matcher could not map or size to the AI Data Structurer and stores confident results. КоШиЯм plans recipes only,
+ * so it is no longer scheduled (vercel.json); it answers only with the cron secret and does nothing unless
+ * AI_NORMALIZATION_ENABLED=1.
  */
 import { structureProducts } from "../../src/ai/agents.js";
 import { aiUnavailable } from "../../src/ai/client.js";

@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { adultCarbCeiling, adultFatCeiling, nutritionFeedback, planningAdvice, recipeProfile, recalculatePlanCalories } from "../src/domain/planningQuality.js";
-import { finalList } from "../src/planner/generate.js";
 import type { PlanDraft } from "../src/domain/types.js";
 import { catalog } from "./catalog.js";
-import { offer, prefs } from "./fixtures.js";
+import { prefs } from "./fixtures.js";
 
 const ricePlan: PlanDraft = {
   recipes: [{ id: "rice", name: "Rice", mealType: "dinner", prepMinutes: 20, kcalPerPortion: 2200,
@@ -59,24 +58,5 @@ describe("deterministic nutrition checks", () => {
     expect(nutritionFeedback(ricePlan, prefs({ mealsPerDay: 1 }), catalog())).toEqual([]);
     expect(planningAdvice(prefs({ locale: "en", children: 2, childrenAges: [5, 1] })).join(" "))
       .toContain("do not follow adults' calorie restriction");
-  });
-});
-
-describe("whole-pack spending and reserve", () => {
-  it("does not spend a price-change reserve on an optional premium upgrade", () => {
-    const ingredients = catalog();
-    const plan: PlanDraft = { ...ricePlan, recipes: [{ ...ricePlan.recipes[0]!,
-      ingredients: [{ ingredientId: "apples", quantityPerPortion: 100, unit: "g" }] }],
-    days: [{ day: 0, meals: [{ mealType: "dinner", recipeId: "rice" }] }] };
-    const offers = new Map([["apples", [
-      offer({ ingredientId: "apples", packSize: 1, price: 10, qualityScore: 50 }),
-      offer({ ingredientId: "apples", packSize: 1, price: 95, qualityScore: 95 }),
-    ]]]);
-    const grocery = finalList(plan, { prefs: prefs({ adults: 1, days: 1, budgetEur: 100 }),
-      ingredients, startDate: "2026-11-02", offers: { byIngredient: offers, staleChains: [] } });
-    expect(grocery.total).toBe(10);
-    expect(grocery.lines[0]!.packs).toBe(1);
-    expect(grocery.lines[0]!.leftover).toBeCloseTo(0.9);
-    // The 90% ceiling is for optional upgrades; nutrition/essential purchases may use the actual budget.
   });
 });

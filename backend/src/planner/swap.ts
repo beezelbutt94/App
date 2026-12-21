@@ -1,29 +1,27 @@
 /**
- * Swap one meal of a finished menu (see src/domain/swap.ts for the rules). The current shopping
- * list is loaded from the database — never trusted from the client — so leftovers, ticked-off
- * items and the remaining budget are always the real ones.
+ * Swap one meal of a finished menu (see src/domain/swap.ts for the rules). The menu's ingredient list is loaded
+ * from the database — never trusted from the client — so the lines the household has ticked off are the real ones.
  */
-import { assertReviewedLines, labelHold, requireLabelService, reviewedInventory } from "./labelInventory.js";
 import { bookRecipe, type BookEntry } from "../domain/bookRecipe.js";
 import { draftReplacement } from "../ai/agents.js";
 import { AiError } from "../ai/client.js";
-import { addDays, bestUnitPrices, withFreezeNote } from "../domain/grocery.js";
-import { atHome, withPantry } from "../domain/pantry.js";
-import { effectiveAllergies, validatePlanSafety } from "../domain/safety.js";
-import { withoutAllergenProducts } from "../domain/productChecks.js";
+import { shortLifeIngredients } from "../board/guards.js";
+import { addDays, withFreezeNote } from "../domain/grocery.js";
+import { auditListCoverage } from "../domain/groceryCoverageAudit.js";
+import { eggQuantityProblems, nutritionFeedback, recalculatePlanCalories } from "../domain/planningQuality.js";
+import { validatePlanSafety } from "../domain/safety.js";
 import {
-  applySwap, freshRecipeId, leftovers, planFromStored, reasonProblems, reconcileGrocery, withoutSlot,
-  type ExistingLine, type StoredPlan, type SwapReason,
+  applySwap, freshRecipeId, planFromStored, reasonProblems, reconcileList,
+  type ExistingLine, type Reconciled, type StoredPlan, type SwapReason,
 } from "../domain/swap.js";
-import { loyaltyColumn, weighedColumns, type Recipe } from "../domain/types.js";
+import type { Ingredient, Locale, PlanDraft, Recipe } from "../domain/types.js";
 import { env } from "../env.js";
-import { cartQuantityProblems, scrapsProblems, shortLifeIngredients } from "../board/guards.js";
-import { nutritionFeedback, recalculatePlanCalories } from "../domain/planningQuality.js";
 import { librarySwap } from "../library/planner.js";
 import { HttpError } from "../http.js";
 import { db, must } from "../supabase.js";
-import { loadIngredients, loadOffers, loadPreferences, loadStores, withEstimates } from "./data.js";
-import { allowedIngredients, MAX_ATTEMPTS, PlanningError, storedRecipe } from "./generate.js";
+import { hasAllergies, requireAllergyService } from "./allergyHold.js";
+import { loadIngredients, loadPreferences } from "./data.js";
+import { allowedIngredients, listRow, MAX_ATTEMPTS, PlanningError, storedRecipe } from "./generate.js";
 
 export interface SwapRequest {
   userId: string;
@@ -31,40 +29,22 @@ export interface SwapRequest {
   day: number;
   mealIndex: number;
   reason: SwapReason;
-  today: string;
   /** A recipe from the user's own book instead of a generated one. */
   draftId?: string;
 }
 
 interface MenuRow {
-  id: string; status: string; start_date: string; days: number; budget_eur: number; store_ids: string[];
-  household_portions: number; plan: StoredPlan; cost_breakdown: Record<string, unknown> | null; locale: "bg" | "en";
+  id: string; status: string; start_date: string; days: number; household_portions: number; plan: StoredPlan; locale: Locale;
 }
 
-interface GroceryRow {
-  id: string; ingredient_id: string; trip: number; packs: number; pack_size: number | null; quantity_needed: number;
-  cost_eur: number; regular_cost_eur: number; checked: boolean; display_name: string; store_id: string | null;
-  unit_price_eur: number; risk: string; cook_by: string | null; product_id: string | null; price_source: string; sold_by_weight: boolean;
-}
+interface ListRow { id: string; ingredient_id: string; trip: number; quantity_needed: number; checked: boolean }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
-const GROCERY_COLUMNS =
-  "id, ingredient_id, trip, packs, pack_size, quantity_needed, cost_eur, regular_cost_eur, checked, display_name, store_id, unit_price_eur, risk, cook_by, product_id, price_source, sold_by_weight";
+export interface SwapResult { recipe: ReturnType<typeof storedRecipe>; attempts: number }
 
-/** Pack size for rows saved before grocery_items.pack_size existed: from the stored cost breakdown. */
-function packSizeOf(row: GroceryRow, breakdown: Record<string, unknown> | null): number {
-  if (row.pack_size) return Number(row.pack_size);
-  const lines = (breakdown?.lines as { ingredient_id: string; product: string; pack_size: number }[] | undefined) ?? [];
-  const match = lines.find((l) => l.ingredient_id === row.ingredient_id && l.product === row.display_name) ??
-    lines.find((l) => l.ingredient_id === row.ingredient_id);
-  // Unknown: assume the packs hold exactly what was needed (never over-promises leftovers).
-  return match?.pack_size ? Number(match.pack_size) : Number(row.quantity_needed) / row.packs;
-}
-
-export async function swapMeal(req: SwapRequest) {
+export async function swapMeal(req: SwapRequest): Promise<SwapResult> {
   const menu = must(
     await db().from("menus")
-      .select("id, status, start_date, days, budget_eur, store_ids, household_portions, plan, cost_breakdown, locale")
+      .select("id, status, start_date, days, household_portions, plan, locale")
       .eq("id", req.menuId).eq("user_id", req.userId).maybeSingle(),
     "load menu",
   ) as MenuRow | null;
@@ -73,14 +53,9 @@ export async function swapMeal(req: SwapRequest) {
 
   const prefs = await loadPreferences(req.userId);
   if (!prefs) throw new HttpError(409, "onboarding_incomplete", "Complete onboarding first");
-  requireLabelService(prefs);
-  const allergies = effectiveAllergies(prefs).sort();
-  // Older menus could silently omit pantry seasonings. An ingredient-only cart cannot prove the original labels.
-  if (allergies.length && (req.draftId || JSON.stringify(menu.cost_breakdown?.reviewed_pack_allergies) !== JSON.stringify(allergies))) {
-    throw labelHold(prefs);
-  }
-  // The menu's own budget, length and stores; today's allergies and diet (stricter is always safe).
-  Object.assign(prefs, { budgetEur: Number(menu.budget_eur), days: menu.days, storeIds: menu.store_ids, locale: menu.locale });
+  requireAllergyService(prefs);
+  // The menu's own length and language; today's allergies, diet and exclusions (stricter is always safe).
+  Object.assign(prefs, { days: menu.days, locale: menu.locale });
 
   const plan = planFromStored(menu.plan);
   const dayPlan = plan.days.find((d) => d.day === req.day);
@@ -90,45 +65,22 @@ export async function swapMeal(req: SwapRequest) {
   // A later preference change cannot turn an existing full-day plan into a partial-plan validation bypass.
   prefs.mealsPerDay = Math.max(...plan.days.map((d) => d.meals.length));
 
-  const stores = await loadStores(menu.store_ids);
-  const [rawIngredients, liveOffers, rows] = await Promise.all([
+  const [catalogue, rows, earlier] = await Promise.all([
     loadIngredients(),
-    loadOffers(stores, req.today), // prices as they are now, for anything still to be bought
-    db().from("grocery_items").select(GROCERY_COLUMNS).eq("menu_id", menu.id),
+    db().from("grocery_items").select("id, ingredient_id, trip, quantity_needed, checked").eq("menu_id", menu.id),
+    db().from("menu_swaps").select("old_recipe_name").eq("menu_id", menu.id).eq("day", req.day).eq("meal_index", req.mealIndex),
   ]);
-  const scoped = shortLifeIngredients(rawIngredients);
-  // A product's name can declare an allergen its ingredient lacks ("хляб с орехи"): it is dropped first. A household
-  // with allergies then keeps only the packs whose label was reviewed.
-  const inputs = reviewedInventory({ prefs, startDate: menu.start_date, stores, ingredients: scoped,
-    offers: withEstimates(withoutAllergenProducts(liveOffers, scoped, allergies), scoped, stores) });
-  const { ingredients, offers } = inputs;
-  if (allergies.length) prefs.pantry = [];
-  const grocery = must(rows, "load grocery list") as GroceryRow[];
-  if (allergies.length) {
-    // All checked and unchecked lines survive as possible leftovers. Never approve them by ingredient or display text alone.
-    if (!grocery.length || grocery.some(row => row.sold_by_weight !== false || !row.product_id ||
-      !["scraper","kzp_open_data"].includes(row.price_source) || !offers.byIngredient.get(row.ingredient_id)?.some(o =>
-        o.productId === row.product_id && o.storeId === row.store_id && o.packSize === Number(row.pack_size) && o.name === row.display_name))) throw labelHold(prefs);
-    const allRecipes = [...plan.recipes, ...(plan.little ?? []).flatMap(m => m.recipes)];
-    if (allRecipes.some(r => [...r.ingredients, ...(r.addOns ?? []).flatMap(a => a.ingredients)].some(i => !ingredients.has(i.ingredientId)))) throw labelHold(prefs);
-  }
-  const existing: ExistingLine[] = grocery.map((r) => ({
-    id: r.id, ingredientId: r.ingredient_id, trip: r.trip, packs: r.packs, packSize: packSizeOf(r, menu.cost_breakdown),
-    cost: Number(r.cost_eur), regularCost: Number(r.regular_cost_eur), checked: r.checked,
+  const ingredients = shortLifeIngredients(catalogue);
+  const existing: ExistingLine[] = (must(rows, "load ingredient list") as ListRow[]).map((r) => ({
+    id: r.id, ingredientId: r.ingredient_id, trip: r.trip, quantity: Number(r.quantity_needed), checked: r.checked,
   }));
-  const home = atHome(prefs, ingredients);
-  const prices = withPantry(bestUnitPrices(offers.byIngredient, prefs.avoidLowQuality), home);
-  const cartIds = new Set([...existing.map((l) => l.ingredientId), ...home]);
-  const available = new Map<string, number>();
-  for (const l of existing) available.set(`${l.trip}:${l.ingredientId}`, (available.get(`${l.trip}:${l.ingredientId}`) ?? 0) + l.packs * l.packSize);
-  const allowed = allowedIngredients(inputs, prices).filter((i) => cartIds.has(i.id));
+  // What the household already turned down for this very meal is not offered again.
+  const turnedDown = [...new Set((must(earlier, "load earlier swaps") as { old_recipe_name: string }[]).map((s) => s.old_recipe_name))];
+  const allowed = allowedIngredients({ prefs, ingredients });
   const allowedIds = new Set(allowed.map((i) => i.id));
   const portions = Number(menu.household_portions);
-  const oldTotal = round2(existing.reduce((s, l) => s + l.cost, 0));
-  const rest = withoutSlot(plan, req.day, req.mealIndex);
-  const free = leftovers(rest, existing, ingredients, portions);
-  const others = [...new Set(rest.days.flatMap((d) => d.meals.map((m) => plan.recipes.find((r) => r.id === m.recipeId)?.name ?? "")))]
-    .filter(Boolean);
+  const context: SwapContext = { menu, req, locale: prefs.locale, ingredients, portions, rejected };
+  const lower = (name: string) => name.trim().toLowerCase();
 
   if (req.draftId) {
     const entry = must(await db().from("personal_recipe_drafts")
@@ -138,51 +90,41 @@ export async function swapMeal(req: SwapRequest) {
     const built = bookRecipe(entry, slot.mealType, freshRecipeId(plan, `book-${entry.id.slice(0, 8)}`), ingredients, prefs);
     if (!built.ok) throw new PlanningError("unsafe", "This recipe cannot be used in the menu", { problems: built.problems });
     const recipe = built.recipe;
-    // Any ingredient the household may eat and the stores sell; extra packs may be bought within the budget.
-    const bookAllowed = new Set(allowedIngredients(inputs, prices).map((i) => i.id));
     const next = applySwap(plan, req.day, req.mealIndex, recipe);
-    const reconciled = reconcileGrocery(next, existing, ingredients, offers.byIngredient, portions, menu.start_date,
-      prefs.avoidLowQuality, home);
-    const used = new Set(recipe.ingredients.map((x) => x.ingredientId));
+    const reconciled = reconcileList(next, existing, ingredients, portions, menu.start_date);
     const problems = [
-      ...validatePlanSafety({ recipes: [recipe], days: [], notes: [] }, ingredients, bookAllowed, prefs).map((v) => `${v.detail}`),
-      ...reconciled.missing.map((id) => `${id} cannot be bought in the chosen stores.`),
-      ...reconciled.late.filter((l) => used.has(l.ingredientId)).map((l) => `${l.ingredientId} would spoil before day ${l.day + 1}.`),
-      ...(reconciled.total > prefs.budgetEur ? [`The list would cost ${reconciled.total.toFixed(2)} EUR, over the ${prefs.budgetEur.toFixed(2)} EUR budget.`] : []),
-      ...(recipe.name.trim().toLowerCase() === rejected.name.trim().toLowerCase() ? ["This is the meal being replaced."] : []),
+      ...validatePlanSafety({ recipes: [recipe], days: [], notes: [] }, ingredients, allowedIds, prefs).map((v) => `${v.detail}`),
+      ...lateProblems(recipe, reconciled),
+      ...(lower(recipe.name) === lower(rejected.name) ? ["This is the meal being replaced."] : []),
     ];
-    if (problems.length) throw new PlanningError(reconciled.total > prefs.budgetEur ? "over_budget" : "unsafe", "This recipe cannot replace the meal", { problems });
-    await saveSwap(menu, req, prefs.locale, ingredients, recipe, rejected, next, reconciled, stores, oldTotal);
-    return { recipe: storedRecipe(recipe, nameFn(ingredients, prefs.locale), portions, ingredients),
-      extraCostEur: reconciled.extraCost, totalCostEur: reconciled.total, attempts: 1 };
+    if (problems.length) throw new PlanningError("unsafe", "This recipe cannot replace the meal", { problems });
+    return saveSwap(context, recipe, next, reconciled, 1);
   }
 
   // The recipe library first (code only); the AI only when no library recipe passes every check.
-  const mode = allergies.length ? "library" : env().PLANNER;
+  const mode = hasAllergies(prefs) ? "library" : env().PLANNER;
   if (mode !== "ai") {
-    const pick = librarySwap({ prefs, startDate: menu.start_date, ingredients, offersByIngredient: offers.byIngredient, prices,
-      allowedIds, plan, day: req.day, mealIndex: req.mealIndex, reason: req.reason, existing, portions, oldTotal });
-    if (pick.ok) {
-      assertReviewedLines(inputs, pick.reconciled.add);
-      await saveSwap(menu, req, prefs.locale, ingredients, pick.recipe, rejected, pick.next, pick.reconciled, stores, oldTotal);
-      return { recipe: storedRecipe(pick.recipe, nameFn(ingredients, prefs.locale), portions, ingredients),
-        extraCostEur: pick.reconciled.extraCost, totalCostEur: pick.reconciled.total, attempts: 1 };
-    }
+    const pick = librarySwap({ prefs, startDate: menu.start_date, ingredients, allowedIds, plan, day: req.day,
+      mealIndex: req.mealIndex, reason: req.reason, existing, portions, rejectedNames: turnedDown,
+      variationSeed: `${menu.id}|${turnedDown.length}` });
+    if (pick.ok) return saveSwap(context, pick.recipe, pick.next, pick.reconciled, 1);
     if (mode === "library") {
-      const budget = pick.problems.some((p) => p.includes("over budget") || p.includes("more expensive"));
-      throw new PlanningError(budget ? "over_budget" : "unsafe", "No library recipe fits this swap", { problems: pick.problems.slice(0, 10) });
+      throw new PlanningError("no_recipes", "No library recipe fits this swap", { problems: pick.problems.slice(0, 10) });
     }
   }
 
+  const others = [...new Set(plan.days.flatMap((d) => d.meals
+    .filter((_, index) => !(d.day === req.day && index === req.mealIndex))
+    .map((m) => plan.recipes.find((r) => r.id === m.recipeId)?.name ?? "")))].filter(Boolean);
+  const refused = new Set(turnedDown.map(lower));
   let feedback: string[] = [];
   let lastProblem: PlanningError | null = null;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let draft: Omit<Recipe, "id">;
     try {
       draft = await draftReplacement({
-        prefs, portions, ingredients: allowed, prices, mealType: slot.mealType, day: req.day, reason: req.reason,
-        rejected, otherMeals: others, leftovers: free, headroomEur: prefs.budgetEur - oldTotal, feedback,
-        owner: { userId: req.userId, menuId: menu.id },
+        prefs, portions, ingredients: allowed, mealType: slot.mealType, day: req.day, reason: req.reason,
+        rejected, otherMeals: others, turnedDown, feedback, owner: { userId: req.userId, menuId: menu.id },
       });
     } catch (err) {
       if (!(err instanceof AiError)) throw err;
@@ -194,44 +136,41 @@ export async function swapMeal(req: SwapRequest) {
     const recipe = recalculatePlanCalories({ recipes: [{ ...draft, id: freshRecipeId(plan, rejected.id) }], days: [], notes: [] }, ingredients).recipes[0]!;
     const next = applySwap(plan, req.day, req.mealIndex, recipe);
     const safety = validatePlanSafety({ recipes: [recipe], days: [], notes: [] }, ingredients, allowedIds, prefs);
-    const reconciled = reconcileGrocery(next, existing, ingredients, offers.byIngredient, portions, menu.start_date,
-      prefs.avoidLowQuality, home);
-    const used = new Set(recipe.ingredients.map((x) => x.ingredientId));
+    const reconciled = reconcileList(next, existing, ingredients, portions, menu.start_date);
     const problems = [
-      ...scrapsProblems(recipe, cartIds),
-      ...cartQuantityProblems(next, ingredients, prefs, available, home, portions),
       ...nutritionFeedback(next, prefs, ingredients, true),
+      ...eggQuantityProblems(next, portions),
       ...safety.map((v) => `${v.detail}. Do not use it.`),
-      ...reconciled.missing.map((id) => `${id} cannot be bought in the chosen stores.`),
-      ...reconciled.late.filter((l) => used.has(l.ingredientId))
-        .map((l) => `${l.ingredientId} would spoil by ${l.cookBy}, before day ${l.day + 1}; use something that keeps.`),
-      ...(reconciled.total > prefs.budgetEur
-        ? [`The extra items cost ${reconciled.extraCost.toFixed(2)} EUR, which puts the list ${(reconciled.total - prefs.budgetEur).toFixed(2)} EUR over budget.`]
-        : []),
-      ...reasonProblems(req.reason, rejected, recipe, oldTotal, reconciled.total),
-      ...(reconciled.extraCost > 0.005 ? ["Scraps mode cannot buy any extra packs."] : []),
+      ...lateProblems(recipe, reconciled).map((p) => `${p}; use something that keeps.`),
+      ...reasonProblems(req.reason, rejected, recipe),
+      ...(refused.has(lower(recipe.name)) ? [`"${recipe.name}" was already turned down for this meal; suggest a different dish.`] : []),
     ];
     if (problems.length) {
-      lastProblem = new PlanningError(safety.length ? "unsafe" : "over_budget", "The replacement did not pass the checks", { problems });
+      lastProblem = new PlanningError(safety.length ? "unsafe" : "ai_failed", "The replacement did not pass the checks", { problems });
       feedback = problems;
       continue;
     }
-    await saveSwap(menu, req, prefs.locale, ingredients, recipe, rejected, next, reconciled, stores, oldTotal);
-    return { recipe: storedRecipe(recipe, nameFn(ingredients, prefs.locale), portions, ingredients), extraCostEur: reconciled.extraCost,
-      totalCostEur: reconciled.total, attempts: attempt };
+    return saveSwap(context, recipe, next, reconciled, attempt);
   }
   throw lastProblem ?? new PlanningError("ai_failed", "Swap failed");
 }
 
-const nameFn = (ingredients: Awaited<ReturnType<typeof loadIngredients>>, locale: "bg" | "en") => (id: string) => {
+/** Fresh food the new dish would use after it has spoiled. */
+function lateProblems(recipe: Recipe, reconciled: Reconciled): string[] {
+  const used = new Set([...recipe.ingredients, ...(recipe.addOns ?? []).flatMap((a) => a.ingredients)].map((x) => x.ingredientId));
+  return reconciled.late.filter((l) => used.has(l.ingredientId))
+    .map((l) => `${l.ingredientId} would spoil by ${l.cookBy}, before day ${l.day + 1}`);
+}
+
+const nameFn = (ingredients: Map<string, Ingredient>, locale: Locale) => (id: string) => {
   const i = ingredients.get(id);
   return i ? (locale === "bg" ? i.nameBg : i.nameEn) : id;
 };
 
 /** menus.plan after a swap: the new recipes and days, and the freezer note rebuilt for what now waits past its fridge life. */
 export function swappedStoredPlan(
-  stored: StoredPlan, next: ReturnType<typeof applySwap>, freeze: readonly string[], startDate: string, portions: number,
-  ingredients: Awaited<ReturnType<typeof loadIngredients>>, name: (ingredientId: string) => string, locale: "bg" | "en",
+  stored: StoredPlan, next: PlanDraft, freeze: readonly string[], startDate: string, portions: number,
+  ingredients: Map<string, Ingredient>, name: (ingredientId: string) => string, locale: Locale,
   cookFirst: (date: string) => string[],
 ) {
   return {
@@ -246,84 +185,42 @@ export function swappedStoredPlan(
   };
 }
 
-async function saveSwap(
-  menu: MenuRow, req: SwapRequest, locale: "bg" | "en", ingredients: Awaited<ReturnType<typeof loadIngredients>>,
-  recipe: Recipe, rejected: Recipe, next: ReturnType<typeof applySwap>, reconciled: ReturnType<typeof reconcileGrocery>,
-  stores: Awaited<ReturnType<typeof loadStores>>, oldTotal: number,
-) {
+interface SwapContext {
+  menu: MenuRow; req: SwapRequest; locale: Locale; ingredients: Map<string, Ingredient>; portions: number; rejected: Recipe;
+}
+
+async function saveSwap(ctx: SwapContext, recipe: Recipe, next: PlanDraft, reconciled: Reconciled, attempts: number): Promise<SwapResult> {
+  const { menu, req, locale, ingredients, portions, rejected } = ctx;
   const name = nameFn(ingredients, locale);
-  const portions = Number(menu.household_portions);
+  // The list as it will stand: what stays plus what is added must cover every dish of the swapped week.
+  const gaps = auditListCoverage(next, ingredients, portions, {
+    lines: [...reconciled.keep.map((l) => ({ ingredientId: l.ingredientId, trip: l.trip, quantityNeeded: l.quantity })), ...reconciled.add],
+    late: [],
+  });
+  if (gaps.length) throw new PlanningError("ai_failed", "Cannot save an incomplete ingredient list", { problems: gaps });
+
   if (reconciled.add.length) {
     must(await db().from("grocery_items").insert(reconciled.add.map((l) => ({
-      menu_id: menu.id,
-      user_id: req.userId,
-      ingredient_id: l.ingredientId,
-      product_id: l.offer.productId,
-      store_id: l.offer.storeId,
-      ...weighedColumns(l.offer, l.offer.source === "baseline" ? name(l.ingredientId) : l.offer.name, locale),
-      trip: l.trip,
-      shop_on: l.shopOn,
-      packs: l.packs,
-      pack_size: l.offer.packSize,
-      quantity_needed: Math.round(l.quantityNeeded * 10000) / 10000,
-      unit: ingredients.get(l.ingredientId)?.baseUnit ?? "kg",
-      unit_price_eur: l.unitPrice,
-      cost_eur: l.cost,
-      regular_cost_eur: l.regularCost,
-      is_promo: l.isPromo,
-      ...loyaltyColumn(l.offer),
-      risk: l.risk,
-      cook_by: l.cookBy,
-      category: ingredients.get(l.ingredientId)?.category ?? "other",
-      price_source: l.priceSource,
-    }))), "add grocery items");
+      menu_id: menu.id, user_id: req.userId, ...listRow(l, ingredients.get(l.ingredientId)!, locale),
+    }))), "add list lines");
   }
   if (reconciled.drop.length) {
+    // A line ticked off in the meantime stays: what the household already has is never taken off its list.
     must(await db().from("grocery_items").delete().in("id", reconciled.drop.map((l) => l.id)).eq("checked", false),
-      "drop grocery items");
+      "drop list lines");
   }
 
-  // Totals, the cost breakdown and "cook first" are rebuilt from the list as it now stands.
-  const rows = must(await db().from("grocery_items").select(GROCERY_COLUMNS).eq("menu_id", menu.id), "reload grocery list") as GroceryRow[];
-  const total = round2(rows.reduce((s, r) => s + Number(r.cost_eur), 0));
-  const regularTotal = round2(rows.reduce((s, r) => s + Number(r.regular_cost_eur), 0));
-  const storeName = new Map(stores.map((s) => [s.id, s.name]));
-  const perStore = new Map<string, number>();
-  for (const r of rows) perStore.set(r.store_id ?? "?", (perStore.get(r.store_id ?? "?") ?? 0) + Number(r.cost_eur));
-  const costBreakdown = {
-    ...(menu.cost_breakdown ?? {}),
-    budget_eur: Number(menu.budget_eur),
-    total_eur: total,
-    regular_total_eur: regularTotal,
-    savings_eur: round2(regularTotal - total),
-    remaining_budget_eur: round2(Number(menu.budget_eur) - total),
-    per_store: [...perStore].map(([id, t]) => ({ store_id: id, name: storeName.get(id) ?? id, total_eur: round2(t) })),
-    lines: rows.map((r) => {
-      const packSize = packSizeOf(r, menu.cost_breakdown);
-      return {
-        ingredient_id: r.ingredient_id,
-        name: name(r.ingredient_id),
-        product: r.display_name,
-        packs: r.packs,
-        pack_size: packSize,
-        unit_price_eur: Number(r.unit_price_eur),
-        regular_price_eur: round2(Number(r.regular_cost_eur) / r.packs),
-        cost_eur: Number(r.cost_eur),
-        saved_eur: round2(Number(r.regular_cost_eur) - Number(r.cost_eur)),
-        formula: `${r.packs} × ${Number(r.unit_price_eur).toFixed(2)} € = ${Number(r.cost_eur).toFixed(2)} €`,
-      };
-    }),
-  };
   const cookFirst = (date: string) =>
-    rows.filter((r) => r.risk === "high" && r.cook_by === date).map((r) => name(r.ingredient_id));
+    reconciled.lines.filter((l) => l.risk === "high" && l.cookBy === date).map((l) => name(l.ingredientId));
   const storedPlan = swappedStoredPlan(menu.plan, next, reconciled.freeze, menu.start_date, portions, ingredients, name, locale, cookFirst);
+  // A menu made before prices were removed still carries its totals; they no longer describe the list, so they go.
   must(await db().from("menus").update({
-    plan: storedPlan, total_cost_eur: total, regular_cost_eur: regularTotal, savings_eur: round2(regularTotal - total),
-    cost_breakdown: costBreakdown,
+    plan: storedPlan, total_cost_eur: null, regular_cost_eur: null, savings_eur: null, cost_breakdown: null, price_data_stale: false,
   }).eq("id", menu.id), "save swapped menu");
   must(await db().from("menu_swaps").insert({
     menu_id: menu.id, user_id: req.userId, day: req.day, meal_index: req.mealIndex, reason: req.reason,
     old_recipe_name: rejected.name, new_recipe_name: recipe.name, old_difficulty: rejected.difficulty,
-    new_difficulty: recipe.difficulty, extra_cost_eur: round2(total - oldTotal),
+    new_difficulty: recipe.difficulty,
   }), "log swap");
+  return { recipe: storedRecipe(recipe, name, portions, ingredients), attempts };
 }

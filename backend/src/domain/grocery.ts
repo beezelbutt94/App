@@ -1,9 +1,8 @@
 /**
- * Deterministic grocery maths: quantities, pack rounding, cheapest-offer selection, shopping
- * trips, expiration routing ("cook by") and the transparent cost breakdown shown in the app.
+ * Deterministic list maths: how much of every ingredient the household's recipes need, which shopping trip it
+ * belongs to, and when fresh food has to be cooked or frozen. Recipes only: no products, prices or shops.
  */
-import { effectivePrice, type Ingredient, type Offer, type PlanDraft, type Perishability, type PriceSource,
-  type RecipeIngredient, type RecipeUnit, type BaseUnit } from "./types.js";
+import type { BaseUnit, Ingredient, Locale, PlanDraft, Perishability, RecipeIngredient, RecipeUnit } from "./types.js";
 
 export const TRIP_LENGTH_DAYS = 7;
 const EPS = 1e-9;
@@ -139,295 +138,88 @@ export function computeNeeds(plan: PlanDraft, ingredients: Map<string, Ingredien
   return [...needs.values()];
 }
 
-export interface GroceryLine {
+/** One line of the ingredient list: what the recipes of one shopping trip need of one ingredient. */
+export interface ListLine {
   ingredientId: string;
-  /** Distinguishes countable eggs from kg/l bulk when upgrading product quality. */
-  baseUnit?: BaseUnit;
+  baseUnit: BaseUnit;
   trip: number;
   shopOn: string;
-  offer: Offer;
-  packs: number;
+  /** Amount for the whole household in base units (kg, l); whole pieces for food counted by the piece. */
   quantityNeeded: number;
-  unitPrice: number; // per pack actually paid
-  cost: number;
-  regularCost: number;
-  isPromo: boolean;
   risk: Perishability;
   cookBy: string | null;
   /** Meat or fish used after its fridge life: freeze it by this date (shopping day) and thaw it the day before. */
   freezeBy?: string | null;
-  leftover: number; // base units bought but not used
-  priceSource: PriceSource;
 }
 
-function validOffer(o: Offer): boolean {
-  return Number.isFinite(o.packSize) && o.packSize > 0 && Number.isFinite(o.price) && o.price > 0 &&
-    (o.promoPrice === null || (Number.isFinite(o.promoPrice) && o.promoPrice > 0 && o.promoPrice <= o.price));
-}
-
-/** A dated quote cannot finance a shopping trip after its advertised validity ends. */
-export function offerValidOnDate(o: Offer, date: string): boolean {
-  return o.validTo == null || (/^\d{4}-\d{2}-\d{2}$/.test(o.validTo) && o.validTo >= date);
-}
-
-/**
- * Prefer valid quotes. If none cover a future trip, project the last regular price for at most 30 days,
- * explicitly as a baseline estimate. Never carry an expired discount/card price into that projection.
- * Availability and future shelf prices still need checking; this is a forecast, not a retailer promise.
- */
-export function offersForShoppingDate(offers: Offer[], date: string): Offer[] {
-  const usable = offers.filter(validOffer);
-  const current = usable.filter((o) => offerValidOnDate(o, date));
-  if (current.length) return current;
-  const on = Date.parse(`${date}T00:00:00Z`);
-  return usable.filter((o) => {
-    if (!o.validTo || !/^\d{4}-\d{2}-\d{2}$/.test(o.validTo)) return false;
-    const age = (on - Date.parse(`${o.validTo}T00:00:00Z`)) / 86400000;
-    return age > 0 && age <= 30;
-  }).map((o) => ({ ...o, promoPrice: null, loyaltyPrice: null, validTo: null, source: "baseline" }));
-}
-
-
-/**
- * Cheapest way to cover `quantity` from the available packs: the number of packs is rounded up,
- * so a 10 kg METRO sack loses to a 1 kg Lidl bag when the household needs 800 g. Low-quality
- * products are only used when nothing else covers the ingredient and the user allows it.
- */
-
-/** Weighed goods are bought to the nearest 50 g above the need, never less than 100 g. */
-export const WEIGH_STEP = 0.05;
-export const MIN_WEIGHED = 0.1;
-
-/**
- * A weighed offer as the one "pack" the shopper takes home: exactly the needed weight (rounded up to 50 g), priced
- * from the per-kg shelf price. Packed offers are returned unchanged.
- */
-export function weighOut(offer: Offer, quantity: number): Offer {
-  if (!offer.soldByWeight) return offer;
-  const weight = Math.max(MIN_WEIGHED, Math.ceil(quantity / WEIGH_STEP - EPS) * WEIGH_STEP);
-  const scale = weight / offer.packSize;
-  const r = (n: number) => Math.round(n * scale * 100) / 100;
-  return {
-    ...offer,
-    packSize: Math.round(weight * 1000) / 1000,
-    price: r(offer.price),
-    promoPrice: offer.promoPrice === null ? null : r(offer.promoPrice),
-    loyaltyPrice: offer.loyaltyPrice == null ? offer.loyaltyPrice : r(offer.loyaltyPrice),
-  };
-}
-
-export function chooseOffer(quantity: number, offers: Offer[], avoidLowQuality: boolean, baseUnit?: BaseUnit): { offer: Offer; packs: number } | null {
-  if (!Number.isFinite(quantity) || quantity <= 0) return null;
-  let pool = offers.filter(validOffer);
-  if (avoidLowQuality) {
-    const good = pool.filter((o) => !o.lowQuality);
-    if (good.length) pool = good;
-  }
-  let best: { offer: Offer; packs: number; cost: number; waste: number } | null = null;
-  for (const listed of pool) {
-    const offer = weighOut(listed, quantity);
-    const packs = offer.soldByWeight ? 1 : Math.max(1, Math.ceil(quantity / offer.packSize - EPS));
-    // Reject wholesale sacks and cartons only for kg/l ingredients, never for piece goods (e.g. eggs).
-    // Unknown-unit direct callers retain the previous fractional-quantity heuristic.
-    const bulkTooLarge = !offer.soldByWeight && offer.packSize >= 10 && packs * offer.packSize > quantity * 3 + EPS;
-    if (bulkTooLarge && (baseUnit === "kg" || baseUnit === "l" ||
-        (baseUnit === undefined && !Number.isInteger(quantity)))) continue;
-    const cost = packs * effectivePrice(offer);
-    const waste = packs * offer.packSize - quantity;
-    const better =
-      !best ||
-      cost < best.cost - 0.005 ||
-      (Math.abs(cost - best.cost) <= 0.005 &&
-        (waste < best.waste - EPS || (Math.abs(waste - best.waste) <= EPS &&
-          (offer.qualityScore ?? 50) > (best.offer.qualityScore ?? 50))));
-    if (better) best = { offer, packs, cost, waste };
-  }
-  return best ? { offer: best.offer, packs: best.packs } : null;
-}
-
-export interface GroceryResult {
-  lines: GroceryLine[];
-  missing: string[]; // ingredient ids with no purchasable offer
+export interface IngredientList {
+  lines: ListLine[];
   late: { ingredientId: string; day: number; cookBy: string }[]; // used after it would spoil
-  total: number;
-  regularTotal: number;
-  savings: number;
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+/** List amounts are written to the gram or millilitre, so two amounts closer than that are the same amount. */
+export const SAME_AMOUNT = 0.0015;
 
-export function buildGroceryList(
+/**
+ * A need as it is written on the list. Pieces (eggs) cannot be bought in fractions, so they are rounded up to a
+ * whole count; weights and volumes keep the recipe amount to the gram or millilitre.
+ */
+export function listQuantity(quantity: number, baseUnit: BaseUnit): number {
+  return baseUnit === "pc" ? Math.ceil(quantity - EPS) : Math.round(quantity * 1000) / 1000;
+}
+
+/** The ingredient list of a plan: one line per ingredient and shopping trip, with its cook-by and freeze-by dates. */
+export function buildIngredientList(
   plan: PlanDraft,
   ingredients: Map<string, Ingredient>,
-  offersByIngredient: Map<string, Offer[]>,
   portions: number,
   startDate: string,
-  avoidLowQuality: boolean,
-  atHome: Set<string> = new Set(),
-): GroceryResult {
-  const lines: GroceryLine[] = [];
-  const missing: string[] = [];
-  const late: GroceryResult["late"] = [];
+): IngredientList {
+  const lines: ListLine[] = [];
+  const late: IngredientList["late"] = [];
   for (const need of computeNeeds(plan, ingredients, portions)) {
-    if (atHome.has(need.ingredientId)) continue; // already in the pantry
     const ing = ingredients.get(need.ingredientId)!;
-    // Individual pieces (especially eggs) cannot be bought as fractions of a piece.
-    // Keep fractional serving maths inside computeNeeds; round ONLY physical grocery needs up.
-    const quantityNeeded = ing.baseUnit === "pc" ? Math.ceil(need.quantity - EPS) : need.quantity;
+    const quantityNeeded = listQuantity(need.quantity, ing.baseUnit);
+    if (!(quantityNeeded > 0)) continue;
     const tripStart = need.trip * TRIP_LENGTH_DAYS;
-    const shopOn = addDays(startDate, tripStart);
-    const choice = chooseOffer(quantityNeeded, offersForShoppingDate(offersByIngredient.get(need.ingredientId) ?? [], shopOn), avoidLowQuality, ing.baseUnit);
-    if (!choice) {
-      missing.push(need.ingredientId);
-      continue;
-    }
     const { cookBy, freezeBy, late: spoils } = freshness(ing, tripStart, need.lastDay, startDate);
     if (spoils) late.push(spoils);
-    const unitPrice = effectivePrice(choice.offer);
     lines.push({
       ingredientId: ing.id,
       baseUnit: ing.baseUnit,
       trip: need.trip,
-      shopOn,
-      offer: choice.offer,
-      packs: choice.packs,
+      shopOn: addDays(startDate, tripStart),
       quantityNeeded,
-      unitPrice: round2(unitPrice),
-      cost: round2(choice.packs * unitPrice),
-      regularCost: round2(choice.packs * choice.offer.price),
-      isPromo: choice.offer.promoPrice !== null && choice.offer.promoPrice < choice.offer.price,
       risk: ing.perishability,
       cookBy,
       ...(freezeBy ? { freezeBy } : {}),
-      leftover: choice.packs * choice.offer.packSize - quantityNeeded,
-      priceSource: choice.offer.source,
     });
   }
-  const total = round2(lines.reduce((s, l) => s + l.cost, 0));
-  const regularTotal = round2(lines.reduce((s, l) => s + l.regularCost, 0));
-  return { lines, missing, late, total, regularTotal, savings: round2(regularTotal - total) };
+  return { lines, late };
 }
+
+const decimal = (n: number, locale: Locale) => (locale === "bg" ? String(n).replace(".", ",") : String(n));
+const roundUp = (n: number, step: number) => Math.ceil(n / step - EPS) * step;
 
 /**
- * "If the budget allows, favour higher-tier products": after the cheapest list fits the budget,
- * spend the remaining headroom (minus a safety reserve for price changes at the till) on the
- * upgrades with the best quality gain per extra euro. Low-quality products are never upgrade
- * targets; a free or cheaper upgrade (same cost, better product) is always taken.
+ * An amount as a cook reads it on a list: "650 г", "1,25 кг", "200 мл", "3 бр.". Rounded up, never down, so the
+ * list cannot ask for less than the recipes use: to 10 g or ml under a kilogram or litre, to 50 g or ml above.
  */
-export function upgradeQuality(
-  result: GroceryResult,
-  offersByIngredient: Map<string, Offer[]>,
-  budget: number,
-  reserveShare = 0.05,
-): GroceryResult & { upgrades: number } {
-  const lines = result.lines.map((l) => ({ ...l }));
-  // Only the shops already on the list: a slightly better product is not worth a trip to one more shop.
-  const shops = new Set(lines.map((l) => storeKey(l.offer)));
-  const limit = budget * (1 - reserveShare);
-  let total = lines.reduce((s, l) => s + l.cost, 0);
-  let upgrades = 0;
-  for (;;) {
-    let best: { index: number; offer: Offer; packs: number; cost: number; ratio: number } | null = null;
-    lines.forEach((line, index) => {
-      const currentQ = line.offer.qualityScore ?? 50;
-      for (const o of offersByIngredient.get(line.ingredientId) ?? []) {
-        if (!validOffer(o) || !offerValidOnDate(o, line.shopOn) || o.lowQuality || (o.qualityScore ?? 50) <= currentQ ||
-          !shops.has(storeKey(o))) continue;
-        // Reuse the initial basket's pack guard: a premium item cannot force a wholesale sack.
-        const selected = chooseOffer(line.quantityNeeded, [o], false, line.baseUnit);
-        if (!selected) continue;
-        const { offer, packs } = selected;
-        const cost = packs * effectivePrice(offer);
-        const extra = cost - line.cost;
-        if (extra > EPS && total + extra > limit + 1e-9) continue;
-        const gain = (o.qualityScore ?? 50) - currentQ;
-        const ratio = extra <= 0.005 ? Number.POSITIVE_INFINITY : gain / extra;
-        if (!best || ratio > best.ratio) best = { index, offer, packs, cost, ratio };
-      }
-    });
-    if (!best) break;
-    const { index, offer, packs, cost } = best as { index: number; offer: Offer; packs: number; cost: number };
-    const line = lines[index]!;
-    total += cost - line.cost;
-    const unitPrice = effectivePrice(offer);
-    Object.assign(line, {
-      offer, packs, unitPrice: round2(unitPrice), cost: round2(cost), regularCost: round2(packs * offer.price),
-      isPromo: offer.promoPrice !== null && offer.promoPrice < offer.price,
-      leftover: packs * offer.packSize - line.quantityNeeded, priceSource: offer.source,
-    });
-    upgrades++;
+export function formatAmount(quantity: number, baseUnit: BaseUnit, locale: Locale): string {
+  if (baseUnit === "pc") return `${Math.ceil(quantity - EPS)} ${locale === "bg" ? "бр." : "pcs"}`;
+  const small = baseUnit === "kg" ? (locale === "bg" ? "г" : "g") : (locale === "bg" ? "мл" : "ml");
+  const large = baseUnit === "kg" ? (locale === "bg" ? "кг" : "kg") : (locale === "bg" ? "л" : "l");
+  const thousandths = Math.round(quantity * 1000);
+  if (thousandths < 1000) {
+    const rounded = roundUp(thousandths, 10);
+    if (rounded < 1000) return `${rounded} ${small}`;
   }
-  const newTotal = round2(lines.reduce((s, l) => s + l.cost, 0));
-  const regularTotal = round2(lines.reduce((s, l) => s + l.regularCost, 0));
-  return { ...result, lines, total: newTotal, regularTotal, savings: round2(regularTotal - newTotal), upgrades };
+  return `${decimal(roundUp(thousandths, 50) / 1000, locale)} ${large}`;
 }
 
-/** Cheapest price per base unit for each ingredient — the table the Chef agent plans with. */
-export interface UnitPrice {
-  perUnit: number;
-  promo: boolean;
-  estimated: boolean;
-  atHome?: boolean; // a pantry staple the household already has (0 EUR)
-}
-
-export function bestUnitPrices(offersByIngredient: Map<string, Offer[]>, avoidLowQuality: boolean) {
-  const result = new Map<string, UnitPrice>();
-  for (const [id, offers] of offersByIngredient) {
-    let pool = offers.filter(validOffer);
-    if (avoidLowQuality && pool.some((o) => !o.lowQuality)) pool = pool.filter((o) => !o.lowQuality);
-    let best: UnitPrice | null = null;
-    for (const o of pool) {
-      const perUnit = effectivePrice(o) / o.packSize;
-      if (!best || perUnit < best.perUnit) {
-        best = { perUnit, promo: o.promoPrice !== null, estimated: o.source === "baseline" };
-      }
-    }
-    if (best) result.set(id, best);
-  }
-  return result;
-}
-
-/** Where a line is bought: the store, or the chain for chain-wide prices. */
-export const storeKey = (o: Offer): string => o.storeId ?? o.chain;
-
-/**
- * Fewer shops: a store is dropped from the list when everything it supplies can be bought in the other chosen
- * stores for at most `max(minSaving, share × total)` more, still within the budget and with nothing missing or late.
- * A trip to one more shop costs time and fares, so saving a euro or two there is not worth it. Repeats until no
- * store can go; returns the list and the offers it was built from (for the quality upgrade).
- */
-export function consolidateStores(
-  plan: PlanDraft,
-  ingredients: Map<string, Ingredient>,
-  offersByIngredient: Map<string, Offer[]>,
-  portions: number,
-  startDate: string,
-  avoidLowQuality: boolean,
-  atHome: Set<string>,
-  budget: number,
-  opts: { minSaving?: number; share?: number } = {},
-): { grocery: GroceryResult; offers: Map<string, Offer[]> } {
-  const minSaving = opts.minSaving ?? 2;
-  const share = opts.share ?? 0.03;
-  let offers = offersByIngredient;
-  let grocery = buildGroceryList(plan, ingredients, offers, portions, startDate, avoidLowQuality, atHome);
-  if (grocery.missing.length || grocery.late.length) return { grocery, offers };
-  for (;;) {
-    const used = [...new Set(grocery.lines.map((l) => storeKey(l.offer)))];
-    if (used.length <= 1) break;
-    const allowance = Math.max(minSaving, share * grocery.total);
-    let best: { grocery: GroceryResult; offers: Map<string, Offer[]> } | null = null;
-    for (const store of used) {
-      const without = new Map([...offers].map(([id, list]) => [id, list.filter((o) => storeKey(o) !== store)]));
-      const g = buildGroceryList(plan, ingredients, without, portions, startDate, avoidLowQuality, atHome);
-      if (g.missing.length || g.late.length || g.total > budget || g.total - grocery.total > allowance + EPS) continue;
-      if (!best || g.total < best.grocery.total) best = { grocery: g, offers: without };
-    }
-    if (!best) break;
-    ({ grocery, offers } = best);
-  }
-  return { grocery, offers };
-}
+/** How a line reads on the list: the ingredient and the amount the recipes need, e.g. "Картофи · 650 г". */
+export const listLabel = (ing: Pick<Ingredient, "nameBg" | "nameEn" | "baseUnit">, quantity: number, locale: Locale): string =>
+  `${locale === "bg" ? ing.nameBg : ing.nameEn} · ${formatAmount(quantity, ing.baseUnit, locale)}`;
 
 // How the freezer note starts in each language; a saved plan's note is recognised by it when a swap rebuilds it.
 const FREEZE_NOTE_START = { bg: "Замрази в деня на пазаруване:", en: "Freeze on shopping day:" } as const;
@@ -437,7 +229,7 @@ const freezeNote = (items: string[], locale: "bg" | "en") => locale === "bg"
   : `${FREEZE_NOTE_START.en} ${items.join(", ")}. Thaw it in the fridge the evening before the meal.`;
 
 /** One note naming the meat and fish to put in the freezer on shopping day. */
-export function freezeNotes(grocery: Pick<GroceryResult, "lines">, name: (ingredientId: string) => string, locale: "bg" | "en"): string[] {
+export function freezeNotes(grocery: Pick<IngredientList, "lines">, name: (ingredientId: string) => string, locale: "bg" | "en"): string[] {
   const items = [...new Set(grocery.lines.filter((l) => l.freezeBy).map((l) => name(l.ingredientId)))];
   return items.length ? [freezeNote(items, locale)] : [];
 }

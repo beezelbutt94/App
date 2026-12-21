@@ -1,6 +1,6 @@
 /**
  * Date-aware context for the Chef: the season and the Bulgarian holidays that fall inside the plan,
- * with the dishes people expect on them. The Chef still only uses ingredients from the price table.
+ * with the dishes people expect on them. The Chef still only uses ingredients from its ingredient table.
  */
 
 const DAY_MS = 86_400_000;
@@ -35,7 +35,7 @@ function holidays(year: number): Holiday[] {
 const SEASONS: [months: number[], text: string][] = [
   [[12, 1, 2], "winter: cabbage, sauerkraut and pickles (туршия), root vegetables, potatoes, beans, lentils, citrus"],
   [[3, 4, 5], "spring: spinach, green onions, lettuce, radishes, nettles, first lamb"],
-  [[6, 7, 8], "summer: tomatoes, cucumbers, peppers, courgettes, aubergines, fruit at their cheapest; cold dishes like таратор"],
+  [[6, 7, 8], "summer: tomatoes, cucumbers, peppers, courgettes, aubergines, fruit at their best; cold dishes like таратор"],
   [[9, 10, 11], "autumn: peppers for roasting, pumpkin, cabbage, leeks, apples, grapes, walnuts"],
 ];
 
@@ -50,29 +50,9 @@ export function seasonalContext(startDate: string, days: number): string[] {
     .filter((h) => toUtc(h.date) >= start && toUtc(h.date) <= end)
     .map((h) => `- day ${Math.round((toUtc(h.date) - start) / DAY_MS)} (${h.date}): ${h.name}, people expect ${h.dishes}`);
   return [
-    `The plan starts on ${startDate}. Season in Bulgaria: ${season}. Prefer what is in season when it is in the table and cheap.`,
+    `The plan starts on ${startDate}. Season in Bulgaria: ${season}. Prefer what is in season when it is in the table.`,
     ...(inPlan.length
-      ? ["Holidays inside this plan: serve a fitting dish on that day if the ingredients are in the table and the budget allows:", ...inPlan]
+      ? ["Holidays inside this plan: serve a fitting dish on that day if the ingredients are in the table:", ...inPlan]
       : []),
   ];
-}
-
-/** Bulgarian official public holidays of a year (Labour Code art. 154), Easter Friday to Monday included. */
-export function publicHolidays(year: number): string[] {
-  const easter = toUtc(orthodoxEaster(year));
-  const fixed = ["01-01", "03-03", "05-01", "05-06", "05-24", "09-06", "09-22", "12-24", "12-25", "12-26"];
-  return [...fixed.map((d) => `${year}-${d}`), ...[-2, -1, 0, 1].map((offset) => iso(easter + offset * DAY_MS))].sort();
-}
-
-/**
- * The public holiday among `day` and the `lookbackDays` days before it, if any. Shops and the KZP open data
- * often publish nothing on and right after a holiday, so missing prices then are expected, not a fault.
- */
-export function recentPublicHoliday(day: string, lookbackDays = 2): string | null {
-  const end = toUtc(day);
-  for (let back = 0; back <= lookbackDays; back++) {
-    const date = iso(end - back * DAY_MS);
-    if (publicHolidays(Number(date.slice(0, 4))).includes(date)) return date;
-  }
-  return null;
 }

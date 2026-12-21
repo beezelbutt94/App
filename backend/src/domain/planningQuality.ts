@@ -12,9 +12,9 @@ export const PULSES = new Set(["dry_beans", "lentils", "chickpeas", "tofu"]);
 export const ADULT_PRODUCE_GOAL_G = 400;
 
 /**
- * A practical basket sanity ceiling, not a medical dietary prescription.
+ * A practical sanity ceiling, not a medical dietary prescription.
  * A one-day plan may still include a three-egg dish, but weeks cannot accumulate
- * dozens of eggs per person simply because the same cheap dishes repeat.
+ * dozens of eggs per person simply because the same egg dishes repeat.
  */
 export const MAX_EGGS_PER_WEEK_HARD = 14;
 export function maxEggsForDays(days: number): number {
@@ -30,10 +30,10 @@ export function recipeEggsPerPortion(recipe: Pick<Recipe, "ingredients" | "addOn
     sum + count(side.ingredients) * side.portions / householdPortions, 0);
 }
 
-/** Reject clearly excessive egg shopping before ANY generated plan can be persisted. */
+/** Reject clearly excessive egg use before ANY generated plan can be persisted. */
 export function eggQuantityProblems(plan: PlanDraft, householdPortions: number): string[] {
   if (!Number.isFinite(householdPortions) || householdPortions <= 0)
-    return ["Invalid household serving count for grocery quantities."];
+    return ["Invalid household serving count for ingredient quantities."];
   const byId = new Map(plan.recipes.map((recipe) => [recipe.id, recipe]));
   let eggs = 0;
   for (const day of plan.days) for (const meal of day.meals) {
@@ -44,7 +44,7 @@ export function eggQuantityProblems(plan: PlanDraft, householdPortions: number):
   if (!Number.isFinite(eggs))
     return ["Invalid egg quantities in the meal plan."];
   return eggs > limit + 0.01
-    ? [`Menu uses ${Math.round(eggs * householdPortions)} eggs for ${plan.days.length} days (${eggs.toFixed(1)} per adult portion); practical grocery limit is ${limit} per adult portion. Replace repeated egg-based dishes.`]
+    ? [`Menu uses ${Math.round(eggs * householdPortions)} eggs for ${plan.days.length} days (${eggs.toFixed(1)} per adult portion); practical limit is ${limit} per adult portion. Replace repeated egg-based dishes.`]
     : [];
 }
 
@@ -117,7 +117,7 @@ export function nutritionFeedback(plan: PlanDraft, prefs: Preferences, ingredien
     const carbLimit = adultCarbCeiling({diet});
     const target = adultCalorieTarget(prefs);
     if (knownEnergy && (kcal < target * 0.75 || kcal > target * 1.25))
-      feedback.push(`Day ${day.day + 1} (${diet} adult portion) has ${Math.round(kcal)} ingredient-derived kcal; aim near ${target}, not smaller portions to fake a cheaper complete day.`);
+      feedback.push(`Day ${day.day + 1} (${diet} adult portion) has ${Math.round(kcal)} ingredient-derived kcal; aim near ${target} with realistic portions.`);
     if (carbLimit !== null && (!knownMacros || carbs > carbLimit + 0.01))
       feedback.push(knownMacros
         ? `Day ${day.day + 1} (${diet} adult portion) has ${Math.round(carbs)} g total carbohydrate, above the ${carbLimit} g planning cap. Swap to permitted lower-carbohydrate foods; never waive allergies or energy coverage.`
@@ -135,17 +135,17 @@ export function nutritionFeedback(plan: PlanDraft, prefs: Preferences, ingredien
 
 export function nutritionShortfallNote(prefs: Preferences): string {
   return prefs.locale === "bg"
-    ? "Част от общите хранителни цели за възрастни не са постигнати с този бюджет, магазини и ограничения. Менюто не е потвърдено като пълноценен индивидуален хранителен режим."
-    : "Some general adult nutrition goals could not be met with this budget, stores and restrictions. This menu is not verified as a complete individual diet.";
+    ? "Част от общите хранителни цели за възрастни не са постигнати с тези предпочитания и ограничения. Менюто не е потвърдено като пълноценен индивидуален хранителен режим."
+    : "Some general adult nutrition goals could not be met with these preferences and restrictions. This menu is not verified as a complete individual diet.";
 }
 
-export function planningAdvice(prefs: Preferences, estimatedPrices = false): string[] {
+export function planningAdvice(prefs: Preferences): string[] {
   const bg = prefs.locale === "bg";
   const notes = [bg
     ? "Хранителните стойности са приблизителни по съставките. Фибри, сол, витамини и минерали не са напълно отчетени; менюто не е индивидуален медицински режим."
     : "Nutrition is estimated from ingredients. Fibre, salt, vitamins and minerals are not fully tracked; this is not an individual medical diet.",
-  bg ? "Бюджетът включва цели опаковки. Оставете резерв за промени в цените; остатъците вече са платени и не намаляват сумата на касата. Продуктите от килера се приемат за налични."
-    : "The budget includes whole packs. Leave room for price changes; leftover contents are already paid for and do not reduce checkout spend. Pantry items are assumed to be available."];
+  bg ? "Списъкът със съставки показва количествата по рецептите за цялото домакинство. Проверете какво вече имате у дома, преди да пазарувате."
+    : "The ingredient list shows the recipe amounts for the whole household. Check what you already have at home before you shop."];
   const kcal = Math.round(adultCalorieTarget(prefs));
   if (prefs.menuGoal === "lose_weight") notes.push(bg
     ? `Целта е отслабване: порциите за възрастни са оразмерени за около ${kcal} kcal на ден. Това е общ ориентир, не медицинска препоръка; при заболяване, бременност или кърмене се консултирайте с лекар.`
@@ -153,9 +153,6 @@ export function planningAdvice(prefs: Preferences, estimatedPrices = false): str
   if (prefs.menuGoal === "gain_weight") notes.push(bg
     ? `Целта е покачване на тегло: порциите за възрастни са оразмерени за около ${kcal} kcal на ден. Това е общ ориентир, не медицинска препоръка.`
     : `Goal: weight gain. Adult portions are sized for about ${kcal} kcal a day. This is a general reference, not medical advice.`);
-  if (prefs.menuGoal === "save_money") notes.push(bg
-    ? "Целта е по-ниска сметка: менюто предпочита по-евтините ястия и продуктите в промоция и не харчи остатъка от бюджета за по-скъпи продукти."
-    : "Goal: a lower grocery bill. The menu prefers cheaper dishes and promoted products and does not spend the rest of the budget on dearer products.");
   if (prefs.menuStyle === "low_sugar") notes.push(bg
     ? "Меню с малко захар: без добавена захар и мед в рецептите. Плодовете и млечните продукти съдържат естествени захари."
     : "Low-sugar menu: no added sugar or honey in the recipes. Fruit and dairy contain natural sugars.");
@@ -168,9 +165,6 @@ export function planningAdvice(prefs: Preferences, estimatedPrices = false): str
   if (prefs.children > 0) notes.push(bg
     ? "Детските порции са ориентировъчни и не следват калорийното ограничение на възрастните. За малките деца отделете порция преди солта и подсладителите, сготвяйте добре яйцата/месото/рибата, махайте костите и нарязвайте/омекотявайте храната. Децата имат различни нужди от мазнини и протеин."
     : "Child portions are approximate and do not follow adults' calorie restriction. For young children set aside food before salt/sweeteners, cook eggs/meat/fish thoroughly, remove bones and chop/soften food. Children have different fat and protein needs.");
-  if (estimatedPrices) notes.push(bg
-    ? "Част от цените са ориентировъчни. След края на офертата бъдещите покупки ползват последната редовна цена без отстъпка. Проверете наличностите и цените преди пазаруване."
-    : "Some prices are estimates. After a quote expires, future trips use its last regular price without the discount. Confirm availability and shelf prices before shopping.");
   return notes;
 }
 

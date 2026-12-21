@@ -3,7 +3,7 @@
  * reads names well, but whether a product is safe for an allergy and how much is in the pack are decided here.
  */
 import { ALLERGEN_KEYWORDS, findAllergenWords } from "./safety.js";
-import type { BaseUnit, Ingredient, Offer } from "./types.js";
+import type { BaseUnit, Ingredient } from "./types.js";
 
 const NUM = String.raw`(\d+(?:[.,]\d+)?)`;
 const END = String.raw`(?!\p{L})`;
@@ -50,23 +50,6 @@ export function allergensBeyondIngredient(productName: string, ingredient: Pick<
   allergens: string[]): string[] {
   const own = new Set(findAllergenWords(`${ingredient.nameBg} ${ingredient.nameEn}`, allergens).map((h) => h.allergen));
   return [...new Set(findAllergenWords(productName, allergens).map((h) => h.allergen))].filter((a) => !own.has(a));
-}
-
-/**
- * The offers without real products whose names name one of the household's allergens ("Пълнозърнест хляб с орехи"
- * filed as plain bread, for a nut allergy). Estimated prices carry no product and are kept; an ingredient left with no
- * offer gets an estimate like any other unpriced ingredient.
- */
-export function withoutAllergenProducts<T extends { byIngredient: Map<string, Offer[]> }>(set: T,
-  ingredients: Map<string, Ingredient>, allergies: string[]): T {
-  if (!allergies.length) return set;
-  const byIngredient = new Map<string, Offer[]>();
-  for (const [id, offers] of set.byIngredient) {
-    const ing = ingredients.get(id);
-    const kept = ing ? offers.filter((o) => o.productId === null || !allergensBeyondIngredient(o.name, ing, allergies).length) : offers;
-    if (kept.length) byIngredient.set(id, kept);
-  }
-  return { ...set, byIngredient };
 }
 
 /** Plausible content of one retail pack, per base unit. */

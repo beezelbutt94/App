@@ -1,26 +1,24 @@
 /**
  * The separate menu of the household's babies (6-11 months) and toddlers (1-2 years), built by code from
- * littleRecipes.ts. It sits next to the family menu: its own recipes, sized per child, bought on the same shopping
- * list and inside the same budget. Children under six months get nothing planned (milk only), children from three
- * eat the family dishes in a child's portion (domain/household.ts).
+ * littleRecipes.ts. It sits next to the family menu: its own recipes, sized per child, with their ingredients on the
+ * same list. Children under six months get nothing planned (milk only), children from three eat the family dishes
+ * in a child's portion (domain/household.ts).
  *
- * Everything the family menu is held to applies here too: allergies and exclusions, the stores' offers, freshness
- * (fresh meat and fish only on the days they keep for), and the same final safety validation.
+ * Everything the family menu is held to applies here too: allergies and exclusions, freshness (fresh meat and fish
+ * only on the days they keep for), and the same final safety validation.
  */
 import { excludedFoodInText } from "../domain/foodExclusions.js";
-import { addDays, chooseOffer, offersForShoppingDate, toBaseQuantity, type UnitPrice } from "../domain/grocery.js";
+import { toBaseQuantity } from "../domain/grocery.js";
 import { childProfiles } from "../domain/household.js";
 import { effectiveAllergies, exclusionReason, findAllergenWords, validatePlanSafety } from "../domain/safety.js";
-import type { Diet, DietGroup, Ingredient, LittleMenu, MealType, Offer, PlanDay, Preferences, Recipe } from "../domain/types.js";
+import type { Diet, DietGroup, Ingredient, LittleMenu, MealType, PlanDay, Preferences, Recipe } from "../domain/types.js";
 import { BABY_FORBIDDEN, LITTLE_FORBIDDEN, LITTLE_RECIPES, type LittleRecipe } from "./littleRecipes.js";
-import { OPTIONAL, SUBSTITUTES } from "./recipes.js";
+import { SUBSTITUTES } from "./recipes.js";
 
 export interface LittleInputs {
   prefs: Preferences;
   startDate: string;
   ingredients: Map<string, Ingredient>;
-  offersByIngredient: Map<string, Offer[]>;
-  prices: Map<string, UnitPrice>;
 }
 
 export interface LittleGroup { stage: "baby" | "toddler"; children: number; fromMonths: number }
@@ -94,7 +92,7 @@ function forbidden(lib: Pick<LittleRecipe, "stage">, id: string): boolean {
 function candidatesFor(group: LittleGroup, inp: LittleInputs): LittleCandidate[] {
   const rules = littleRuleSets(inp.prefs);
   const strict = rules[0]!;
-  const { ingredients, prices } = inp;
+  const { ingredients } = inp;
   const totalDays = inp.prefs.days;
   const excludedFood = excludedFoodInText(strict, ingredients);
   const out: LittleCandidate[] = [];
@@ -104,14 +102,13 @@ function candidatesFor(group: LittleGroup, inp: LittleInputs): LittleCandidate[]
       const ing = ingredients.get(id);
       return !!ing && !forbidden(lib, id) && rules.every((r) => exclusionReason(ing, r) === null);
     };
-    const usable = (id: string) => safe(id) && prices.has(id);
     const items: Recipe["ingredients"] = [];
     let ok = true;
     for (const [id, quantityPerPortion, unit] of lib.ingredients) {
-      const use = usable(id) ? id : (SUBSTITUTES[id] ?? []).find(usable);
+      // As written, or a close stand-in when the written ingredient is one this child may not have.
+      const use = safe(id) ? id : (SUBSTITUTES[id] ?? []).find(safe);
       if (use) items.push({ ingredientId: use, quantityPerPortion, unit });
-      // The oil of a puree may come from the household's kitchen when no chosen store prices it.
-      else if (!(OPTIONAL.has(id) && safe(id) && !prices.has(id))) { ok = false; break; }
+      else { ok = false; break; }
     }
     if (!ok || !items.length) continue;
     const text = [lib.name[strict.locale], ...lib.steps[strict.locale]].join(" \n ");
@@ -119,21 +116,11 @@ function candidatesFor(group: LittleGroup, inp: LittleInputs): LittleCandidate[]
     const used = items.map((x) => ingredients.get(x.ingredientId)!);
     const keepsDays = Math.min(...used.map((i) => (i.perishability === "stable" || i.shelfLifeDays >= totalDays + 2 ? Infinity : i.shelfLifeDays)));
     const kcal = Math.round(items.reduce((s, x) => s + toBaseQuantity(x.quantityPerPortion, x.unit) * (ingredients.get(x.ingredientId)?.kcalPerUnit ?? 0), 0));
-    const available = new Map<number, boolean>();
     out.push({
       lib,
       recipe: { id: lib.id, name: lib.name[strict.locale], mealType: lib.meals[0]!, ingredients: items, steps: lib.steps[strict.locale],
         prepMinutes: lib.prepMinutes, kcalPerPortion: kcal, difficulty: "novice", cuisine: "bulgarian" },
-      fitsDay: (day) => {
-        if (day % 7 > keepsDays - 1) return false;
-        const trip = Math.floor(day / 7);
-        if (!available.has(trip)) {
-          const date = addDays(inp.startDate, trip * 7);
-          available.set(trip, used.every((i) => prices.get(i.id)?.atHome ||
-            chooseOffer(1, offersForShoppingDate(inp.offersByIngredient.get(i.id) ?? [], date), inp.prefs.avoidLowQuality, i.baseUnit) !== null));
-        }
-        return available.get(trip)!;
-      },
+      fitsDay: (day) => day % 7 <= keepsDays - 1,
     });
   }
   return out;
@@ -157,8 +144,8 @@ const NOTES = {
 export interface LittleResult { menus: LittleMenu[]; notes: string[] }
 
 /**
- * Build the menus. Deterministic for the same inputs and seed. A slot no suitable recipe can fill (very restricted
- * stores or allergies) is left out and said so in the menu's notes; nothing unsuitable is ever put in its place.
+ * Build the menus. Deterministic for the same inputs and seed. A slot no suitable recipe can fill (many allergies
+ * or exclusions) is left out and said so in the menu's notes; nothing unsuitable is ever put in its place.
  */
 export function littleMenus(inp: LittleInputs, seed = ""): LittleResult {
   const { prefs } = inp;
@@ -201,8 +188,8 @@ export function littleMenus(inp: LittleInputs, seed = ""): LittleResult {
     const menuNotes: string[] = [NOTES[group.stage][bg ? "bg" : "en"]];
     if (effectiveAllergies(prefs).length) menuNotes.push(NOTES.allergy[bg ? "bg" : "en"]);
     if (gaps) menuNotes.push(bg
-      ? `За ${gaps} хранения няма подходяща рецепта при избраните магазини и ограничения; те са оставени празни.`
-      : `${gaps} meals have no suitable recipe with the chosen stores and restrictions; they are left empty.`);
+      ? `За ${gaps} хранения няма подходяща рецепта при тези ограничения; те са оставени празни.`
+      : `${gaps} meals have no suitable recipe with these restrictions; they are left empty.`);
     menus.push({ stage: group.stage, children: group.children, fromMonths: group.fromMonths, recipes: [...used.values()], days, notes: menuNotes });
   }
   return { menus, notes };

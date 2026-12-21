@@ -1,22 +1,20 @@
 /**
  * Board culinary/data adapters. Each model has one narrow job and a strict output schema; the
- * deterministic code around them (safety net, grocery maths) has the final say.
+ * deterministic code around them (the safety net and the nutrition, variety and freshness checks) has the final say.
  *
- *   1. Data Structurer  — maps raw supermarket product names to ingredient ids + pack sizes.
+ *   1. Data Structurer  — maps raw supermarket product names to ingredient ids + pack sizes. Used only by the
+ *      product normalisation job (api/cron/normalize.ts), which is switched off; no menu depends on it.
  *   2. Nutrition & Safety — reviews the allowed ingredients for this household; may only REMOVE.
- *   3. Chef — writes the day-by-day menu from the allowed, priced ingredients.
+ *   3. Chef — writes the day-by-day menu from the allowed ingredients. Recipes only: it is given no prices.
  */
 import { z } from "zod";
 import { BOARD_PROMPTS } from "./boardPrompts.js";
 import { structuredCall } from "./client.js";
 import type { UsageContext } from "../observability.js";
 import { CUISINES, CUISINE_GUIDE, DIFFICULTIES, DIFFICULTY_GUIDE, normaliseDifficulty } from "../domain/culinary.js";
-import type { UnitPrice } from "../domain/grocery.js";
 import type { Ingredient, Locale, PlanDraft, Preferences, Recipe } from "../domain/types.js";
 import { seasonalContext } from "../domain/season.js";
 import { dietPortions } from "../domain/household.js";
-import { chooseOffer } from "../domain/grocery.js";
-import { effectivePrice, type Offer } from "../domain/types.js";
 import { dietsAllowing, exclusionReason, modelNotes } from "../domain/safety.js";
 import { adultCarbCeiling } from "../domain/planningQuality.js";
 import type { AddOn, Diet } from "../domain/types.js";
@@ -129,8 +127,8 @@ export async function reviewNutrition(
       "has ALREADY been filtered by code for declared allergens and the diet; you can only remove more items, " +
       "never add. Remove an ingredient when it is a realistic cross-reactivity or hidden-source risk for the " +
       "declared allergies, unsafe for the children's ages (choking hazards, honey under 1), or clearly " +
-      "incompatible with the diet's intent. Do not remove items just because they are less healthy — budget " +
-      "matters to this household. Echo the supplied adult planning calorie target and give concise guidance " +
+      "incompatible with the diet's intent. Do not remove items just because they are less healthy. " +
+      "Echo the supplied adult planning calorie target and give concise guidance " +
       `(protein per meal, vegetables daily, child portions). Write guidance in ${prefs.locale === "bg" ? "Bulgarian" : "English"}.`,
     user:
       `Diet: ${prefs.diet}${dietIntent(prefs.diet)}\nAllergies: ${allergies}\nAdults: ${prefs.adults}\nChildren: ${kids}\n` +
@@ -153,14 +151,12 @@ export interface ChefContext {
   prefs: Preferences;
   portions: number;
   ingredients: Ingredient[]; // allowed only
-  prices: Map<string, UnitPrice>;
   guidance: string[];
   dailyKcalPerAdult: number;
   feedback: string[]; // violations from the previous attempt, if any
   startDate?: string; // ISO date of day 0, for the season and holidays
   history?: string[]; // lessons from this household's earlier swaps
   owner?: Omit<UsageContext, "agent">;
-  offersByIngredient?: Map<string, Offer[]>;
 }
 
 const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"] as const;
@@ -184,6 +180,17 @@ export function dietIntent(diet: Diet): string {
 }
 
 const unitFor = (i: Ingredient) => (i.baseUnit === "kg" ? "g" : i.baseUnit === "l" ? "ml" : "pc");
+
+/** What the household asked for in its settings, in words (the calorie target and the exclusions are applied by code). */
+function wishes(prefs: Preferences): string[] {
+  return [
+    prefs.menuGoal === "lose_weight" ? "- The household wants to lose weight: lighter cooking methods and generous vegetables, at the calorie target given." : "",
+    prefs.menuGoal === "gain_weight" ? "- The household wants to gain weight: energy-dense, balanced meals, at the calorie target given." : "",
+    prefs.menuStyle === "low_sugar" ? "- The household asked for less sugar: no sweetened dishes and no added sugar." : "",
+    prefs.menuStyle === "high_vitamin" ? "- The household asked for more vitamins: fresh vegetables or fruit in every main meal." : "",
+    prefs.preferredIngredients?.length ? "- HOUSEHOLD FAVORITE marks food the household likes: use it where it suits a dish, without repeating one dish all week." : "",
+  ].filter(Boolean);
+}
 
 // ---------------------------------------------------------------------------------------------
 // Mixed-diet households: a shared base every diet can eat, plus add-ons for one group
@@ -262,61 +269,50 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
         meals: z.array(z.object({ meal_type: z.enum(MEAL_TYPES), recipe_id: z.string() })),
       }),
     ),
-    notes: z.array(z.string()).describe("2-5 short tips: batch cooking, using leftovers, from-scratch savings"),
+    notes: z.array(z.string()).describe("2-5 short cooking tips: batch cooking, storing and reheating"),
   });
 
   const { prefs } = ctx;
-  const budgetPerDay = prefs.budgetEur / prefs.days;
   const nutrient = (value: number | null, i: Ingredient) => value !== null && Number.isFinite(value) && value >= 0
     ? String(Math.round(value / (i.baseUnit === "pc" ? 1 : 10) * 10) / 10) : "?";
   const table = ctx.ingredients
-    .map((i) => {
-      const p = ctx.prices.get(i.id)!;
-      const packs = (ctx.offersByIngredient?.get(i.id) ?? [])
-        .filter((o) => chooseOffer(o.packSize, [o], prefs.avoidLowQuality) !== null)
-        .sort((a, b) => effectivePrice(a) - effectivePrice(b)).slice(0, 3)
-        .map((o) => `${o.packSize} ${i.baseUnit} @ ${effectivePrice(o).toFixed(2)} EUR${o.source === "baseline" ? " estimated" : ""}${o.validTo ? ` valid through ${o.validTo}` : ""}`).join("; ");
-      return `${i.id} | ${prefs.locale === "bg" ? i.nameBg : i.nameEn} | unit ${unitFor(i)} | ` +
-        `${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""}${prefs.preferredIngredients?.includes(i.id) ? " HOUSEHOLD FAVORITE (optional)" : ""}${groups ? addOnMark(i, prefs) : ""} | ${i.perishability}, keeps ${i.shelfLifeDays}d | ` +
-        `${nutrient(i.kcalPerUnit, i)} kcal, P ${nutrient(i.proteinPerUnit, i)}g C ${nutrient(i.carbsPerUnit, i)}g F ${nutrient(i.fatPerUnit, i)}g per ${i.baseUnit === "pc" ? "pc" : "100" + unitFor(i)}${packs ? ` | PACKS ${packs}` : ""}`;
-    })
+    .map((i) => `${i.id} | ${prefs.locale === "bg" ? i.nameBg : i.nameEn} | unit ${unitFor(i)}` +
+      `${prefs.preferredIngredients?.includes(i.id) ? " | HOUSEHOLD FAVORITE" : ""}${groups ? addOnMark(i, prefs) : ""} | ` +
+      `${i.perishability}, keeps ${i.shelfLifeDays}d | ` +
+      `${nutrient(i.kcalPerUnit, i)} kcal, P ${nutrient(i.proteinPerUnit, i)}g C ${nutrient(i.carbsPerUnit, i)}g F ${nutrient(i.fatPerUnit, i)}g per ${i.baseUnit === "pc" ? "pc" : "100" + unitFor(i)}`)
     .join("\n");
   const meals = mealTypesFor(prefs.mealsPerDay);
 
   const system = [
     BOARD_PROMPTS.chef,
-    "You are the head chef of a budget meal-planning app for Bulgarian households. You write practical, " +
-      "tasty home-cooking menus that people actually cook, using ONLY the ingredients in the table (salt, pepper and " +
-      "water are in the table if allowed; do not assume anything else is in the pantry).",
+    "You are the head chef of a meal-planning app for Bulgarian households. You write practical, tasty " +
+      "home-cooking menus that people actually cook, using ONLY the ingredients in the table (salt, pepper and " +
+      "water are in the table if allowed; do not assume any other food is available).",
     "Hard rules:",
     `- Exactly ${prefs.days} days (day 0..${prefs.days - 1}), each with these meals in order: ${meals.join(", ")}.`,
     "- Quantities are per ONE adult portion, in the unit given in the table (g, ml or pc). The app scales them " +
-      `to the household (${ctx.portions} adult-portion equivalents) and rounds up to real pack sizes.`,
-    `- The whole plan must cost at most ${prefs.budgetEur.toFixed(2)} EUR (about ${budgetPerDay.toFixed(2)} EUR/day for the household). ` +
-      "Prefer PROMO items and cheap staples; reuse ingredients across recipes so packs are used up and nothing is wasted.",
-    "- AT HOME items are already in the household's pantry and cost nothing; use them in normal home-cooking amounts.",
+      `to the household (${ctx.portions} adult-portion equivalents).`,
     "- Quantities refer to raw edible ingredients before cooking; canned foods use drained contents. Water absorbed by rice/pasta is not extra dry grain. Keep cooking directions and those weights consistent.",
-    "- Compare the cash price of whole PACKS, not just price/kg. Reuse open packs across different dishes. Leftovers are already paid for; never subtract their value from checkout spend. Aim to leave 10% of budget for price changes when nutrition permits; do not spend money just because it is available.",
     "- Adult calorie/high-protein targets are for adults, not children. Child portions have a separate reference allowance. For young children set aside food before salt/sweeteners, cook animal foods thoroughly, remove bones and soften/chop choking hazards. Do not claim the adult macro pattern meets a child's needs.",
     "- For a full adult day aim for at least 400 g fruit and non-starchy vegetables; potatoes do not count. Use the supplied P/C/F values for energy balance and rotate permitted protein sources. A '?' is unknown, never zero; do not invent fibre, sodium, micronutrient or clinical adequacy claims.",
     "- Perishability: 'high' items (fresh meat, fish, fresh dairy, ripe produce) must be eaten within their 'keeps' days " +
       "of shopping. Schedule them in the first 1-2 days of each week; use frozen and stable items later in the week.",
-    "- Shopping happens every 7 days (day 0, 7, 14, ...).",
+    "- The household shops every 7 days (day 0, 7, 14, ...).",
     `- Aim for about ${ctx.dailyKcalPerAdult} kcal per adult per day; adjust portion counts, not by adding unlisted foods.`,
     prefs.allowFromScratch
-      ? "- Cook from scratch when it saves money: bread, pitas and pastry from flour + yeast are cheaper than bakery items.\n" +
+      ? "- This household likes to bake: bread, pitas and pastry may be made from flour and yeast.\n" +
         "- Doughs (bread, pita, milinki, kozunak, banitsa dough) follow baker's percentages of the flour weight, not " +
         "guesswork: total liquid (water, milk, eggs) 60-68 % for bread and 50-60 % for sweet enriched doughs, salt " +
         "1.8-2 %, fresh yeast 2-3 % (up to 5 % for sweet doughs; dry yeast is a third of the fresh amount), sugar and " +
         "fat up to 20 % in enriched doughs. Give the flour first and keep every other quantity consistent with it."
       : "- Keep recipes simple; avoid baking from scratch.",
-    "- Recipes may repeat (leftovers, batch cooking), but keep variety across the week.",
-    "- Optimize balance within the budget, not minimum spending alone. Include substantial vegetables daily; " +
-      "potatoes, rice and pasta are starches, not substitutes for vegetables. Rotate permitted protein groups " +
-      "(legumes, fish, poultry, eggs, dairy or tofu) rather than relying on chicken, eggs and potatoes. " +
-      "Respect every diet and allergy; never add meat to a vegetarian/vegan shared base. " +
-      "Use available budget to improve variety without reducing calorie targets or buying unnecessary packs. " +
-      "If available prices or restrictions prevent these goals, say which goals were not met in the notes.",
+    "- Recipes may repeat (batch cooking, a second helping the next day), but keep variety across the week.",
+    "- Balance the week. Include substantial vegetables daily; potatoes, rice and pasta are starches, not " +
+      "substitutes for vegetables. Rotate permitted protein groups (legumes, fish, poultry, eggs, dairy or tofu) " +
+      "rather than relying on chicken, eggs and potatoes. Respect every diet and allergy; never add meat to a " +
+      "vegetarian/vegan shared base. If the restrictions prevent these goals, say which goals were not met in the notes.",
+    "- Recipes only: never mention a price, a budget, a saving, a shop, a brand or a pack size.",
+    ...wishes(prefs),
     ...(groups ? mixedDietRules(groups) : []),
     "- Never mention, suggest or garnish with any food that is not in the table — not in names, not in steps.",
     `- Write recipe names, steps and notes in ${languageName(prefs.locale)}.`,
@@ -332,7 +328,7 @@ export async function draftMenu(ctx: ChefContext): Promise<PlanDraft> {
 
   const user =
     `Household: ${prefs.adults} adult(s), ${prefs.children} child(ren)${prefs.childrenAges.length ? ` aged ${prefs.childrenAges.join(", ")}` : ""}; diet: ${prefs.diet}${dietIntent(prefs.diet)}.\n` +
-    `Ingredients (id | name | recipe unit | cheapest price | perishability | kcal):\n${table}` +
+    `Ingredients (id | name | recipe unit | marks | perishability | nutrition):\n${table}` +
     (ctx.feedback.length
       ? `\n\nYour previous menu was REJECTED by the app's checks. Fix every point:\n${ctx.feedback.map((f) => `- ${f}`).join("\n")}`
       : "");
@@ -367,22 +363,20 @@ export interface SwapContext {
   prefs: Preferences;
   portions: number;
   ingredients: Ingredient[]; // allowed only
-  prices: Map<string, UnitPrice>;
   mealType: (typeof MEAL_TYPES)[number];
   day: number;
   reason: "too_difficult" | "too_expensive" | "dislike_taste";
   rejected: Recipe;
   otherMeals: string[]; // names of the other recipes this week, to keep variety
-  leftovers: Map<string, number>; // already-bought base units nobody else uses
-  headroomEur: number; // budget minus the current shopping list
+  turnedDown?: string[]; // dishes the household already rejected for this slot
   feedback: string[];
   owner?: Omit<UsageContext, "agent">;
 }
 
 const REASON_TEXT = {
   too_difficult: "it is too difficult to cook. The new meal MUST be an easier difficulty tier (or, if it was novice, quicker).",
-  too_expensive: "it is too expensive. The new meal must not raise the shopping list total: build it from the free " +
-    "leftovers first, then only the cheapest items.",
+  // Still sent by the published Android app. There are no prices any more: it only asks for another dish.
+  too_expensive: "they want something else. Make a different dish.",
   dislike_taste: "they do not like the taste. Make a clearly different dish — a different main ingredient or another cuisine.",
 } as const;
 
@@ -401,32 +395,30 @@ export async function draftReplacement(ctx: SwapContext): Promise<Omit<Recipe, "
   const Schema = groups ? Base.extend({ add_ons: addOnsSchema(ids, groups) }) : Base;
   const { prefs } = ctx;
   const name = (i: Ingredient) => (prefs.locale === "bg" ? i.nameBg : i.nameEn);
-  const table = ctx.ingredients.map((i) => {
-    const p = ctx.prices.get(i.id)!;
-    const left = ctx.leftovers.get(i.id) ?? 0;
-    const free = left > 0 ? ` | FREE LEFTOVER ${i.baseUnit === "pc" ? Math.floor(left) : Math.round(left * 1000)} ${unitFor(i)} for the household` : "";
-    return `${i.id} | ${name(i)} | unit ${unitFor(i)} | ${p.perUnit.toFixed(2)} EUR/${i.baseUnit}${p.promo ? " PROMO" : ""}${p.atHome ? " AT HOME" : ""}${prefs.preferredIngredients?.includes(i.id) ? " HOUSEHOLD FAVORITE (optional)" : ""}${groups ? addOnMark(i, prefs) : ""}${free}`;
-  }).join("\n");
+  const table = ctx.ingredients.map((i) => `${i.id} | ${name(i)} | unit ${unitFor(i)}` +
+    `${prefs.preferredIngredients?.includes(i.id) ? " | HOUSEHOLD FAVORITE" : ""}${groups ? addOnMark(i, prefs) : ""} | ` +
+    `${i.perishability}, keeps ${i.shelfLifeDays}d`).join("\n");
   const rejected = `${ctx.rejected.name} (${ctx.rejected.difficulty}, ${ctx.rejected.cuisine}, ${ctx.rejected.prepMinutes} min; ` +
     `ingredients: ${ctx.rejected.ingredients.map((x) => x.ingredientId).join(", ")})`;
 
   const system = [
     BOARD_PROMPTS.chef,
-    "You are the head chef of a budget meal-planning app for Bulgarian households. The user rejected one meal of " +
+    "You are the head chef of a meal-planning app for Bulgarian households. The user rejected one meal of " +
       "their weekly menu; write ONE replacement for that slot, using ONLY the ingredients in the table.",
     `- The user rejected "${rejected}" because ${REASON_TEXT[ctx.reason]}`,
     `- It is the ${ctx.mealType} of day ${ctx.day + 1}. Other meals this week: ${ctx.otherMeals.join("; ") || "none"} — do not repeat them.`,
-    "- Use FREE LEFTOVER items first: they are already on the shopping list and cost nothing extra.",
-    `- Anything beyond the leftovers is bought extra and must cost at most ${Math.max(0, ctx.headroomEur).toFixed(2)} EUR ` +
-      `in total for the household (${ctx.portions} adult-portion equivalents).`,
-    "- Quantities are per ONE adult portion in the table's unit (g, ml or pc).",
+    ...(ctx.turnedDown?.length ? [`- Already turned down for this meal: ${ctx.turnedDown.join("; ")} — do not suggest them again.`] : []),
+    `- Quantities are per ONE adult portion in the table's unit (g, ml or pc); the app scales them to the household (${ctx.portions} adult-portion equivalents).`,
+    "- The household shops every 7 days (day 0, 7, 14, ...): a 'high' perishability item must be eaten within its 'keeps' days of the shopping day.",
+    "- Recipes only: never mention a price, a budget, a saving, a shop, a brand or a pack size.",
+    ...wishes(prefs),
     "- Never mention, suggest or garnish with any food that is not in the table — not in the name, not in the steps.",
     ...(groups ? mixedDietRules(groups) : []),
     `Difficulty tiers:\n${DIFFICULTY_GUIDE}`,
     `Cuisines:\n${CUISINE_GUIDE}`,
     `Write the name and steps in ${languageName(prefs.locale)}.`,
   ].join("\n");
-  const user = `Ingredients (id | name | recipe unit | cheapest price | leftovers):\n${table}` +
+  const user = `Ingredients (id | name | recipe unit | marks | perishability):\n${table}` +
     (ctx.feedback.length ? `\n\nYour previous suggestion was REJECTED by the app's checks. Fix every point:\n${ctx.feedback.map((f) => `- ${f}`).join("\n")}` : "");
 
   const out = await structuredCall({ schema: Schema, system, user, effort: "low", maxTokens: 4000, usage: { agent: "chef", ...ctx.owner } });

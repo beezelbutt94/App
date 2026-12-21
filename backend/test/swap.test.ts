@@ -1,16 +1,14 @@
 import { describe, expect, it } from "vitest";
-import {
-  applySwap, freshRecipeId, leftovers, planFromStored, reasonProblems, reconcileGrocery, withoutSlot, type ExistingLine,
-} from "../src/domain/swap.js";
-import { buildGroceryList, freezeNotes, withFreezeNote } from "../src/domain/grocery.js";
+import { applySwap, freshRecipeId, planFromStored, reasonProblems, reconcileList, type ExistingLine } from "../src/domain/swap.js";
+import { buildIngredientList, freezeNotes, withFreezeNote } from "../src/domain/grocery.js";
 import type { PlanDraft, Recipe } from "../src/domain/types.js";
-import { ingredients, offer } from "./fixtures.js";
+import { ingredients } from "./fixtures.js";
 
 const recipe = (r: Partial<Recipe> & Pick<Recipe, "id" | "ingredients">): Recipe => ({
   name: r.id, mealType: "dinner", prepMinutes: 30, kcalPerPortion: 500, steps: [], difficulty: "moderate", cuisine: "bulgarian", ...r,
 });
 
-// 1 portion; rice twice (200 g needed of a 1 kg bag), cheese pie once (400 g of 0.4 kg cheese + flour).
+// 1 portion; rice twice (200 g in all), cheese pie once (400 g of cheese and 300 g of flour).
 const plan: PlanDraft = {
   recipes: [
     recipe({ id: "rice", ingredients: [{ ingredientId: "rice", quantityPerPortion: 100, unit: "g" }] }),
@@ -25,17 +23,13 @@ const plan: PlanDraft = {
   notes: [],
 };
 const existing: ExistingLine[] = [
-  { id: "g-rice", ingredientId: "rice", trip: 0, packs: 1, packSize: 1, cost: 2.5, regularCost: 2.5, checked: false },
-  { id: "g-cheese", ingredientId: "white_cheese", trip: 0, packs: 1, packSize: 0.4, cost: 4, regularCost: 4, checked: false },
-  { id: "g-flour", ingredientId: "flour", trip: 0, packs: 1, packSize: 1, cost: 1.2, regularCost: 1.2, checked: true },
+  { id: "g-rice", ingredientId: "rice", trip: 0, quantity: 0.2, checked: false },
+  { id: "g-cheese", ingredientId: "white_cheese", trip: 0, quantity: 0.4, checked: false },
+  { id: "g-flour", ingredientId: "flour", trip: 0, quantity: 0.3, checked: true },
 ];
-const offers = new Map([
-  ["rice", [offer({ ingredientId: "rice", packSize: 1, price: 2.5 })]],
-  ["eggs", [offer({ ingredientId: "eggs", packSize: 10, price: 3 })]],
-  ["white_cheese", [offer({ ingredientId: "white_cheese", packSize: 0.4, price: 4 })]],
-  ["flour", [offer({ ingredientId: "flour", packSize: 1, price: 1.2 })]],
-]);
-const reconcile = (p: PlanDraft) => reconcileGrocery(p, existing, ingredients(), offers, 1, "2026-11-02", true);
+const reconcile = (p: PlanDraft, lines: ExistingLine[] = existing) => reconcileList(p, lines, ingredients(), 1, "2026-11-02");
+const omelette = recipe({ id: "pie-s1", ingredients: [{ ingredientId: "eggs", quantityPerPortion: 3, unit: "pc" }] });
+const riceAgain = recipe({ id: "pie-s1", name: "Ориз с масло", ingredients: [{ ingredientId: "rice", quantityPerPortion: 150, unit: "g" }] });
 
 describe("recipe swap", () => {
   it("round-trips the stored plan shape", () => {
@@ -50,53 +44,71 @@ describe("recipe swap", () => {
     expect(p.days[0]!.meals[0]!.recipeId).toBe("r1");
   });
 
-  it("offers the rest of an already-bought pack as free leftovers", () => {
-    const rest = withoutSlot(plan, 1, 0); // without the pie
-    const free = leftovers(rest, existing, ingredients(), 1);
-    expect(free.get("rice")).toBeCloseTo(0.8); // 1 kg bag, 200 g still used
-    expect(free.get("white_cheese")).toBeCloseTo(0.4);
-    expect(free.get("flour")).toBeCloseTo(1);
-  });
-
   it("replaces only that slot and drops the old recipe when nothing else uses it", () => {
-    const omelette = recipe({ id: freshRecipeId(plan, "pie"), ingredients: [{ ingredientId: "eggs", quantityPerPortion: 3, unit: "pc" }] });
-    const next = applySwap(plan, 1, 0, omelette);
+    const next = applySwap(plan, 1, 0, { ...omelette, id: freshRecipeId(plan, "pie") });
     expect(next.recipes.map((r) => r.id)).toEqual(["rice", "pie-s1"]);
     expect(next.days[1]!.meals[0]!.recipeId).toBe("pie-s1");
     expect(next.days[0]!.meals[0]!.recipeId).toBe("rice");
   });
 
-  it("buys only the extra packs, drops unneeded unticked items and keeps ticked ones", () => {
-    const omelette = recipe({ id: "pie-s1", ingredients: [{ ingredientId: "eggs", quantityPerPortion: 3, unit: "pc" }] });
-    const r = reconcile(applySwap(plan, 1, 0, omelette));
-    expect(r.add.map((l) => [l.ingredientId, l.packs])).toEqual([["eggs", 1]]);
-    expect(r.extraCost).toBe(3);
-    expect(r.drop.map((l) => l.id)).toEqual(["g-cheese"]); // not needed, not bought yet
-    expect(r.keep.map((l) => l.id)).toEqual(["g-rice", "g-flour"]); // flour is ticked off: it stays
-    expect(r.total).toBe(2.5 + 1.2 + 3);
+  it("leaves the whole list alone when nothing about the week changed", () => {
+    const r = reconcile(plan);
+    expect(r.add).toEqual([]);
+    expect(r.drop).toEqual([]);
+    expect(r.keep.map((l) => l.id)).toEqual(["g-rice", "g-cheese", "g-flour"]);
   });
 
-  it("a meal made from leftovers adds nothing to the list", () => {
-    const riceAgain = recipe({ id: "pie-s1", name: "Ориз с масло", ingredients: [{ ingredientId: "rice", quantityPerPortion: 150, unit: "g" }] });
+  it("adds what the new dish needs, drops unticked lines no dish needs and keeps ticked ones", () => {
+    const r = reconcile(applySwap(plan, 1, 0, omelette));
+    expect(r.add.map((l) => [l.ingredientId, l.quantityNeeded, l.baseUnit])).toEqual([["eggs", 3, "pc"]]);
+    expect(r.drop.map((l) => l.id)).toEqual(["g-cheese"]); // no dish needs it and it is not ticked off
+    expect(r.keep.map((l) => l.id)).toEqual(["g-rice", "g-flour"]); // rice is unchanged; flour is ticked off, so it stays
+  });
+
+  it("rewrites an unticked line when the swapped week needs a different amount", () => {
     const r = reconcile(applySwap(plan, 1, 0, riceAgain));
+    expect(r.add.map((l) => [l.ingredientId, l.quantityNeeded])).toEqual([["rice", 0.35]]);
+    expect(r.drop.map((l) => l.id)).toEqual(["g-rice", "g-cheese"]);
+    expect(r.keep.map((l) => l.id)).toEqual(["g-flour"]);
+  });
+
+  it("asks only for what is still missing when part of an ingredient is already ticked off", () => {
+    const ticked = existing.map((l) => (l.id === "g-rice" ? { ...l, checked: true } : l));
+    const r = reconcile(applySwap(plan, 1, 0, riceAgain), ticked);
+    expect(r.add.map((l) => [l.ingredientId, l.quantityNeeded])).toEqual([["rice", 0.15]]);
+    expect(r.keep.map((l) => l.id)).toEqual(["g-rice", "g-flour"]);
+  });
+
+  it("adds nothing when what is ticked off already covers the swapped week", () => {
+    const plenty: ExistingLine[] = [
+      { id: "g-rice", ingredientId: "rice", trip: 0, quantity: 1, checked: true },
+      { id: "g-rice-2", ingredientId: "rice", trip: 0, quantity: 0.1, checked: false },
+    ];
+    const r = reconcile(applySwap(plan, 1, 0, riceAgain), plenty);
     expect(r.add).toEqual([]);
-    expect(r.extraCost).toBe(0);
+    expect(r.drop.map((l) => l.id)).toEqual(["g-rice-2"]);
+    expect(r.keep.map((l) => l.id)).toEqual(["g-rice"]);
   });
 
   it("checks that the replacement answers the reason", () => {
     const old = plan.recipes[1]!;
     const hard = recipe({ id: "x", name: "Мусака", difficulty: "test_of_skill", ingredients: [] });
     const easy = recipe({ id: "x", name: "Омлет", difficulty: "novice", prepMinutes: 10, ingredients: [] });
-    expect(reasonProblems("too_difficult", old, easy, 10, 10)).toEqual([]);
-    expect(reasonProblems("too_difficult", hard, hard, 10, 10).length).toBe(2); // same dish, not easier
-    expect(reasonProblems("too_expensive", old, easy, 10, 9.5)).toEqual([]);
-    expect(reasonProblems("too_expensive", old, easy, 10, 12)[0]).toMatch(/more expensive/);
-    expect(reasonProblems("dislike_taste", old, { ...old, id: "pie-s1" }, 10, 10)[0]).toMatch(/rejected/);
+    expect(reasonProblems("too_difficult", old, easy)).toEqual([]);
+    expect(reasonProblems("too_difficult", hard, hard).length).toBe(2); // same dish, not easier
+    expect(reasonProblems("dislike_taste", old, { ...old, id: "pie-s1" })[0]).toMatch(/rejected/);
+  });
+
+  it("treats the published app's price reason as a plain request for another dish", () => {
+    const old = plan.recipes[1]!;
+    const harder = recipe({ id: "x", name: "Мусака", difficulty: "master_chef", prepMinutes: 180, ingredients: [] });
+    expect(reasonProblems("too_expensive", old, harder)).toEqual([]);
+    expect(reasonProblems("too_expensive", old, { ...old, id: "pie-s1" })[0]).toMatch(/rejected/);
   });
 });
 
 describe("freshness after a swap", () => {
-  // Chicken (fridge life 2 days) on day 3 of the trip: frozen on shopping day, as the original shopping list plans it.
+  // Chicken (fridge life 2 days) on day 3 of the trip: frozen on shopping day, as the original list plans it.
   const chickenPlan: PlanDraft = {
     recipes: [
       recipe({ id: "rice", ingredients: [{ ingredientId: "rice", quantityPerPortion: 100, unit: "g" }] }),
@@ -105,59 +117,57 @@ describe("freshness after a swap", () => {
     days: [0, 1, 2, 3].map((day) => ({ day, meals: [{ mealType: "dinner" as const, recipeId: day === 3 ? "chicken" : "rice" }] })),
     notes: [],
   };
-  const chickenOffers = new Map([...offers, ["chicken_breast", [offer({ ingredientId: "chicken_breast", packSize: 0.5, price: 5 })]]]);
 
-  it("agrees with the shopping list on what is late and when to freeze", () => {
-    const list = buildGroceryList(chickenPlan, ingredients(), chickenOffers, 1, "2026-11-02", true);
+  it("agrees with the ingredient list on what is late and when to freeze", () => {
+    const list = buildIngredientList(chickenPlan, ingredients(), 1, "2026-11-02");
     expect(list.late).toEqual([]);
     const chicken = list.lines.find((l) => l.ingredientId === "chicken_breast")!;
     expect(chicken.freezeBy).toBe("2026-11-03");
     // The same plan, reconciled against a list without the chicken: nothing is late, and the added line says freeze it.
-    const reconciled = reconcileGrocery(chickenPlan, [], ingredients(), chickenOffers, 1, "2026-11-02", true);
+    const reconciled = reconcileList(chickenPlan, [], ingredients(), 1, "2026-11-02");
     expect(reconciled.late).toEqual(list.late);
     const added = reconciled.add.find((l) => l.ingredientId === "chicken_breast")!;
     expect(added.cookBy).toBe(chicken.cookBy);
     expect(added.freezeBy).toBe(chicken.freezeBy);
   });
 
-  it("names every meat the swapped plan keeps past its fridge life, bought now or already on the list", () => {
-    expect(reconcileGrocery(chickenPlan, [], ingredients(), chickenOffers, 1, "2026-11-02", true).freeze).toEqual(["chicken_breast"]);
+  it("names every meat the swapped plan keeps past its fridge life, new on the list or already on it", () => {
+    expect(reconcileList(chickenPlan, [], ingredients(), 1, "2026-11-02").freeze).toEqual(["chicken_breast"]);
     // The chicken is already on the list (nothing to add), and the swap moved its meal to day 3: it still must be frozen.
-    const bought: ExistingLine[] = [
-      { id: "g-rice", ingredientId: "rice", trip: 0, packs: 1, packSize: 1, cost: 2.5, regularCost: 2.5, checked: false },
-      { id: "g-chicken", ingredientId: "chicken_breast", trip: 0, packs: 1, packSize: 0.5, cost: 5, regularCost: 5, checked: true },
+    const onList: ExistingLine[] = [
+      { id: "g-rice", ingredientId: "rice", trip: 0, quantity: 0.3, checked: false },
+      { id: "g-chicken", ingredientId: "chicken_breast", trip: 0, quantity: 0.2, checked: true },
     ];
-    const kept = reconcileGrocery(chickenPlan, bought, ingredients(), chickenOffers, 1, "2026-11-02", true);
+    const kept = reconcileList(chickenPlan, onList, ingredients(), 1, "2026-11-02");
     expect(kept.add).toEqual([]);
     expect(kept.freeze).toEqual(["chicken_breast"]);
-    // Cooked within its fridge life, or already at home: nothing to freeze.
+    // Cooked within its fridge life: nothing to freeze.
     const early = { ...chickenPlan, days: chickenPlan.days.map((d) => ({ ...d, meals: [{ mealType: "dinner" as const, recipeId: d.day === 1 ? "chicken" : "rice" }] })) };
-    expect(reconcileGrocery(early, [], ingredients(), chickenOffers, 1, "2026-11-02", true).freeze).toEqual([]);
-    expect(reconcileGrocery(chickenPlan, [], ingredients(), chickenOffers, 1, "2026-11-02", true, new Set(["chicken_breast"])).freeze).toEqual([]);
+    expect(reconcileList(early, [], ingredients(), 1, "2026-11-02").freeze).toEqual([]);
   });
 });
 
 describe("the freezer note of a swapped plan", () => {
   const name = (id: string) => ({ chicken_breast: "пилешко филе", trout: "пъстърва" })[id] ?? id;
-  const budget = "Бюджетът е спазен.";
-  const prices = "Цените са от тази седмица.";
+  const first = "Хранителните стойности са приблизителни по съставките.";
+  const last = "Детските порции са ориентировъчни.";
 
-  it("is the note a new plan would get for the same shopping list", () => {
+  it("is the note a new plan would get for the same ingredient list", () => {
     const fromList = freezeNotes({ lines: [{ ingredientId: "chicken_breast", freezeBy: "2026-11-03" }] } as never, name, "bg");
     expect(withFreezeNote([], ["chicken_breast"], name, "bg")).toEqual(fromList);
     expect(fromList[0]).toBe("Замрази в деня на пазаруване: пилешко филе. Размрази в хладилника вечерта преди ястието.");
   });
 
   it("appears when the swap brings in meat that waits past its fridge life", () => {
-    expect(withFreezeNote([budget], ["chicken_breast"], name, "bg")).toEqual([
-      budget, "Замрази в деня на пазаруване: пилешко филе. Размрази в хладилника вечерта преди ястието.",
+    expect(withFreezeNote([first], ["chicken_breast"], name, "bg")).toEqual([
+      first, "Замрази в деня на пазаруване: пилешко филе. Размрази в хладилника вечерта преди ястието.",
     ]);
   });
 
   it("is rewritten in place when what must be frozen changes, in either language", () => {
-    const before = [budget, "Замрази в деня на пазаруване: пъстърва. Размрази в хладилника вечерта преди ястието.", prices];
+    const before = [first, "Замрази в деня на пазаруване: пъстърва. Размрази в хладилника вечерта преди ястието.", last];
     expect(withFreezeNote(before, ["chicken_breast", "trout", "chicken_breast"], name, "bg")).toEqual([
-      budget, "Замрази в деня на пазаруване: пилешко филе, пъстърва. Размрази в хладилника вечерта преди ястието.", prices,
+      first, "Замрази в деня на пазаруване: пилешко филе, пъстърва. Размрази в хладилника вечерта преди ястието.", last,
     ]);
     const english = ["Freeze on shopping day: trout. Thaw it in the fridge the evening before the meal."];
     expect(withFreezeNote(english, ["chicken_breast"], (id) => id, "en")).toEqual([
@@ -166,8 +176,8 @@ describe("the freezer note of a swapped plan", () => {
   });
 
   it("goes away when the swap removes the last thing to freeze, and leaves the other notes alone", () => {
-    const before = [budget, "Замрази в деня на пазаруване: пъстърва. Размрази в хладилника вечерта преди ястието.", prices];
-    expect(withFreezeNote(before, [], name, "bg")).toEqual([budget, prices]);
-    expect(withFreezeNote([budget, prices], [], name, "bg")).toEqual([budget, prices]);
+    const before = [first, "Замрази в деня на пазаруване: пъстърва. Размрази в хладилника вечерта преди ястието.", last];
+    expect(withFreezeNote(before, [], name, "bg")).toEqual([first, last]);
+    expect(withFreezeNote([first, last], [], name, "bg")).toEqual([first, last]);
   });
 });

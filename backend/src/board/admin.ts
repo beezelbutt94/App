@@ -6,7 +6,6 @@ import { handle, HttpError, json, readJson } from "../http.js";
 import { db, must } from "../supabase.js";
 import { verifyBoardBridge } from "./bridge.js";
 import { searchFoodTrends } from "./tinyfish.js";
-import { costTrend, costingItemsSchema, localCostingContext } from "./costing.js";
 import { expertAdvice } from "./experts.js";
 
 /** LLM output is plain text only. No HTML or executable Markdown is rendered in the dashboard. */
@@ -62,19 +61,14 @@ export async function createMarketingDraft() {
   try {
     const sources = await searchFoodTrends();
     if (!sources.length) throw new HttpError(409, "no_trends", "No usable public trend sources found");
-    const today = new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Sofia"}).format(new Date());
-    const context = await localCostingContext(today);
-    const draft = await structuredCall({ schema: Draft.extend({ingredients: costingItemsSchema(context.pricedIds)}), system: BOARD_PROMPTS.cmo,
-      user: JSON.stringify({ locale: "bg", city: "Varna", cost_status: "uncosted",
-        instruction: "Do not claim a numeric cost or retailer availability in prose. Return ingredients only when the public source contains a recipe and its raw quantities; otherwise return an empty ingredient list. Code will independently cost it.",
-        priced_catalogue: context.pricedIds.map((id) => { const i = context.ingredients.get(id)!;
-          return { id, name: i.nameBg, recipe_unit: i.baseUnit === "pc" ? "pc" : i.baseUnit === "kg" ? "g" : "ml" }; }),
+    const draft = await structuredCall({ schema: Draft, system: BOARD_PROMPTS.cmo,
+      user: JSON.stringify({ locale: "bg",
+        instruction: "Write about cooking the dish at home. State no price, cost, saving, shop or brand, and repeat none that a source mentions.",
         untrusted_sources: sources }), effort: "low", maxTokens: 2500, timeoutMs: 45_000, usage: { agent: "cmo" } });
-    const costing = await costTrend(draft.ingredients, context, today);
-    const cost_status = costing ? "modelled" : "uncosted";
+    // board_content_drafts.cost_status stays at its default, "uncosted": no draft carries a price any more.
     must(await database.from("board_content_drafts").insert({ id: runId, title: draft.title, body: draft.body, sources,
-      status: "pending", cost_status, costing, prompt_version: BOARD_PROMPT_VERSION }), "queue marketing draft");
-    return { id: runId, status: "pending", cost_status, published: false };
+      status: "pending", prompt_version: BOARD_PROMPT_VERSION }), "queue marketing draft");
+    return { id: runId, status: "pending", cost_status: "uncosted", published: false };
   } catch (err) {
     // The slot stays consumed on failure to prevent unbounded paid retries.
     throw err;
@@ -85,12 +79,7 @@ async function createOperationsBriefing() {
   const database = db();
   const id = must(await database.rpc("board_claim_cmo_run"), "claim expert briefing") as string | null;
   if (!id) throw new HttpError(429, "board_daily_limit", "The daily expert briefing limit has been reached");
-  const [metrics, scrapers, quarantine] = await Promise.all([database.rpc("admin_metrics"),
-    database.rpc("admin_scraper_health", {p_days: 7}),
-    database.from("prices").select("id", {count: "exact", head: true}).eq("quarantined", true)]);
-  if (quarantine.error) throw new Error("Could not verify quarantine count");
-  const advice = await expertAdvice("ceo", {metrics: must(metrics, "CEO metrics"),
-    scraper_health: must(scrapers, "CEO scraper health"), quarantined_count: quarantine.count,
+  const advice = await expertAdvice("ceo", {metrics: must(await database.rpc("admin_metrics"), "CEO metrics"),
     release_status: "HOLD until exact signed APK/device acceptance is evidenced"});
   const body = "Operational recommendations require human review. No changes have been executed.\n\n" + advice.join("\n\n");
   must(await database.from("board_content_drafts").insert({id, kind: "ceo", title: "CEO operational briefing",

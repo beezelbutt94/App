@@ -1,9 +1,11 @@
 /**
- * POST /api/menus/swap  { menu_id, day, meal_index, reason: "too_difficult" | "too_expensive" | "dislike_taste" }
+ * POST /api/menus/swap  { menu_id, day, meal_index, reason: "too_difficult" | "dislike_taste" }
  *
- * Replaces one meal. The Chef reuses leftovers from the existing shopping list first and spends
- * only the unspent budget; the allergy/diet safety net checks the new recipe; the shopping list,
- * totals and cost breakdown are updated in place (ticked-off items are never removed).
+ * Replaces one meal with another dish. The allergy/diet safety net checks the new recipe, and the ingredient list
+ * is updated in place: lines the household has ticked off are never removed.
+ *
+ * The published Android app (1.4.0 and older) can also send the reason "too_expensive". There are no prices any
+ * more: it is accepted and means only "another dish, please".
  */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -11,7 +13,7 @@ import { withAiDeadline } from "../../src/ai/client.js";
 import { HttpError, handle, json, readJson } from "../../src/http.js";
 import { PlanningError } from "../../src/planner/generate.js";
 import { loadPreferences } from "../../src/planner/data.js";
-import { requireLabelService } from "../../src/planner/labelInventory.js";
+import { requireAllergyService } from "../../src/planner/allergyHold.js";
 import { swapMeal } from "../../src/planner/swap.js";
 import { db, must, requireUser } from "../../src/supabase.js";
 
@@ -29,8 +31,6 @@ const Body = z.object({
   source: z.enum(["generated", "book"]).default("generated"),
   draft_id: z.string().uuid().optional(),
 }).refine((b) => b.source === "generated" || b.draft_id !== undefined, { message: "draft_id is required for a recipe from the book" });
-
-const sofiaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(new Date());
 
 type SwapClaim = "claimed" | "busy" | "menu_limit" | "day_limit" | "not_found";
 
@@ -60,9 +60,9 @@ export const POST = handle(async (request) => {
   const user = await requireUser(request);
   const body = await readJson(request, Body);
 
-  // Before any database call: a refusal for missing pack-label evidence uses no swap and takes no lease.
+  // Before the lease is taken: a refusal for a household with an allergy uses no swap.
   const prefs = await loadPreferences(user.id);
-  if (prefs) requireLabelService(prefs);
+  if (prefs) requireAllergyService(prefs);
 
   // One swap per menu at a time: the limits are counted and the menu is rewritten under this lease.
   const lease = randomUUID();
@@ -84,7 +84,7 @@ export const POST = handle(async (request) => {
   try {
     // AI calls stop 20 s before the platform would stop the function, so the lease is released and the user told.
     const result = await withAiDeadline(started + (config.maxDuration - 20) * 1000, () => swapMeal({
-      userId: user.id, menuId: body.menu_id, day: body.day, mealIndex: body.meal_index, reason: body.reason, today: sofiaToday(),
+      userId: user.id, menuId: body.menu_id, day: body.day, mealIndex: body.meal_index, reason: body.reason,
       ...(body.source === "book" ? { draftId: body.draft_id } : {}),
     }));
     const used = await db().from("menu_swaps").select("id", { count: "exact", head: true })
@@ -92,8 +92,6 @@ export const POST = handle(async (request) => {
     return json({
       menu_id: body.menu_id,
       recipe: result.recipe,
-      extra_cost_eur: result.extraCostEur,
-      total_cost_eur: result.totalCostEur,
       swaps_left: used.error ? null : Math.max(0, SWAPS_PER_MENU - (used.count ?? 0)),
     });
   } catch (err) {

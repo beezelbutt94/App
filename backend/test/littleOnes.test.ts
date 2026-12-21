@@ -1,28 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { buildGroceryList, computeNeeds } from "../src/domain/grocery.js";
-import { auditSavedGroceryCoverage } from "../src/domain/groceryCoverageAudit.js";
+import { buildIngredientList, computeNeeds } from "../src/domain/grocery.js";
+import { auditListCoverage } from "../src/domain/groceryCoverageAudit.js";
 import { childProfiles, childStage, householdPortions } from "../src/domain/household.js";
 import { ALLERGEN_KEYWORDS, findAllergenWords } from "../src/domain/safety.js";
 import { planFromStored, type StoredPlan } from "../src/domain/swap.js";
 import type { Preferences } from "../src/domain/types.js";
 import { littleGroups, littleMealTypes, littleMenuProblems, littleMenus, type LittleInputs } from "../src/library/littlePlanner.js";
 import { BABY_FORBIDDEN, LITTLE_FORBIDDEN, LITTLE_RECIPES } from "../src/library/littleRecipes.js";
-import { planFromLibrary, type LibraryInputs } from "../src/library/planner.js";
-import { checkFeasibility, storedRecipe, type PlanInputs } from "../src/planner/generate.js";
-import { catalog, catalogOffers } from "./catalog.js";
+import { planFromLibrary } from "../src/library/planner.js";
+import { storedRecipe } from "../src/planner/generate.js";
+import { catalog, libraryInputs } from "./catalog.js";
 import { prefs } from "./fixtures.js";
 
 const CATALOG = catalog();
 const START = "2026-11-02";
 const UNIT = { kg: "g", l: "ml", pc: "pc" } as const;
 
-function inputsFor(p: Preferences): LibraryInputs {
-  const offers = catalogOffers();
-  const inputs = { prefs: p, startDate: START, stores: [{ id: "store-1", chain: "lidl", name: "Store", city: null }],
-    ingredients: CATALOG, offers: { byIngredient: offers, staleChains: [] } } as unknown as PlanInputs;
-  const { prices, allowed } = checkFeasibility(inputs);
-  return { prefs: p, startDate: START, ingredients: CATALOG, offersByIngredient: offers, prices, allowedIds: new Set(allowed.map((i) => i.id)) };
-}
+const inputsFor = (p: Preferences) => libraryInputs(p, START, CATALOG);
 const little = (p: Preferences, seed = "s") => littleMenus(inputsFor(p) as LittleInputs, seed);
 
 describe("child stages", () => {
@@ -104,7 +98,7 @@ describe("the baby and toddler recipe library", () => {
 
 describe("menus for babies and toddlers", () => {
   it("plans nothing for a baby under six months and says why", () => {
-    const p = prefs({ children: 1, childrenAges: [0], childrenMonths: [3], budgetEur: 150 });
+    const p = prefs({ children: 1, childrenAges: [0], childrenMonths: [3] });
     const result = little(p);
     expect(result.menus).toEqual([]);
     expect(result.notes.join(" ")).toContain("под 6 месеца");
@@ -112,7 +106,7 @@ describe("menus for babies and toddlers", () => {
   });
 
   it("gives a 6-8 month old two meals a day from recipes for that age only", () => {
-    const p = prefs({ children: 1, childrenAges: [0], childrenMonths: [6], budgetEur: 150 });
+    const p = prefs({ children: 1, childrenAges: [0], childrenMonths: [6] });
     const [menu] = little(p).menus;
     expect(menu!.stage).toBe("baby");
     expect(menu!.children).toBe(1);
@@ -128,7 +122,7 @@ describe("menus for babies and toddlers", () => {
 
   it("gives a 9-11 month old three meals and a toddler three meals and a snack", () => {
     expect(littleMealTypes({ stage: "baby", fromMonths: 9 })).toEqual(["breakfast", "lunch", "dinner"]);
-    const p = prefs({ children: 2, childrenAges: [0, 2], childrenMonths: [10, 0], budgetEur: 200, mealsPerDay: 1 });
+    const p = prefs({ children: 2, childrenAges: [0, 2], childrenMonths: [10, 0], mealsPerDay: 1 });
     const menus = little(p).menus;
     expect(menus.map((m) => m.stage)).toEqual(["baby", "toddler"]);
     // The adults plan dinner only; the small children still get their own meals for the whole day.
@@ -137,7 +131,7 @@ describe("menus for babies and toddlers", () => {
   });
 
   it("never repeats a dish within a day and varies the week", () => {
-    const p = prefs({ children: 1, childrenAges: [1], budgetEur: 200 });
+    const p = prefs({ children: 1, childrenAges: [1] });
     const [menu] = little(p).menus;
     for (const day of menu!.days) expect(new Set(day.meals.map((m) => m.recipeId)).size).toBe(day.meals.length);
     expect(menu!.recipes.length).toBeGreaterThanOrEqual(14);
@@ -145,7 +139,7 @@ describe("menus for babies and toddlers", () => {
 
   it("keeps the household's allergens and diet out of the children's menu", () => {
     for (const allergies of [["milk"], ["eggs"], ["gluten"], ["fish"], ["milk", "eggs", "gluten"]]) {
-      const p = prefs({ children: 2, childrenAges: [0, 1], childrenMonths: [10, 0], allergies, budgetEur: 200 });
+      const p = prefs({ children: 2, childrenAges: [0, 1], childrenMonths: [10, 0], allergies });
       for (const menu of little(p).menus) {
         expect(menu.recipes.length, allergies.join()).toBeGreaterThan(0);
         for (const r of menu.recipes) for (const x of r.ingredients) {
@@ -154,19 +148,19 @@ describe("menus for babies and toddlers", () => {
         expect(littleMenuProblems([menu], CATALOG, p)).toEqual([]);
       }
     }
-    const vegan = prefs({ diet: "vegan", children: 1, childrenAges: [1], budgetEur: 200 });
+    const vegan = prefs({ diet: "vegan", children: 1, childrenAges: [1] });
     for (const r of little(vegan).menus[0]!.recipes) for (const x of r.ingredients) expect(CATALOG.get(x.ingredientId)!.isAnimal, r.id).toBe(false);
   });
 
   it("does not put a small child on the adults' keto or low-sugar regime", () => {
-    const p = prefs({ diet: "keto", menuStyle: "low_sugar", children: 1, childrenAges: [1], budgetEur: 250 });
+    const p = prefs({ diet: "keto", menuStyle: "low_sugar", children: 1, childrenAges: [1] });
     const [menu] = little(p).menus;
     const ids = new Set(menu!.recipes.flatMap((r) => r.ingredients.map((x) => x.ingredientId)));
     expect(ids.has("rice") || ids.has("oats") || ids.has("potatoes")).toBe(true);
   });
 
   it("only schedules fresh meat and fish on the days they keep for", () => {
-    const p = prefs({ children: 1, childrenAges: [1], budgetEur: 200 });
+    const p = prefs({ children: 1, childrenAges: [1] });
     const [menu] = little(p).menus;
     const byId = new Map(menu!.recipes.map((r) => [r.id, r]));
     for (const day of menu!.days) for (const meal of day.meals) for (const x of byId.get(meal.recipeId)!.ingredients) {
@@ -176,44 +170,44 @@ describe("menus for babies and toddlers", () => {
   });
 
   it("is the same for the same inputs and differs between generations", () => {
-    const p = prefs({ children: 1, childrenAges: [2], budgetEur: 200 });
+    const p = prefs({ children: 1, childrenAges: [2] });
     expect(little(p, "a")).toEqual(little(p, "a"));
     expect(JSON.stringify(little(p, "a").menus[0]!.days)).not.toBe(JSON.stringify(little(p, "b").menus[0]!.days));
   });
 
   it("rejects a menu that does not match the household", () => {
-    const p = prefs({ children: 1, childrenAges: [0], childrenMonths: [7], budgetEur: 150 });
+    const p = prefs({ children: 1, childrenAges: [0], childrenMonths: [7] });
     const [menu] = little(p).menus;
     expect(littleMenuProblems([{ ...menu!, children: 3 }], CATALOG, p).join(" ")).toContain("sized for 3");
-    const older = little(prefs({ children: 1, childrenAges: [0], childrenMonths: [11], budgetEur: 150 }), "x").menus[0]!;
+    const older = little(prefs({ children: 1, childrenAges: [0], childrenMonths: [11] }), "x").menus[0]!;
     const tooOld = older.recipes.find((r) => LITTLE_RECIPES.find((l) => l.id === r.id)!.fromMonths > 7);
     expect(tooOld).toBeDefined();
     expect(littleMenuProblems([{ ...menu!, recipes: [...menu!.recipes, tooOld!] }], CATALOG, p).join(" ")).toContain("months");
-    const toddlerDish = little(prefs({ children: 1, childrenAges: [1], budgetEur: 150 })).menus[0]!.recipes[0]!;
+    const toddlerDish = little(prefs({ children: 1, childrenAges: [1] })).menus[0]!.recipes[0]!;
     expect(littleMenuProblems([{ ...menu!, recipes: [toddlerDish] }], CATALOG, p).join(" ")).toContain("not a baby recipe");
-    expect(littleMenuProblems([menu!], CATALOG, prefs({ budgetEur: 150 })).join(" ")).toContain("no child of that age");
+    expect(littleMenuProblems([menu!], CATALOG, prefs()).join(" ")).toContain("no child of that age");
   });
 });
 
 describe("a family menu with small children", () => {
-  const family = prefs({ adults: 2, children: 3, childrenAges: [0, 2, 6], childrenMonths: [8, 0, 0], budgetEur: 260, days: 7 });
+  const family = prefs({ adults: 2, children: 3, childrenAges: [0, 2, 6], childrenMonths: [8, 0, 0], days: 7 });
 
-  it("puts the children's food on the same shopping list, inside the budget", () => {
+  it("puts the children's food on the same ingredient list", () => {
     const inp = inputsFor(family);
     const result = planFromLibrary(inp, "family");
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.plan.little?.map((m) => m.stage)).toEqual(["baby", "toddler"]);
-    expect(result.grocery.total).toBeLessThanOrEqual(family.budgetEur);
     const portions = householdPortions(family);
     expect(portions).toBe(2.6);
-    expect(auditSavedGroceryCoverage(result.plan, CATALOG, portions, result.grocery)).toEqual([]);
-    // The list covers more than the family dishes alone: the children's ingredients are bought too.
+    expect(auditListCoverage(result.plan, CATALOG, portions, result.list)).toEqual([]);
+    // The list covers more than the family dishes alone: the children's ingredients are on it too.
     const withLittle = computeNeeds(result.plan, CATALOG, portions).reduce((s, n) => s + n.quantity, 0);
     const without = computeNeeds({ ...result.plan, little: undefined }, CATALOG, portions).reduce((s, n) => s + n.quantity, 0);
     expect(withLittle).toBeGreaterThan(without);
-    expect(buildGroceryList({ ...result.plan, little: undefined }, CATALOG, inp.offersByIngredient, portions, START, true).total)
-      .toBeLessThanOrEqual(result.grocery.total);
+    // And a list written for the family dishes alone would not cover the week.
+    const familyOnly = buildIngredientList({ ...result.plan, little: undefined }, CATALOG, portions, START);
+    expect(auditListCoverage(result.plan, CATALOG, portions, familyOnly).length).toBeGreaterThan(0);
   });
 
   it("keeps the children's menu when the plan is stored and read back", () => {
@@ -241,7 +235,7 @@ describe("small children in a diet group", () => {
     little(p, seed).menus.flatMap((m) => m.recipes.flatMap((r) => r.ingredients.map((i) => i.ingredientId)));
   // An omnivore household whose vegetarian (or halal) member eats with a toddler: the toddler's menu keeps that diet.
   const withGroup = (diet: "vegetarian" | "halal"): Preferences => prefs({
-    adults: 2, children: 1, childrenAges: [1], childrenMonths: [4], diet: "omnivore", budgetEur: 250, days: 7,
+    adults: 2, children: 1, childrenAges: [1], childrenMonths: [4], diet: "omnivore", days: 7,
     dietGroups: [{ diet, adults: 1, children: 1, childrenAges: [1] }],
   });
 
@@ -262,7 +256,7 @@ describe("small children in a diet group", () => {
   });
 
   it("rejects a toddler menu with meat for a vegetarian group in the final check", () => {
-    const omnivore = prefs({ adults: 2, children: 1, childrenAges: [1], childrenMonths: [4], diet: "omnivore", budgetEur: 250, days: 7 });
+    const omnivore = prefs({ adults: 2, children: 1, childrenAges: [1], childrenMonths: [4], diet: "omnivore", days: 7 });
     const menus = little(omnivore, "meat").menus;
     const withMeat = menus.find((m) => m.recipes.some((r) => meatOrFish(r.ingredients.map((i) => i.ingredientId)).length));
     if (!withMeat) throw new Error("expected an omnivore toddler menu with meat or fish");
@@ -271,7 +265,7 @@ describe("small children in a diet group", () => {
   });
 
   it("does not hold the toddler to an adult-only group's diet or an adult regime", () => {
-    const p = prefs({ adults: 2, children: 1, childrenAges: [1], childrenMonths: [4], diet: "omnivore", budgetEur: 250, days: 7,
+    const p = prefs({ adults: 2, children: 1, childrenAges: [1], childrenMonths: [4], diet: "omnivore", days: 7,
       dietGroups: [{ diet: "vegetarian", adults: 1, children: 0 }, { diet: "keto", adults: 1, children: 1, childrenAges: [1] }] });
     const ids = ["a", "b", "c"].flatMap((seed) => littleIngredients(p, seed));
     expect(meatOrFish(ids).length).toBeGreaterThan(0);

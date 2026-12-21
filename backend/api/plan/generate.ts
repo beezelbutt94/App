@@ -1,24 +1,25 @@
 /**
  * POST /api/plan/generate  { "start_date"?: "YYYY-MM-DD" }
  *
- * Fast checks run synchronously (auth, daily quota, budget feasibility) so the app gets an
- * immediate, actionable answer. The AI chain then runs in the background (waitUntil) and the
+ * Recipes only: a menu is made from what the household told us (who eats, how long, diet, allergies, exclusions,
+ * favourite foods, goal and style). There are no prices, shops or budgets anywhere in it.
+ *
+ * Fast checks run synchronously (auth, daily quota, enough usable ingredients) so the app gets an
+ * immediate, actionable answer. The planner then runs in the background (waitUntil) and the
  * app polls `menus` (status generating -> ready | failed) through Supabase.
  */
 import { waitUntil } from "@vercel/functions";
 import { z } from "zod";
 import { HttpError, handle, json, readJson } from "../../src/http.js";
 import { loadPreferences } from "../../src/planner/data.js";
-import { checkFeasibility, generatePlan, loadInputs, PlanningError, savePlan } from "../../src/planner/generate.js";
+import { generatePlan, loadInputs, PlanningError, savePlan, usableIngredients, type PlanInputs } from "../../src/planner/generate.js";
 import { householdPortions } from "../../src/domain/household.js";
 import { db, must, requireUser } from "../../src/supabase.js";
 import { householdOwnerOf } from "../../src/householdAccess.js";
 import { aiUnavailable, withAiDeadline } from "../../src/ai/client.js";
 import { reportError } from "../../src/observability.js";
 import { generationQuotaExceeded, DAILY_GENERATION_LIMIT } from "../../src/planner/quota.js";
-import { requireLabelService } from "../../src/planner/labelInventory.js";
-import { needsPackLabels } from "../../src/domain/retailLabels.js";
-import { runBoardPlan } from "../../src/board/controller.js";
+import { requireAllergyService } from "../../src/planner/allergyHold.js";
 
 export const config = { maxDuration: 300 };
 /** AI work stops this long before the platform stops the function, leaving time to save the menu or its failure. */
@@ -43,8 +44,8 @@ export const POST = handle(async (request) => {
   const prefs = await loadPreferences(user.id);
   if (!prefs) throw new HttpError(409, "onboarding_incomplete", "Complete onboarding first");
 
-  // Before any database call: a refusal for missing pack-label evidence uses no menu and no quota.
-  requireLabelService(prefs);
+  // Before any database write: a refusal for a household with an allergy uses no menu and no quota.
+  requireAllergyService(prefs);
 
   // A run the platform stopped (crash, out of memory) left its menu "generating": record it as failed, so the apps
   // stop waiting for it and the household can plan again.
@@ -72,18 +73,12 @@ export const POST = handle(async (request) => {
   }
 
   const startDate = body.start_date ?? sofiaToday();
-  let inputs;
-  let reviewedResult: Awaited<ReturnType<typeof runBoardPlan>> | undefined;
+  const inputs = await loadInputs(prefs, startDate, user.id);
   try {
-    inputs = await loadInputs(prefs, startDate, user.id);
-    checkFeasibility(inputs);
-    // Prove the whole label-restricted, code-only menu before creating a row counted by the daily quota.
-    if (needsPackLabels(prefs)) reviewedResult = await runBoardPlan(inputs, new Map());
+    // A diet and exclusions that leave almost nothing to cook from are answered now, before a menu row is counted.
+    usableIngredients(inputs);
   } catch (err) {
-    if (err instanceof PlanningError) {
-      const status = err.code === "budget_too_low" ? 422 : 409;
-      throw new HttpError(status, err.code, err.message, err.details);
-    }
+    if (err instanceof PlanningError) throw new HttpError(409, err.code, err.message, err.details);
     throw err;
   }
 
@@ -93,8 +88,8 @@ export const POST = handle(async (request) => {
       status: "generating",
       start_date: startDate,
       days: prefs.days,
-      budget_eur: prefs.budgetEur,
-      store_ids: prefs.storeIds,
+      // menus.budget_eur is a required column from the time menus had a budget; no menu has one any more.
+      budget_eur: 0,
       household_portions: householdPortions(prefs),
       locale: prefs.locale,
     }).select("id").single(),
@@ -114,17 +109,16 @@ export const POST = handle(async (request) => {
     throw new HttpError(409, "already_generating", "A plan is already being generated");
   }
 
-  waitUntil(runGeneration(menu.id, user.id, inputs, started + config.maxDuration * 1000 - SAVE_MARGIN_MS, reviewedResult));
+  waitUntil(runGeneration(menu.id, user.id, inputs, started + config.maxDuration * 1000 - SAVE_MARGIN_MS));
   return json({ menu_id: menu.id, status: "generating", days: prefs.days, free_plan: false }, 202);
 });
 
-async function runGeneration(menuId: string, userId: string, inputs: Awaited<ReturnType<typeof loadInputs>>,
-  deadline: number, reviewedResult?: Awaited<ReturnType<typeof runBoardPlan>>) {
+async function runGeneration(menuId: string, userId: string, inputs: PlanInputs, deadline: number) {
   try {
     const allergens = must(await db().from("allergens").select("code, name_en, name_bg"), "allergens") as
       { code: string; name_en: string; name_bg: string }[];
     const names = new Map(allergens.map((a) => [a.code, inputs.prefs.locale === "bg" ? a.name_bg : a.name_en]));
-    const result = reviewedResult ?? await withAiDeadline(deadline, () => runBoardPlan(inputs, names, { userId, menuId }));
+    const result = await withAiDeadline(deadline, () => generatePlan(inputs, names, { userId, menuId }));
     await savePlan(menuId, userId, inputs, result);
   } catch (err) {
     const planning = err instanceof PlanningError ? err : null;
