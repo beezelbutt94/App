@@ -129,7 +129,11 @@ function planned(p: Preferences) {
   return { inp, ...result };
 }
 
-describe("menus from the library", () => {
+// These tests plan whole weeks and squeeze them into a budget (2-3 s each on a fast machine); a busy CI machine needs
+// more than the 5 s default. Same allowance as the whole-week tests in personalisation.test.ts.
+const WEEK_TIMEOUT = 30_000;
+
+describe("menus from the library", { timeout: WEEK_TIMEOUT }, () => {
   it("fills every slot of an omnivore week within budget, varied and fresh", () => {
     const p = prefs({ budgetEur: 90, days: 7, mealsPerDay: 3 });
     const { inp, plan, grocery } = planned(p);
