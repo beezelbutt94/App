@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import "@fontsource-variable/playfair-display";
 import "../globals.css";
 
 export const metadata: Metadata = {

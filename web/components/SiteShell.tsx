@@ -3,6 +3,7 @@ import type {ReactNode} from "react";
 import {LEGAL_DOCS,type Lang,type LegalSlug} from "@/lib/legal";
 import {AuthNav} from "./AuthNav";
 import {KoIcon} from "./KoIcon";
+import {BrandMark} from "./BrandMark";
 export const legalHref=(lang:Lang,slug:LegalSlug)=>lang==="en"?"/en/"+slug:"/"+slug;
 const NAV={
  bg:{home:"/",how:"Как работи",features:"Възможности",guides:"Идеи и съвети",news:"Блог",blog:"/blog",brochures:"Брошури",brochuresUrl:"/broshuri",community:"Общност",language:"English",langUrl:"/en",download:"/download",get:"Изтегли",getLong:"Изтегли приложението"},
@@ -14,7 +15,7 @@ export function SiteShell({lang,children,alternate}:{lang:Lang;children:ReactNod
  return <>
  <a className="skip-link" href="#main-content">{en?"Skip to content":"Към съдържанието"}</a>
  <header className="site ks-topbar"><div className="ks-header-inner">
- <Link className="ks-brand" href={n.home} aria-label={en?"KoShiYam home":"Ко Ши Ям — начало"}><span className="ks-brand-icon"><KoIcon name="brand" size={27}/></span><span>Ко Ши Ям<span className="ks-brand-q">?</span></span></Link>
+ <Link className="ks-brand" href={n.home} aria-label={en?"KoShiYam home":"Ко Ши Ям — начало"}><span className="ks-brand-icon"><BrandMark size={40}/></span><span className="ks-wordmark">Ко Ши Ям<span className="ks-brand-q">?</span></span></Link>
  <nav className="ks-desktop-links" aria-label={en?"Main navigation":"Основна навигация"}>
  <Link href={n.home+"#how"}>{n.how}</Link><Link href={n.home+"#features"}>{n.features}</Link><Link href={n.brochuresUrl}>{n.brochures}</Link><Link href={guidesUrl}>{n.guides}</Link><Link href={n.blog}>{n.news}</Link><Link href="/forum">{n.community}</Link>
  </nav>
@@ -24,7 +25,7 @@ export function SiteShell({lang,children,alternate}:{lang:Lang;children:ReactNod
  </div></header>
  <main id="main-content">{children}</main>
  <footer className="site ks-footer"><div className="ks-footer-inner">
- <div className="ks-footer-intro"><div className="ks-footer-brand"><span className="ks-brand-icon"><KoIcon name="brand" size={24}/></span><strong>Ко Ши Ям?</strong></div><p>{en?"Less guessing. More good food. Meals and shopping for everyday life.":"По-малко чудене. Повече вкус. Меню и покупки, съобразени с ежедневието."}</p></div>
+ <div className="ks-footer-intro"><div className="ks-footer-brand"><span className="ks-brand-icon"><BrandMark size={38}/></span><strong className="ks-wordmark">Ко Ши Ям?</strong></div><p>{en?"Less guessing. More good food. Meals and shopping for everyday life.":"По-малко чудене. Повече вкус. Меню и покупки, съобразени с ежедневието."}</p></div>
  <div><strong>{en?"Platform":"Платформа"}</strong><Link href="/app">{en?"Dashboard":"Моето табло"}</Link><Link href="/app/recipes">{en?"Recipe book":"Книга с рецепти"}</Link><Link href="/media">{en?"Brochures & videos":"Брошури и видеа"}</Link><Link href="/forum">{en?"Community":"Форум"}</Link></div>
  <div><strong>{en?"Discover":"Полезно"}</strong><Link href={n.download}>{n.getLong}</Link><Link href={n.blog}>{en?"Blog":"Блог"}</Link><Link href={n.blog+"?section=food"}>{en?"Know your food":"Познай храната"}</Link><Link href={guidesUrl}>{en?"Guides":"Идеи и техники"}</Link><Link href={n.home+"#pricing"}>{en?"Plans":"Планове"}</Link><Link href={en?"/en/help":"/help"}>{en?"Help":"Помощ"}</Link></div>
  <div><strong>{en?"Legal":"Правна информация"}</strong>{(Object.keys(LEGAL_DOCS) as LegalSlug[]).map(slug=><Link key={slug} href={legalHref(lang,slug)}>{LEGAL_DOCS[slug][lang]}</Link>)}</div>

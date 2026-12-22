@@ -24,7 +24,7 @@
 .disclaimer { color: var(--muted); font-size: 12px; margin: 15px 0; line-height: 1.5; }
 .empty { margin: 16px 0; color: var(--muted); }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
-.actions a { padding: 11px 16px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 650; border-radius: 10px; }
+.actions a { padding: 11px 16px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 650; border-radius: 999px; }
 .primary { background: var(--brand); color: var(--brand-ink); }
 .secondary { border: 1px solid var(--brand); color: var(--brand); }
 .actions a:focus-visible, .fullPlan:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
