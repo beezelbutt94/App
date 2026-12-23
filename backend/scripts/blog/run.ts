@@ -1,6 +1,7 @@
 // Blog agents. Run by .github/workflows/blog-agent.yml; never by the API.
 //
-//   npx tsx scripts/blog/run.ts seed          shipped articles and the topic queue into the database (insert if missing)
+//   npx tsx scripts/blog/run.ts seed          shipped articles and the topic queue into the database: missing ones are
+//                                           inserted, and the text of shipped articles already there is brought up to date
 //   npx tsx scripts/blog/run.ts maintenance   one post per user-facing pull request merged in the last 14 days
 //   npx tsx scripts/blog/run.ts food [n]      research and write n "know your food" articles (default 1)
 //   npx tsx scripts/blog/run.ts tricks [n]    research and write n tricks articles (default 1)
@@ -16,6 +17,7 @@ import { research, type Source } from "../../src/blog/sources.ts";
 import { TOPIC_SEEDS, bgSlug, topicKey } from "../../src/blog/topics.ts";
 import { writeArticle, writeChangeNote, type ArticleTextDraft, type MergedChange } from "../../src/blog/writer.ts";
 import { SEED_POSTS } from "../../../web/content/blog/seed.ts";
+import { planSeedSync, SHIPPED_COLUMNS, type ShippedPost, type StoredPost } from "../../src/blog/seedSync.ts";
 
 const args = process.argv.slice(2);
 const task = args[0];
@@ -46,15 +48,30 @@ async function freeSlug(db: SupabaseClient, locale: string, slug: string): Promi
 
 // ------------------------------------------------------------------------------------------------ seed
 async function seed(db: SupabaseClient) {
-  const posts = SEED_POSTS.map((p) => ({ ...p, agent_run: runRef }));
+  const posts = (SEED_POSTS as ShippedPost[]).map((p) => ({ ...p, agent_run: runRef }));
   const topics = TOPIC_SEEDS.map((t) => ({
     section: t.section, food_category: t.category, topic_en: t.en, topic_bg: t.bg, queries: t.queries.slice(0, 6), priority: t.priority,
     status: t.writtenAs ? "written" : "queued", translation_key: t.writtenAs ?? null,
   }));
-  if (dryRun) { console.log(`would seed ${posts.length} posts and ${topics.length} topics`); return; }
-  must(await db.from("blog_posts").upsert(posts, { onConflict: "locale,slug", ignoreDuplicates: true }), "seed posts");
+  // The site reads articles from the database, so a corrected shipped article has to be rewritten there too.
+  // Only rows this step created are rewritten; see src/blog/seedSync.ts for what is left alone.
+  const refs = [...new Set(posts.map((p) => p.source_ref))];
+  const stored = must(await db.from("blog_posts").select(`id, locale, slug, source_ref, origin, ${SHIPPED_COLUMNS.join(", ")}`).in("source_ref", refs), "shipped posts") as unknown as StoredPost[];
+  const plan = planSeedSync(posts, stored);
+  for (const row of plan.foreign) console.log(`::warning::${row.locale}/${row.slug} carries a shipped article's reference but its origin is "${row.origin}"; left as it is.`);
+  const summary = `${plan.insert.length} new, ${plan.update.length} rewritten, ${plan.unchanged} unchanged`;
+  if (dryRun) {
+    console.log(`would seed posts: ${summary}; ${topics.length} topics`);
+    for (const row of plan.update) console.log(`  would rewrite ${row.locale}/${row.slug}: ${Object.keys(row.changes).join(", ")}`);
+    return;
+  }
+  if (plan.insert.length) must(await db.from("blog_posts").upsert(plan.insert, { onConflict: "locale,slug", ignoreDuplicates: true }), "seed posts");
+  for (const row of plan.update) {
+    must(await db.from("blog_posts").update({ ...row.changes, agent_run: runRef }).eq("id", row.id).eq("origin", "seed"), `rewrite ${row.locale}/${row.slug}`);
+    console.log(`rewrote ${row.locale}/${row.slug}: ${Object.keys(row.changes).join(", ")}`);
+  }
   must(await db.from("blog_topics").upsert(topics, { onConflict: "section,topic_en", ignoreDuplicates: true }), "seed topics");
-  console.log(`seeded: ${posts.length} posts, ${topics.length} topics (existing rows untouched)`);
+  console.log(`seeded posts: ${summary}; ${topics.length} topics (existing topics untouched)`);
 }
 
 // ------------------------------------------------------------------------------------------------ articles

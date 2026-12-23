@@ -3,7 +3,8 @@
 #   maintenance  after every push to main and daily: one plain-language post per user-facing merged pull request
 #   food         Mon, Wed, Fri: one "know your food" article (categories take turns, most-searched questions first)
 #   tricks       Tuesday: one kitchen-tricks article
-#   seed         after every push to main: shipped articles and the topic queue into the database (insert if missing)
+#   seed         after every push to main: shipped articles and the topic queue into the database. Missing ones are
+#                inserted; a shipped article already there gets its text brought up to date (status and address kept)
 #
 # Articles are researched with TinyFish Search on trusted sites only, written as original text with linked sources,
 # and published only when the automatic checks pass; anything else waits in /admin/blog for the founder.

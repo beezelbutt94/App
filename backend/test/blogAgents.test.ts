@@ -5,6 +5,7 @@ import { htmlToText, isTrusted, research } from "../src/blog/sources.js";
 import { FOOD_CATEGORY_KEYS, TOPIC_SEEDS, bgSlug, topicKey } from "../src/blog/topics.js";
 import { ArticleDraftSchema, articlePrompt, changeNotePrompt, scrubChangeText } from "../src/blog/writer.js";
 import { SEED_POSTS } from "../../web/content/blog/seed.ts";
+import { planSeedSync, SHIPPED_COLUMNS, type ShippedPost, type StoredPost } from "../src/blog/seedSync.js";
 
 const bg: ArticleText = {
   title: "Как да изберем узряла диня",
@@ -197,5 +198,62 @@ describe("blog topics and writing", () => {
   it("scrubs secrets, emails and links from pull-request text", () => {
     const out = scrubChangeText("key sk_live_abcdefghijk, mail someone@example.com, see https://internal.example/x, jwt eyJhbGciOiJIUzI1.eyJzdWIiOiIxMjM0NTY3.abcdefgh");
     expect(out).not.toMatch(/sk_live|someone@|internal\.example|eyJhbG/);
+  });
+});
+
+describe("shipped articles in the database", () => {
+  const shipped = SEED_POSTS as ShippedPost[];
+  // A jsonb column comes back with its keys in the database's order, not in the order they were sent.
+  const reordered = (value: unknown): unknown => Array.isArray(value) ? value.map(reordered)
+    : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).reverse().map(([k, v]) => [k, reordered(v)])) : value;
+  const asStored = (post: ShippedPost, id: number, over: Record<string, unknown> = {}): StoredPost =>
+    ({ ...(reordered(post) as ShippedPost), id, origin: "seed", ...over }) as StoredPost;
+
+  it("inserts the shipped articles that are missing and leaves the matching rows alone", () => {
+    const stored = shipped.slice(2).map((post, i) => asStored(post, i + 1));
+    const plan = planSeedSync(shipped, stored);
+    expect(plan.insert).toEqual(shipped.slice(0, 2));
+    expect(plan.update).toEqual([]);
+    expect(plan.foreign).toEqual([]);
+    expect(plan.unchanged).toBe(shipped.length - 2);
+  });
+
+  it("rewrites the text of a shipped article that was corrected, and only the columns that differ", () => {
+    const post = shipped[0]!;
+    const oldBody = { ...(post.body as Record<string, unknown>), quick_tips: ["Buy it when it is on offer."] };
+    const stored = shipped.map((p, i) => asStored(p, i + 1, i === 0 ? { title: "An older title of this article", body: oldBody, status: "withdrawn", slug: post.slug } : {}));
+    const plan = planSeedSync(shipped, stored);
+    expect(plan.insert).toEqual([]);
+    expect(plan.update).toEqual([{ id: 1, locale: post.locale, slug: post.slug, changes: { title: post.title, body: post.body } }]);
+    expect(plan.unchanged).toBe(shipped.length - 1);
+  });
+
+  it("never changes a row's address, language, status, dates or origin", () => {
+    expect([...SHIPPED_COLUMNS].sort()).toEqual(["body", "food_category", "section", "sources", "summary", "tags", "title"]);
+    const script = readFileSync(new URL("../scripts/blog/run.ts", import.meta.url), "utf8");
+    // The rewrite is limited to rows the seed step created, and missing articles are still only inserted.
+    expect(script).toContain('.update({ ...row.changes, agent_run: runRef }).eq("id", row.id).eq("origin", "seed")');
+    expect(script).toContain('.upsert(plan.insert, { onConflict: "locale,slug", ignoreDuplicates: true })');
+  });
+
+  it("leaves an article alone when the seed step did not create it", () => {
+    const post = shipped[0]!;
+    for (const origin of ["agent", "founder"]) {
+      const stored = [asStored(post, 7, { origin, title: "Written by someone else" })];
+      const plan = planSeedSync([post], stored);
+      expect(plan.update).toEqual([]);
+      expect(plan.insert).toEqual([]);
+      expect(plan.foreign).toEqual([{ id: 7, locale: post.locale, slug: post.slug, origin }]);
+    }
+  });
+
+  it("matches an article to its row by reference and language, not by address", () => {
+    const post = shipped[0]!;
+    const twin = shipped.find((p) => p.source_ref === post.source_ref && p.locale !== post.locale)!;
+    // The row keeps the address it was published under even if the shipped article is given another one.
+    const stored = [asStored(post, 3, { slug: "the-address-it-was-published-under", summary: "An older summary of the article, long enough." })];
+    const plan = planSeedSync([post, twin], stored);
+    expect(plan.update).toEqual([{ id: 3, locale: post.locale, slug: "the-address-it-was-published-under", changes: { summary: post.summary } }]);
+    expect(plan.insert).toEqual([twin]);
   });
 });
