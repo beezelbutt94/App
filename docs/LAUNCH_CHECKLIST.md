@@ -288,6 +288,14 @@ purpose. The findings, what was and was not verified, the deployment order and t
 and the decision stays HOLD. It also records that the version endpoint reported `1.4.0+1067.7c54b4f`
 (code 101067) on 12 December, so the "1.3.9 / code 13" lines in section 1 and item R10 are out of date.
 
+**Recipe-only change, 23 December 2026 (same pull request #340, not merged when this was written):** on
+15 December the owner asked for a site that makes menus and recipes only. Prices, the budget, shop choice,
+brochures, loyalty cards, the savings calculator, "what I have at home" and the online product search are removed
+from the website and the API, and price and brochure collection is switched off. Nothing is deleted from the
+database, and the Android app is not changed yet. Items of this checklist that speak of prices, shops, brochures
+or paid plans are left as they are for the owner to strike or keep; section 4 of the report lists what changed,
+and its section 3.7 lists the owner's steps. That report ticks no item here and the decision stays HOLD.
+
 **Owner prerequisites:** original signing keystore and safe credential configuration; Google OAuth + SMTP;
 domain/DNS access; Stripe live activation/configuration (connection now verified); public company/contact data;
 named device testers and release approver. Supply secrets directly in protected settings, not chat.
@@ -298,7 +306,7 @@ claimed. Complete every applicable gate and retain the evidence before changing 
 ## Primary references
 
 - [Main CI evidence](https://github.com/beezelbutt94/App/actions/runs/41549991013)
-- [Launch readiness report, 12 December 2026](LAUNCH_READINESS_2026-12-12.md)
+- [Launch readiness report, 12 December 2026, revised 23 December](LAUNCH_READINESS_2026-12-12.md)
 - [APK publisher setup](APK_PUBLICATION.md)
 - [Stripe go-live checks](https://docs.stripe.com/get-started/checklist/go-live)
 - [Stripe subscription webhooks](https://docs.stripe.com/billing/subscriptions/webhooks)

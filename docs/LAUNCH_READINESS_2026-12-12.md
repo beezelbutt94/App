@@ -5,6 +5,10 @@
 migration ledger and the version endpoint were read again; none had changed since 12 December.
 **Checked commits:** `a2fa40f` for the product code, `96bb99b` for the CI change made after it (section 3.1)
 **Scope:** the whole repository: website, API, database, Edge Functions, price scrapers, Android app, CI.
+**Revised:** 23 December 2026. On 15 December the owner asked for a recipe-only site: no prices, no budget and no
+shops, only menus and recipes made from what the household wants. Section 4 describes that change and how it was
+verified. Statements in sections 1 and 3 that it made wrong are corrected in place and marked *(revised)*.
+Sections 2.2 to 2.5 are the audit record of 12 December and are unchanged.
 
 ## Decision
 
@@ -21,38 +25,55 @@ What this work did:
   (5 high, 12 medium, 23 low). **39 are fixed**; one is left as it is on purpose (section 2.7).
 - One finding is a product policy question, not a defect. It needs the owner's decision (section 2.6).
 - Nothing was written to production. The production database and the Vercel settings were read, not changed.
+- *(revised)* After 12 December two things changed the product. `main` made menus and swaps free for everyone
+  and disabled checkout (pull request #351, merged into this branch). Then the owner asked for the recipe-only
+  site, and the API, the website, the scheduled price jobs, the founder dashboard, the blog and the legal texts
+  were changed for it (section 4). The Android app is not changed yet. The four migrations were still not in
+  production on 22 December.
 
 What was **not** verified, because it cannot be from here: live Stripe payments, Google sign-in, e-mail
 delivery, a signed APK, the Android screens on a device or emulator, the Docker image build and the production
-deployments (section 3.2).
+deployments (section 3.2). *(revised)* Nor was the published Android app run against the recipe-only API
+(section 4.3).
 
 ## Read this before merging
 
-1. **Households with a declared allergy or a gluten-free member get no menu today.** This is production's current
-   behaviour, from `main` (pull request #347), not from this work. The planner now requires a reviewed pack label
-   for every product such a household would buy, and the label register is empty
-   (`backend/src/domain/retailLabels.ts`). The API answers 409 `unverified_product_labels`, and the website and
-   the app show a message that says so. It stays this way until labels are reviewed and entered.
+1. **Households with a declared allergy or a gluten-free member get no menu today.** *(revised)* This is
+   production's current behaviour, from `main` (pull request #347), not from this work. There the planner
+   required a reviewed pack label for every product such a household would buy, and the label register was
+   empty. The recipe-only service chooses no products any more, so that check is gone, but the refusal is kept
+   on purpose: a recipe's ingredients are filtered by allergen, while the pack a household buys can carry a
+   "may contain traces" warning the service knows nothing about. Whether and how to serve these households is
+   the owner's decision, and it is now one switch (`SERVES_ALLERGY_HOUSEHOLDS` in
+   `backend/src/planner/allergyHold.ts`). Until then the API answers 409 `unverified_product_labels`, and the
+   setup form and the help page say so before a household asks for a menu. On 22 December 2 of the 7 households
+   with saved settings had declared an allergy.
 2. **E-mailed sign-in links that carry a token hash cannot be confirmed on the live site until this pull request
    is deployed** (WEB-R1, section 2.5). The live confirmation page is served with `Referrer-Policy: no-referrer`
    (read on 12 December). A browser then posts the page's form with `Origin: null`, and the callback refuses it.
    Links that carry a `code` instead are not affected. Which kind the Supabase e-mail templates produce is a
    dashboard setting that could not be read from here. After the deployment, the owner should request one
    sign-in e-mail and follow it to the end.
-3. **Merging starts three things on `main`.** Two production price jobs, because this pull request changes
-   `kzp.py` and `kaufland.py`: `kzp-prices.yml` loads the official open-data prices and `scrapers.yml` loads the
-   Kaufland offers, each with the new code. The workflows are set up this way on purpose. And, for the first
-   time since 13 November, the job that builds a signed APK candidate (CI-PUB-1, section 2.5): `publish-apk`
-   signs an APK from the merged commit in the `android-release` environment and opens a draft pull request
-   named "Release candidate: signed KoShiYam APK for ...". That publishes nothing: the candidate's
-   `apk-download` check stays red until its acceptance record is filled in (`docs/APK_PUBLICATION.md`). The
-   same guide asks for a required reviewer on that environment; if one is set, the job waits for approval.
-   Expect one such pull request for every later push to `main` that changes more than the download files:
-   between 4 and 13 November the job opened 28, and 26 were closed unmerged.
+3. **Merging starts two things on `main`.** *(revised)* On 12 December this item also named two production
+   price jobs. They no longer start: price and brochure collection is switched off, and `kzp-prices.yml`,
+   `scrapers.yml` and `brochures.yml` run only when started by hand (section 4.2). What starts:
+   - For the first time since 13 November, the job that builds a signed APK candidate (CI-PUB-1, section 2.5):
+     `publish-apk` signs an APK from the merged commit in the `android-release` environment and opens a draft
+     pull request named "Release candidate: signed KoShiYam APK for ...". That publishes nothing: the
+     candidate's `apk-download` check stays red until its acceptance record is filled in
+     (`docs/APK_PUBLICATION.md`). The same guide asks for a required reviewer on that environment; if one is
+     set, the job waits for approval. Expect one such pull request for every later push to `main` that changes
+     more than the download files: between 4 and 13 November the job opened 28, and 26 were closed unmerged.
+   - The blog workflow, which writes to production's `blog_posts` with its own key. Its `seed` step adds the
+     post that announces the recipe-only change, in Bulgarian and English, and rewrites the ten shipped posts
+     whose text was corrected. Its `maintenance` step writes one short note for each user-facing pull request
+     merged in the last 14 days. Pull request #340 carries the label `no-blog`, so it gets no second,
+     machine-written announcement (section 4.2).
 4. **The published APK hangs up on any answer slower than 10 seconds** (ANDROI-S5, section 2.5). The live version
    endpoint reports `1.4.0+1067.7c54b4f`, built from `main` on 13 November. The fix is in this pull request. It
    reaches phones when the release candidate that the merge builds (item 3) is tested, accepted and merged, which
-   are owner steps (checklist R05 to R07).
+   are owner steps (checklist R05 to R07). *(revised)* After the merge that version also shows 0,00 € where it
+   showed prices, and still asks for shops and a budget, which the service ignores (section 4.3).
 5. **Design provenance is open.** The owner wrote that dot. redesigned the site because "designpath" copied it
    from another site. This report takes "designpath" to mean MagicPath, the tool the repository's website design
    comes from (`docs/PLATFORM_PLAN.md`, section 8); the owner has not confirmed that reading. No branch, commit or
@@ -65,15 +86,35 @@ deployments (section 3.2).
    (`docs/release/SUPABASE_SCHEMA_PARITY_2026-12-12.md`).
 7. **GitHub starts this repository's scheduled jobs many hours late and drops some** (section 3.9, item 1). The
    nightly price job is set for 00:00 UTC and started between 07:05 and 14:45 UTC in the last week. The cause is
-   on GitHub's side; nothing in the workflow files explains it.
+   on GitHub's side; nothing in the workflow files explains it. *(revised)* The price job is no longer
+   scheduled. The jobs that still run on a schedule are the blog agents, the maintenance agent, the operations
+   swarm and the pin check, and the lateness applies to them.
 8. **The APK on the download page was never accepted, and for a time nothing guarded `main`** (section 3.9,
    item 10). During a 39-hour CI outage in November 36 pull requests were merged with no check run on them.
    Two were APK release candidates; on one the acceptance check had failed. The rules on `main` are applied
    today. Nothing in this pull request depends on that history, but the next release candidate does.
+9. **The site is now recipe-only** *(added 23 December; section 4)*. Prices, the budget, the choice of shops and
+   the shop finder, brochures, loyalty cards, the savings calculator, "what I have at home" and the online
+   product search are removed from the website and the API. Nothing is deleted from the database. Three things
+   follow at the merge:
+   - The two Vercel projects deploy separately. For the minutes in which only one of them is new, a household
+     that finishes the new three-step setup can be refused one menu by the old API ("choose at least one store
+     first"), and the old website shows a new menu with costs of 0. Nothing is stored wrongly, and a second try
+     after both deployments works.
+   - Version 1.4.0 of the Android app keeps working, but it shows 0,00 € and still asks for shops and a budget
+     until it is updated. Its requests for a missing shop and its `store_data` tickets are no longer acted on.
+   - The terms, the privacy policy and the EULA are changed in both languages (section 4.2). The owner should
+     read the changed clauses before the merge.
+10. **The rule of pull request #338, merged into `main` on 22 December, is not carried over** *(added
+    23 December)*. It keeps baby purées that contain fish, but were catalogued as plain carrots or pasta, out of
+    the shop offers a menu may buy. This branch removes the selection of shop offers altogether, so the rule and
+    its test file have nothing left to guard (section 4.5). If this pull request is not merged, #338 stays in
+    force on `main`.
 
 Contents: [1. Architecture and product brief](#1-system-architecture-and-product-brief) ·
 [2. Audit and remediation](#2-audit-report-and-remediation-plan) ·
-[3. Launch readiness](#3-launch-readiness-report)
+[3. Launch readiness](#3-launch-readiness-report) ·
+[4. The recipe-only change](#4-the-recipe-only-change-15-to-23-december)
 
 ---
 
@@ -81,16 +122,19 @@ Contents: [1. Architecture and product brief](#1-system-architecture-and-product
 
 ### 1.1 What the product does
 
-A Bulgarian household says who eats (adults, children and their ages), what they want from the menu, how they
-eat (diet, allergies, exclusions), which shops they use and their budget. КоШиЯм returns:
+*(revised)* A Bulgarian household says who eats (adults, children and their ages), for how many days and meals,
+how they eat (diet, allergies, foods to leave out, favourite foods) and what they want from the menu (a goal and
+a cooking style). КоШиЯм returns:
 
 - a week of meals from reviewed Bulgarian recipes, with portions sized per person;
 - a separate baby menu (6 to 11 months) and toddler menu (1 to 2 years) when the household has such children;
-- one shopping list in whole packs, priced from the chosen shops' current prices and promotions, inside the budget,
-  with the source of every price shown;
-- a swap of any one meal without breaking the rest of the week, the list or the budget.
+- one list of the ingredients the recipes need, with amounts for the household, to tick off while shopping;
+- a swap of any one meal, because it is too difficult or not to the household's taste, without breaking the rest
+  of the week or the list.
 
-The interface is Bulgarian first. Menus are a general guide, not medical advice.
+There are no prices, no budget and no shops anywhere in the product. The interface is Bulgarian first. Menus are a
+general guide, not medical advice. Until 15 December the product also priced a shopping list in whole packs from
+the household's chosen shops, inside its budget; section 4 records what was removed.
 
 ### 1.2 Systems
 
@@ -100,7 +144,7 @@ The interface is Bulgarian first. Menus are a general guide, not medical advice.
 | API | TypeScript serverless functions, Node 24, zod, Stripe SDK | Vercel project `koshiyam-api`, region `fra1`; host `api.koshiyam.app` | `backend/` |
 | Database, sign-in | Supabase: PostgreSQL 17 with row level security, Supabase Auth. No storage buckets are in use. | Supabase project `vrmcostsvticqtyqycky` (EU) | `supabase/migrations/` (62 files) |
 | Edge Functions | Deno | Supabase: `stripe-webhook`, `tinyfish-ingest` | `supabase/functions/` |
-| Price ingestion | Python 3.12, httpx, psycopg | GitHub Actions (`scrapers.yml`, `kzp-prices.yml`, `brochures.yml`) | `scrapers/` |
+| Price and brochure collection *(revised: switched off, started by hand only)* | Python 3.12, httpx, psycopg | GitHub Actions (`scrapers.yml`, `kzp-prices.yml`, `brochures.yml`), none on a schedule | `scrapers/` |
 | Android companion | Kotlin, Jetpack Compose, supabase-kt, Room, WorkManager; min SDK 26, target SDK 35; version 1.4.0 (code 14) | APK from `koshiyam.app/download` | `android/` |
 | CI and operations | GitHub Actions (12 workflow files), CircleCI (2 files) | GitHub, CircleCI | `.github/`, `.circleci/` |
 
@@ -111,37 +155,40 @@ issues and comments, the workflow logs, and this report. Section 3.1 has the sca
 The API has exactly 12 function files, the Vercel Hobby limit, enforced by a test. Further endpoints are
 operations on `backend/api/health.ts`, reached through six rewrites in `backend/vercel.json`
 (`/api/stores/match`, `/api/version`, `/api/catalog/manifest`, `/api/catalog/changes`, `/api/catalog/version`,
-`/api/auth/pair`). Two crons call `/api/cron/normalize`: daily at 07:15 UTC, and the expert board on Mondays
-at 08:30 UTC.
+`/api/auth/pair`). *(revised)* One cron calls `/api/cron/normalize`: the expert board on Mondays at 08:30 UTC,
+which acts only when `BOARD_CMO_SCHEDULED=1`. The daily mapping of products to ingredients is no longer
+scheduled.
 
 ### 1.3 How data moves
 
-1. **Prices in.** The scrapers read official open data (KZP) and retailer feeds, and write stores, products and
-   prices through their own database role, which can write only those tables. An official price snapshot counts
-   as current on its own day and the two days after. Flyer extraction by TinyFish goes through the
-   `tinyfish-ingest` Edge Function into a staging inbox, never straight into the catalogue. A daily cron maps new
-   products to ingredients, with deterministic allergen and unit checks on every mapping.
+1. **Prices in.** *(revised: switched off.)* Until 21 December the scrapers read official open data (KZP) and
+   retailer feeds and wrote stores, products and prices through their own database role, flyer extraction by
+   TinyFish went through the `tinyfish-ingest` Edge Function into a staging inbox, and a daily cron mapped new
+   products to ingredients. The code, the role and the collected rows remain. No job runs on a schedule, and a
+   menu no longer reads any of it.
 2. **Preferences.** The household's preferences are one row in `preferences`. Allergies are health data: they
    are saved only with a recorded consent. Saves carry the row's last change time, so one device cannot
    overwrite what another device saved in between.
-3. **Menu.** `POST /api/plan/generate` checks sign-in, entitlement, limits and budget feasibility at once, then
-   plans in the background. The recipe library plans first; an AI model is used only when the library cannot
-   cover the household, and never decides safety. Deterministic code (`validatePlanSafety`, the baby and toddler
-   rules, the shopping list audit) decides whether a plan is saved. A household with a declared allergy, or with
-   a gluten-free member, is planned from the library only and only from products with a reviewed pack label
-   (item 1 above). The apps poll the `menus` row.
-4. **Shopping list.** Built from the plan in whole packs from current offers. Prices keep their source
-   (`kzp_open_data`, `scraper`, `baseline`); a baseline price is labelled as an estimate. A chain without a
-   successful price run in 48 hours, or without a price valid today, is priced from its baseline and the menu
-   says the prices are approximate.
-5. **Swap.** `POST /api/menus/swap` takes a lease on the menu, replaces one meal, reuses what is already on the
-   list and adds only what is missing, inside the unspent budget.
-6. **Billing.** Checkout and the customer portal are Stripe-hosted. Stripe calls the `stripe-webhook` Edge
-   Function, which verifies the signature, records each event once and keeps `subscriptions` in step. The
-   48-hour refund guarantee, the one-trial rule and the one-subscription rule are enforced there.
+3. **Menu.** *(revised)* `POST /api/plan/generate` checks at once that the caller is signed in and owns the
+   household, that the setup is complete, the allergy hold (item 1 above), that no menu is already being made
+   and the rate limit, then plans in the background. The recipe library plans first; an AI model is used only
+   when the library cannot cover the household, and never decides safety. Deterministic code
+   (`validatePlanSafety`, the baby and toddler rules, the audit that the list covers every recipe) decides
+   whether a plan is saved. The apps poll the `menus` row.
+4. **Shopping list.** *(revised)* Built from the plan: every ingredient the recipes use, with the amount the
+   household needs. No products, packs, prices or shops. The columns of `grocery_items` that held them are
+   written with neutral values, because the published app still reads them.
+5. **Swap.** *(revised)* `POST /api/menus/swap` takes a lease on the menu, replaces one meal for one of two
+   reasons (too difficult, not to the household's taste) and brings the list in line with the changed recipes.
+   The reason "too expensive" is still accepted from the published app and treated as a plain swap.
+6. **Billing.** *(revised)* Menus and swaps are free for everyone since pull request #351 (14 December):
+   `POST /api/billing/checkout` answers 410 and no screen offers a plan. The Stripe code stays: the customer
+   portal, cancellation and the `stripe-webhook` Edge Function, which verifies the signature, records each
+   event once and keeps `subscriptions` in step, with the 48-hour refund guarantee, the one-trial rule and the
+   one-subscription rule. Production has no subscription and has received no Stripe event.
 7. **Android.** The app is paired from the signed-in website by QR code; that is its only sign-in today. It
    reads menus and lists straight from Supabase under row level security and keeps the shopping list and loyalty
-   cards offline.
+   cards offline. *(revised)* Section 4.3 says what version 1.4.0 shows after this change.
 8. **Releases.** A push to `main` deploys the API and the website on Vercel. When the nine required checks pass,
    `publish-apk` signs an APK candidate from that commit and opens a draft pull request that would replace the
    public download; that pull request cannot pass `apk-download` until `docs/release/acceptance.json` records
@@ -184,6 +231,12 @@ is in code.
 ---
 
 ## 2. Audit report and remediation plan
+
+*(revised)* This section is the record of 12 December. Every file named in its tables still exists. Five fixes
+sat in price code that the recipe-only change later removed, so they no longer exist as code: BACKEN-1 (the
+promotions route now answers an empty list), PLANNE-4, PLANNE-6, PLANNE-7 and the planning half of AI-BOA-2 (the
+product-mapping half stays). The two tests of CI-TIME-1 no longer plan against a budget. The counts of test files
+in 2.1 are those of 12 December; section 4.6 has the counts of 23 December.
 
 ### 2.1 Method
 
@@ -380,6 +433,9 @@ This is a policy choice, so the code was left as it is. The two options:
 
 ### 3.1 Verification results
 
+*(revised)* What follows is the verification of 12 December. The recipe-only change was verified on 23 December;
+its results are in section 4.6.
+
 The product code was verified at commit `a2fa40f`, in this session on 12 December. Three commits after it
 change one CI workflow and add a CI checker with its tests (CI-PUB-1), ending at `96bb99b`. The last commit
 adds this report and a note in the launch checklist, and removes the temporary proof workflow. The CI script
@@ -445,6 +501,8 @@ Runtime checks on the built website (`next start`, then curl and a headless brow
 | Older workflow logs, build artifacts and commits that no branch or pull request holds any more | Too many to read, or not listable; all are public now | Owner, if a secret was ever printed or pushed and removed: rotate it |
 | PostgreSQL 17 locally | The local server is PostgreSQL 16; CI runs the same steps on 17 | CI |
 | E-mailed sign-in on the live site | Needs this pull request deployed and a real e-mail | Owner, after the merge |
+| *(revised)* Version 1.4.0 of the Android app against the recipe-only API | No device or emulator here. The service still answers the routes that version calls and still writes the columns it reads, with neutral values where prices were; that is checked by tests of those routes and of what is stored, not by running the app | Owner and testers |
+| *(revised)* TinyFish monitors and scheduled runs | The TinyFish account could not be read from this session | Owner (section 3.7, step 18) |
 
 ### 3.3 Production state, read-only, 12 December 2026
 
@@ -472,6 +530,21 @@ Read at about 13:45 UTC with catalogue and count queries. Nothing was written.
   The API project sets no `WEB_APP_URL`, `STRIPE_REQUIRE_TOS`, `PLANNER`, `AI_PROVIDER` or `SENTRY_DSN`, so the
   defaults in code apply, and the API reports no errors to Sentry. The website project still has `ADMIN_EMAILS`,
   which nothing reads.
+
+**Read again on 22 and 23 December** *(revised)*, with count queries and text searches. Nothing was written.
+
+- 57 migration records, as before. The four migrations of 6 December are still not applied.
+- 13 users, 1 administrator, 0 subscriptions, 0 Stripe events. 55 menus, 39 of them ready and none in progress;
+  the newest was made on 21 December.
+- 7 households have saved settings. All 7 have chosen shops, 2 have declared an allergy (they are refused a
+  menu, item 1 at the top) and 1 has the retired goal "lower bill", which is now read as "balanced".
+- 0 loyalty cards and 0 requests for a missing shop are stored.
+- 28 published blog posts: 22 shipped with the repository and 6 written by the blog agents. The seed step will
+  add 2 and rewrite 10 of the shipped ones at the merge (item 3 at the top).
+- The ready menus hold 263 stored notes. 132 of them speak of promotions, prices, the budget, chosen shops or
+  foods at home. The website now shows 131 notes unchanged, shortens 4 and leaves 128 out (section 4.2).
+- No request went to the live site in this pass. A local run of the built website read the published blog posts
+  from production through the public key, as any visitor's page load does.
 
 ### 3.4 Deployment order
 
@@ -513,8 +586,9 @@ supabase functions deploy tinyfish-ingest --project-ref vrmcostsvticqtyqycky
 
 `supabase/config.toml` sets `verify_jwt = false` for both, which Stripe's signed calls need.
 
-**Step 3. Merge pull request #340** once CI is green on its head. Vercel builds `backend/` and `web/`. The merge
-also starts the two price jobs and the APK candidate job named at the top of this report.
+**Step 3. Merge pull request #340** once CI is green on its head. Vercel builds `backend/` and `web/`.
+*(revised)* The merge also starts the APK candidate job and the blog steps named at the top of this report
+(item 3). The price jobs no longer start.
 
 On the merge's CI run, look at `publish-apk`. It must run, not be skipped: that is the first real run of the
 corrected condition. If it fails, its log names the step. One thing can have changed since it last ran on
@@ -537,12 +611,24 @@ What changes with this deployment, as read from the live site on 12 December:
 
 | Command | Before | After |
 |---|---|---|
-| 3 | `geolocation=()` | `geolocation=(self)` |
+| 3 | `geolocation=()` | `geolocation=()` *(revised: unchanged; the shop finder that needed the location is removed)* |
 | 4 | `no-referrer` | `strict-origin` |
 | 5 | `303`, the site-wide policy | `200`, `default-src 'none'`, `strict-origin` |
 
 Run command 5 only after the deployment: until then the founder address passes any token it is given to the
 sign-in service. Then request one sign-in e-mail and follow its link to the end.
+
+*(revised)* For the recipe-only change, also after both deployments:
+
+```bash
+curl -sI https://koshiyam.app/broshuri  | grep -i -E "^HTTP|^location"   # 307 to /
+curl -sI https://koshiyam.app/app/cards | grep -i -E "^HTTP|^location"   # 307 to /app
+curl -s  https://koshiyam.app/blog | grep -c "КоШиЯм вече е само за менюта и рецепти"   # at least 1 once the blog workflow has run
+```
+
+Then, signed in as a household without allergies, make one menu and open its list: ingredients with amounts, no
+prices and no shops. If the first try is refused with "choose at least one store first", the API was not deployed
+yet; try again (item 9 at the top).
 
 **Later, when the recipe catalog is installed (issue #182):** follow
 `ops/windows/README-recipe-catalog-recovery.md`. After the two catalog files, run
@@ -564,13 +650,13 @@ host's settings.
 | `CRON_SECRET` | Required | At least 16 characters. |
 | `SUPABASE_ANON_KEY` | Other projects only | Defaults to this project's public key. |
 | `STRIPE_SECRET_KEY` | For billing | Without it only the billing routes fail. |
-| `STRIPE_REQUIRE_TOS` | Optional | Defaults to `1`. `0` blocks checkout. |
+| `STRIPE_REQUIRE_TOS` | Optional | *(revised)* Validated (`0` or `1`), but nothing reads it while checkout is disabled. |
 | `APP_DEEP_LINK`, `WEB_APP_URL` | Optional | Default to `koshiyam://billing` and `https://koshiyam.app`. |
 | `PLANNER`, `AI_PROVIDER`, `ANTHROPIC_API_KEY`, `AI_MODEL`, `AI_GATEWAY_API_KEY`, `AI_GATEWAY_MODEL` | Optional | The recipe library plans without any AI. |
-| `AI_NORMALIZATION_ENABLED` | Optional switch | The daily cron maps products with a paid AI model only when this is `true`; otherwise by rules only. |
+| `AI_NORMALIZATION_ENABLED` | Optional switch | *(revised)* The product mapping is no longer scheduled. `1` lets a call made with the cron secret spend AI credit; leave it at `0`. |
 | `QR_PAIRING_ENABLED`, `RECIPE_CATALOG_READ_API`, `BOARD_CMO_SCHEDULED` | Optional switches | Off unless set exactly as the template shows. Android sign-in needs `QR_PAIRING_ENABLED`. |
 | `BOARD_BRIDGE_SECRET` | For the expert board | At least 32 characters; same value as the website's. |
-| `TINYFISH_API_KEY` | Optional | Online product search and board research. |
+| `TINYFISH_API_KEY` | Optional | *(revised)* Board research only. The online product search is retired (the route answers 410). |
 | `MIN_APP_VERSION_CODE`, `LATEST_APP_VERSION_CODE`, `LATEST_APP_VERSION_NAME`, `APP_DOWNLOAD_URL` | Optional | Android update prompt. |
 | `SENTRY_DSN` | Optional | Error reporting. Not set in production today. |
 
@@ -593,6 +679,8 @@ The website holds no service key and no Stripe key. `ADMIN_EMAILS` is not read; 
 | `tinyfish-ingest` | `TINYFISH_INGEST_SECRET` | At least 32 characters; same value as the scrapers'. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided by Supabase. |
 
 **Scrapers (GitHub Actions secrets and variables)**
+
+*(revised)* Collection is switched off. These are needed only for a run started by hand.
 
 | Name | Kind | Notes |
 |---|---|---|
@@ -619,9 +707,12 @@ The website holds no service key and no Stripe key. `ADMIN_EMAILS` is not read; 
 | `ENABLE_PAID_MAINTENANCE_AGENT` | Variable | The maintenance agent runs only when this is `true`. |
 | `ANTHROPIC_API_KEY` | Secret | Use a key reserved for this workflow, with a spend cap. |
 | `MAINTENANCE_GH_TOKEN` | Secret | Opens the agent's pull requests from a job that cannot run code. |
-| `SUPABASE_SERVICE_ROLE_KEY`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `AI_GATEWAY_API_KEY`, `ENABLE_SWARM_SCRAPER_RETRY` | Mixed | Incident counts, board and swarm runs. |
+| `SUPABASE_SERVICE_ROLE_KEY`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `AI_GATEWAY_API_KEY` | Mixed | Incident counts, board and swarm runs. *(revised)* `ENABLE_SWARM_SCRAPER_RETRY` is no longer read; the repository variable can be deleted. |
 
 ### 3.6 Webhooks and keys
+
+*(revised)* Billing is off since pull request #351: checkout answers 410. The three Stripe rows apply only if
+paid plans return.
 
 | Item | Where | Value or action |
 |---|---|---|
@@ -659,7 +750,8 @@ Stripe price and retires the old one. Existing subscribers keep the price they s
    the label `maintenance-agent` (`gh label create maintenance-agent`). The label does not exist (read on
    12 December), and without it the agent's pull requests cannot be opened.
 8. Decide BILLIN-8 (section 2.6).
-9. Decide whether the daily product mapping may use the paid AI model (`AI_NORMALIZATION_ENABLED`).
+9. *(revised)* No longer needed: the daily product mapping is not scheduled any more (it was: decide whether it
+   may use the paid AI model).
 10. A new administrator row needs a `staff_marker`: production has required one since 5 November. The
     instruction in the comment of `20261028001000_app_admins.sql` therefore no longer works as written. Use:
 
@@ -674,6 +766,28 @@ Stripe price and retires the old one. Existing subscribers keep the price they s
 14. Remove the two extra CircleCI pipelines that mark every commit green (section 3.9, item 11; issue #216).
 15. Optional: decide on the ledger reconciliation described in `docs/release/SUPABASE_MIGRATION_DRIFT_20261114.md`,
     and on removing the `MAINTAIN` privilege (`docs/release/SUPABASE_SCHEMA_PARITY_2026-12-12.md`).
+
+*(revised)* From the recipe-only change (section 4):
+
+16. Decide whether households with a declared allergy or a gluten-free diet are served (item 1 at the top). To
+    serve them, set `SERVES_ALLERGY_HOUSEHOLDS` to `true` in `backend/src/planner/allergyHold.ts` and
+    `ALLERGY_HOLD_ACTIVE` to `false` in `web/lib/allergyHold.ts`. A test fails while the two disagree.
+17. Read the changed clauses of the terms, the privacy policy and the EULA before the merge (section 4.2).
+18. In the TinyFish account, pause any monitor or scheduled run that still collects prices or brochures.
+19. Delete the repository variable `ENABLE_SWARM_SCRAPER_RETRY`. Nothing reads it.
+20. Update the Android app, so that it no longer asks for shops and a budget or shows prices, cards and foods at
+    home, and publish it. This is not started. Until then version 1.4.0 behaves as section 4.3 describes.
+21. Look at one live blog post written by the blog agent on 20 December, "Колко чушки да купиш за три вечери"
+    and its English version "How many peppers do you need for three dinners". It says: "If you see a bag of six
+    on offer, think about what you'd cook with the spare two ... check how much four loose peppers would cost."
+    Under the rule added in this change, a text that speaks of offers waits for a person. Withdraw it in
+    `/admin/blog` if no such talk is wanted.
+22. If the merge happens much later than 23 December, first change the date of the announcement post in
+    `web/content/blog/seed.ts`. It is dated 21 December, and the seed step never changes a date once a post is in
+    the database.
+23. Optional, and only with your explicit approval because it deletes data: remove what the retired features
+    stored (chosen shops, budgets and foods at home in the settings; the shop, product, price and brochure
+    tables). Nothing reads them except version 1.4.0 of the app.
 
 ### 3.8 Open launch blockers (unchanged, owner-only)
 
@@ -692,7 +806,8 @@ From `docs/LAUNCH_CHECKLIST.md`, which stays the controlling list:
 - **S03, S04:** monitoring with a named responder, and one restore of a real backup.
 - **Issue #182:** the recipe catalog is not installed in production. The app works without it; the catalog read
   API stays off (`RECIPE_CATALOG_READ_API` unset).
-- **Pack labels:** until reviewed labels exist, households with an allergy or a gluten-free member get no menu.
+- **Households with allergies** *(revised)*: refused until the owner decides how to serve them (item 1 at the
+  top; section 3.7, step 16).
 - **Design provenance** (item 5 at the top).
 
 ### 3.9 Observations, not changed
@@ -709,11 +824,16 @@ From `docs/LAUNCH_CHECKLIST.md`, which stays the controlling list:
    Options, all the owner's: accept it; start the jobs from a second scheduler (CircleCI or a Vercel cron calling
    GitHub, which needs a token there); or let an official snapshot count for three days instead of two
    (`SNAPSHOT_VALIDITY_DAYS` in `scrapers/koshiyam_scrapers/sources/kzp.py`), a product choice.
-2. **A tight budget makes the planner work hard.** Planning one week on 55 EUR builds 32 to 36 thousand complete
+   *(revised)* The price and brochure jobs are no longer scheduled (section 4.2), so what the delay cost in
+   prices no longer applies. The lateness itself still affects the blog agents, the maintenance agent, the
+   swarm and the pin check.
+2. **A tight budget makes the planner work hard.** *(revised: no longer applies; the planner has no budget and
+   builds no shopping lists while it searches.)* Planning one week on 55 EUR builds 32 to 36 thousand complete
    shopping lists while it searches. That takes 2.2 to 2.6 seconds on a developer machine and over 5 on a loaded
    CI runner, which is why two tests needed a longer limit (CI-TIME-1). Nothing fails in production because of
    it today; it is the first place to look if plans become slow.
-3. **A comment and a constant disagree in the planner.** `backend/src/library/budgetPolicy.ts` says the bonus for
+3. **A comment and a constant disagree in the planner.** *(revised: no longer applies; `budgetPolicy.ts` and the
+   promotion bonuses were removed with the price code.)* `backend/src/library/budgetPolicy.ts` says the bonus for
    a better protein is kept below one promotion's bonus, and quotes 0.12. Since commit `25145c8` (3 December) a
    promotion is worth 0.025, at most 0.065 for a meal, and a better protein up to 0.10. Which should win is a
    product decision; the code was not touched.
@@ -770,3 +890,165 @@ From `docs/LAUNCH_CHECKLIST.md`, which stays the controlling list:
     The false jobs carry no project or context variables, so they hold no signing secrets, and none of these
     statuses is a required check. The triggers live in CircleCI's settings, not in the repository; issue #216
     has been open about this since 7 November.
+
+---
+
+## 4. The recipe-only change (15 to 23 December)
+
+### 4.1 What was asked and how it was read
+
+On 15 December the owner wrote:
+
+> We are making small corrections to the site. We are moving every price in every store, and we are only
+> generating menus on the basis of what users want generated. So make all the changes necessary in order to make
+> the site only a generating recipe platform, not adding prices, not adding budget, not adding anything else.
+> You're just making recipes on the basis of what the user wants.
+
+Four questions about the scope were put to the owner and were not answered; the request was sent again
+unchanged. The work therefore rests on the readings below. **The owner has not confirmed them.**
+
+| Point | Reading used |
+|---|---|
+| "moving every price" | Removing every price. |
+| "what the user wants" | The settings a household already gives: who eats, days and meals, diet, allergies, foods to leave out, favourite foods, a goal and a cooking style. No new free-text request box was added. |
+| The shopping list | It stays, as a plain list of the recipes' ingredients with amounts. |
+| The Android app | The website and the API change now. The API stays usable by the published app. The app itself follows as a second step, which is not started. |
+| Households with allergies | The safety rule does not change without the owner's word (item 1 at the top). |
+| Price collection | The scheduled jobs are switched off. The code and the collected data stay. |
+
+### 4.2 What changed
+
+| Part | What changed | Main files |
+|---|---|---|
+| Planner and API (`f060840`) | A menu is made only from the household's settings. The planner reads no offers, shops or budget. The list is the recipes' ingredients with the amounts they need. `/api/plan/generate`, `/api/menus/swap` and `/api/health` carry no price fields; `menus.budget_eur` is written as 0 because the column is required, and a swap clears the totals stored on an older menu. Pantry, budget feasibility, promotion snapshots, pack labels, the budget policy, online product search and the board's costing are removed. | `backend/src/library/planner.ts`, `backend/src/planner/generate.ts`, `backend/src/planner/data.ts`, `backend/src/planner/swap.ts`, `backend/src/domain/grocery.ts`, `backend/api/plan/generate.ts`, `backend/api/menus/swap.ts`, `backend/api/health.ts`; removed: `backend/src/domain/feasibility.ts`, `pantry.ts`, `promoSnapshot.ts`, `retailLabels.ts`, `backend/src/library/budgetPolicy.ts`, `backend/src/onlineSearch.ts`, `backend/src/planner/labelInventory.ts`, `backend/src/board/controller.ts`, `costing.ts` |
+| Allergy hold (`f060840`, `fc4b0e0`) | The refusal of households with an allergy or a gluten-free diet is one switch with one message. The setup form and the help page say so before a household asks for a menu. The rule itself is as on `main`. | `backend/src/planner/allergyHold.ts`, `web/lib/allergyHold.ts`, `web/components/Onboarding.tsx`, `web/components/HelpPage.tsx` |
+| A data fault found on the way (`f060840`) | Two composed meals measured lettuce in grams although the catalogue counts it by the piece. Until now these plates entered a week only when a key product was on promotion, and the week then failed the unit check. Now 0.25 of a piece. | `backend/src/library/composedMeals.ts` (`cmp-pork-neck-potatoes-salad` and `cmp-tuna-salad-bread`) |
+| Scheduled jobs and monitoring (`321a2de`) | `kzp-prices.yml`, `scrapers.yml` and `brochures.yml` run only when started by hand; the Railway schedule is removed; the daily product mapping is no longer a Vercel cron. The operations swarm has six agents, no price probe and no scraper retry. The incident brief no longer counts price collection or missing shops. | `.github/workflows/kzp-prices.yml`, `scrapers.yml`, `brochures.yml`, `operations-swarm.yml`, `scrapers/railway.json`, `backend/vercel.json`, `backend/scripts/ops/` |
+| Blog agents (`321a2de`) | An article that speaks of prices, promotions, brochures, budgets or saving money is never published without a person, and such a topic is never queued. Notes about merged pull requests are exempt, because a note may have to say that prices were removed. | `backend/src/blog/checks.ts`, `topics.ts`, `writer.ts`, `backend/scripts/blog/run.ts` |
+| Founder dashboard (`9e4fb1b`, `fc4b0e0`) | The dashboard no longer lists the price pipeline. The catalogue of products and prices at `/admin/catalog` is replaced by a service status page. Requests for a missing shop are no longer shown. | `backend/src/adminApi.ts`, `backend/src/board/admin.ts`, `web/app/(admin)/admin/status/page.tsx`, `web/lib/serviceStatus.ts` |
+| Website, signed in (`fc4b0e0`) | Setup in three steps: household; goal and diet; allergies and foods to leave out. No budget, no shops, no "lower bill" goal. Menus show days, dishes, ingredients with amounts, steps and notes. The list, the shopping mode, print, the export and the offline copy show no prices, packs or shops. Swap has two reasons. The footer of the signed-in pages reads "Планирай. Сготви. Хапни." where it read "Планирай. Спести. Хапни." | `web/components/Onboarding.tsx`, `web/lib/onboarding.ts`, `web/lib/ingredientList.ts`, `web/lib/mealPlanView.ts`, `web/components/GroceryReviewList.tsx`, `web/components/ShoppingMode.tsx`, `web/components/AppShell.tsx`, `web/app/(bg)/app/` |
+| Notes of older menus (`fc4b0e0`) | Menus made before the change store notes about promotions, prices, the budget, chosen shops and foods at home, and some are no longer true. The website leaves those sentences out and shows the rest; the stored menus are not changed. | `web/lib/mealPlanView.ts` |
+| Removed pages (`fc4b0e0`) | `/broshuri`, `/en/brochures`, `/app/cards`, the savings calculator, the pantry picker, the shop finder. The old addresses redirect. The site no longer asks any browser for the visitor's location. | `web/next.config.ts`; removed: `web/app/(bg)/broshuri/`, `web/app/(en)/en/brochures/`, `web/app/(bg)/app/cards/`, `web/app/(bg)/app/api/stores/route.ts`, `web/components/BrochuresPage.tsx`, `SavingsCalculator.tsx`, `PantryPicker.tsx`, `web/lib/brochures.ts`, `budgetPlanner.ts`, `savings.ts`, `loyaltyCards.ts`, `groceryPriceCoverage.ts`, `catalogModel.ts`, `catalogData.ts` |
+| Public pages (`fc4b0e0`) | The landing page, getting started, the guides, help, media (videos only), the sitemap and the manifest describe menus and recipes only. | `web/components/Landing.tsx`, `SiteShell.tsx`, `GettingStarted.tsx`, `GuideExplorer.tsx`, `HelpPage.tsx`, `web/app/sitemap.ts`, `web/app/manifest.ts` |
+| Blog posts (`fc4b0e0`, `851fef6`) | Five shipped posts are reworded in both languages and one new post announces the change. The site reads posts from the database, and the seed step used to insert missing posts only, so a corrected text never reached the site. It now rewrites the rows it created itself; it never touches an agent's or the founder's post, an address, a status or a date. | `web/content/blog/seed.ts`, `backend/src/blog/seedSync.ts`, `backend/scripts/blog/run.ts` |
+| Legal texts (`fc4b0e0`) | See the table below. | `web/content/legal/bg/`, `web/content/legal/en/` |
+| Small leftovers (`fc4b0e0`) | The brochures script no longer names a page that is gone, and nine unused style rules for price cards are removed. | `backend/src/brochures.ts`, `backend/src/brochure-sources.ts`, `web/app/globals.css` |
+
+The changed clauses, the same in Bulgarian and English:
+
+| Document | Clause | Change |
+|---|---|---|
+| Terms | 2, what the service does | Menus with recipes and a list of ingredients from the household's settings; the lines about budget, better products "when the budget allows" and savings are gone. |
+| Terms | 3, allergies and food safety | "Errors in supermarket data" becomes "errors in ingredient data"; expiry warnings no longer rest on promotional data. |
+| Terms | 4, now "Shopping list and third-party retailers" | The list shows ingredients and amounts. The service no longer shows prices, promotions, brochures or stores and plans to no budget. Version 1.4.0 of the app still has those screens; they no longer affect a plan. |
+| Terms | 8 and 10 | "Price data" becomes "plans, recipes or other data"; no liability clause about price differences is needed any more. |
+| Privacy policy | 1, two rows of the table | The settings row lists what is collected now. A new row says what remains from the removed features (chosen shops, rounded location, budget, foods at home, loyalty cards), that the website no longer collects it, why it is kept, and that it goes when the user changes it in the app, deletes the account or asks. |
+| Privacy policy | 2, automated processing | The list of what the AI provider receives is fuller and has no prices or budget: ingredient lists, the menu settings, and which dishes were swapped in earlier plans. |
+| Privacy policy | 3, processors | The row for Railway (price collection, no personal data) is removed. |
+| EULA | 2(e), 6 and 7 | "Price data in bulk" becomes "data in bulk"; "price estimates" becomes "recipes", with a sentence on version 1.4.0; the pointer to the liability clause of the terms is corrected from 9 to 10 (it was wrong on `main` too). |
+
+Three of these go beyond deleting words: the fuller settings row, the fuller list of what the AI provider
+receives, and the removal of the Railway row. None of the documents carries a "last updated" date.
+
+### 4.3 What the published Android app does after the merge
+
+Version 1.4.0 is not changed by this work. It was not run against the new API; what follows is read from its code
+and from the tests of the routes it calls.
+
+- It keeps working: sign-in by pairing, making a menu, swapping a meal, the list, offline use.
+- Where it showed prices it shows 0,00 €. Each list line is stored with neutral values in the old columns (one
+  "pack", no product, no shop, price 0), and the app prints the line as it is.
+- Its screens for shops, the budget, foods at home and loyalty cards are still there. What a user enters is saved
+  to their settings and no longer used. A loyalty card saved in the app cannot be deleted in the app; it goes
+  with the account or on request, as the privacy policy now says. Production holds no card today.
+- Three things stay in the API only for it: `/api/products/promotions`, which answers an empty list and so
+  clears the offers the phone stored; `/api/products/search-online`, which answers 410; and the swap reason
+  "too expensive", which is accepted and treated as a plain swap. `/api/stores/match` is still answered.
+  Each can be removed when no such version is in use.
+- Its requests for a missing shop and its tickets of the kind `store_data` are stored but no longer counted as
+  incidents or shown in the dashboard.
+
+### 4.4 Data
+
+No migration was added and nothing was deleted or rewritten in the database. The settings still hold the chosen
+shops, budget and foods at home; the shop, product, price and brochure tables keep their rows; older menus keep
+their stored totals and notes. The website and the API no longer read or show them. A new settings row is still
+created with a placeholder budget, because the column is required.
+
+The first production writes of this change happen at the merge, through the blog workflow (item 3 at the top):
+2 posts inserted and 10 rewritten in `blog_posts`.
+
+### 4.5 Tests
+
+Tests of removed code went with the code. No test was skipped, disabled or weakened to pass. On 12 December the
+branch had 95 backend test files with 721 tests and 68 website test files with 376 tests; on 23 December it has
+84 with 656 and 66 with 375.
+
+Removed with the code they tested, service (`backend/test/`):
+
+- Whole files: `budgetPolicy` (5 tests), `promoSnapshot` (3), `onlineSearch` (6), `pantry` (3), `retailLabels`
+  (7), `stores` (4), `pricingValidation` (4), `offers` (9), `offerExpiry` (4), `baselineAge` (5),
+  `estimateDisclosure` (5), `boardController` (3), `loadInputsAllergens` (2), `groceryInputValidation` (5), and
+  the price fixture `baselines.ts`.
+- Replaced by a new file for what took their place: `onlineSearchRoute` (3) and `promotionsRoute` (4) by
+  `retiredProductRoutes` (7); `chefBudgetContext` (2) by `chefContext` (5); `retailLabelRoutes` (3) by
+  `allergyHold` (13).
+- Blocks inside files that stay: the public-holiday cases of `season`; the budget, leftover and thin-price cases
+  of `library`; three of six cases of `balance`; the "lower bill" and "discounts first" cases of
+  `personalisation`; two promotion cases of `composedMeals`; "offers for a household with allergies" (4) in
+  `productChecks`; "whole-pack spending and reserve" (1) in `planningQuality`; the cart total (1) in `shield`;
+  one cart case in `boardBoundaries`; the scraper retry (2) in `swarm`; the missing-shop counts (2) in `ops`;
+  the comparison with the deleted website copy (1) in `brochures`.
+- What those files guarded and still matters was kept elsewhere: the allergy notes and the fail-closed refusal
+  in `allergyHold.test.ts`, the shape of a stored row in `savePlan.test.ts`, the full week and the 48-hour rule
+  in `fullWeek.test.ts`, the bounds on recipe quantities in `safety.test.ts`.
+- From `main`: `backend/src/planner/data.retail-offers.test.ts` (13 cases, pull request #338) is not carried
+  over, because the offer selection it tests is gone (item 10 at the top).
+
+Removed with the code they tested, website (`web/test/`, `web/tests/`, `web/cypress/`):
+
+- Whole files: `budgetPlanner` (6), `brochures` (4), `groceryPriceCoverage` (3), `loyaltyCards`, `catalogModel`,
+  and `cypress/e2e/budget-tiering.cy.js` (2 specs, both already skipped; Cypress is in no package or workflow).
+- Blocks inside files that stay: the savings estimate (3) in `web.test.ts`; prices on the shopping screen (2) in
+  `shoppingSync`; directions to a shop (2) in `menuPersonalisation`; four budget and shop cases in `onboarding`;
+  two pack-size cases in `mobileUxAudit` and one in `groceryReview`. Four tests in `shoppingModeRender`,
+  `groceryReviewRender` and `securityHeaders` were replaced by tests of the new behaviour.
+
+New tests: for the service, `generateRoute` (rewritten, 14), `allergyHold` (13), `retiredProductRoutes` (7),
+`chefContext` (5), `savePlan` (6), `swapEngine` (9), `planInputs` (6), `healthPublic` (2), and new cases in
+`swarm`, `ops`, `blogAgents`, `founderAdmin`, `safety` and `library`. For the website, `ingredientList` (9),
+`serviceStatus` (4), `allergyHold` (5), the notes of older menus (2), and wording checks over the public pages,
+the help page, the blog and the three legal texts in both languages.
+
+### 4.6 Verification on 23 December
+
+Run in this session on the branch head. Android and the database were not changed since 12 December, so their
+results in section 3.1 stand.
+
+| Check | Result |
+|---|---|
+| API types (`cd backend && npm run typecheck`) | exit 0 |
+| API tests (`cd backend && npm test`) | 84 files, 656 tests, all passed; again after merging `main` |
+| API function files | 12, the limit |
+| Web tests (`cd web && npm test`) | 66 files, 375 tests, all passed |
+| Web production build (`cd web && npm run build`) | exit 0; 69 routes, none of the removed pages, `/admin/status` present |
+| Web types, after the build | exit 0 |
+| The built website, started locally | 23 addresses. Public and legal pages answer 200. `/broshuri`, `/en/brochures`, `/app/cards`, `/app/cards/abc` and `/admin/catalog` answer 307 to `/`, `/en`, `/app`, `/app` and `/admin/status`. `/app` and `/app/shopping` redirect to sign-in when signed out. No error in the server log. |
+| Visible text of 14 rendered public pages | No price, budget, offer, brochure, loyalty or pantry wording, except the help answer that says what was removed. The blog listing still showed the old summaries, because a local build reads the live posts; the seed step corrects them at the merge. |
+| Seed step against production, read-only | 2 posts to insert, 10 to rewrite, 12 unchanged. The 22 live shipped posts carry the titles and summaries that `main` ships. |
+| Notes of older menus against production, read-only | Of 263 stored notes, 131 stay unchanged, 4 are shortened and 128 are left out. Nothing that stays speaks of prices, the budget, shops, promotions or foods at home. |
+| Mutation checks of the new code | Breaking the comparison or the origin check of the seed step fails 3 tests and 1 test. |
+| Scraper tests | 346 passed, 12 skipped (no database here) |
+| CI scripts and workflow files | 71 tests OK; the workflow condition check passes; all 12 workflow files and both CircleCI files parse |
+| Secret scan | 805 files, 0 secrets |
+| CI on the pull request | On `f060840` (21 December) every GitHub Actions job and CircleCI's `verify` passed. The result for the last commit is on the pull request. |
+
+Not verified, besides section 3.2: the Android app against this API, the two Vercel deployments, and the blog
+workflow's writes, which happen only on `main`.
+
+### 4.7 Open after this change
+
+1. The owner's confirmation of the readings in 4.1.
+2. The decision on households with allergies (section 3.7, step 16).
+3. The Android app (step 20).
+4. The steps 17 to 19 and 21 to 23 of section 3.7.

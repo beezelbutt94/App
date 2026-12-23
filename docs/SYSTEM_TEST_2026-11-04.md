@@ -1,5 +1,9 @@
 # KoShiYam system verification — 4 November 2026
 
+> **Status on 23 December 2026: a record of 4 November.** The planner results below are those of the priced
+> planner (budgets, baskets, offers), which was removed on 21 December, and the planner command no longer takes a
+> price snapshot. Current verification is in `docs/LAUNCH_READINESS_2026-12-12.md`, sections 3.1 and 4.6.
+
 **Overall: PARTIAL; release HOLD.** Source candidate `91f0d7d998c4327f86cea5e6523e4508b1aae0fd` on PR [#86](https://github.com/beezelbutt94/App/pull/86), integrated with main through `ff8a66a`.
 
 ## Results

@@ -1,5 +1,10 @@
 # Planner acceptance matrix — 11 November 2026
 
+> **Status on 23 December 2026: a record of the priced planner.** Since 21 December a menu is made from the
+> household's settings only, with no prices, budget or shops. The columns about the basket and the budget below
+> describe code that no longer exists. Today's figures are in
+> [PLANNER_MATRIX_2026-12-23.md](PLANNER_MATRIX_2026-12-23.md).
+
 Ten households from `docs/KO_SHI_YAM_AUDIT_FOR_CLAUDE.md` (P0 item 2), run through the production library planner and
 the saved-list pipeline by `backend/test/householdMatrix.test.ts`.
 

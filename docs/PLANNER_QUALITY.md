@@ -1,5 +1,12 @@
 # Nutrition-aware and budget-aware planning
 
+> **Status on 23 December 2026: partly a record.** Since 21 December a menu is made from the household's settings
+> only. The planner prices no basket, has no budget, chooses no shop products and reads no promotions, so
+> everything below about prices, packs, budgets, reserves, premium upgrades and projected quotes describes code
+> that no longer exists. What still holds: the limits stated in the first paragraph, the safety rules (diet,
+> allergies, exclusions, child rules), the nutrition and variety goals, and the commands under "Reproduce the
+> measurements". See `docs/LAUNCH_READINESS_2026-12-12.md`, section 4.
+
 This is a general household meal planner. It is not a clinical dietitian, a diagnosis tool, or proof that an
 individual's nutrient needs are met. It does not know body weight, height, sex, activity, pregnancy, medical
 history, infant feeding stage, supplements or laboratory results. Food costs exclude travel, utilities,
@@ -101,15 +108,12 @@ From the repository root:
 npm run typecheck --prefix backend
 npm test --prefix backend
 backend/node_modules/.bin/tsx backend/scripts/planner-evaluation.ts /tmp/planner-fixtures.json
-# Optional: a frozen public-price snapshot with ingredients/stores/offers/baselines, no user records:
-backend/node_modules/.bin/tsx backend/scripts/planner-evaluation.ts /tmp/planner-market.json /path/to/snapshot.json
 ```
 
-The evaluation covers all supported diet labels, allergies, the reported €300 household, 7/14/30-day
-plans, different meal counts and adult calorie preferences. It checks exact calendar/meal coverage,
-allergy/diet validation, freshness, whole packs, price validity and modelled basket cost. Catalogue
-fixture prices are explicitly separate from a frozen sample METRO store. A limited retailer selection
-can correctly fail to supply a safe/priced diet; the planner must not invent missing products.
+The evaluation makes one menu from the recipe library for each household scenario, over the fixture catalogue.
+It checks exact calendar and meal coverage, allergy and diet validation, freshness, and that the list covers
+every recipe. It no longer takes a price snapshot. The ten-household matrix is in
+`docs/audit/PLANNER_MATRIX_2026-12-23.md`.
 
 Live payments, deletion, email delivery, Google login, offline/device lifecycle, accessibility and the
 exact signed release APK require their own acceptance evidence. A green software suite is not a

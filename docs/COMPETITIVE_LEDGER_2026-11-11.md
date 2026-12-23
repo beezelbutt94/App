@@ -1,5 +1,10 @@
 # Competitive ledger — 11 November 2026
 
+> **Status on 23 December 2026: written for a different product.** This ledger compares KoShiYam with products
+> that build menus from shop promotions and prices. Since 21 December KoShiYam makes menus and recipes only, with
+> no prices, budget or shops. The hypotheses about a savings total and about pricing a menu at one chain no longer
+> apply to it. Where the recipe-only product stands against other recipe and meal planners has not been checked.
+
 A dated record of who KoShiYam competes with, what was checked, and what is still unknown. It follows the format the
 owner's build brief asks for: market, source, verified capability, unknowns, hypothesis, test. It supersedes nothing
 in `MARKET_REVIEW_2026-11-02.md`; read both.

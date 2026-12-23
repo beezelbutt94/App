@@ -7,6 +7,13 @@ This document replaces guessing. It says what exists (checked against the code, 
 hosting accounts on 12 November 2026), how every part works end to end, the rules nobody may break, and the exact
 steps left, in order, each with the proof it needs before it counts as done.
 
+> **Status on 23 December 2026: the product is recipe-only.** On 15 December the owner asked for a site that makes
+> menus and recipes only, with no prices, no budget and no shops. The rules of section 0 still apply. What this
+> plan says about the price pipeline, budgets, baskets, shop choice, brochures, loyalty cards and the pantry
+> describes code that is removed or switched off; `docs/LAUNCH_READINESS_2026-12-12.md`, section 4, records what
+> changed. Steps of this plan that depend on prices (for example the budget and stale-chain scenarios of P0.7)
+> need a new decision from the owner before anyone works on them.
+
 ---
 
 ## 0. Rules for every agent (read first, follow always)
@@ -318,6 +325,8 @@ expected, actual, PASS/FAIL, evidence. Scenarios: 1 adult; 2 adults; 2+2 aged 5/
 6 people; mixed diet; milk + egg allergy + exclusion; impossible budget; one chain stale. Add: baby 7 months + toddler
 2 years; lose-weight; save-money; low-sugar; tofu opt-in on/off. Run first offline with
 `backend/scripts/planner-evaluation.ts` against fixture prices, then against production prices via a test account.
+*(23 December: the budget, stale-chain and save-money scenarios no longer exist; the ten households as they are
+now run in `docs/audit/PLANNER_MATRIX_2026-12-23.md`.)*
 Proof: `docs/release/MENU_ACCEPTANCE_<date>.md`. A FAIL becomes a failing test before it is fixed.
 
 **P0.8 Professional review of child content.** The 51 baby/toddler recipes, their age gates (`fromMonths`) and the
