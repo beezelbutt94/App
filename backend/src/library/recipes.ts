@@ -7,8 +7,8 @@
  * Writing rules (the allergy safety net reads names and steps, see domain/safety.ts): a recipe's text may only name
  * foods that are in its own ingredient list, so a dish never mentions bread, cheese, butter or cream it does not use.
  *
- * When the chosen stores do not sell an ingredient, the planner may swap in a close substitute (SUBSTITUTES) or, for
- * seasonings and aromatics (OPTIONAL), leave it to the household's kitchen; see planner.ts.
+ * A family recipe is cooked as written or not at all. A small child's recipe may take a close stand-in
+ * (SUBSTITUTES) for an ingredient that child may not have; see littlePlanner.ts.
  */
 import { BANITSA_RECIPES } from "./banitsaRecipes.js";
 import { BULGARIAN_PROTEIN_RECIPES } from "./bulgarianProteinRecipes.js";
@@ -657,11 +657,7 @@ export const LIBRARY: LibraryRecipe[] = [
   })),
 ];
 
-/** Ingredients a recipe can do without when no chosen store sells them: the household is told to use its own. */
-export const OPTIONAL = new Set(["salt", "black_pepper", "paprika", "garlic", "onions", "lemons", "vinegar", "baking_powder",
-  "sunflower_oil", "olive_oil"]);
-
-/** Close stand-ins, in order of preference, used only when the written ingredient is not on sale. */
+/** Close stand-ins, in order of preference, for a small child's recipe (littlePlanner.ts). */
 export const SUBSTITUTES: Record<string, string[]> = {
   sunflower_oil: ["olive_oil"],
   olive_oil: ["sunflower_oil"],

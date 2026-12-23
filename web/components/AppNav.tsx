@@ -4,8 +4,8 @@ import {usePathname} from "next/navigation";
 import {KoIcon,type IconName} from "./KoIcon";
 
 const LINKS:[string,string,IconName][]=[["/app","Моят ден","home"],["/app/menus","Менюта","calendar"],["/app/recipes","Рецепти","book"],
- ["/app/shopping","Покупки","basket"],["/app/cards","Карти","wallet"],["/app/preferences","Настройки","settings"],["/app/account","Профил","users"]];
-const MORE:[string,string,IconName][]=[["/broshuri","Брошури","news"],["/blog?section=food","Познай храната","leaf"],["/help","Помощ","lightbulb"]];
+ ["/app/shopping","Покупки","basket"],["/app/preferences","Настройки","settings"],["/app/account","Профил","users"]];
+const MORE:[string,string,IconName][]=[["/blog?section=food","Познай храната","leaf"],["/help","Помощ","lightbulb"]];
 
 /** Workspace navigation: a side menu on wide screens, a scrolling row on tablets (the phone uses the bottom bar). */
 export function AppNav(){

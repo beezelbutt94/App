@@ -10,7 +10,7 @@ The Licensor grants you a personal, non-exclusive, non-transferable, revocable l
 
 ## 2. Restrictions
 
-You may not: (a) copy, modify, translate or create derivative works of the App except as permitted by law; (b) decompile, disassemble or reverse-engineer the App, except to the extent Article 6 of Directive 2009/24/EC or the Bulgarian Copyright and Related Rights Act expressly allows; (c) rent, lend, sell, sublicense or distribute the App; (d) remove proprietary notices; (e) use the App to build a competing product or to extract price data in bulk; (f) circumvent security or access controls.
+You may not: (a) copy, modify, translate or create derivative works of the App except as permitted by law; (b) decompile, disassemble or reverse-engineer the App, except to the extent Article 6 of Directive 2009/24/EC or the Bulgarian Copyright and Related Rights Act expressly allows; (c) rent, lend, sell, sublicense or distribute the App; (d) remove proprietary notices; (e) use the App to build a competing product or to extract data in bulk; (f) circumvent security or access controls.
 
 ## 3. Ownership
 
@@ -26,11 +26,11 @@ Use of personal data is described in the [Privacy Policy](/en/privacy).
 
 ## 6. Disclaimer
 
-The App provides meal suggestions and price estimates; it is not a medical device and does not provide medical, dietetic or allergy advice. See the [Health & Allergy Disclaimer](/en/disclaimer). Your statutory rights as a consumer (including the legal guarantee of conformity for digital content and services) are not affected.
+The App provides meal suggestions and recipes; it is not a medical device and does not provide medical, dietetic or allergy advice. See the [Health & Allergy Disclaimer](/en/disclaimer). Version 1.4.0 of the App still shows screens for prices, stores and the budget until its next update; the prices and store data shown there may be missing or out of date and no longer affect your plan. Your statutory rights as a consumer (including the legal guarantee of conformity for digital content and services) are not affected.
 
 ## 7. Liability
 
-The liability provisions of section 9 of the Terms of Service apply to this EULA.
+The liability provisions of section 10 of the Terms of Service apply to this EULA.
 
 ## 8. Termination
 

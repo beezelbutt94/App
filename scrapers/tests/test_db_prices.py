@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from koshiyam_scrapers.clock import sofia_today
 from koshiyam_scrapers.db import Database, PriceRow, ProductRow
 
 DSN = os.getenv("KOSHIYAM_TEST_DATABASE_URL")
@@ -41,7 +42,7 @@ def _row(price: str, promo: str | None) -> PriceRow:
 def test_reused_kaufland_code_cannot_change_identity_or_append_prices(db, method):
     code = "9999901202602"
     original = ProductRow("kaufland", code, "Test Картофи 1кг", "potatoes", 1, "kg", 90, False, None, None)
-    today = date.today()
+    today = sofia_today()
     price = replace(_row("2.10", None), product_code=code, valid_from=today, valid_to=today,
                     observed_name=original.name)
     try:

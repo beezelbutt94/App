@@ -7,7 +7,7 @@ export const DEFAULT_ADULT_KCAL = 2200;
  * general planning references (a moderate deficit or surplus around the default), not individual prescriptions.
  */
 export const GOAL_ADULT_KCAL: Record<MenuGoal, number> = {
-  balanced: DEFAULT_ADULT_KCAL, save_money: DEFAULT_ADULT_KCAL, lose_weight: 1800, gain_weight: 2600,
+  balanced: DEFAULT_ADULT_KCAL, lose_weight: 1800, gain_weight: 2600,
 };
 
 /** A planning reference or an explicit adult preference, never a model-generated prescription. */
@@ -61,6 +61,15 @@ export function householdPortions(p: Pick<Preferences, "adults" | "children" | "
   const adultKcal = adultCalorieTarget({ calorieTargetPerAdult: p.calorieTargetPerAdult ?? null, menuGoal: p.menuGoal });
   const total = p.adults + (known.reduce((a, b) => a + b, 0) + unknown) * DEFAULT_ADULT_KCAL / adultKcal;
   return Math.round(total * 10000) / 10000;
+}
+
+/**
+ * The factor a menu's amounts are written with: the household's portions to two decimals, which is what the menu row
+ * keeps (menus.household_portions). A swap reads it back from there, so the list must be written with this very
+ * number; with the finer one, a swap's arithmetic would differ from the list by a few grams on every line.
+ */
+export function menuPortions(p: Parameters<typeof householdPortions>[0]): number {
+  return Math.round(householdPortions(p) * 100) / 100;
 }
 
 export function householdKcalPerDay(p: Preferences): number {

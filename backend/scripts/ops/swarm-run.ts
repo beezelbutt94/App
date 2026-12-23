@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
-import { assess, renderReport, allowScraperRetry, evaluateSourceCi, landingStatus, legalStatus, type Check, type Role, type Status, type Owner, type WorkflowRun } from "./swarm-core.ts";
+import { assess, renderReport, evaluateSourceCi, landingStatus, legalStatus, type Check, type Role, type Status, type Owner } from "./swarm-core.ts";
 
 const SITE = "https://koshiyam.app";
 const ADMIN = "https://admin.koshiyam.app";
@@ -113,7 +113,7 @@ async function apkHash(url: string): Promise<{ sha256: string; bytes: number; st
   return { sha256: sha.digest("hex"), bytes, status: res.status };
 }
 
-async function collect(): Promise<{ checks: Check[]; retryAllowed: boolean; staleChains: string[] }> {
+async function collect(): Promise<Check[]> {
   const checks: Check[] = [];
   const push = (c: Check) => { checks.push(c); };
   const landing = await guard("website", "landing", SITE, "Investigate web deployment and DNS", "GET / must serve KoShiYam", async () => {
@@ -174,35 +174,11 @@ async function collect(): Promise<{ checks: Check[]; retryAllowed: boolean; stal
       return { status: res.status === 401 ? "pass" : "fail", detail: "Unauthenticated planner HTTP " + res.status };
     }, "agent", true));
 
-  const freshness = obj(health?.price_data_fresh);
-  const entries = Object.entries(freshness).filter(([, v]) => typeof v === "boolean");
-  const staleChains = entries.filter(([, fresh]) => fresh === false).map(([name]) => name);
-  push(check("data", "price_freshness", !entries.length ? "unknown" : staleChains.length ? "warn" : "pass",
-    entries.length ? entries.length + " chains checked; stale: " + (staleChains.join(", ") || "none") : "No freshness measurements",
-    API + "/api/health", "Check the last ingestion log and price rows; run the existing pipeline only when safe",
-    "All expected chains report fresh with sample price provenance", "agent", true));
   const recipes = num(obj(health?.planner).library_recipes);
   push(check("data", "recipe_coverage", !health ? "unknown" : recipes >= 100 ? "pass" : "warn",
     health ? recipes + " recipes available; not an editorial or allergy-safety sign-off" : "Recipe count unavailable",
     API + "/api/health", "Review recipe tests and editorial coverage without inventing recipes",
     "Recipe library >=100 and domain tests pass", "agent"));
-
-  let scraperRuns: WorkflowRun[] = [];
-  push(await guard("scraper", "scheduled_ingestion", ACTIONS + "/workflows/scrapers.yml", "Restore Nightly prices workflow and its DATABASE_URL secret",
-    "Successful scheduled ingestion in the last 48 hours, with fresh prices", async () => {
-      const data = await gh("actions/workflows/scrapers.yml/runs?per_page=10");
-      const runs = Array.isArray(data.workflow_runs) ? data.workflow_runs.map(obj) : [];
-      scraperRuns = runs.map((r) => ({
-        status: str(r.status), conclusion: typeof r.conclusion === "string" ? r.conclusion : null,
-        created_at: str(r.created_at), event: str(r.event),
-      }));
-      const lastSuccess = scraperRuns.find((r) => r.conclusion === "success");
-      const age = lastSuccess ? Date.now() - Date.parse(lastSuccess.created_at) : Infinity;
-      return {
-        status: !lastSuccess ? "fail" : age < 48 * 3_600_000 ? "pass" : "warn",
-        detail: !lastSuccess ? "No successful ingestion found in latest runs" : "Last success age " + Math.max(0, Math.round(age / 3_600_000)) + "h",
-      };
-    }, "agent", true));
 
   let metadata: Record<string, unknown> | null = null;
   try { metadata = await fetchJson(SITE + "/download/koshiyam.json"); } catch { /* unknown below */ }
@@ -318,28 +294,23 @@ async function collect(): Promise<{ checks: Check[]; retryAllowed: boolean; stal
         detail: "24h unresolved errors/failed menus/webhooks count: " + n };
     }, "agent", true));
 
-  return { checks, retryAllowed: allowScraperRetry(staleChains, scraperRuns, Date.now()), staleChains };
+  return checks;
 }
 
 async function main() {
-  const { checks, retryAllowed, staleChains } = await collect();
-  const report = assess(checks, process.env.GITHUB_SHA ?? "unknown");
+  const report = assess(await collect(), process.env.GITHUB_SHA ?? "unknown");
   await mkdir("ops-report", { recursive: true });
   await Promise.all([
     writeFile("ops-report/swarm.json", JSON.stringify(report, null, 2) + "\n"),
     writeFile("ops-report/swarm.md", renderReport(report)),
   ]);
   if (process.env.GITHUB_OUTPUT) {
-    // Automation is opt-in and also guarded by the source workflow's time/success checks.
-    const enabled = process.env.ENABLE_SCRAPER_RETRY === "true";
-    const output = "critical=" + (report.status === "critical") + "\nretry_scrapers=" +
-      (enabled && retryAllowed && staleChains.length > 0) + "\n";
     const { appendFile } = await import("node:fs/promises");
-    await appendFile(process.env.GITHUB_OUTPUT, output);
+    await appendFile(process.env.GITHUB_OUTPUT, "critical=" + (report.status === "critical") + "\n");
   }
   console.log("Operation Swarm:", report.status, "score:", report.score,
     "launch:", report.launchReady ? "READY" : "HOLD",
-    "blocked checks:", report.problems.length, "stale chains:", staleChains.length);
+    "blocked checks:", report.problems.length);
 }
 
 main().catch(() => {

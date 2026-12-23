@@ -1,17 +1,23 @@
-import { computeNeeds, type GroceryResult } from "./grocery.js";
+import { computeNeeds, coverTolerance, listQuantity, type IngredientList } from "./grocery.js";
 import type { Ingredient, PlanDraft } from "./types.js";
 
+/** A list line as the audit reads it. After a swap the saved list mixes lines that were kept with new ones. */
+export interface CoveringLine { ingredientId: string; trip: number; quantityNeeded: number }
+
 /**
- * A last, read-only integrity gate for complete plans before persistence.
- * The planner can cost partially filled drafts while searching; do not apply this gate
- * until it has selected all meals and produced the final shopping list.
+ * A last, read-only integrity gate for complete plans before persistence: every dish exists, every ingredient is
+ * known and measured, the ingredient list covers what the dishes need, and nothing on it spoils before it is used.
+ *
+ * After a swap only the lines the swap changed are checked (`only`, as "ingredient:trip"): every other line stays
+ * as the menu was first written, which for a menu made before prices were removed can leave out what the household
+ * had at home.
  */
-export function auditSavedGroceryCoverage(
+export function auditListCoverage(
   plan: PlanDraft,
   ingredients: Map<string, Ingredient>,
   householdPortions: number,
-  grocery: GroceryResult,
-  atHome: Set<string> = new Set(),
+  list: { lines: CoveringLine[]; late: IngredientList["late"] },
+  only?: ReadonlySet<string>,
 ): string[] {
   const problems: string[] = [];
   if (!Number.isFinite(householdPortions) || householdPortions <= 0)
@@ -31,27 +37,25 @@ export function auditSavedGroceryCoverage(
   }
   if (problems.length) return problems;
 
-  const lines = new Map<string, number>();
-  for (const line of grocery.lines) {
-    if (!Number.isInteger(line.packs) || line.packs <= 0 || !Number.isFinite(line.offer.packSize) || line.offer.packSize <= 0)
-      problems.push(`Invalid packs for ${line.ingredientId}.`);
-    if (!Number.isFinite(line.cost) || line.cost < 0)
-      problems.push(`Invalid cost for ${line.ingredientId}.`);
+  const listed = new Map<string, number>();
+  for (const line of list.lines) {
+    if (!Number.isFinite(line.quantityNeeded) || line.quantityNeeded <= 0)
+      problems.push(`Invalid amount for ${line.ingredientId}.`);
     const key = `${line.ingredientId}:${line.trip}`;
-    lines.set(key, (lines.get(key) ?? 0) + line.packs * line.offer.packSize);
+    // Counted food is bought whole: a line of "9.1 eggs" from an older menu is ten eggs.
+    const amount = ingredients.get(line.ingredientId)?.baseUnit === "pc" ? Math.ceil(line.quantityNeeded - 1e-9) : line.quantityNeeded;
+    listed.set(key, (listed.get(key) ?? 0) + amount);
   }
   for (const need of computeNeeds(plan, ingredients, householdPortions)) {
-    if (atHome.has(need.ingredientId)) continue;
-    const key = `${need.ingredientId}:${need.trip}`;
     const ingredient = ingredients.get(need.ingredientId)!;
-    const required = ingredient.baseUnit === "pc" ? Math.ceil(need.quantity - 1e-9) : need.quantity;
-    if ((lines.get(key) ?? 0) + 1e-7 < required)
-      problems.push(`Shopping packs for ${need.ingredientId} do not cover ${required.toFixed(3)} ${ingredient.baseUnit} on trip ${need.trip}.`);
+    const required = listQuantity(need.quantity, ingredient.baseUnit);
+    const key = `${need.ingredientId}:${need.trip}`;
+    if (only && !only.has(key)) continue;
+    // The same tolerance as the swap's reconciliation, with room for floating-point error at its edge. A fresh list
+    // is written from these very needs, so there the tolerance only ever absorbs that error.
+    if (required - (listed.get(key) ?? 0) > coverTolerance(required, householdPortions) + 1e-9)
+      problems.push(`The ingredient list does not cover ${required.toFixed(3)} ${ingredient.baseUnit} of ${need.ingredientId} on trip ${need.trip}.`);
   }
-  if (grocery.missing.length) problems.push(`Missing offers: ${grocery.missing.join(", ")}.`);
-  if (grocery.late.length) problems.push(`Ingredients expire before use: ${grocery.late.map(l => l.ingredientId).join(", ")}.`);
-  const sum = Math.round(grocery.lines.reduce((n, l) => n + l.cost, 0) * 100) / 100;
-  if (!Number.isFinite(grocery.total) || !Number.isFinite(sum) || Math.abs(grocery.total - sum) > 0.011)
-    problems.push("Shopping total does not match summed purchased packs.");
+  if (list.late.length) problems.push(`Ingredients expire before use: ${list.late.map(l => l.ingredientId).join(", ")}.`);
   return problems;
 }

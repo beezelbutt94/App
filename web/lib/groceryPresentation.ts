@@ -1,13 +1,4 @@
-/** Presentation-only conversions: source quantities and pack rounding remain unchanged. */
-const decimal = (n:number)=>new Intl.NumberFormat("bg-BG",{maximumFractionDigits:3}).format(n);
-export function formatPurchaseQuantity(value:number,unit:string):string{
- if(!Number.isFinite(value)||value<0)return "—";
- const u=unit.trim().toLowerCase();
- if(["kg","кг"].includes(u))return value<1 ? decimal(value*1000)+" г" : decimal(value)+" кг";
- if(["l","л"].includes(u))return value<1 ? decimal(value*1000)+" мл" : decimal(value)+" л";
- if(["pc","pcs","бр","бр.","брой"].includes(u))return decimal(value)+" бр.";
- return decimal(value)+" "+unit;
-}
+/** The list's sections: the planner's categories under the names a household knows. */
 const labels:Record<string,string>={
  dairy:"Млечни продукти",milk:"Млечни продукти",vegetables:"Зеленчуци",vegetable:"Зеленчуци",
  produce:"Плодове и зеленчуци",fruit:"Плодове",fruits:"Плодове",meat:"Месо",

@@ -5,13 +5,14 @@
 import type { Difficulty } from "./types.js";
 
 export interface PastSwap {
+  /** "too_expensive" comes from older menus and the published app; menus have no prices, so it teaches nothing. */
   reason: "too_difficult" | "too_expensive" | "dislike_taste";
   oldRecipeName: string;
   oldDifficulty: Difficulty | null;
 }
 
 const MAX_DISLIKED = 12;
-// One "too hard" or "too expensive" swap can be a single bad meal; two make a pattern.
+// One "too hard" swap can be a single bad meal; two make a pattern.
 const PATTERN = 2;
 
 export function swapLessons(swaps: PastSwap[]): string[] {
@@ -26,10 +27,6 @@ export function swapLessons(swaps: PastSwap[]): string[] {
   if (tooHard.length >= PATTERN) {
     const examples = [...new Set(tooHard.map((s) => s.oldRecipeName))].slice(0, 3).join("; ");
     lessons.push(`They swapped ${tooHard.length} meals for being too hard to cook (${examples}): keep every meal novice or moderate.`);
-  }
-  const tooDear = swaps.filter((s) => s.reason === "too_expensive").length;
-  if (tooDear >= PATTERN) {
-    lessons.push(`They swapped ${tooDear} meals for being too expensive: build the menu from the cheapest recipes and leave part of the budget unspent.`);
   }
   return lessons;
 }

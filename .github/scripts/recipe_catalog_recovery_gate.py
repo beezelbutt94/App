@@ -19,6 +19,12 @@ MIGRATIONS = (
     "20261105090000_recipe_catalog_v1.sql",
     "20261105091000_recipe_catalog_publisher.sql",
 )
+# Applied right after the catalog files, every time: catalog v1 creates recipes_published_read comparing the wrong
+# column, and this file replaces it. It does nothing while the catalog is absent, so production records it before the
+# catalog exists; unlike the catalog files it may therefore already be in the migration history.
+FOLLOW_UP_MIGRATIONS = (
+    "20261206101000_recipes_published_read.sql",
+)
 REQUIRED_TABLES = (
     "recipes", "recipe_versions", "recipe_ingredients", "recipe_steps",
     "recipe_nutrition", "ingredient_measure_conversions",
@@ -69,7 +75,7 @@ def verify(evidence: dict, root: Path, now: datetime) -> list[str]:
     src = evidence.get("migration_sha256")
     if not isinstance(src, dict):
         src = {}
-    for filename in MIGRATIONS:
+    for filename in MIGRATIONS + FOLLOW_UP_MIGRATIONS:
         target = root / "supabase" / "migrations" / filename
         if not target.is_file():
             errors.append("Source migration is absent: " + filename)
@@ -124,7 +130,7 @@ def verify(evidence: dict, root: Path, now: datetime) -> list[str]:
     if not isinstance(tests, dict):
         tests = {}
     for key in ("catalog_migration_replay", "catalog_security", "publisher",
-                "actual_baseline_upgrade", "api_rls", "android_v5_to_v6",
+                "actual_baseline_upgrade", "api_rls", "published_recipe_read", "android_v5_to_v6",
                 "concurrent_publisher", "rollback_rehearsal"):
         if tests.get(key) is not True:
             errors.append("Missing verified recovery test: " + key)

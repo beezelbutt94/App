@@ -213,6 +213,10 @@ This proves the first missing prerequisite; it does not prove the other signing 
 - [ ] **S07 (P1) — Production migration parity.** Agent: reconcile migration names/content between repo and
   production; historical version strings differ. Acceptance: clean-database CI and deployed schema semantics
   agree. Do not replay migrations blindly against existing production data.
+  *Evidence, 12 December 2026 (not yet accepted):* schema semantics were compared read-only, object by object;
+  four production-only migrations were recovered into the repository and a clean replay now matches production
+  except for three recorded differences. The ledger's version strings still differ. See
+  [release/SUPABASE_SCHEMA_PARITY_2026-12-12.md](release/SUPABASE_SCHEMA_PARITY_2026-12-12.md).
 
 ## 7. Full test run and immutable release acceptance
 
@@ -277,6 +281,21 @@ acceptance tests also passed locally. The actual pending record was rejected as 
 physical-device acceptance or live payment acceptance is implied by those results. Later documentation-only
 updates preserve the tested application/workflow code; their own CI status must still be inspected before merge.
 
+**Audit and remediation, 12 December 2026 (pull request #340, not merged when this was written):** a full audit
+found 61 confirmed defects, and the reviews and checks after it 40 more; all are fixed except one left on
+purpose. The findings, what was and was not verified, the deployment order and the owner steps are in
+[LAUNCH_READINESS_2026-12-12.md](LAUNCH_READINESS_2026-12-12.md). That report ticks no item in this checklist
+and the decision stays HOLD. It also records that the version endpoint reported `1.4.0+1067.7c54b4f`
+(code 101067) on 12 December, so the "1.3.9 / code 13" lines in section 1 and item R10 are out of date.
+
+**Recipe-only change, 23 December 2026 (same pull request #340, not merged when this was written):** on
+15 December the owner asked for a site that makes menus and recipes only. Prices, the budget, shop choice,
+brochures, loyalty cards, the savings calculator, "what I have at home" and the online product search are removed
+from the website and the API, and price and brochure collection is switched off. Nothing is deleted from the
+database, and the Android app is not changed yet. Items of this checklist that speak of prices, shops, brochures
+or paid plans are left as they are for the owner to strike or keep; section 4 of the report lists what changed,
+and its section 3.7 lists the owner's steps. That report ticks no item here and the decision stays HOLD.
+
 **Owner prerequisites:** original signing keystore and safe credential configuration; Google OAuth + SMTP;
 domain/DNS access; Stripe live activation/configuration (connection now verified); public company/contact data;
 named device testers and release approver. Supply secrets directly in protected settings, not chat.
@@ -287,6 +306,7 @@ claimed. Complete every applicable gate and retain the evidence before changing 
 ## Primary references
 
 - [Main CI evidence](https://github.com/beezelbutt94/App/actions/runs/41549991013)
+- [Launch readiness report, 12 December 2026, revised 23 December](LAUNCH_READINESS_2026-12-12.md)
 - [APK publisher setup](APK_PUBLICATION.md)
 - [Stripe go-live checks](https://docs.stripe.com/get-started/checklist/go-live)
 - [Stripe subscription webhooks](https://docs.stripe.com/billing/subscriptions/webhooks)

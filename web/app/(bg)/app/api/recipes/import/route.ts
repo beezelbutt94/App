@@ -1,9 +1,10 @@
 import { lookup } from "node:dns/promises";
 import { cleanRecipeLink } from "@/lib/personalRecipes";
-import { blockedAddress, extractRecipe } from "@/lib/recipeImport";
+import { blockedAddress, extractRecipe, MAX_SCANNED_CHARS } from "@/lib/recipeImport";
 import { limitedJson, noStore, sameOrigin, userApi } from "@/lib/userApi";
 
-const MAX_BYTES = 3_000_000;
+// Only the first MAX_SCANNED_CHARS characters are searched for recipe data; reading more is wasted bandwidth.
+const MAX_BYTES = MAX_SCANNED_CHARS * 2;
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: noStore });
 
 /** Fetch a public HTTPS page, re-checking every redirect hop and the address each host resolves to. */

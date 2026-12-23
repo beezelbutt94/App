@@ -1,15 +1,25 @@
-// Brochures agent, run daily by .github/workflows/brochures.yml.
+// Brochures agent. Not scheduled since 21 December 2026: .github/workflows/brochures.yml runs it only when started by hand.
 //   npx tsx scripts/brochures/run.ts [--dry-run]
 // For each chain: search the chain's own site for its brochure page, read the validity window, add new brochures to
 // media_library (kind 'brochure', published, linked to the official page) and archive every brochure whose window has
 // ended. Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, TINYFISH_API_KEY.
 import { createClient } from "@supabase/supabase-js";
 import { htmlToText, search, type SearchHit } from "../../src/blog/sources.ts";
-import { CHAIN_HOSTS } from "../../src/onlineSearch.ts";
 import { directoryIssues, readRetailHtml, pickBrochures, sofiaToday, type Brochure, type BrochureHit, type Period } from "../../src/brochures.ts";
 import { CHAINS, STORES, issueLink, evidenceLabel } from "../../src/brochure-sources.ts";
 
 const dryRun = process.argv.includes("--dry-run");
+
+/** Each chain's own website: brochures are looked for there and nowhere else. */
+const CHAIN_HOSTS: Record<string, string> = {
+  lidl: "lidl.bg",
+  kaufland: "kaufland.bg",
+  billa: "billa.bg",
+  fantastico: "fantastico.bg",
+  tmarket: "tmarket.bg",
+  cba: "cba.bg",
+  metro: "metro.bg",
+};
 
 async function main() {
   const key = process.env.TINYFISH_API_KEY?.trim();

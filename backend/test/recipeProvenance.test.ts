@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { planFromStored } from "../src/domain/swap.js";
 import { candidates } from "../src/library/planner.js";
 import { LIBRARY } from "../src/library/recipes.js";
-import { checkFeasibility, storedRecipe } from "../src/planner/generate.js";
-import { catalog, catalogOffers } from "./catalog.js";
+import { storedRecipe } from "../src/planner/generate.js";
+import { catalog, libraryInputs } from "./catalog.js";
 import { prefs } from "./fixtures.js";
 
 describe("authored culinary references", () => {
@@ -21,11 +21,8 @@ describe("authored culinary references", () => {
   it("retains the source identity when scaled dishes are saved and restored for a swap", () => {
     const ingredients = catalog();
     const startDate = "2026-12-02";
-    const preferences = prefs({ adults: 1, budgetEur: 100, calorieTargetPerAdult: 1600 });
-    const offers = { byIngredient: catalogOffers(), staleChains: [] };
-    const { prices, allowed } = checkFeasibility({ prefs: preferences, ingredients, startDate, offers, stores: [] });
-    const pool = candidates({ prefs: preferences, ingredients, prices, startDate, offersByIngredient: offers.byIngredient,
-      allowedIds: new Set(allowed.map(i => i.id)) }, "lunch");
+    const preferences = prefs({ adults: 1, calorieTargetPerAdult: 1600 });
+    const pool = candidates(libraryInputs(preferences, startDate, ingredients), "lunch");
     const id = "lib-bg-main-patatnik";
     const candidate = pool.find(c => c.lib.id === id)!;
     expect(candidate.recipe.culinarySourceId).toBe(id);

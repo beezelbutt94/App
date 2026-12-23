@@ -6,7 +6,7 @@ import { SiteShell } from "@/components/SiteShell";
 
 export const metadata: Metadata = {
   title: { absolute: "Family meal planner and shopping list for Bulgaria · KoShiYam" },
-  description: "Plan your family’s weekly meals around your grocery budget. Explore shopping lists and weekly supermarket offers in Bulgaria.",
+  description: "A free menu and recipe generator. Say who is eating, for how many days and how you eat, and get a menu with recipes and one list of ingredients.",
   alternates: {
     canonical: "/en",
     languages: { bg: "/", en: "/en" },

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildGroceryList } from "../src/domain/grocery.js";
+import { buildIngredientList } from "../src/domain/grocery.js";
 import { dietPortions, householdDiets } from "../src/domain/household.js";
 import { dietsAllowing, exclusionReason, validatePlanSafety } from "../src/domain/safety.js";
 import type { PlanDraft } from "../src/domain/types.js";
-import { ING, ingredients, offer, prefs } from "./fixtures.js";
+import { ING, ingredients, prefs } from "./fixtures.js";
 
 // 3 meat eaters and 1 vegan.
 const household = prefs({ adults: 4, dietGroups: [{ diet: "vegan", adults: 1, children: 0 }] });
@@ -125,14 +125,11 @@ describe("mixed-diet households", () => {
     expect(validatePlanSafety(valid, ingredients(), new Set(Object.keys(ING)), household)).toEqual([]);
   });
 
-  it("buys the base for everyone and the add-on for its group only", () => {
-    const offers = new Map([
-      ["potatoes", [offer({ ingredientId: "potatoes", packSize: 1, price: 1 })]],
-      ["chicken_breast", [offer({ ingredientId: "chicken_breast", packSize: 0.5, price: 4 })]],
-    ]);
-    const list = buildGroceryList(plan, ingredients(), offers, 4, "2026-11-02", true);
+  it("lists the base for everyone and the add-on for its group only", () => {
+    const list = buildIngredientList(plan, ingredients(), 4, "2026-11-02");
     const need = (id: string) => list.lines.find((l) => l.ingredientId === id)!.quantityNeeded;
     expect(need("potatoes")).toBeCloseTo(1.2); // 300 g × 4 people
     expect(need("chicken_breast")).toBeCloseTo(0.45); // 150 g × 3 meat eaters
+    expect(list.lines).toHaveLength(2);
   });
 });

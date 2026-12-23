@@ -12,12 +12,11 @@ export const diets = {
   gluten_free: "Без глутен",
 };
 
-/** What the household wants from the menu. The backend sizes portions and weighs money by it. */
+/** What the household wants from the menu. The planner sizes the adults' portions by it. */
 export const goals = {
-  balanced: { label: "Организирай ми седмицата", hint: "Балансирано меню според домакинството и бюджета." },
+  balanced: { label: "Организирай ми седмицата", hint: "Балансирано меню според домакинството." },
   lose_weight: { label: "Отслабване", hint: "По-леки порции за възрастните (около 1800 kcal на ден). Децата не се ограничават." },
   gain_weight: { label: "Покачване на тегло", hint: "По-големи порции за възрастните (около 2600 kcal на ден)." },
-  save_money: { label: "По-ниска сметка", hint: "Предпочитаме по-евтините ястия и продуктите в промоция." },
 } as const;
 
 export const styles = {
@@ -72,20 +71,20 @@ export const stageHints: Record<ChildStage, string> = {
   child: "3+ години: семейните ястия в детска порция.",
 };
 
-/** A Google Maps link that opens directions to a store, by coordinates when known, else by its name and address. */
-export function directionsUrl(store: { name: string; city?: string | null; address?: string | null; lat?: number | null; lng?: number | null }): string {
-  const hasPoint = typeof store.lat === "number" && typeof store.lng === "number" && Number.isFinite(store.lat) && Number.isFinite(store.lng);
-  const destination = hasPoint ? `${store.lat},${store.lng}` : [store.name, store.address, store.city].filter(Boolean).join(", ");
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
+/** The setup form has not been completed: a household's settings are saved as one row, all at once. */
+export function needsOnboarding(preferences: object | null | undefined): boolean {
+  return !preferences;
 }
 
-export function needsOnboarding(p: { preferred_store_ids?: unknown } | null): boolean {
-  return !p || !Array.isArray(p.preferred_store_ids) || p.preferred_store_ids.length === 0;
-}
+/**
+ * `preferences.budget_eur` is a required column from the time menus had a budget, and the published Android app
+ * still reads it. Nothing plans by it any more: a new row gets this fixed value and an existing value is never changed.
+ */
+export const LEGACY_BUDGET_EUR = 60;
 
 export interface ValidPreferences {
-  diet: string; budget_eur: number; timeframe_days: number; household_adults: number; household_children: number;
-  children_ages: number[]; allergies: string[]; preferred_store_ids: string[]; excluded_ingredients: string[]; preferred_ingredients?: string[]; meals_per_day: number;
+  diet: string; timeframe_days: number; household_adults: number; household_children: number;
+  children_ages: number[]; allergies: string[]; excluded_ingredients: string[]; preferred_ingredients?: string[]; meals_per_day: number;
   menu_goal: keyof typeof goals; menu_style: keyof typeof styles; allow_tofu: boolean; children_months: number[]; child_dislikes: string[];
 }
 
@@ -95,9 +94,9 @@ export const PERSONALISATION_COLUMNS = ["menu_goal", "menu_style", "allow_tofu",
 export function validatePreferences(raw: unknown, allergenCodes: string[]): ValidPreferences {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw Error("Невалидни настройки.");
   const p = raw as Record<string, unknown>;
-  const number = (key: string, min: number, max: number, integer = true) => {
+  const number = (key: string, min: number, max: number) => {
     const v = p[key];
-    if (typeof v !== "number" || !Number.isFinite(v) || v < min || v > max || (integer && !Number.isInteger(v))) throw Error("Провери бюджета, периода и броя хора.");
+    if (typeof v !== "number" || !Number.isInteger(v) || v < min || v > max) throw Error("Провери периода, храненията и броя хора.");
     return v;
   };
   const strings = (key: string, max: number) => {
@@ -110,8 +109,6 @@ export function validatePreferences(raw: unknown, allergenCodes: string[]): Vali
   const allergies = strings("allergies", 14);
   if (allergies.some((x) => !allergenCodes.includes(x))) throw Error("Непознат алерген.");
   if (allergies.length && p.health_consent !== true) throw Error("Необходимо е съгласие за запазване на алергиите.");
-  const stores = strings("preferred_store_ids", 3);
-  if (!stores.length || stores.some((x) => !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x))) throw Error("Избери от един до три магазина.");
   const children = number("household_children", 0, 12);
   const ages = p.children_ages;
   if (!Array.isArray(ages) || ages.length !== children || ages.some((x) => typeof x !== "number" || !Number.isInteger(x) || x < 0 || x > 17)) throw Error("Посочи възрастта на всяко дете.");
@@ -138,9 +135,9 @@ export function validatePreferences(raw: unknown, allergenCodes: string[]): Vali
   if (dislikes.some((id) => !CHILD_FOOD_IDS.has(id))) throw Error("Невалиден избор в детския списък.");
 
   return {
-    diet, budget_eur: number("budget_eur", 1, 10000, false), timeframe_days: number("timeframe_days", 1, 31),
+    diet, timeframe_days: number("timeframe_days", 1, 31),
     household_adults: number("household_adults", 1, 12), household_children: children, children_ages: ages as number[], allergies,
-    preferred_store_ids: stores, excluded_ingredients: strings("excluded_ingredients", 50).map((x) => x.trim()).filter(Boolean),
+    excluded_ingredients: strings("excluded_ingredients", 50).map((x) => x.trim()).filter(Boolean),
     ...(p.preferred_ingredients === undefined ? {} : { preferred_ingredients: strings("preferred_ingredients", 150) }),
     meals_per_day: number("meals_per_day", 1, 5),
     menu_goal: goal as keyof typeof goals, menu_style: style as keyof typeof styles, allow_tofu: p.allow_tofu === true,

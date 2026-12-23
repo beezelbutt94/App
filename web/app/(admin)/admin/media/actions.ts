@@ -13,7 +13,8 @@ export async function submitEditorialAsset(form: FormData) {
   const db = await sessionClient();
   const { data: { user }, error: authError } = await db.auth.getUser();
   if (authError || !user) redirect("/admin/login");
-  const kind = value(form,"kind",20);
+  // Videos only: КоШиЯм no longer publishes shop brochures. Old brochure rows can still be archived below.
+  const kind = "video";
   const title = value(form,"title",180);
   const description = value(form,"description",3000);
   const source_label = value(form,"source_label",150);
@@ -26,10 +27,9 @@ export async function submitEditorialAsset(form: FormData) {
     allowed = parsed.protocol === "https:" && !parsed.username && !parsed.password &&
       parsed.hostname.length > 3 && parsed.port === "";
   } catch { /* malformed URL */ }
-  if (!["video","brochure"].includes(kind) || title.length<5 || title.length>180 ||
+  if (title.length<5 || title.length>180 ||
       source_label.length<2 || source_label.length>150 || description.length>3000 ||
       !allowed || source_url.length>2048 ||
-      (kind==="brochure" && (!valid_from || !valid_to || valid_to<valid_from)) ||
       (valid_to && (!valid_from || valid_to<valid_from)))
     redirect("/admin/media?notice=invalid");
   const { error } = await db.from("media_library").insert({

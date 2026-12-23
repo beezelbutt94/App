@@ -19,10 +19,15 @@ import httpx
 
 log = logging.getLogger(__name__)
 
-USER_AGENT = os.getenv(
-    "SCRAPER_USER_AGENT",
-    "KoShiYamPriceBot/1.0 (+https://koshiyam.app/bot; price comparison for consumers)",
-)
+DEFAULT_USER_AGENT = "KoShiYamPriceBot/1.0 (+https://koshiyam.app/bot; price comparison for consumers)"
+
+
+def user_agent(setting: str | None) -> str:
+    """An empty setting (a blank line copied from .env.example, an unset secret) means the default, never a blank header."""
+    return (setting or "").strip() or DEFAULT_USER_AGENT
+
+
+USER_AGENT = user_agent(os.getenv("SCRAPER_USER_AGENT"))
 MIN_INTERVAL_S = float(os.getenv("SCRAPER_MIN_INTERVAL_S", "2.0"))
 
 

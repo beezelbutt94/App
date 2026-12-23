@@ -1,9 +1,11 @@
+# Official KZP prices through the price ingestion workflow.
+#
+# Switched off on 21 December 2026: the site only makes recipes and no longer shows or uses prices, so a change to
+# the KZP loader on main no longer starts a price run. It runs only when a person starts it by hand.
 name: Official KZP prices
 
 on:
-  push:
-    branches: [main]
-    paths: ["scrapers/koshiyam_scrapers/sources/kzp.py"]
+  workflow_dispatch: {}
 
 permissions:
   contents: read

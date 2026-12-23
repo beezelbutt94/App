@@ -38,3 +38,11 @@ No production backup with a verified isolated restore has been established. **Do
 This PR records evidence and blocks unsafe assumptions. It **does not** claim to resolve the failing Supabase Preview check.
 
 Documentation: https://supabase.com/docs/guides/deployment/database-migrations
+
+## Follow-up, 12 December 2026
+
+Step 2 above (compare the actual schema with the migrations' intended effects) was done read-only on 12 December:
+`SUPABASE_SCHEMA_PARITY_2026-12-12.md`. Four production records had no repository file and changed the schema; they
+are now files with production's versions and recorded SQL. A clean replay of the repository matches production in
+every object class except three recorded differences. Steps 1, 3, 4 and 5 are untouched: no backup was taken, the
+ledger was not changed, and the Supabase Preview check still fails for the reason given at the top.

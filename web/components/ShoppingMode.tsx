@@ -3,20 +3,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pendingChecks, queueCheck } from "@/lib/offlineDb";
 import { flushChecks } from "@/lib/shoppingClient";
-import { aisleSections, applyPending, shoppingProgress, verifiedSaving, type ShoppingItem } from "@/lib/shoppingSync";
-import { formatPurchaseQuantity } from "@/lib/groceryPresentation";
-import { shownPrice } from "./GroceryReviewList";
+import { aisleSections, applyPending, shoppingProgress } from "@/lib/shoppingSync";
+import { formatAmount, type ListItem } from "@/lib/ingredientList";
 
-const eur = (value: number) => new Intl.NumberFormat("bg-BG", { style: "currency", currency: "EUR" }).format(value);
 type SyncState = "synced" | "pending" | "sending" | "signed_out";
 
 /**
- * In-store shopping list. Every tick is written to this device first and shown at once; it reaches the account
- * when there is a connection (now, on reconnect, or the next time the app is opened). Aisles follow the walk
- * through a shop, and what is already in the basket sinks to the bottom of its aisle.
+ * The list to tick off while shopping. Every tick is written to this device first and shown at once; it reaches the
+ * account when there is a connection (now, on reconnect, or the next time the app is opened). Lines are grouped by
+ * section, and what is already bought sinks to the bottom of its section.
  */
-export default function ShoppingMode({ userId, menuId, items, stores }: {
-  userId: string; menuId: string; items: ShoppingItem[]; stores: Record<string, string>;
+export default function ShoppingMode({ userId, menuId, items }: {
+  userId: string; menuId: string; items: ListItem[];
 }) {
   const [list, setList] = useState(items);
   const [waiting, setWaiting] = useState(0);
@@ -62,7 +60,7 @@ export default function ShoppingMode({ userId, menuId, items, stores }: {
     };
   }, [userId, menuId, sync]);
 
-  async function toggle(item: ShoppingItem) {
+  async function toggle(item: ListItem) {
     const checked = !item.checked;
     setList((current) => current.map((x) => (x.id === item.id ? { ...x, checked } : x)));
     try {
@@ -98,38 +96,26 @@ export default function ShoppingMode({ userId, menuId, items, stores }: {
       </div>
       <progress max={Math.max(progress.total, 1)} value={progress.done} aria-label="Напредък на покупките" />
       <div className="shop-bar-row">
-        <span className="note">Остава по записани цени: <strong className="num">{eur(progress.remainingVerifiedEur)}</strong>
-          {progress.remainingUnpriced > 0 && ` + ${progress.remainingUnpriced} без потвърдена цена`}</span>
+        <span className="note">Остават за купуване: <strong className="num">{progress.total - progress.done}</strong></span>
         <button type="button" className="shop-filter" aria-pressed={hideDone} onClick={() => setHideDone((v) => !v)}>
           {hideDone ? "Покажи купените" : "Скрий купените"}</button>
       </div>
     </div>
     {!storage && <p className="alert" role="status">Това устройство не позволява локално запазване. Отметките се записват само при връзка с интернет.</p>}
     {progress.total > 0 && progress.done === progress.total &&
-      <p className="card shop-done" role="status">Всичко е в кошницата. Приятно готвене!</p>}
+      <p className="card shop-done" role="status">Всичко е купено. Приятно готвене!</p>}
     {sections.map((section) => <section key={section.code} className="shop-aisle" aria-labelledby={`aisle-${section.code}`}>
       <h2 id={`aisle-${section.code}`}>{section.label}
         <small>{section.remaining ? `остават ${section.remaining}` : "готово"}</small></h2>
-      <ul>{section.items.map((item) => {
-        const saving = verifiedSaving(item);
-        const store = item.store_id ? stores[item.store_id] : undefined;
-        return <li key={item.id}>
-          <label className="shop-item" data-checked={item.checked}>
-            <input type="checkbox" checked={item.checked} onChange={() => void toggle(item)} />
-            <span className="shop-item-main">
-              <span className="shop-item-name">{item.display_name}</span>
-              <span className="shop-item-meta">
-                {formatPurchaseQuantity(item.quantity_needed, item.unit)} · {new Intl.NumberFormat("bg-BG", { maximumFractionDigits: 3 }).format(item.packs)} оп.
-                {store && <> · {store}</>}
-              </span>
-            </span>
-            <span className="shop-item-price">
-              <span className="num">{shownPrice(item)}</span>
-              {saving > 0 && <span className="shop-promo">промо −{eur(saving)}</span>}
-            </span>
-          </label>
-        </li>;
-      })}</ul>
+      <ul>{section.items.map((item) => <li key={item.id}>
+        <label className="shop-item" data-checked={item.checked}>
+          <input type="checkbox" checked={item.checked} onChange={() => void toggle(item)} />
+          <span className="shop-item-main">
+            <span className="shop-item-name">{item.name}</span>
+            <span className="shop-item-meta">{formatAmount(item.quantity_needed, item.unit)}</span>
+          </span>
+        </label>
+      </li>)}</ul>
     </section>)}
   </div>;
 }

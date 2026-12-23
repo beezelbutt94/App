@@ -99,7 +99,7 @@ export const TOPIC_SEEDS: TopicSeed[] = [
   t(85, "Cook once, eat twice: planned leftovers", "Сготви веднъж, яж два пъти: планирани остатъци"),
   t(82, "Kitchen knife tricks that save time", "Трикове с ножа, които пестят време"),
   t(80, "How to stop crying when cutting onions", "Как да не плачеш, докато режеш лук"),
-  t(76, "Shopping list tricks that cut the bill", "Трикове със списъка за пазаруване, които намаляват сметката"),
+  t(76, "Shopping list tricks: one trip and nothing forgotten", "Трикове със списъка за пазаруване: едно ходене и нищо забравено"),
   t(74, "Freezer tricks: portions, labels and the first-in-first-out rule", "Трикове с фризера: порции, етикети и „първо влязло — първо излязло“"),
   t(72, "Ripen fruit faster with a paper bag", "Как плодовете да узреят по-бързо в хартиен плик"),
   t(70, "Batch cooking basics for busy weeks", "Готвене наведнъж за натоварени седмици"),

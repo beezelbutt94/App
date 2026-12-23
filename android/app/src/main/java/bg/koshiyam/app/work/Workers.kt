@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -23,6 +24,7 @@ import bg.koshiyam.app.KoShiYamApp
 import bg.koshiyam.app.MainActivity
 import bg.koshiyam.app.R
 import bg.koshiyam.app.domain.Money
+import bg.koshiyam.app.domain.PlanPoll
 import bg.koshiyam.app.domain.Trial
 import kotlinx.coroutines.CancellationException
 import java.time.Duration
@@ -74,10 +76,11 @@ object WorkScheduler {
         WorkManager.getInstance(context).enqueueUniqueWork(PUSH_CHECKS, ExistingWorkPolicy.KEEP, request)
     }
 
-    /** After starting a generation: check back once a minute until the plan is ready, then notify. */
+    /** After starting a generation: check back, at growing intervals, until the plan is ready, then notify. */
     fun pollForPlan(context: Context) {
         val request = OneTimeWorkRequestBuilder<SyncWorker>()
             .setInitialDelay(45, TimeUnit.SECONDS)
+            .setInputData(workDataOf(SyncWorker.ASKED_AT to SystemClock.elapsedRealtime()))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(PLAN_POLL, ExistingWorkPolicy.REPLACE, request)
@@ -163,8 +166,14 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             }
             val before = container.database.menus().latestOnce()
             val menu = container.menus.refresh()
+            // Set when this phone asked for the plan (pollForPlan); absent for the regular sync.
+            val sinceAsked = inputData.getLong(ASKED_AT, -1L).takeIf { it >= 0 }
+                ?.let { Duration.ofMillis(SystemClock.elapsedRealtime() - it) }
             when {
-                menu?.status == "generating" && runAttemptCount < 10 -> Result.retry()
+                PlanPoll.again(
+                    menu?.status, runAttemptCount, sinceAsked,
+                    freshByClock = menu?.isGenerating(container.menus.serverNow()) == true,
+                ) -> Result.retry()
                 menu?.status == "ready" && before?.status == "generating" && before.id == menu.id -> {
                     notify(
                         applicationContext, 2,
@@ -181,6 +190,11 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         } catch (e: Exception) {
             if (runAttemptCount < 5) Result.retry() else Result.failure()
         }
+    }
+
+    companion object {
+        /** Input: when this phone asked for a plan, as [SystemClock.elapsedRealtime]. */
+        const val ASKED_AT = "asked_at_elapsed"
     }
 }
 

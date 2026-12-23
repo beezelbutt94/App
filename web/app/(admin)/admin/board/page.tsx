@@ -49,16 +49,12 @@ export default async function Board({searchParams}: {searchParams: Promise<{stat
     <form action={analyseOperations}><BoardSubmit>Request operational briefing</BoardSubmit></form>
     <p>Recorded MRR: €{Number(data.ceo.metrics.mrr_eur).toFixed(2)} · Estimated AI cost (30 days): ${Number(data.ceo.metrics.ai_cost_usd_30d).toFixed(2)}</p>
     <p>Last 24 hours: {usage.reduce((n, r) => n + r.input_tokens, 0)} input tokens, {usage.reduce((n, r) => n + r.output_tokens, 0)} output tokens in {usage.length} calls. Maximum {data.ceo.usage_limit} rows; this may be a truncated sample. Estimates are not invoices.</p>
-    <ul>{data.ceo.scrapers.map((r) => <li key={`${r.source}-${r.chain_code}`}>{r.source}/{r.chain_code}: {r.success_rate ?? "unknown"}% success over {r.runs} runs</li>)}</ul>
-    <h2>Anomaly tripwire · quarantined prices</h2>
-    <ul>{data.ceo.quarantined.map((r) => <li key={r.id}>{r.observed_at}: {r.quarantine_reason}</li>)}</ul>
     <h2>CMO · approval queue</h2>
-    <p>Drafts require review. Approval records a decision; publication is a separate action. Uncosted content has no verified local basket or retailer availability.</p>
+    <p>Drafts require review. Approval records a decision; publication is a separate action.</p>
     <form action={draftTrend}><BoardSubmit>Find public trends and draft</BoardSubmit></form>
     <p>Maximum 3 paid marketing drafts/operational briefings combined per UTC day. Failed attempts consume a slot.</p>
     {data.queue.map((d) => <article className="card" key={d.id}>
-      <h3>{d.title}</h3><p>{d.kind.toUpperCase()} · {d.status} · {d.cost_status}</p>
-      {d.costing && <p>Modelled pack basket on {d.costing.priced_on}: €{Number(d.costing.total_eur).toFixed(2)} · {Number(d.costing.reference_total_bgn).toFixed(2)} BGN reference conversion. {d.costing.basis}</p>}
+      <h3>{d.title}</h3><p>{d.kind.toUpperCase()} · {d.status}</p>
       <p style={{whiteSpace: "pre-wrap"}}>{d.body}</p>
       <ul>{d.sources.map((s, i) => <li key={i}>{s.title ?? "Source"}: {s.url}</li>)}</ul>
       {d.status === "pending" && <form action={review}><input type="hidden" name="id" value={d.id}/>

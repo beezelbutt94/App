@@ -49,7 +49,6 @@ export type SnapshotMenu = { id: string; safety_check_passed: boolean; status?: 
 /** Save the menu and its list for offline use; unsent local ticks are kept on top of the server's list. */
 export async function saveSnapshot(
   userId: string, menu: SnapshotMenu, groceries: readonly { id: string; checked: boolean }[],
-  stores: Record<string, string> = {},
 ): Promise<void> {
   const expiresAt = Date.now() + SNAPSHOT_TTL_MS;
   const pending = await pendingChecks(userId).catch(() => [] as OutboxRecord[]);
@@ -57,5 +56,5 @@ export async function saveSnapshot(
   await putOffline("menus", { id: menu.id, userId, version: 1, expiresAt, payload: menu });
   await putOffline("groceries", { id: menu.id, userId, version: 1, expiresAt, payload: list });
   await putOffline("meta", { id: "current", userId, version: 1, expiresAt,
-    payload: { menuId: menu.id, stores, savedAt: Date.now() } });
+    payload: { menuId: menu.id, savedAt: Date.now() } });
 }

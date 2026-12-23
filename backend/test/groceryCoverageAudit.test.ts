@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildGroceryList } from "../src/domain/grocery.js";
+import { buildIngredientList } from "../src/domain/grocery.js";
 import { householdPortions } from "../src/domain/household.js";
-import { auditSavedGroceryCoverage } from "../src/domain/groceryCoverageAudit.js";
-import { catalog, catalogOffers } from "./catalog.js";
+import { auditListCoverage } from "../src/domain/groceryCoverageAudit.js";
+import { catalog } from "./catalog.js";
 import { prefs } from "./fixtures.js";
 import type { PlanDraft } from "../src/domain/types.js";
 
@@ -17,59 +17,68 @@ const plan: PlanDraft = {
   notes: [],
 };
 
-describe("saved family menu pack coverage", () => {
+describe("saved family menu list coverage", () => {
   it.each([
     { ages: [5, 9], expected: 3.4 },
     { ages: [3, 5], expected: 3 },
     // A one-year-old eats the separate toddler menu, not a share of the family dish (library/littlePlanner.ts).
     { ages: [1, 5], expected: 2.6 },
     { ages: [14, 16], expected: 4 },
-  ])("covers portion scaling, egg pieces, packs and costs for child ages $ages", ({ ages, expected }) => {
+  ])("covers portion scaling and whole egg pieces for child ages $ages", ({ ages, expected }) => {
     const portions = householdPortions(prefs({ adults: 2, children: 2, childrenAges: ages }));
     expect(portions).toBeCloseTo(expected);
     const catalogItems = catalog();
-    const grocery = buildGroceryList(plan, catalogItems, catalogOffers(), portions, "2026-11-11", true);
-    expect(auditSavedGroceryCoverage(plan, catalogItems, portions, grocery)).toEqual([]);
-    const eggs = grocery.lines.find((line) => line.ingredientId === "eggs")!;
+    const list = buildIngredientList(plan, catalogItems, portions, "2026-11-11");
+    expect(auditListCoverage(plan, catalogItems, portions, list)).toEqual([]);
+    const eggs = list.lines.find((line) => line.ingredientId === "eggs")!;
     expect(eggs.quantityNeeded).toBe(Math.ceil(portions));
-    expect(grocery.total).toBe(Math.round(grocery.lines.reduce((sum, l) => sum + l.cost, 0) * 100) / 100);
   });
 
-  it("rejects a cart short of a family-size recipe even if the total is under budget", () => {
+  it("rejects a list short of a family-size recipe", () => {
     const catalogItems = catalog();
-    const grocery = buildGroceryList(plan, catalogItems, catalogOffers(), 3.4, "2026-11-11", true);
-    const tampered = { ...grocery, lines: grocery.lines.map(l =>
-      l.ingredientId === "potatoes" ? { ...l, packs: 0, cost: 0 } : l) };
-    expect(auditSavedGroceryCoverage(plan, catalogItems, 3.4, tampered).join(" ")).toContain("potatoes");
+    const list = buildIngredientList(plan, catalogItems, 3.4, "2026-11-11");
+    const tampered = { ...list, lines: list.lines.map(l =>
+      l.ingredientId === "potatoes" ? { ...l, quantityNeeded: l.quantityNeeded / 2 } : l) };
+    expect(auditListCoverage(plan, catalogItems, 3.4, tampered).join(" ")).toContain("potatoes");
+    const zero = { ...list, lines: list.lines.map(l => l.ingredientId === "eggs" ? { ...l, quantityNeeded: 0 } : l) };
+    expect(auditListCoverage(plan, catalogItems, 3.4, zero).join(" ")).toContain("Invalid amount for eggs");
+  });
+
+  it("accepts a list that covers a need with several lines, as a swap leaves it", () => {
+    const catalogItems = catalog();
+    const list = buildIngredientList(plan, catalogItems, 3.4, "2026-11-11");
+    const split = { ...list, lines: list.lines.flatMap(l => l.ingredientId === "potatoes"
+      ? [{ ...l, quantityNeeded: 0.5 }, { ...l, quantityNeeded: l.quantityNeeded - 0.5 }] : [l]) };
+    expect(auditListCoverage(plan, catalogItems, 3.4, split)).toEqual([]);
   });
 
   it("rejects unrecognized recipe ids and ingredient ids instead of silently dropping them", () => {
     const catalogItems = catalog();
-    const grocery = buildGroceryList(plan, catalogItems, catalogOffers(), 3.4, "2026-11-11", true);
+    const list = buildIngredientList(plan, catalogItems, 3.4, "2026-11-11");
     const missingRecipe: PlanDraft = { ...plan, days: [{ day: 0, meals: [{ mealType: "lunch", recipeId: "missing" }] }] };
-    expect(auditSavedGroceryCoverage(missingRecipe, catalogItems, 3.4, grocery).join(" ")).toContain("missing");
+    expect(auditListCoverage(missingRecipe, catalogItems, 3.4, list).join(" ")).toContain("missing");
     const missingIngredient: PlanDraft = { ...plan, recipes: [{ ...plan.recipes[0]!,
       ingredients: [{ ingredientId: "not-in-catalog", quantityPerPortion: 30, unit: "g" }] }] };
-    expect(auditSavedGroceryCoverage(missingIngredient, catalogItems, 3.4, grocery).join(" ")).toContain("not-in-catalog");
+    expect(auditListCoverage(missingIngredient, catalogItems, 3.4, list).join(" ")).toContain("not-in-catalog");
   });
-  it("includes separately portioned diet-group add-ons in the shopping audit", () => {
+
+  it("includes separately portioned diet-group add-ons in the list audit", () => {
     const catalogItems = catalog();
     const mixedPlan: PlanDraft = { ...plan, recipes: [{
       ...plan.recipes[0]!,
       addOns: [{ diet: "vegetarian", portions: 0.6, note: "Side portion",
         ingredients: [{ ingredientId: "rice", quantityPerPortion: 100, unit: "g" }] }],
     }] };
-    const grocery = buildGroceryList(mixedPlan, catalogItems, catalogOffers(), 2.6, "2026-11-11", true);
-    expect(auditSavedGroceryCoverage(mixedPlan, catalogItems, 2.6, grocery)).toEqual([]);
-    const short = { ...grocery, lines: grocery.lines.filter(l => l.ingredientId !== "rice") };
-    expect(auditSavedGroceryCoverage(mixedPlan, catalogItems, 2.6, short).join(" ")).toContain("rice");
+    const list = buildIngredientList(mixedPlan, catalogItems, 2.6, "2026-11-11");
+    expect(auditListCoverage(mixedPlan, catalogItems, 2.6, list)).toEqual([]);
+    const short = { ...list, lines: list.lines.filter(l => l.ingredientId !== "rice") };
+    expect(auditListCoverage(mixedPlan, catalogItems, 2.6, short).join(" ")).toContain("rice");
   });
 
-  it("does not require buying ingredients explicitly declared in pantry", () => {
+  it("refuses a plan that uses fresh food after it has spoiled", () => {
     const catalogItems = catalog();
-    const pantry = new Set(["potatoes"]);
-    const grocery = buildGroceryList(plan, catalogItems, catalogOffers(), 3.4, "2026-11-11", true, pantry);
-    expect(auditSavedGroceryCoverage(plan, catalogItems, 3.4, grocery, pantry)).toEqual([]);
+    const list = buildIngredientList(plan, catalogItems, 2, "2026-11-11");
+    const late = { ...list, late: [{ ingredientId: "eggs", day: 9, cookBy: "2026-11-15" }] };
+    expect(auditListCoverage(plan, catalogItems, 2, late).join(" ")).toContain("expire before use: eggs");
   });
-
 });

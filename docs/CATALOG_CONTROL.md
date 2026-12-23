@@ -1,5 +1,10 @@
 # KoShiYam Catalog Control (authenticated web workspace)
 
+> **Status on 21 December 2026: removed.** КоШиЯм only makes menus and recipes, so the founder's product and
+> price catalogue (`/admin/catalog`, `web/lib/catalogModel.ts`, `web/lib/catalogData.ts`) is gone. The old address
+> redirects to `/admin/status`, which keeps the tiles that were not about prices: API, recipe library, AI gateway,
+> open errors and tickets, Google sign-in and the Android version. What follows describes the workspace as it was.
+
 URL once deployed: https://admin.koshiyam.app/admin/catalog
 Owner access: confirmed Supabase session, web owner allowlist AND `am_i_admin()` grant;
 the route is protected both by `web/proxy.ts` and `requireAdmin()`.

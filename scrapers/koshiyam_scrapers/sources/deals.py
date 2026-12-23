@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
+from ..clock import sofia_today
 from ..http import PoliteClient
 from ..ingestion_guardrails import valid_promotion_window, verified_money
 from ..models import RawOffer
@@ -172,7 +173,7 @@ def parse_offers(chain: str, result: object, today: date) -> list[RawOffer]:
 def fetch(tinyfish: TinyFish, client: PoliteClient, chains: Iterable[str], today: date | None = None,
           timeout_s: float = 2400) -> dict[str, list[RawOffer] | Exception]:
     """Runs the agent on every allowed chain at once; each chain maps to its offers or the reason it has none."""
-    today = today or date.today()
+    today = today or sofia_today()
     started: dict[str, str] = {}
     out: dict[str, list[RawOffer] | Exception] = {}
     for chain in chains:

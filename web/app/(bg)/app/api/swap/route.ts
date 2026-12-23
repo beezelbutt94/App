@@ -1,16 +1,20 @@
-import { productLabelsPending } from "@/lib/retailLabelMessage";
-import { API_BASE_URL } from "@/lib/config";
+import { ALLERGY_HOLD_CODE, allergyHoldMessage } from "@/lib/allergyHold";
+import { apiBaseUrl } from "@/lib/config";
 import { limitedJson, noStore, sameOrigin, userApi } from "@/lib/userApi";
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
-const REASONS = ["too_difficult", "too_expensive", "dislike_taste"];
+// The two reasons the website offers. The service also knows an older third one that only the published app sends.
+const REASONS = ["too_difficult", "dislike_taste"];
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: noStore });
 const MESSAGES: Record<string, string> = {
-  unverified_product_labels: productLabelsPending,
+  [ALLERGY_HOLD_CODE]: allergyHoldMessage,
   swap_limit: "Достигнат е лимитът на смени за това меню.",
   rate_limited: "Достигнат е дневният лимит на смени. Опитай утре.",
+  swap_in_progress: "Вече се сменя друго ястие от това меню. Изчакай да завърши и опитай отново.",
   recipe_not_found: "Рецептата не е в твоята книга.",
   menu_not_ready: "Менюто още не е готово.",
+  onboarding_incomplete: "Първо попълни настройките на домакинството.",
+  no_such_meal: "Това ястие вече не е в менюто. Обнови страницата.",
   not_found: "Менюто не е намерено. Само създателят на менюто може да сменя ястия.",
 };
 
@@ -29,7 +33,7 @@ export async function POST(request: Request) {
   const { data: { session } } = await db.auth.getSession();
   if (!session) return reply({ error: "Влез отново." }, 401);
   try {
-    const response = await fetch(`${API_BASE_URL}/api/menus/swap`, {
+    const response = await fetch(`${apiBaseUrl()}/api/menus/swap`, {
       method: "POST", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ menu_id: raw.menu_id, day, meal_index: mealIndex, reason: raw.reason, source: book ? "book" : "generated",
         ...(book ? { draft_id: raw.draft_id } : {}) }),
@@ -40,8 +44,8 @@ export async function POST(request: Request) {
     const code = body?.error?.code ?? "";
     if (code === "swap_failed") {
       const problems = Array.isArray(body?.error?.details?.problems) ? (body!.error!.details!.problems as unknown[]).filter((p): p is string => typeof p === "string").slice(0, 3) : [];
-      return reply({ error: book ? "Тази рецепта не може да замени ястието (алергени, режим, бюджет, наличност в магазините или свежест)." :
-        "Няма подходящо ястие за тази смяна при твоите ограничения и бюджет.", problems }, 422);
+      return reply({ error: book ? "Тази рецепта не може да замени ястието (алергени, режим на хранене или свежест на продуктите)." :
+        "Няма подходящо ястие за тази смяна при твоите ограничения.", problems }, 422);
     }
     return reply({ error: MESSAGES[code] ?? "Смяната не може да се направи в момента. Опитай отново." }, response.status >= 500 ? 503 : response.status);
   } catch { return reply({ error: "Няма връзка с услугата. Обнови страницата, преди да опиташ отново." }, 503); }

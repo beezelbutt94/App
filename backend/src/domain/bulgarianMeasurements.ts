@@ -1,6 +1,6 @@
 /** Verified Bulgarian grocery package conversion; never guess a tub/bunch/block mass.
  * Conversion is an input boundary for the recipe ingestion flow. The authoritative
- * recipe store continues to use standardized kg/l/pc amounts for costs and macros.
+ * recipe store continues to use standardized kg/l/pc amounts for list amounts and macros.
  */
 export type BaseUnit = "kg" | "l" | "pc";
 export type ColloquialUnit = "връзка" | "кофичка" | "буца" | "пакет" | "брой" | "с.л." | "ч.л.";
@@ -44,7 +44,7 @@ export function convertBulgarianMeasure(
     Number.isFinite(m.quantityPerUnit) && m.quantityPerUnit > 0 &&
     m.quantityPerUnit <= 10000
   );
-  if (eligible.length !== 1) return null; // ambiguous conversion is not a price or nutrition fact
+  if (eligible.length !== 1) return null; // an ambiguous conversion is not a fact
   const item = eligible[0]!;
   const quantity = count * item.quantityPerUnit;
   if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 10000) return null;

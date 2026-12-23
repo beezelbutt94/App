@@ -1,6 +1,10 @@
 # КоШиЯм price ingestion
 
-Python 3.11+ pipeline that keeps the `stores`, `products` and `prices` tables fresh.
+> **Switched off on 21 December 2026.** КоШиЯм only makes menus and recipes and no longer shows or uses prices.
+> Nothing starts this pipeline by itself: the GitHub workflows have no schedule or push trigger and
+> `railway.json` has no cron. The code and the collected data stay; a run happens only when a person starts one.
+
+Python 3.11+ pipeline that fills the `stores`, `products` and `prices` tables.
 
 | Source | Chains | How | Granularity |
 |---|---|---|---|
@@ -69,8 +73,8 @@ python -m koshiyam_scrapers.run --dry-run        # parse + map without writing
 DATABASE_URL=... python -m koshiyam_scrapers.run # full run
 ```
 
-Deployment: the `Nightly prices` GitHub Actions workflow (needs the `DATABASE_URL` secret) or a Railway
-service from this folder; both run at 00:00 UTC, which is 02:00 in Sofia in winter.
+Running it: start the `Nightly prices` GitHub Actions workflow by hand (Actions → Nightly prices → Run workflow;
+it needs the `DATABASE_URL` secret), or run the image from this folder. Neither is scheduled.
 This is a batch job, not a web app: a Vercel project pointed at this folder has nothing to serve, so
 `vercel.json` turns off its Git deployments.
 Termux works for local runs too (`pkg install python libxml2 libxslt && pip install -e .`).
@@ -81,8 +85,9 @@ seed migration with `python tools/gen_seed_sql.py > ../supabase/migrations/20261
 ## Session pooler connection
 
 For this project the owner-confirmed session endpoint is
-`aws-1-eu-central-1.pooler.supabase.com:5432`, database `postgres`, user
-`postgres.vrmcostsvticqtyqycky`. Keep the password in `DATABASE_URL` as a secret.
+`aws-1-eu-central-1.pooler.supabase.com:5432`, database `postgres`. Connect as the scrapers'
+least-privilege role, user `koshiyam_scraper.vrmcostsvticqtyqycky`, never as the owner `postgres` login
+(see `.env.example` for where its password is kept). Keep the password in `DATABASE_URL` as a secret.
 The nightly workflow sets `DATABASE_HOST_OVERRIDE` to override the stale aws-0 host
 without rewriting or exposing credentials. A repository variable of the same name can
 change this endpoint later. Never infer the cluster index from the region.

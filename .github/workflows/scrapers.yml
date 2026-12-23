@@ -1,5 +1,9 @@
-# Nightly price ingestion: KZP "Колко струва" open data (Lidl, METRO, BILLA, Fantastico, T Market,
+# Price ingestion: KZP "Колко струва" open data (Lidl, METRO, BILLA, Fantastico, T Market,
 # CBA, Minimart, Patsoni, Kome — per store), Kaufland offers and store finder, BILLA store list.
+#
+# Switched off on 21 December 2026: the site only makes recipes and no longer shows or uses prices, so this job
+# has no nightly schedule and no push trigger. Nothing starts it by itself; it runs only when a person starts it
+# by hand (Actions → Nightly prices → Run workflow). The code and the collected data stay as they are.
 #
 # PR-001: TinyFish-only mode submits immutable quarantine evidence to the Supabase Edge intake.
 # It never uses DATABASE_URL or writes public.products/prices. Legacy open-data writers remain separate.
@@ -16,11 +20,6 @@
 name: Nightly prices
 
 on:
-  push:
-    branches: [main]
-    paths: ["scrapers/koshiyam_scrapers/sources/kaufland.py"]
-  schedule:
-    - cron: "0 0 * * *"  # 02:00 in Sofia during winter time (EET), 03:00 during summer time
   workflow_call:
     inputs:
       provider:
@@ -32,7 +31,7 @@ on:
   workflow_dispatch:
     inputs:
       provider:
-        description: "Manual provider override; configured preserves the nightly setting"
+        description: "Provider for this manual run; configured uses the repository's PRICE_INGESTION_PROVIDER setting"
         required: true
         default: configured
         type: choice
@@ -72,10 +71,10 @@ jobs:
       # Separate staging intake secret; never reuse the provider key.
       TINYFISH_INGEST_SECRET: ${{ secrets.TINYFISH_INGEST_SECRET }}
       SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://vrmcostsvticqtyqycky.supabase.co' }}
-      # Explicit migration switch: current schedule keeps its existing sources until the owner provisions
+      # Explicit migration switch: a "configured" run keeps the existing sources until the owner provisions
       # a dedicated TinyFish key and verifies the restricted DATABASE_URL. Never silently fall back on error.
       PRICE_INGESTION_PROVIDER: ${{ vars.PRICE_INGESTION_PROVIDER || 'legacy' }}
-      MANUAL_INGESTION_PROVIDER: ${{ inputs.provider || (github.event_name == 'push' && 'kaufland') || 'configured' }}
+      MANUAL_INGESTION_PROVIDER: ${{ inputs.provider || 'configured' }}
       INGESTION_DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
     steps:
       - name: Check configuration

@@ -12,8 +12,10 @@ describe("mobile navigation release guard",()=>{
   for(const label of ["Днес","Меню","Покупки","Рецепти"])expect(shell).toContain('"'+label+'"');
  });
  it("keeps all supporting pages reachable with mobile navigation links",()=>{
-  for(const route of ["/app/cards","/app/preferences","/broshuri"])
+  for(const route of ["/app/preferences","/app/account"])
    expect(shell).toContain('href="'+route+'"');
+  // Loyalty cards and shop brochures left the site when it became recipe-only.
+  for(const route of ["/app/cards","/broshuri"])expect(shell).not.toContain(route);
  });
  it("switches from desktop nav to fixed mobile nav under 760px",()=>{
   expect(css).toContain("@media(max-width:760px)");

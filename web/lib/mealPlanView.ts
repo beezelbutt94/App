@@ -76,11 +76,52 @@ export function projectLittleOnes(plan: unknown): LittleMenuView[] {
   });
 }
 
-/** What the planner wants the household to know about this menu (goal, promotions used, estimates, label checks). */
+// Menus made before the site became recipe-only carry notes about prices, promotions, the budget, the chosen
+// shops and foods at home. The site shows none of that any more. When a stored menu is shown, the sentences about
+// those subjects are left out and every other sentence stays, because the rest can be advice that still matters
+// (how long cooked food keeps, what to check on a label).
+const RETIRED_SUBJECTS: RegExp[] = [
+  /промоци|оферт|бюджет|килер|касата|евтин|по-ниска сметка|ползват от вкъщи/iu,
+  /(?:избран\p{L}*|допълнителн\p{L}*|друг\p{L}*)\s+магазин/iu,
+  /(?<!\p{L})цен(?:а|и|ата|ите|ово|ови|овите)(?!\p{L})/iu,
+  /(?<!\p{L})(?:по-)?скъп\p{L}{0,3}(?!\p{L})/iu,
+  /спест\p{L}*\s+(?:\p{L}+\s+)?пари/iu,
+  /€|\bEUR\b|(?<!\p{L})(?:лв|лева|евро)(?!\p{L})/iu,
+  /\b(?:budgets?|promotions?|promotional|promoted|prices?|priced|cheap(?:er|est)?|dearer|expensive|inexpensive|affordable|costs?|pantry|checkout|grocery bill)\b/i,
+  /\b(?:chosen|selected|additional|other|more|your) (?:stores|shops)\b/i,
+  /\bsav(?:e|es|ed|ing) (?:you )?money\b/i,
+  /\buse them from home\b/i,
+];
+// Two old notes say something that is still true of the menu they belong to; only their mention of the shops goes.
+// The first explains why a meal is empty. The second names seasonings the old planner left out of both the recipe's
+// ingredient table and the list, so the note is the only place that names them.
+const REWORDED: [RegExp, string][] = [
+  [/при избраните магазини и ограничения/giu, "при тези ограничения"],
+  [/with the chosen stores and restrictions/gi, "with these restrictions"],
+  [/Избраните магазини нямат цени за: (.+?)\. Рецептите ги ползват от вкъщи, затова ги няма в списъка за пазаруване\./gu,
+    "Рецептите ползват и: $1. Тях ги няма в списъка за пазаруване."],
+  [/The chosen stores have no prices for: (.+?)\. The recipes use them from home, so they are not on the shopping list\./g,
+    "The recipes also use: $1. They are not on the shopping list."],
+];
+// Notes that are nothing but a list of shops or products with prices. Such a list breaks into pieces at its
+// abbreviations ("бул. ...", "10 бр. ..."), so the whole note goes and no piece of it is left behind.
+const PRICE_LISTS = /^(?:В списъка за покупки влизат продукти в промоция|Менюто използва продукти в промоция|Сглобени ястия от промоциите|Няма цени за|Продукти с ориентировъчни цени|Избраните магазини нямат цени|The shopping list uses promotional prices|Quick plates put together from this week's promotions|No prices for|Items with estimated prices|The chosen stores have no prices)/iu;
+
+/** A stored note without what it says about prices, promotions, the budget, shops or foods at home; "" when nothing is left. */
+export function withoutRetiredSubjects(note: string): string {
+  const reworded = REWORDED.reduce((text, [from, to]) => text.replace(from, to), note).trim();
+  if (PRICE_LISTS.test(reworded)) return "";
+  const sentences = reworded.split(/(?<=[.!?])\s+(?=[\p{Lu}\p{N}„“"])/u);
+  const kept = sentences.filter((sentence) => !RETIRED_SUBJECTS.some((subject) => subject.test(sentence)));
+  return kept.length === sentences.length ? reworded : kept.join(" ");
+}
+
+/** What the planner wants the household to know about this menu (the goal it followed, storage and label checks). */
 export function planNotes(plan: unknown): string[] {
   const notes = record(plan).notes;
   if (!Array.isArray(notes)) return [];
-  return [...new Set(notes.filter((n): n is string => typeof n === "string" && n.trim().length > 0).map((n) => n.slice(0, 700)))].slice(0, 20);
+  const shown = notes.filter((n): n is string => typeof n === "string").map((n) => withoutRetiredSubjects(n.slice(0, 700))).filter((n) => n.length > 0);
+  return [...new Set(shown)].slice(0, 20);
 }
 
 export function projectWeek(plan: unknown): DayView[] {
@@ -132,22 +173,4 @@ export function dateForDay(start: string, offset: number): string {
 export function formatMenuDay(start: string, offset = 0): string {
   const day = menuDayDate(start, offset);
   return day ? bulgarianDate.format(day) : start;
-}
-export type ExportLine = {
-  display_name: string; quantity_needed: number; unit: string; packs: number;
-  cost_eur: number; checked: boolean; price_source: string;
-};
-function csvField(input: string): string {
-  // Excel/LibreOffice can evaluate a cell beginning with =, +, -, @, or a tab as a formula.
-  const safe = /^[\s\u0000-\u001f]*[=+@\-]/.test(input) ? "'" + input : input;
-  return '"' + safe.replace(/"/g, '""') + '"';
-}
-export function groceryCsv(rows: ExportLine[]): string {
-  const header = ["Продукт", "Необходимо количество", "Мярка", "Опаковки", "Цена EUR", "Купено", "Източник"];
-  const result = [header.map(csvField).join(",")];
-  for (const r of rows) result.push([
-    r.display_name, String(r.quantity_needed), r.unit, String(r.packs),
-    String(r.cost_eur), r.checked ? "Да" : "Не", r.price_source,
-  ].map(csvField).join(","));
-  return "\uFEFF" + result.join("\r\n") + "\r\n";
 }

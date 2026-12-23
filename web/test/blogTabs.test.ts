@@ -65,6 +65,25 @@ describe("blog posts", () => {
       for (const s of p.sources) expect(s.url.startsWith("https://")).toBe(true);
     }
   });
+  it("announces the recipe-only change in both languages as the newest maintenance note", () => {
+    for (const [lang, title] of [["bg", "КоШиЯм вече е само за менюта и рецепти"], ["en", "KoShiYam is now for menus and recipes only"]] as const) {
+      const notes = seedPosts(lang).filter((p) => p.section === "maintenance").sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+      expect(notes[0].translationKey).toBe("release-recipes-only");
+      expect(notes[0].title).toBe(title);
+      expect(notes[0].body.sections).toHaveLength(4);
+      expect(notes[0].tags).not.toContain("feature");
+      expect(notes[0].tags).not.toContain("fix");
+    }
+  });
+  it("promises no prices, budget, offers, loyalty cards or pantry outside the note that says they were removed", () => {
+    const words = /(?<!\p{L})цен(?:а|и|ата|ите)(?!\p{L})|бюджет|промоци|брошур|лоялност|килер|евтин|спест|price|budget|discount|\boffers?\b|loyalty|pantry|brochure|cheap|spend(ing)? less|wasted money/iu;
+    for (const p of [...seedPosts("bg"), ...seedPosts("en")]) {
+      if (p.translationKey === "release-recipes-only") continue;
+      const text = [p.title, p.summary, ...p.body.key_points, ...p.body.quick_tips, p.body.fun_fact ?? "",
+        ...p.body.sections.flatMap((x) => [x.heading, ...x.paragraphs, ...x.bullets])].join(" ");
+      expect(text.match(words), `${p.locale}/${p.slug}`).toBeNull();
+    }
+  });
   it("rejects rows that are not fit to show and unsafe source links", () => {
     const good = SEED_POSTS[0] as Record<string, unknown>;
     expect(parsePost(good)).not.toBeNull();

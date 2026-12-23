@@ -51,7 +51,12 @@ fun PairingScreen(locale: String) {
       container.wallet.clear()
       container.personalRecipes.clear()
       bg.koshiyam.app.work.WorkScheduler.cancelAll(context)
-      container.supabase.auth.importAuthToken(access, refresh, retrieveUser = true)
+      try {
+       container.supabase.auth.importAuthToken(access, refresh, retrieveUser = true)
+      } finally {
+       // The previous account's jobs are gone; sync, reminders and promotion upkeep run again for whoever is signed in.
+       bg.koshiyam.app.work.WorkScheduler.schedule(context)
+      }
       done = true
      }
     }

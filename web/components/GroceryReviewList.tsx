@@ -2,46 +2,18 @@
 
 import { useCallback, useMemo, useState } from "react";
 import TransientToast from "./TransientToast";
-import { quantityReview, filterGroceryItems, type GroceryQuantity } from "@/lib/groceryReview";
-import priceStyles from "./GroceryPrice.module.css";
-import { priceCoverage } from "@/lib/groceryPriceCoverage";
-import {formatPurchaseQuantity,groupByShoppingSection} from "@/lib/groceryPresentation";
+import { quantityReview, filterGroceryItems } from "@/lib/groceryReview";
+import { formatAmount, type ListItem } from "@/lib/ingredientList";
+import { groupByShoppingSection } from "@/lib/groceryPresentation";
 
-export type GroceryReviewItem = GroceryQuantity & {
-  id: string;
-  cost_eur: number;
-  price_source: string;
-  checked: boolean;
-  category?: string | null;
-};
-
-const decimal = (value: number) => Number.isFinite(Number(value))
-  ? new Intl.NumberFormat("bg-BG", { maximumFractionDigits: 3 }).format(Number(value)) : "—";
-const eur = (value: number) => Number.isFinite(Number(value))
-  ? new Intl.NumberFormat("bg-BG", { style: "currency", currency: "EUR" }).format(Number(value)) : "—";
-
-/** Source category is not a live freshness check. Never display statistical baseline as a shop price. */
-export function shownPrice(item: GroceryReviewItem): string {
-  return item.price_source === "kzp_open_data" || item.price_source === "scraper"
-    ? eur(item.cost_eur) : "—";
-}
-export function sourceLabel(source: string): string {
-  if (source === "kzp_open_data") return "Публични ценови данни";
-  if (source === "scraper") return "Записана каталожна цена";
-  if (source === "baseline") return "Ориентировъчна оценка — без точна цена";
-  return "Непотвърден източник";
-}
-
-/** Read-only browser view. Filtering never edits the shared Android grocery state. */
-export default function GroceryReviewList({ items, title }: { items: GroceryReviewItem[]; title: string }) {
+/** Read-only view of the list: each ingredient with the amount the recipes need. Filtering never edits the saved list. */
+export default function GroceryReviewList({ items, title }: { items: ListItem[]; title: string }) {
   const [query, setQuery] = useState("");
   const [remainingOnly, setRemainingOnly] = useState(false);
   const [reviewOnly, setReviewOnly] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const dismissToast = useCallback(() => setToast(null), []);
   const purchased = items.filter(item => item.checked).length;
-  const coverage = useMemo(() => priceCoverage(items), [items]);
-  const unconfirmedPrices = coverage.estimatedCount + coverage.unknownCount;
   const warnings = useMemo(() => items.filter(item => quantityReview(item) !== null).length, [items]);
   const visible = useMemo(() => filterGroceryItems(items, { query, remainingOnly, reviewOnly }),
     [items, query, remainingOnly, reviewOnly]);
@@ -59,9 +31,6 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
       <progress max={Math.max(items.length, 1)} value={purchased} aria-label="Напредък на покупките" />
       {warnings > 0 && <p className="grocery-warning-summary" role="status">
         {warnings} {warnings === 1 ? "продукт изисква" : "продукта изискват"} проверка на количеството.
-      </p>}
-      {unconfirmedPrices > 0 && <p className={priceStyles.notice} role="status">
-        За {unconfirmedPrices} {unconfirmedPrices === 1 ? "продукт" : "продукта"} няма потвърдена записана каталожна цена ({coverage.estimatedCount} с прогнозна цена, {coverage.unknownCount} без надеждна стойност). Общата изчислена кошница съдържа ориентировъчни стойности и не е гарантирана цена на касата. Показаните спестявания също са само прогноза.
       </p>}
     </div>
     <div className="grocery-controls">
@@ -82,17 +51,13 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
     <div className="table-wrap grocery-table-wrap">
       <table className="data grocery-table">
         <caption>{title}</caption>
-        <thead><tr><th scope="col">Продукт</th><th scope="col">Количество</th>
-          <th scope="col">Опаковки</th><th scope="col">Цена</th><th scope="col">Статус</th></tr></thead>
+        <thead><tr><th scope="col">Продукт</th><th scope="col">Количество</th><th scope="col">Статус</th></tr></thead>
         <tbody>{visible.map(item => {
           const warning = quantityReview(item);
           return <tr key={item.id} className={warning ? "grocery-review-row" : undefined}>
-            <td data-label="Продукт"><strong>{item.display_name}</strong>
+            <td data-label="Продукт"><strong>{item.name}</strong>
               {warning && <span className="grocery-review-text">Провери: {warning}</span>}</td>
-            <td data-label="Количество" className="num">{formatPurchaseQuantity(item.quantity_needed,item.unit)}</td>
-            <td data-label="Опаковки" className="num">{decimal(item.packs)}</td>
-            <td data-label="Цена" className="num">{shownPrice(item)}
-              <span className={priceStyles.source}>{sourceLabel(item.price_source)}</span></td>
+            <td data-label="Количество" className="num">{formatAmount(item.quantity_needed, item.unit)}</td>
             <td data-label="Статус"><span className={item.checked ? "grocery-done" : "grocery-pending"}>
               {item.checked ? "Купено" : "За купуване"}</span></td>
           </tr>;
@@ -105,15 +70,12 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
         <ul>{section.items.map(item=>{
           const warning=quantityReview(item);
           return <li key={item.id} className="grocery-mobile-card">
-            <div className="grocery-mobile-heading"><strong>{item.display_name}</strong>
+            <div className="grocery-mobile-heading"><strong>{item.name}</strong>
               <span className={item.checked?"grocery-done":"grocery-pending"}>{item.checked?"Купено":"За купуване"}</span>
             </div>
             <dl>
-              <div><dt>Необходимо</dt><dd>{formatPurchaseQuantity(item.quantity_needed,item.unit)}</dd></div>
-              <div><dt>Опаковки</dt><dd>{decimal(item.packs)} бр.</dd></div>
-              <div><dt>Записана цена</dt><dd>{shownPrice(item)}</dd></div>
+              <div><dt>Необходимо</dt><dd>{formatAmount(item.quantity_needed, item.unit)}</dd></div>
             </dl>
-            <p className="note">{sourceLabel(item.price_source)}</p>
             {warning&&<p className="grocery-warning-summary">Провери: {warning}</p>}
           </li>;
         })}</ul>
@@ -126,16 +88,14 @@ export default function GroceryReviewList({ items, title }: { items: GroceryRevi
     <div className="grocery-print-only">
       <table className="data">
         <caption>{title} — пълен списък ({items.length} продукта)</caption>
-        <thead><tr><th>Продукт</th><th>Количество</th><th>Опаковки</th><th>Цена</th><th>Купено</th></tr></thead>
+        <thead><tr><th>Продукт</th><th>Количество</th><th>Купено</th></tr></thead>
         <tbody>{items.map(item => <tr key={item.id}>
-          <td>{item.display_name}</td><td>{decimal(item.quantity_needed)} {item.unit}</td>
-          <td>{decimal(item.packs)}</td><td>{shownPrice(item)} — {sourceLabel(item.price_source)}</td>
+          <td>{item.name}</td><td>{formatAmount(item.quantity_needed, item.unit)}</td>
           <td>{item.checked ? "Да" : "Не"}</td>
         </tr>)}</tbody>
       </table>
     </div>
     {toast && <TransientToast message={toast} onDismiss={dismissToast} />}
-    <p className="note">Това е преглед на записаните данни, а не потвърждение на правилни количества, цени или алергени. Записаните каталожни цени може да са остарели; точните стойности от статистическа baseline оценка са скрити. Филтрите не променят Android списъка.</p>
-    <p className="note">Това е преглед на записаните данни, а не потвърждение на правилни количества, цени или алергени. Записаните каталожни цени може да са остарели; точните стойности от статистическа baseline оценка са скрити. Филтрите не променят записания списък за покупки.</p>
+    <p className="note">Количествата са това, което рецептите в менюто изискват, закръглени нагоре. Провери какво вече имаш у дома и етикетите за алергени. Филтрите не променят записания списък.</p>
   </div>;
 }

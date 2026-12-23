@@ -1,6 +1,6 @@
-import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin";
-import { formatBytes, loadDashboard, resolveErrors, resolveStoreRequest, resolveTicket, ticketCounts } from "@/lib/dashboard";
+import { dashboardChange } from "@/lib/dashboardChange";
+import { formatBytes, loadDashboard, resolveErrors, resolveTicket, ticketCounts } from "@/lib/dashboard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard" };
@@ -14,17 +14,7 @@ async function resolve(form: FormData) {
   "use server";
   await requireAdmin();
   const fingerprint = String(form.get("fingerprint") ?? "");
-  if (fingerprint) await resolveErrors(fingerprint);
-  revalidatePath("/admin");
-}
-
-async function resolveRequest(form: FormData) {
-  "use server";
-  await requireAdmin();
-  const id = Number(form.get("id"));
-  const status = form.get("status") === "added" ? "added" : "rejected";
-  if (Number.isInteger(id) && id > 0) await resolveStoreRequest(id, status);
-  revalidatePath("/admin");
+  if (fingerprint) await dashboardChange(() => resolveErrors(fingerprint));
 }
 
 async function closeTicket(form: FormData) {
@@ -32,24 +22,21 @@ async function closeTicket(form: FormData) {
   await requireAdmin();
   const id = Number(form.get("id"));
   const note = String(form.get("note") ?? "").trim().slice(0, 500) || null;
-  if (Number.isInteger(id) && id > 0) await resolveTicket(id, note);
-  revalidatePath("/admin");
+  if (Number.isInteger(id) && id > 0) await dashboardChange(() => resolveTicket(id, note));
 }
 
 const TAG_LABEL: Record<string, string> = {
-  billing: "Billing", bad_recipe: "Bad recipe", store_data: "Store / price", app_bug: "App bug", other: "Other",
+  billing: "Billing", bad_recipe: "Bad recipe", store_data: "Store / price (retired)", app_bug: "App bug", other: "Other",
 };
 
 function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return <div className="card kpi"><div className="label">{label}</div><div className="value num">{value}</div>{sub && <div className="sub">{sub}</div>}</div>;
 }
 
-export default async function Dashboard() {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
   const { email } = await requireAdmin();
-  const { metrics: m, scrapers, costs, errors, failedEvents, infra, storeRequests, tickets, glitches } = await loadDashboard();
-  const changedShare = infra.scraper_24h.rows_written + infra.scraper_24h.rows_unchanged > 0
-    ? Math.round((100 * infra.scraper_24h.rows_written) / (infra.scraper_24h.rows_written + infra.scraper_24h.rows_unchanged))
-    : 0;
+  const { notice } = await searchParams;
+  const { metrics: m, costs, errors, failedEvents, infra, tickets } = await loadDashboard();
   const plans = Object.entries(m.subscriptions_by_plan).map(([p, n]) => `${p} ${n}`).join(" · ") || "none";
 
   return (
@@ -58,13 +45,14 @@ export default async function Dashboard() {
         <h1>КоШиЯм admin</h1>
         <a className="btn" href="/admin/people">People & roles</a>
         <a className="btn" href="/admin/finance">Finance</a>
-        <a className="btn secondary" href="/admin/catalog">Product catalog & integration planner</a>
+        <a className="btn secondary" href="/admin/status">Service status</a>
         <a href="/admin/board">Expert board</a>
         <a href="/admin/community">Forum moderation</a>
-        <a href="/admin/media">Videos & brochures</a>
+        <a href="/admin/media">Videos</a>
         <a className="btn" href="/admin/blog">Blog</a>
         <form action="/admin/sign-out" method="post"><span className="note">{email} · </span><button className="link" type="submit">Sign out</button></form>
       </div>
+      {notice === "error" && <p role="alert" className="alert">The change was not saved: the API refused it or did not answer. Try again.</p>}
 
       <div className="kpis">
         <Kpi label="MRR" value={eur(m.mrr_eur)} sub="active, not cancelling" />
@@ -76,23 +64,6 @@ export default async function Dashboard() {
         <Kpi label="Open errors (24 h)" value={int(m.open_errors_24h)} />
       </div>
 
-      <h2>Scrapers (7 days)</h2>
-      <div className="table-wrap">
-        {scrapers.length === 0 ? <div className="empty">No scraper runs recorded.</div> : (
-          <table className="data">
-            <thead><tr><th>Chain</th><th>Source</th><th className="r">Runs</th><th className="r">OK</th><th className="r">Degraded</th><th className="r">Failed</th><th className="r">Success</th><th>Last OK</th><th>Last error</th></tr></thead>
-            <tbody>{scrapers.map((s) => (
-              <tr key={`${s.source}-${s.chain_code}`}>
-                <td>{s.chain_code}</td><td>{s.source}</td><td className="r">{int(s.runs)}</td><td className="r">{int(s.ok)}</td>
-                <td className="r">{int(s.degraded)}</td><td className="r">{int(s.failed)}</td>
-                <td className={`r ${(s.success_rate ?? 0) >= 90 ? "ok" : "bad"}`}>{s.success_rate ?? 0}%</td>
-                <td>{when(s.last_ok)}</td><td className="mono">{s.last_error ?? ""}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        )}
-      </div>
-
       <h2>AI cost per user (30 days, top 20)</h2>
       <div className="table-wrap">
         {costs.length === 0 ? <div className="empty">No AI usage recorded.</div> : (
@@ -100,7 +71,7 @@ export default async function Dashboard() {
             <thead><tr><th>User</th><th className="r">Menus</th><th className="r">Calls</th><th className="r">Input tok.</th><th className="r">Output tok.</th><th className="r">Cost</th></tr></thead>
             <tbody>{costs.map((c) => (
               <tr key={c.user_id ?? "none"}>
-                <td>{c.email ?? <span className="note">{c.user_id ?? "system (normalisation)"}</span>}</td>
+                <td>{c.email ?? <span className="note">{c.user_id ?? "system"}</span>}</td>
                 <td className="r">{int(c.menus)}</td><td className="r">{int(c.calls)}</td>
                 <td className="r">{int(c.input_tokens)}</td><td className="r">{int(c.output_tokens)}</td><td className="r">{usd(c.cost_usd, 4)}</td>
               </tr>
@@ -130,11 +101,6 @@ export default async function Dashboard() {
       <h2>Infrastructure</h2>
       <div className="kpis">
         <Kpi label="Database size" value={formatBytes(infra.database_bytes)} sub="Supabase plan limit applies" />
-        <Kpi label="Scraper traffic (24 h)" value={formatBytes(infra.scraper_24h.bytes)} sub={`${formatBytes(infra.scraper_30d.bytes)} in 30 days`} />
-        <Kpi label="Proxy traffic (30 d)" value={formatBytes(infra.scraper_30d.proxy_bytes)} sub={infra.scraper_30d.proxy_bytes ? "billed by the proxy provider" : "no proxy in use"} />
-        <Kpi label="Prices changed (24 h)" value={`${changedShare}%`} sub={`${int(infra.scraper_24h.rows_written)} written · ${int(infra.scraper_24h.rows_unchanged)} unchanged`} />
-        <Kpi label="Stores" value={int(Object.values(infra.stores_by_chain).reduce((a, b) => a + b, 0))}
-          sub={`${Object.entries(infra.stores_by_chain).map(([c, n]) => `${c} ${n}`).join(" · ")}${infra.stores_without_location ? ` · ${infra.stores_without_location} not on map` : ""}`} />
       </div>
       <div className="table-wrap" style={{ marginTop: 12 }}>
         <table className="data">
@@ -168,39 +134,6 @@ export default async function Dashboard() {
                     <input name="note" placeholder="note" aria-label="Resolution note" style={{ width: 110 }} />
                     <button className="link" type="submit">Resolve</button>
                   </form>
-                </td>
-              </tr>
-            ))}</tbody>
-          </table>
-        )}
-      </div>
-
-      <h2>Quarantined glitch prices, last 7 days ({int(glitches.length)})</h2>
-      <div className="table-wrap">
-        {glitches.length === 0 ? <div className="empty">None: no price fell more than 80 % below its 30-day average.</div> : (
-          <table className="data">
-            <thead><tr><th>Observed</th><th>Chain</th><th>Product</th><th>Why</th></tr></thead>
-            <tbody>{glitches.map((g) => (
-              <tr key={g.id}>
-                <td>{when(g.observed_at)}</td><td>{g.products?.chain_code ?? ""}</td>
-                <td>{g.products?.raw_name ?? ""}</td><td className="mono">{g.quarantine_reason ?? ""}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        )}
-      </div>
-
-      <h2>Missing-store requests ({int(infra.open_store_requests)} open)</h2>
-      <div className="table-wrap">
-        {storeRequests.length === 0 ? <div className="empty">No open requests.</div> : (
-          <table className="data">
-            <thead><tr><th>Received</th><th>Chain</th><th>City</th><th>Note</th><th /></tr></thead>
-            <tbody>{storeRequests.map((r) => (
-              <tr key={r.id}>
-                <td>{when(r.created_at)}</td><td>{r.chain_code ?? "any"}</td><td>{r.city}</td><td>{r.note ?? ""}</td>
-                <td>
-                  <form action={resolveRequest} style={{ display: "inline" }}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="added" /><button className="link" type="submit">Added</button></form>{" · "}
-                  <form action={resolveRequest} style={{ display: "inline" }}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="rejected" /><button className="link" type="submit">Reject</button></form>
                 </td>
               </tr>
             ))}</tbody>

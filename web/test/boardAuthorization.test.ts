@@ -7,7 +7,7 @@ vi.mock("../lib/supabase", () => ({sessionClient: async () => ({auth: {getSessio
 import { boardRequest } from "../lib/board";
 
 const key = "test-server-bridge-key-".repeat(3);
-const snapshot = {audience: "admin", queue: [], ceo: {metrics: {}, usage: [], scrapers: [], quarantined: []}};
+const snapshot = {audience: "admin", queue: [], ceo: {metrics: {}, usage: []}};
 const fetcher = vi.fn<typeof fetch>();
 beforeEach(() => {
   vi.clearAllMocks();
@@ -54,5 +54,13 @@ describe("web administrator board transport", () => {
   it("rejects the old public health shape during an independent deployment cutover", async () => {
     fetcher.mockResolvedValue(new Response(JSON.stringify({ok: true, ai: {providers: []}})));
     await expect(boardRequest()).rejects.toThrow("response contract is unavailable");
+  });
+  it("accepts a snapshot with or without the retired price-collection lists", async () => {
+    // The API released before the recipe-only change still sends them; the one after it sends them empty.
+    await expect(boardRequest()).resolves.toEqual(snapshot);
+    const older = {...snapshot, ceo: {...snapshot.ceo, scrapers: [{source: "kzp", chain_code: "lidl", runs: 7, success_rate: 100}],
+      quarantined: [{id: 1, quarantine_reason: "glitch", observed_at: "2026-12-01T00:00:00Z"}]}};
+    fetcher.mockResolvedValue(new Response(JSON.stringify(older)));
+    await expect(boardRequest()).resolves.toEqual(older);
   });
 });

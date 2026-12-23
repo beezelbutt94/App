@@ -3,7 +3,6 @@ import { adminGate, isProtectedAdminPath } from "../lib/adminAccess";
 import { formatBytes, groupErrors, ticketCounts } from "../lib/dashboard";
 import { isLegalSlug, LEGAL_DOCS, renderLegal } from "../lib/legal";
 import { routeFor } from "../lib/routing";
-import { estimateSavings, formatEur, PLAN_PER_WEEK } from "../lib/savings";
 
 describe("routeFor", () => {
   it("serves the public APK and its provenance without an admin session on every host", () => {
@@ -58,6 +57,23 @@ describe("legal documents", () => {
       }
     }
   });
+  it("describes a menu and recipe service: prices, shops and the budget appear only in the note that they were removed", async () => {
+    const plain = async (lang: "bg" | "en", slug: keyof typeof LEGAL_DOCS) =>
+      (await renderLegal(lang, slug)).html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const promised = /актуалните цени|ориентировъчни цени|точните им цени|съставки и цени|спестеното от промоции|ценови данни|Колко струва|когато бюджетът позволява|бюджета ви|current prices|price estimates|estimated prices|exact prices|lists with prices|savings from promotions|price data|when your budget allows|household size and budget/i;
+    for (const lang of ["bg", "en"] as const) {
+      const terms = await plain(lang, "terms"), privacy = await plain(lang, "privacy"), eula = await plain(lang, "eula");
+      for (const [name, text] of [["terms", terms], ["privacy", privacy], ["eula", eula]] as const) {
+        expect(text.match(promised), `${lang}/${name}`).toBeNull();
+        // The published Android app still has the old screens, and every changed document says so.
+        expect(text, `${lang}/${name}`).toContain("1.4.0");
+      }
+      expect(terms).toContain(lang === "bg" ? "Услугата вече не показва цени, промоции, брошури и магазини" : "The Service no longer shows prices, promotions, brochures or stores");
+      expect(privacy).toContain(lang === "bg" ? "Сайтът вече не събира такива данни." : "The website no longer collects such data.");
+      expect(privacy).toContain(lang === "bg" ? "поискате да ги изтрием" : "ask us to delete them");
+      expect(privacy).not.toContain("Railway");
+    }
+  });
 });
 
 describe("groupErrors", () => {
@@ -87,24 +103,6 @@ describe("ticketCounts", () => {
     expect(ticketCounts([{ tag: "bad_recipe" }, { tag: "billing" }, { tag: "bad_recipe" }])).toEqual([
       ["billing", 1], ["bad_recipe", 2], ["store_data", 0], ["app_bug", 0], ["other", 0],
     ]);
-  });
-});
-
-describe("estimateSavings", () => {
-  it("counts 10–20% of the weekly bill and nets out the yearly plan", () => {
-    const s = estimateSavings(100);
-    expect(s.weeklyLow).toBeCloseTo(10);
-    expect(s.weeklyHigh).toBeCloseTo(20);
-    expect(s.yearlyHigh).toBeCloseTo(1040);
-    expect(s.netWeekly).toBeCloseTo(15 - PLAN_PER_WEEK);
-  });
-  it("is honest about small bills and bad input", () => {
-    expect(estimateSavings(20).netWeekly).toBeLessThan(0);
-    expect(estimateSavings(Number.NaN).weeklyHigh).toBe(0);
-  });
-  it("formats euros per language", () => {
-    expect(formatEur(3.846, "en", 2)).toBe("€3.85");
-    expect(formatEur(1040, "bg")).toBe("1040 €"); // Bulgarian groups digits only from five up
   });
 });
 

@@ -1,3 +1,4 @@
+import { apiBaseUrl } from "./config";
 import { sessionClient } from "./supabase";
 
 export interface Metrics {
@@ -5,10 +6,6 @@ export interface Metrics {
   subscriptions_by_plan: Record<string, number>; mrr_eur: number; refunds_30d: number;
   menus_7d: number; menus_failed_7d: number; ai_cost_usd_30d: number; ai_cost_usd_per_menu_30d: number;
   open_errors_24h: number;
-}
-export interface ScraperHealth {
-  source: string; chain_code: string; runs: number; ok: number; degraded: number; failed: number;
-  success_rate: number | null; last_ok: string | null; last_error: string | null;
 }
 export interface UserCost {
   user_id: string | null; email: string | null; menus: number; calls: number;
@@ -19,24 +16,14 @@ export interface ErrorGroup {
   count: number; first_seen: string; last_seen: string; ids: number[];
 }
 export interface FailedEvent { id: string; type: string; received_at: string; error: string | null }
+/** What the dashboard shows of the infrastructure: the database size and its largest tables. */
 export interface InfraMetrics {
   database_bytes: number;
   tables: { name: string; rows: number; bytes: number }[];
-  scraper_24h: { bytes: number; proxy_bytes: number; rows_written: number; rows_unchanged: number };
-  scraper_30d: { bytes: number; proxy_bytes: number };
-  stores_by_chain: Record<string, number>;
-  stores_without_location: number;
-  open_store_requests: number;
 }
-export interface StoreRequest { id: number; chain_code: string | null; city: string; note: string | null; created_at: string }
 export interface SupportTicket {
   id: number; user_id: string; category: string; tag: string; message: string; menu_id: string | null;
   recipe_name: string | null; app_version: string | null; device: string | null; locale: string | null; created_at: string;
-}
-
-export interface QuarantinedPrice {
-  id: number; observed_at: string; quarantine_reason: string | null;
-  products: { raw_name: string; chain_code: string } | null;
 }
 
 export const TICKET_TAGS = ["billing", "bad_recipe", "store_data", "app_bug", "other"] as const;
@@ -80,39 +67,49 @@ export function groupErrors(rows: { id: number; created_at: string; source: stri
 /** Backend owns the service-role key. The website forwards only the user's existing session.
  * The backend validates the JWT, confirmed email, dashboard allowlist AND app_admins membership.
  */
+export const ADMIN_API_TIMEOUT_MS = 20_000;
+
 export async function adminApi(path: string, body?: Record<string, unknown>): Promise<unknown> {
   const client = await sessionClient();
   const { data, error } = await client.auth.getSession();
   if (error || !data.session?.access_token) throw new Error("Your administrator session expired. Please sign in again.");
 
-  const base = (process.env.ADMIN_API_BASE_URL || "https://api.koshiyam.app").replace(new RegExp("/$"), "");
-  const response = await fetch(`${base}${path}`, {
-    method: body ? "POST" : "GET",
-    headers: {
-      Authorization: `Bearer ${data.session.access_token}`,
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    if (response.status === 401) throw new Error("Your session expired. Sign in again.");
-    if (response.status === 403) throw new Error("This account is not authorized to view the dashboard.");
-    throw new Error(`Dashboard backend is unavailable (HTTP ${response.status}).`);
+  // Bounded, like the board bridge: a hung API must not hold the admin page until the function's own limit.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ADMIN_API_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${apiBaseUrl()}${path}`, {
+      method: body ? "POST" : "GET",
+      headers: {
+        Authorization: `Bearer ${data.session.access_token}`,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      cache: "no-store",
+      redirect: "error", // the session token never follows a redirect
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      if (response.status === 401) throw new Error("Your session expired. Sign in again.");
+      if (response.status === 403) throw new Error("This account is not authorized to view the dashboard.");
+      throw new Error(`Dashboard backend is unavailable (HTTP ${response.status}).`);
+    }
+    return await response.json();
+  } catch (err) {
+    if (controller.signal.aborted) throw new Error("Dashboard backend did not answer in time. Try again in a minute.");
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
-  return response.json();
 }
 
 interface AdminSnapshot {
   metrics: Metrics;
-  scrapers: ScraperHealth[];
   costs: UserCost[];
   errors: { id: number; created_at: string; source: string; level: string; route: string | null; message: string; fingerprint: string }[];
   events: FailedEvent[];
   infra: InfraMetrics;
-  requests: StoreRequest[];
   tickets: SupportTicket[];
-  glitches: QuarantinedPrice[];
 }
 
 export async function loadDashboard() {
@@ -120,21 +117,16 @@ export async function loadDashboard() {
   // display account-wide Stripe charges: the connected Stripe account hosts other products.
   const raw = await adminApi("/api/health?admin=dashboard");
   const data = raw as AdminSnapshot;
+  // КоШиЯм only makes recipes: whatever the API still sends about price collection (scraper runs, shops,
+  // quarantined prices, shop requests) is neither read nor shown.
   return {
     metrics: data.metrics,
-    scrapers: data.scrapers ?? [],
     costs: data.costs ?? [],
     errors: groupErrors(data.errors ?? []),
     failedEvents: data.events ?? [],
-    infra: data.infra,
-    storeRequests: data.requests ?? [],
+    infra: { database_bytes: Number(data.infra?.database_bytes ?? 0), tables: data.infra?.tables ?? [] },
     tickets: data.tickets ?? [],
-    glitches: data.glitches ?? [],
   };
-}
-
-export async function resolveStoreRequest(id: number, status: "added" | "rejected") {
-  await adminApi("/api/health?admin=action", { action: "resolve_store_request", id, status });
 }
 
 export async function resolveTicket(id: number, note: string | null) {

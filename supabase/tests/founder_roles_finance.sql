@@ -36,8 +36,9 @@ insert into public.profiles (id) values
   ('00000000-0000-4000-8000-0000000000a1'), ('00000000-0000-4000-8000-0000000000a2'), ('00000000-0000-4000-8000-0000000000a3'),
   ('00000000-0000-4000-8000-0000000000a4'), ('00000000-0000-4000-8000-0000000000a5')
 on conflict do nothing;
-insert into public.app_admins (user_id) values ('00000000-0000-4000-8000-0000000000a1'), ('00000000-0000-4000-8000-0000000000a5')
-on conflict do nothing;
+insert into public.app_admins (user_id, staff_marker) values
+  ('00000000-0000-4000-8000-0000000000a1', 'KYM-TEST-00A1'), ('00000000-0000-4000-8000-0000000000a5', 'KYM-TEST-00A5')
+on conflict (user_id) do nothing;
 insert into public.user_roles (user_id, role, granted_by) values
   ('00000000-0000-4000-8000-0000000000a2', 'tester', '00000000-0000-4000-8000-0000000000a1'),
   ('00000000-0000-4000-8000-0000000000a3', 'moderator', '00000000-0000-4000-8000-0000000000a1');

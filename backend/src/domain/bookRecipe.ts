@@ -1,7 +1,7 @@
 /**
  * A recipe from the user's own book as a menu recipe. The stored ingredient list is data the browser could have
- * written, so it is validated again here: catalogue ids only, the catalogue's unit, sane amounts. Allergy, diet,
- * budget and freshness are then checked by the same functions as every other menu change.
+ * written, so it is validated again here: catalogue ids only, the catalogue's unit, sane amounts. Allergy, diet
+ * and freshness are then checked by the same functions as every other menu change.
  */
 import { effectiveAllergies, findAllergenWords } from "./safety.js";
 import type { Ingredient, MealType, Preferences, Recipe } from "./types.js";

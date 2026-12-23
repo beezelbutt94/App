@@ -1,4 +1,4 @@
-import type { Ingredient, Offer, Preferences } from "../src/domain/types.js";
+import type { Ingredient, Preferences } from "../src/domain/types.js";
 
 const base = { isAnimal: false, isMeat: false, isFish: false, isPork: false, proteinPerUnit: null, carbsPerUnit: null, fatPerUnit: null };
 
@@ -23,21 +23,7 @@ export const ING: Record<string, Ingredient> = {
 
 export const ingredients = () => new Map(Object.values(ING).map((i) => [i.id, i]));
 
-export const offer = (o: Partial<Offer> & Pick<Offer, "ingredientId" | "packSize" | "price">): Offer => ({
-  productId: `p-${o.ingredientId}-${o.packSize}-${o.price}`,
-  storeId: "store-1",
-  chain: "lidl",
-  name: o.ingredientId,
-  promoPrice: null,
-  lowQuality: false,
-  qualityScore: 100,
-  source: "kzp_open_data",
-  validTo: null,
-  ...o,
-});
-
 export const prefs = (p: Partial<Preferences> = {}): Preferences => ({
-  diet: "omnivore", budgetEur: 60, days: 7, calorieTargetPerAdult: null, adults: 2, children: 0, childrenAges: [],
-  allergies: [], excludedIngredients: [], mealsPerDay: 3, avoidLowQuality: true, allowFromScratch: true,
-  storeIds: ["store-1"], locale: "bg", ...p,
+  diet: "omnivore", days: 7, calorieTargetPerAdult: null, adults: 2, children: 0, childrenAges: [],
+  allergies: [], excludedIngredients: [], mealsPerDay: 3, allowFromScratch: true, locale: "bg", ...p,
 });

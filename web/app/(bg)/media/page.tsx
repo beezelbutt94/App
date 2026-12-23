@@ -3,26 +3,23 @@ import { sessionClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
-  title: "Видеа и брошури от магазини",
-  description: "Разгледай публикуваните видеа и брошури и отвори оригиналния източник, за да провериш срока на офертата.",
+  title: "Видеа",
+  description: "Разгледай публикуваните видеа и отвори оригиналния източник.",
   alternates: { canonical: "/media" },
 };
 export default async function MediaGallery() {
   const db=await sessionClient();
   const {data:assets,error}=await db.from("media_library")
-    .select("id,kind,title,description,source_label,source_url,valid_from,valid_to")
-    .eq("status","published").order("created_at",{ascending:false}).limit(80);
+    .select("id,title,description,source_label,source_url")
+    .eq("status","published").eq("kind","video").order("created_at",{ascending:false}).limit(80);
   return <SiteShell lang="bg"><div className="wrap ks-app-page">
-    <p className="ks-eyebrow">ИЗТОЧНИЦИ И ПРЕДЛОЖЕНИЯ</p><h1>Видеа и брошури</h1>
-    <p>Съдържание от посочени източници. Системата показва само публикувани и все още валидни брошури.</p>
+    <p className="ks-eyebrow">ОТ ПОСОЧЕНИ ИЗТОЧНИЦИ</p><h1>Видеа</h1>
+    <p>Показваме само публикувани видеа. Всяко води към оригиналния си източник.</p>
     {error&&<p role="alert">Съдържанието временно не може да се зареди.</p>}
     {!error&&assets?.length===0&&<p>Все още няма одобрени публикации.</p>}
     <div className="ks-guide-grid">{(assets??[]).map(a=><article className="ks-guide-card" key={a.id}>
       <h2>{a.title}</h2><p>{a.description}</p>
-      <p>Тип: {a.kind==="video"?"Видео":"Брошура"}</p>
-      {a.valid_from&&<p>Валидност: {a.valid_from} — {a.valid_to??"без край"}</p>}
       <a href={a.source_url} rel="noopener noreferrer" target="_blank">Източник: {a.source_label}</a>
     </article>)}</div>
-    <p className="note">Провери цените и сроковете при самия търговец преди покупка.</p>
   </div></SiteShell>;
 }

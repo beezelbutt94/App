@@ -5,7 +5,7 @@ insert into auth.users(id,email) values
 insert into public.profiles(id,email) values
   ('00000000-0000-4000-8000-000000009910','reviewer@example.invalid')
 on conflict (id) do nothing;
-insert into public.app_admins(user_id) values ('00000000-0000-4000-8000-000000009910');
+insert into public.app_admins(user_id, staff_marker) values ('00000000-0000-4000-8000-000000009910', 'KYM-TEST-9910');
 
 insert into public.recipes(id,slug) values
  ('00000000-0000-4000-8000-000000009901','ci-recipe-publisher');

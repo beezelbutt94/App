@@ -22,6 +22,36 @@ Every new app version also goes on the website: bump `versionCode`/`versionName`
 `network_security_config.xml` is less than a year away, move it a year ahead (the daily "Certificate pins"
 workflow checks the live chain and fails 60 days before it expires).
 
+## 21 December 2026 — recipe-only platform
+
+Owner's directive (15 December): КоШиЯм only makes menus and recipes from what the household wants. No prices,
+no budget, no shops, nothing else. Everything below this section that describes prices, budgets, shops,
+brochures, loyalty cards, the pantry or savings is history, not the current product.
+
+- [x] API: menus and swaps are planned without prices, budget or shops; the list is ingredients with amounts.
+  The answers stay compatible with the published Android app 1.4.0.
+- [x] Website: setup in three steps (household; goal and diet; allergies and exclusions); menus, recipes and
+  the list show no costs; the shop finder, brochure pages, loyalty cards, savings calculator, pantry and
+  online product search are gone; public texts and the legal documents no longer promise prices or savings.
+- [x] Price and brochure collection is switched off: `scrapers.yml`, `kzp-prices.yml` and `brochures.yml` have no
+  schedule and no push trigger, `scrapers/railway.json` has no cron, the operations swarm has no price probe
+  and no retry job, and the maintenance agent no longer treats price runs or missing shops as incidents.
+- [x] Founder dashboard: the price-pipeline panels and the product and price catalogue are gone;
+  `/admin/status` shows the service status.
+- [x] Nothing was deleted from the database. Old menus keep their stored prices; the website does not show them,
+  and it leaves out what their stored notes say about prices, promotions, the budget, shops and foods at home.
+- [x] Blog (23 December): the seed step now also rewrites the shipped posts already in the database, so the ten
+  live posts that still speak of prices and offers get their corrected text at the merge; one new post announces
+  the change. The blog agents hold any article about prices, promotions or saving money for a person.
+- [x] The setup form and the help page say up front that households with an allergy or a gluten-free diet get no
+  menu for now (23 December).
+- [x] `main` was merged in on 23 December (pull request #338). Its rule for the shop-offer selection is not
+  carried over, because that selection no longer exists.
+- [x] Report: `docs/LAUNCH_READINESS_2026-12-12.md`, revised 23 December; section 4 covers this change.
+- [ ] Android app without budget, shops, prices and cards (the owner publishes it).
+- [!] Owner's decision: whether households with an allergy or a gluten-free member are served menus
+  (`backend/src/planner/allergyHold.ts`). They are refused today, as before this change.
+
 ## 4 November 2026 — authenticated API follow-up
 
 - [~] Extending the dashboard's existing session-revocation check to all authenticated backend app routes.

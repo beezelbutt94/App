@@ -3,6 +3,7 @@
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY; optional SENTRY_AUTH_TOKEN + SENTRY_ORG.
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
+import { LIBRARY } from "../../src/library/recipes.ts";
 import { hasIncidents, renderIncidents, type Incidents, type SentryIssue } from "./incidents.ts";
 
 const HOURS = Number(process.env.WINDOW_HOURS ?? 24);
@@ -23,16 +24,12 @@ async function main() {
   const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { persistSession: false },
   });
-  const [errors, scrapers, menus, events, requests, tickets, sentry] = await Promise.all([
+  const [errors, menus, events, tickets, sentry] = await Promise.all([
     db.from("app_errors").select("source, level, route, message, fingerprint, created_at")
       .is("resolved_at", null).gte("created_at", since).limit(1000),
-    db.from("scraper_runs").select("source, chain_code, status, error, started_at")
-      .in("status", ["failed", "degraded"]).gte("started_at", since).order("started_at", { ascending: false }).limit(50),
     db.from("menus").select("error, created_at").eq("status", "failed").gte("created_at", since).limit(200),
     db.from("stripe_events").select("id, type, error, received_at")
       .not("error", "is", null).gte("received_at", since).limit(50),
-    db.from("store_requests").select("chain_code, city, note, created_at")
-      .eq("status", "open").gte("created_at", since).limit(50),
     db.from("support_tickets").select("tag, message, recipe_name, app_version, created_at")
       .eq("status", "open").gte("created_at", since).order("created_at", { ascending: false }).limit(100),
     sentryIssues().catch((e: Error) => {
@@ -40,15 +37,16 @@ async function main() {
       return [];
     }),
   ]);
-  const failed = [errors, scrapers, menus, events, requests, tickets].find((r) => r.error);
+  const failed = [errors, menus, events, tickets].find((r) => r.error);
   if (failed?.error) throw new Error(`Supabase query failed: ${failed.error.message}`);
 
   const incidents: Incidents = {
-    errors: errors.data ?? [], scrapers: scrapers.data ?? [], failedMenus: menus.data ?? [],
-    stripeEvents: events.data ?? [], storeRequests: requests.data ?? [], tickets: tickets.data ?? [], sentry,
+    errors: errors.data ?? [], failedMenus: menus.data ?? [],
+    stripeEvents: events.data ?? [], tickets: tickets.data ?? [], sentry,
   };
   await mkdir("ops-report", { recursive: true });
-  await writeFile("ops-report/incidents.md", renderIncidents(incidents, since));
+  const knownRecipes = new Set(LIBRARY.flatMap((recipe) => [recipe.name.bg, recipe.name.en]));
+  await writeFile("ops-report/incidents.md", renderIncidents(incidents, since, { knownRecipes }));
   const any = hasIncidents(incidents);
   console.log(any ? "Incidents found; brief written to ops-report/incidents.md" : "No incidents.");
   if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `has_incidents=${any}\n`);
