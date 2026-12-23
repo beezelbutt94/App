@@ -1062,7 +1062,7 @@ changed since 12 December, so its results in section 3.1 stand. One Android file
 | Notes of older menus against production, read-only | Of 263 stored notes, 131 stay unchanged, 4 are shortened, 10 are reworded and 118 are left out. Every note left out is a list of prices, promotions, shops or the budget. Nothing that stays speaks of them. |
 | Mutation checks of the new code | Breaking the comparison or the origin check of the seed step fails 3 tests and 1 test. Each of the 13 corrections of section 4.8, taken out in turn, fails at least one test. |
 | Three swaps for each of 20 household weeks, before and after the corrections | Lines deleted and written again: 343 before, 0 after. Lines for a food neither dish uses: 18 before, 0 after (section 4.8). |
-| Library menus for 1,425 households | 1,308 menus and none over the produce limit; before the correction 1,305 and 3 over it. The other 117, with deliberately extreme settings, get no library menu before or after. |
+| Library menus for 1,425 households | 1,308 menus and none over the produce limit; before the correction 1,305 and 3 over it. The other 117 get no menu from the recipe library, before and after (section 4.8, last paragraph). |
 | Android unit tests (`:app:testDebugUnitTest`) | 124 tests, all passed |
 | Android lint and release unit tests (`:app:lintRelease :app:testReleaseUnitTest`) | Build successful |
 | Android emulator test of the phone's list (`GroceryCacheTest`) | Compiled here; not run, because this session has no emulator. It runs in CI's `room-upgrade` job. |
@@ -1119,4 +1119,12 @@ How the corrections were checked, besides their tests:
 
 Not verified: version 1.4.0 itself was not run, and the emulator test of point 10 was compiled but not run in
 this session. It runs in CI.
+
+Seen on the way and not changed, because it is how the planner is built: the recipe library alone has no menu for
+117 of those 1,425 households, before and after the corrections. 57 of them have a calorie target of 1,000 or
+5,000 kcal a day or 24 people at the table. 34 are households of three adults of whom one is vegan (34 of the 105
+tried, most of them with a keto, low-carbohydrate or vegetarian table). 26 are keto households, 2 to 4 of the 15
+combinations of days and meals tried for each. With `PLANNER=auto`, the default, the planner then asks the AI
+path for a menu, which needs AI credit; with `PLANNER=library` such a household is told that no menu fits its
+settings.
 
