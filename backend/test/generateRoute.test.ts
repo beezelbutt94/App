@@ -97,24 +97,29 @@ describe("menu generation that the platform stopped", () => {
     state.inflight = 1;
     const before = Date.now();
     const response = await generate();
+    const after = Date.now();
     expect(response.status).toBe(409);
     const stale = state.updates.find((u) => u.table === "menus" && u.values.status === "failed")!;
     expect(stale.filters).toContainEqual(["eq", "user_id", "00000000-0000-4000-8000-000000000001"]);
     expect(stale.filters).toContainEqual(["eq", "status", "generating"]);
+    // The cutoff is exactly ten minutes before the moment the request started, and that moment lies between the
+    // two clock readings. No allowance for a slow machine is needed, or possible to guess.
     const cutoff = Date.parse(stale.filters.find((f) => f[0] === "lt")![2] as string);
-    expect(before - cutoff).toBeGreaterThanOrEqual(10 * 60_000 - 50);
-    expect(before - cutoff).toBeLessThanOrEqual(10 * 60_000 + 1_000);
+    expect(cutoff + 10 * 60_000).toBeGreaterThanOrEqual(before);
+    expect(cutoff + 10 * 60_000).toBeLessThanOrEqual(after);
   });
 
   it("bounds the AI work a minute before the function limit and records a run that ran out of time as failed", async () => {
     state.plan.mockRejectedValue(new PlanningError("ai_failed", "Menu generation ran out of time"));
     const before = Date.now();
     const response = await generate();
+    const after = Date.now();
     expect(response.status).toBe(202);
     await Promise.all(state.background);
+    // Four minutes after the request started: the five-minute function limit less the minute kept for saving.
     const deadline = state.deadline.mock.calls[0]![0] as number;
-    expect(deadline - before).toBeGreaterThanOrEqual(239_000);
-    expect(deadline - before).toBeLessThanOrEqual(241_000);
+    expect(deadline - 240_000).toBeGreaterThanOrEqual(before);
+    expect(deadline - 240_000).toBeLessThanOrEqual(after);
     const failed = state.updates.filter((u) => u.table === "menus" && u.values.status === "failed").at(-1)!;
     expect(JSON.parse(failed.values.error as string)).toMatchObject({ code: "ai_failed" });
     expect(failed.filters).toContainEqual(["eq", "id", "m-new"]);
