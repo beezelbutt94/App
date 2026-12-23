@@ -32,12 +32,25 @@ const CONFIRMATION_PAGE_HEADERS = [
   { key: "Referrer-Policy", value: "strict-origin" },
 ];
 
-const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(self)";
+// Nothing on the site uses the camera, the microphone or the visitor's location.
+const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()";
+
+// Pages that left when the site became recipe-only. Old links and bookmarks land on the page that replaced them.
+const RETIRED_PAGES = [
+  { source: "/broshuri", destination: "/" },
+  { source: "/en/brochures", destination: "/en" },
+  { source: "/app/cards", destination: "/app" },
+  { source: "/app/cards/:path*", destination: "/app" },
+  { source: "/admin/catalog", destination: "/admin/status" },
+];
 
 const config: NextConfig = {
   poweredByHeader: false,
   // One branded 404 for unmatched URLs: the site has several root layouts (bg, en, admin), so no single not-found.
   experimental: { globalNotFound: true },
+  async redirects() {
+    return RETIRED_PAGES.map((page) => ({ ...page, permanent: false }));
+  },
   async headers() {
     return [
       {
@@ -57,8 +70,6 @@ const config: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },
-          // Geolocation is allowed for this site only: onboarding's "near me" store search calls
-          // navigator.geolocation, which an empty allowlist would always deny.
           { key: "Permissions-Policy", value: PERMISSIONS_POLICY },
         ],
       },

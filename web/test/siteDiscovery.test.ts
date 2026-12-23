@@ -28,6 +28,8 @@ describe("public site discovery and brand", () => {
     expect(new Set(urls).size).toBe(urls.length);
     expect(urls.every((url) => url.startsWith("https://koshiyam.app/"))).toBe(true);
     expect(urls.some((url) => /\/(app|api|admin)(\/|$)/.test(new URL(url).pathname))).toBe(false);
+    // The brochure pages were removed with the recipe-only change; the old addresses only redirect home.
+    expect(urls.some((url) => /broshuri|brochures/.test(url))).toBe(false);
     expect(urls).toContain("https://koshiyam.app/blog/kak-da-razpoznaem-presni-yaitsa");
     expect(urls).toContain("https://koshiyam.app/en/blog/how-to-tell-if-eggs-are-fresh");
   });

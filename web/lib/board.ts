@@ -4,13 +4,11 @@ import { apiBaseUrl } from "./config";
 import { sessionClient } from "./supabase";
 
 export interface BoardDraft { id: string; kind: "cmo" | "ceo"; title: string; body: string; sources: {url: string; title?: string}[];
-  status: "pending" | "approved" | "rejected"; cost_status: string; created_at: string;
-  costing: {total_eur: number; reference_total_bgn: number; priced_on: string; basis: string} | null }
+  status: "pending" | "approved" | "rejected"; created_at: string }
+/** What the board page reads. The API may send more (it once reported price collection); none of that is used. */
 export interface BoardSnapshot { audience: "admin"; prompt_version: string; queue: BoardDraft[];
-  ceo: { metrics: { mrr_eur: number; ai_cost_usd_30d: number }; scrapers: {source: string; chain_code: string;
-    runs: number; success_rate: number | null}[]; usage: {agent: string; model: string; input_tokens: number;
-    output_tokens: number; cost_usd: number}[]; usage_limit: number;
-    quarantined: {id: number; quarantine_reason: string; observed_at: string}[] } }
+  ceo: { metrics: { mrr_eur: number; ai_cost_usd_30d: number }; usage: {agent: string; model: string; input_tokens: number;
+    output_tokens: number; cost_usd: number}[]; usage_limit: number } }
 
 /** This module is called exclusively by server components/actions; never add it to a client component. */
 export async function boardRequest(body?: Record<string, unknown>): Promise<BoardSnapshot | unknown> {
@@ -38,7 +36,6 @@ export async function boardRequest(body?: Record<string, unknown>): Promise<Boar
   const result = await response.json();
   // During independent web/API deployments the old health handler may answer this URL.
   if (method === "GET" && (!result || result.audience !== "admin" || !Array.isArray(result.queue) ||
-    !result.ceo || !result.ceo.metrics || !Array.isArray(result.ceo.usage) || !Array.isArray(result.ceo.scrapers) ||
-    !Array.isArray(result.ceo.quarantined))) throw new Error("Board response contract is unavailable");
+    !result.ceo || !result.ceo.metrics || !Array.isArray(result.ceo.usage))) throw new Error("Board response contract is unavailable");
   return result;
 }

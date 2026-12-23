@@ -1,59 +1,34 @@
 /**
- * Display-only review heuristics, not a food-safety verdict or a data correction.
- * The backend remains authoritative for quantities and costs.
+ * Display-only review hints for the list, not a food-safety verdict or a data correction.
+ * The planner remains authoritative for the amounts.
  */
-export type GroceryQuantity = {
-  display_name: string;
-  quantity_needed: number;
-  unit: string;
-  packs: number;
-};
+import type { ListItem } from "./ingredientList";
 
-export function quantityReview(item: GroceryQuantity): string | null {
+export type ListAmount = Pick<ListItem, "quantity_needed" | "unit">;
+
+/** A line whose amount looks implausible for a household gets a "check this" note. */
+export function quantityReview(item: ListAmount): string | null {
   const n = Number(item.quantity_needed);
-  const packs = Number(item.packs);
-  if (!Number.isFinite(n) || n < 0 || !Number.isFinite(packs) || packs < 0) {
-    return "Невалидно количество или брой опаковки — провери данните.";
-  }
-  if (packs > 24) return "Необичайно много опаковки — провери списъка.";
+  if (!Number.isFinite(n) || n < 0) return "Невалидно количество — провери данните.";
   const unit = String(item.unit ?? "").trim().toLowerCase().replace(/\.$/, "");
-  const massInKg = ["кг", "kg", "kilogram", "kilograms"].includes(unit)
-    ? n : ["г", "g", "гр", "gram", "grams"].includes(unit) ? n / 1000 : null;
-  // Historical catalogue rows may describe fixed wholesale sacks. Warn instead of silently
-  // rewriting a saved purchase; approximate (~10KG) weighted goods are not fixed sacks.
-  const fixedPack = /^\s*(\d+(?:[.,]\d+)?)\s*(?:кг|kg)(?=[^a-zа-я]|$)/iu
-    .exec(String(item.display_name ?? ""));
-  if (massInKg !== null && fixedPack && packs >= 1) {
-    const packKg = Number(fixedPack[1]!.replace(",", "."));
-    if (packKg >= 5 && packKg * packs > Math.max(massInKg, 0) * 3) {
-      return "Непропорционално голяма разфасовка спрямо необходимото количество — провери продукта.";
-    }
-  }
-  if (massInKg !== null && massInKg > 10) {
-    return "Над 10 кг от един продукт — провери нуждите на домакинството.";
-  }
-  const count = ["бр", "брой", "броя", "pcs", "pc", "pieces", "piece", "count", "ед"].includes(unit);
-  if (count && n >= 48) {
-    return "48 или повече броя — провери дали количеството е реалистично.";
-  }
-  const volumeInL = ["л", "l", "liter", "litre", "литър", "литра"].includes(unit)
-    ? n : ["мл", "ml"].includes(unit) ? n / 1000 : null;
-  if (volumeInL !== null && volumeInL > 20) {
-    return "Над 20 литра — провери количеството.";
-  }
+  const kilograms = ["кг", "kg"].includes(unit) ? n : ["г", "g", "гр"].includes(unit) ? n / 1000 : null;
+  if (kilograms !== null && kilograms > 10) return "Над 10 кг от един продукт — провери нуждите на домакинството.";
+  if (["бр", "брой", "броя", "pc", "pcs"].includes(unit) && n >= 48) return "48 или повече броя — провери дали количеството е реалистично.";
+  const litres = ["л", "l"].includes(unit) ? n : ["мл", "ml"].includes(unit) ? n / 1000 : null;
+  if (litres !== null && litres > 20) return "Над 20 литра — провери количеството.";
   return null;
 }
 
 export type GroceryFilter = { query: string; remainingOnly: boolean; reviewOnly: boolean };
 
 /** Deterministic projection: filtering must never mutate source rows or purchased state. */
-export function filterGroceryItems<T extends GroceryQuantity & { checked: boolean }>(
+export function filterGroceryItems<T extends ListAmount & Pick<ListItem, "name" | "checked">>(
   items: readonly T[], filter: GroceryFilter
 ): T[] {
   const search = filter.query.trim().toLocaleLowerCase("bg");
   return items.filter(item =>
     (!filter.remainingOnly || !item.checked) &&
     (!filter.reviewOnly || quantityReview(item) !== null) &&
-    item.display_name.toLocaleLowerCase("bg").includes(search)
+    item.name.toLocaleLowerCase("bg").includes(search)
   );
 }

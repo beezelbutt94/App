@@ -3,25 +3,12 @@
  * Pure functions only: no IndexedDB, no network, so every rule here is unit-tested.
  */
 
-export type ShoppingItem = {
-  id: string;
-  display_name: string;
-  quantity_needed: number;
-  unit: string;
-  packs: number;
-  cost_eur: number;
-  regular_cost_eur?: number | null;
-  is_promo?: boolean | null;
-  price_source: string;
-  checked: boolean;
-  category?: string | null;
-  store_id?: string | null;
-};
+import type { ListItem } from "./ingredientList";
 
 /** One local tick or untick waiting to reach the server. One record per item: the latest tap wins. */
 export type CheckChange = { id: string; menuId: string; checked: boolean; at: number };
 
-/** Walk order through a store, mirroring public.aisle_categories.default_order. */
+/** The order of the sections on the list, mirroring public.aisle_categories.default_order. */
 export const AISLES: ReadonlyArray<{ code: string; label: string }> = [
   { code: "produce", label: "Плодове и зеленчуци" },
   { code: "bakery", label: "Пекарна" },
@@ -44,8 +31,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 export type AisleSection<T> = { code: string; label: string; items: T[]; remaining: number };
 
-/** Items grouped in store walk order; inside an aisle what is still to buy comes first, then by name. */
-export function aisleSections<T extends Pick<ShoppingItem, "category" | "checked" | "display_name">>(
+/** Items grouped by section; inside a section what is still to buy comes first, then by name. */
+export function aisleSections<T extends Pick<ListItem, "category" | "checked" | "name">>(
   items: readonly T[],
 ): AisleSection<T>[] {
   const buckets = new Map<number, T[]>();
@@ -58,7 +45,7 @@ export function aisleSections<T extends Pick<ShoppingItem, "category" | "checked
     code: AISLES[index]!.code,
     label: AISLES[index]!.label,
     items: [...bucket].sort((a, b) =>
-      Number(a.checked) - Number(b.checked) || a.display_name.localeCompare(b.display_name, "bg")),
+      Number(a.checked) - Number(b.checked) || a.name.localeCompare(b.name, "bg")),
     remaining: bucket.filter((item) => !item.checked).length,
   }));
 }
@@ -69,7 +56,7 @@ export function queueChange(pending: readonly CheckChange[], change: CheckChange
 }
 
 /** A server or cached list as the shopper should see it: their own unsynced taps win until acknowledged. */
-export function applyPending<T extends Pick<ShoppingItem, "id" | "checked">>(
+export function applyPending<T extends Pick<ListItem, "id" | "checked">>(
   items: readonly T[], pending: readonly Pick<CheckChange, "id" | "checked">[],
 ): T[] {
   if (!pending.length) return [...items];
@@ -107,26 +94,9 @@ export function parseCheckBatch(raw: unknown): ParsedBatch {
   return { ok: true, changes: [...byId].map(([id, checked]) => ({ id, checked })) };
 }
 
-const VERIFIED_SOURCES = new Set(["kzp_open_data", "scraper"]);
+export type ShoppingProgress = { done: number; total: number };
 
-/** A saving is shown only for a promotion with a recorded shop price; estimates never count as savings. */
-export function verifiedSaving(item: Pick<ShoppingItem, "is_promo" | "price_source" | "cost_eur" | "regular_cost_eur">): number {
-  if (!item.is_promo || !VERIFIED_SOURCES.has(item.price_source)) return 0;
-  const regular = Number(item.regular_cost_eur), cost = Number(item.cost_eur);
-  if (!Number.isFinite(regular) || !Number.isFinite(cost) || regular <= cost) return 0;
-  return Math.round((regular - cost) * 100) / 100;
-}
-
-export type ShoppingProgress = { done: number; total: number; remainingVerifiedEur: number; remainingUnpriced: number };
-
-/** Progress for the header: what is left to buy, with only recorded shop prices summed. */
-export function shoppingProgress(items: readonly ShoppingItem[]): ShoppingProgress {
-  let done = 0, remainingVerifiedEur = 0, remainingUnpriced = 0;
-  for (const item of items) {
-    if (item.checked) { done++; continue; }
-    const cost = Number(item.cost_eur);
-    if (VERIFIED_SOURCES.has(item.price_source) && Number.isFinite(cost)) remainingVerifiedEur += cost;
-    else remainingUnpriced++;
-  }
-  return { done, total: items.length, remainingVerifiedEur: Math.round(remainingVerifiedEur * 100) / 100, remainingUnpriced };
+/** Progress for the header: how many lines are already bought. */
+export function shoppingProgress(items: readonly Pick<ListItem, "checked">[]): ShoppingProgress {
+  return { done: items.filter((item) => item.checked).length, total: items.length };
 }

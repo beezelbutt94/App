@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
-  aisleSections, applyPending, batches, parseCheckBatch, queueChange, shoppingProgress, verifiedSaving,
-  MAX_CHECK_BATCH, type CheckChange, type ShoppingItem,
+  aisleSections, applyPending, batches, parseCheckBatch, queueChange, shoppingProgress,
+  MAX_CHECK_BATCH, type CheckChange,
 } from "../lib/shoppingSync";
+import type { ListItem } from "../lib/ingredientList";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const item = (n: number, over: Partial<ShoppingItem> = {}): ShoppingItem => ({
-  id: id(n), display_name: `Продукт ${n}`, quantity_needed: 1, unit: "kg", packs: 1, cost_eur: 2,
-  price_source: "kzp_open_data", checked: false, category: "produce", ...over,
+const item = (n: number, over: Partial<ListItem> = {}): ListItem => ({
+  id: id(n), name: `Продукт ${n}`, quantity_needed: 1, unit: "kg", checked: false, category: "produce", ...over,
 });
 const change = (n: number, checked: boolean, at: number): CheckChange => ({ id: id(n), menuId: "m", checked, at });
 
-describe("shopping list in store walk order", () => {
-  it("orders aisles as the shop is walked and sends unknown categories to the end", () => {
+describe("shopping list sections", () => {
+  it("orders the sections and sends unknown categories to the end", () => {
     const sections = aisleSections([
       item(1, { category: "pantry" }), item(2, { category: "dairy" }), item(3, { category: "produce" }),
       item(4, { category: "mystery" }), item(5, { category: null }), item(6, { category: "meat" }),
@@ -20,12 +20,12 @@ describe("shopping list in store walk order", () => {
     expect(sections.map((s) => s.code)).toEqual(["produce", "meat", "dairy", "pantry", "other"]);
     expect(sections.at(-1)!.items).toHaveLength(2);
   });
-  it("keeps what is still to buy above what is already in the basket", () => {
+  it("keeps what is still to buy above what is already bought", () => {
     const [produce] = aisleSections([
-      item(1, { display_name: "Ябълки", checked: true }), item(2, { display_name: "Моркови" }),
-      item(3, { display_name: "Домати" }),
+      item(1, { name: "Ябълки", checked: true }), item(2, { name: "Моркови" }),
+      item(3, { name: "Домати" }),
     ]);
-    expect(produce!.items.map((i) => i.display_name)).toEqual(["Домати", "Моркови", "Ябълки"]);
+    expect(produce!.items.map((i) => i.name)).toEqual(["Домати", "Моркови", "Ябълки"]);
     expect(produce!.remaining).toBe(2);
   });
 });
@@ -66,18 +66,9 @@ describe("sync request validation", () => {
   });
 });
 
-describe("prices on the shopping screen", () => {
-  it("shows a saving only for a promotion with a recorded shop price", () => {
-    expect(verifiedSaving(item(1, { is_promo: true, regular_cost_eur: 3.5, cost_eur: 2.49 }))).toBe(1.01);
-    expect(verifiedSaving(item(1, { is_promo: true, regular_cost_eur: 3.5, cost_eur: 2.49, price_source: "baseline" }))).toBe(0);
-    expect(verifiedSaving(item(1, { is_promo: false, regular_cost_eur: 3.5, cost_eur: 2.49 }))).toBe(0);
-    expect(verifiedSaving(item(1, { is_promo: true, regular_cost_eur: null }))).toBe(0);
-  });
-  it("sums only recorded prices for what is left and counts the rest separately", () => {
-    const progress = shoppingProgress([
-      item(1, { cost_eur: 2.1 }), item(2, { cost_eur: 3.2, checked: true }),
-      item(3, { cost_eur: 9, price_source: "baseline" }), item(4, { cost_eur: 1.15 }),
-    ]);
-    expect(progress).toEqual({ done: 1, total: 4, remainingVerifiedEur: 3.25, remainingUnpriced: 1 });
+describe("progress on the shopping screen", () => {
+  it("counts the bought lines and nothing else", () => {
+    expect(shoppingProgress([item(1), item(2, { checked: true }), item(3), item(4, { checked: true })])).toEqual({ done: 2, total: 4 });
+    expect(shoppingProgress([])).toEqual({ done: 0, total: 0 });
   });
 });

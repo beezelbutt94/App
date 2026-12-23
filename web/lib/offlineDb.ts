@@ -5,7 +5,7 @@
  * anything an earlier version stored unencrypted. The outbox holds only item ids and a ticked flag. */
 import type { CheckChange } from "@/lib/shoppingSync";
 import { generateOfflineKey, open, recordContext, seal, type Sealed } from "@/lib/offlineCrypto";
-export type OfflineStore = "prices" | "recipes" | "menus" | "groceries" | "meta";
+export type OfflineStore = "recipes" | "menus" | "groceries" | "meta";
 export type OfflineRecord = { id:string; userId:string; version:number; expiresAt:number; payload:unknown };
 type StoredRecord = { id:string; userId:string; version:number; expiresAt:number; enc:Sealed };
 export type OutboxRecord = CheckChange & { userId:string };
@@ -13,7 +13,7 @@ export const OFFLINE_DB_NAME="koshiyam-offline-v1";
 export const OFFLINE_DB_VERSION=3;
 const OUTBOX="outbox";
 const KEYS="keys";
-const STORES:OfflineStore[]=["prices","recipes","menus","groceries","meta"];
+const STORES:OfflineStore[]=["recipes","menus","groceries","meta"];
 const ALL_STORES:string[]=[...STORES,OUTBOX,KEYS];
 export function openOfflineDb(): Promise<IDBDatabase> {
  if(typeof indexedDB==="undefined") return Promise.reject(Error("IndexedDB unavailable"));

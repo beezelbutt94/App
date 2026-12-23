@@ -89,7 +89,7 @@ export async function readRetailHtml(url: string, issueKey?: string, fetcher: ty
   let next = url;
   const signal = AbortSignal.timeout(12_000);
   for (let i=0; i<3; i++) {
-    const res = await fetcher(next, { redirect: "manual", signal, headers: { Accept: "text/html", "User-Agent": "KoShiYamBrochures/1.0 (+https://koshiyam.app/broshuri)" } });
+    const res = await fetcher(next, { redirect: "manual", signal, headers: { Accept: "text/html", "User-Agent": "KoShiYamBrochures/1.0 (+https://koshiyam.app)" } });
     if (res.status >= 300 && res.status < 400) {
       const location = res.headers.get("location");
       await res.body?.cancel();

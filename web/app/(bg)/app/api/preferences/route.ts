@@ -1,5 +1,5 @@
 import { noStore, sameOrigin, userApi, limitedJson } from "@/lib/userApi";
-import { PERSONALISATION_COLUMNS, childStage, validatePreferences } from "@/lib/onboarding";
+import { LEGACY_BUDGET_EUR, PERSONALISATION_COLUMNS, childStage, validatePreferences } from "@/lib/onboarding";
 
 /** PostgREST and Postgres codes for "this column does not exist": a database that has not had the migration yet. */
 const missingColumn = (error: { code?: string; message?: string } | null) =>
@@ -14,8 +14,6 @@ export async function POST(request: Request) {
     const { data: allergens, error: ae } = await db.from("allergens").select("code");
     if (ae) throw Error("Каталогът с алергени не е достъпен.");
     const values = validatePreferences(raw, (allergens ?? []).map((a) => a.code));
-    const { data: stores, error: se } = await db.from("stores").select("id").in("id", values.preferred_store_ids).eq("is_active", true);
-    if (se || stores?.length !== values.preferred_store_ids.length) throw Error("Магазин вече не е достъпен. Избери отново.");
     const { data: old, error: oe } = await db.from("preferences").select("updated_at,diet,diet_groups,preferred_ingredients").eq("user_id", user.id).maybeSingle();
     if (oe) throw Error("Настройките не могат да се заредят.");
     if (old && raw.expected_updated_at !== old.updated_at) return Response.json({ error: "Настройките са променени от друго устройство. Презареди страницата." }, { status: 409, headers: noStore });
@@ -32,10 +30,12 @@ export async function POST(request: Request) {
       if (consent.error) throw Error("Съгласието не може да бъде записано. Опитай отново.");
     }
 
+    // A new row needs a value in the required budget column; an existing row keeps whatever it has.
     const save = async (row: Record<string, unknown>) => old
       ? db.from("preferences").update(row).eq("user_id", user.id).eq("updated_at", old.updated_at).select("updated_at").maybeSingle()
-      : db.from("preferences").insert({ ...row, user_id: user.id }).select("updated_at").single();
-    // Update only the edited fields: preserve pantry, calorie target, mixed diet groups and any omitted favorites.
+      : db.from("preferences").insert({ ...row, user_id: user.id, budget_eur: LEGACY_BUDGET_EUR }).select("updated_at").single();
+    // Update only the edited fields: preserve the calorie target, mixed diet groups, any omitted favourites and the
+    // columns this form no longer has (budget, shops, products at home), which the published Android app still reads.
     const row: Record<string, unknown> = { ...values, updated_at: new Date().toISOString() };
     let result = await save(row);
     let personalisation = true;

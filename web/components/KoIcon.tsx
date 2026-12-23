@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-export type IconName = "brand" | "calendar" | "basket" | "book" | "search" | "arrow" | "users" | "wallet" | "shield" | "store" | "chef" | "news" | "settings" | "check" | "mobile" | "mail" | "home" | "leaf" | "clock" | "lightbulb" | "menu" | "globe";
+export type IconName = "brand" | "calendar" | "basket" | "book" | "search" | "arrow" | "users" | "wallet" | "shield" | "chef" | "news" | "settings" | "check" | "mobile" | "mail" | "home" | "leaf" | "clock" | "lightbulb" | "menu" | "globe";
 const shapes: Record<IconName,ReactNode> = {
  brand:<><path d="M3.5 10.5h17l-1.6 8.5H5.1Z"/><path d="M5.3 10.5 7.2 6M18.7 10.5 16.8 6M7.5 15.6h9"/><path d="M11.8 6.6c-1-3.4 1.1-4.8 4.8-4.6-.6 2.9-2 4.3-4.8 4.6Z" fill="currentColor" stroke="none"/><path d="M10.8 7.4C8.1 6.2 6.4 3.9 7 1.8c3.1.8 4.4 2.7 3.8 5.6Z" fill="currentColor" stroke="none" opacity=".72"/></>,
  calendar:<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 15h3M14 15h2"/></>,
@@ -10,7 +10,6 @@ const shapes: Record<IconName,ReactNode> = {
  users:<><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 3 5v1"/></>,
  wallet:<><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 9h18M15 14h3"/></>,
  shield:<><path d="m12 2 8 4v6c0 5-3.3 8.1-8 10-4.7-1.9-8-5-8-10V6Z"/><path d="m9 12 2 2 4-4"/></>,
- store:<><path d="M3 10h18l-2-6H5l-2 6ZM5 10v11h14V10M9 21v-7h6v7"/></>,
  chef:<><path d="M6 14a5 5 0 0 1-1-9 5 5 0 0 1 7-1 5 5 0 0 1 7 1 5 5 0 0 1-1 9v7H6ZM6 17h12"/></>,
  news:<><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h5v5H7zM15 8h3M15 12h3M7 16h11"/></>,
  settings:<><circle cx="12" cy="12" r="3"/><path d="m12 2 2 2 3-.5 1 3 3 2-1 3 1 3-3 2-.5 3-3-.5-2 2-2-2-3 .5-.5-3-3-2 1-3-1-3 3-2 .5-3 3 .5Z"/></>,

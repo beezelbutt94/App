@@ -7,11 +7,7 @@ type Props = {
   startDate: string;
   plan: unknown;
   today: string;
-  budgetEur: number;
-  totalCostEur: number | null;
-  priceDataStale: boolean;
   safetyCheckPassed: boolean;
-  hasEstimatedPrices: boolean;
 };
 
 const mealNames: Record<string, string> = {
@@ -20,10 +16,6 @@ const mealNames: Record<string, string> = {
   dinner: "Вечеря",
   snack: "Междинно хранене",
 };
-const euro = (value: number | null) =>
-  value !== null && Number.isFinite(value)
-    ? new Intl.NumberFormat("bg-BG", { style: "currency", currency: "EUR" }).format(value)
-    : "—";
 const dayLabel = (iso: string) =>
   new Intl.DateTimeFormat("bg-BG", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" })
     .format(new Date(iso + "T12:00:00Z"));
@@ -46,9 +38,7 @@ function MealContent({ focus }: { focus: Extract<FocusDay, { kind: "today" | "up
 }
 
 /** Server-rendered summary of the signed-in user's persisted, RLS-authorized plan. */
-export default function TodayOverview({
-  menuId, startDate, plan, today, budgetEur, totalCostEur, priceDataStale, safetyCheckPassed, hasEstimatedPrices,
-}: Props) {
+export default function TodayOverview({ menuId, startDate, plan, today, safetyCheckPassed }: Props) {
   const focus = focusDay(plan, startDate, today);
   const active = focus.kind === "today" || focus.kind === "upcoming";
   return <section className={styles.overview} aria-labelledby="today-overview-title">
@@ -72,18 +62,9 @@ export default function TodayOverview({
             : "Записаният план не съдържа достатъчно данни, за да покажем храненията по дни."}
         </p>}
 
-    <dl className={styles.budget}>
-      <div><dt>Бюджет</dt><dd>{euro(budgetEur)}</dd></div>
-      <div><dt>{hasEstimatedPrices ? "Прогнозна кошница" : "Изчислена кошница"}</dt><dd>{euro(totalCostEur)}</dd></div>
-    </dl>
-    {totalCostEur !== null && Number.isFinite(totalCostEur) && totalCostEur > budgetEur &&
-      <p role="alert" className={styles.warning}>Изчислената кошница надхвърля зададения бюджет. Провери пълния план.</p>}
     {!safetyCheckPassed &&
       <p role="status" className={styles.warning}>Автоматичната проверка на хранителните ограничения не е потвърдена за това меню.</p>}
-    {hasEstimatedPrices && <p role="status" className={styles.warning}>Част от цените в тази кошница са ориентировъчни или непотвърдени. Показаната сума не е гарантирана цена на касата.</p>}
-    {priceDataStale &&
-      <p role="status" className={styles.warning}>Някои цени са ориентировъчни или остарели. Провери ги преди покупка.</p>}
-    <p className={styles.disclaimer}>Преди готвене и пазаруване винаги проверявай етикетите за алергени и действителните магазинни цени.</p>
+    <p className={styles.disclaimer}>Преди готвене и пазаруване винаги проверявай етикетите за алергени.</p>
 
     <div className={styles.actions}>
       <Link className={styles.primary} href={"/app/menus/" + menuId}>Отвори рецептите</Link>

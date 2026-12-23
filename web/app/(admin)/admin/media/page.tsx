@@ -17,8 +17,8 @@ export default async function AdminMedia({searchParams}: {
   const notice=(await searchParams).notice;
   return <main className="wrap admin" id="main-content">
     <p><Link href="/admin">← Admin dashboard</Link></p>
-    <h1>Videos & Brochures</h1>
-    <p>Само администратор може да публикува. Брошурите изискват валиден период и автоматично се скриват след изтичането му.</p>
+    <h1>Videos</h1>
+    <p>Само администратор може да публикува. Видео с период на валидност се скрива автоматично след изтичането му.</p>
     {error && <p role="alert">Медийните записи не могат да се прочетат.</p>}
     {notice==="draft"&&<p role="status">Черновата е създадена. Публикувай след проверка.</p>}
     {notice==="saved"&&<p role="status">Статусът е актуализиран.</p>}
@@ -26,10 +26,6 @@ export default async function AdminMedia({searchParams}: {
     {notice==="invalid"&&<p role="alert">Невалидни данни или източник.</p>}
     <section className="block"><h2>Ново съдържание</h2>
       <form action={submitEditorialAsset} className="form">
-        <label htmlFor="media-kind">Тип</label>
-        <select id="media-kind" name="kind" required>
-          <option value="video">Видео</option><option value="brochure">Брошура</option>
-        </select>
         <label htmlFor="media-title">Заглавие</label>
         <input id="media-title" name="title" minLength={5} maxLength={180} required/>
         <label htmlFor="media-description">Описание</label>
@@ -38,9 +34,9 @@ export default async function AdminMedia({searchParams}: {
         <input id="media-source" name="source_label" minLength={2} maxLength={150} required/>
         <label htmlFor="media-url">Официален HTTPS адрес</label>
         <input id="media-url" name="source_url" type="url" pattern="https://.*" required/>
-        <label htmlFor="media-start">Валидност от (задължително за брошури)</label>
+        <label htmlFor="media-start">Валидност от (по избор)</label>
         <input id="media-start" name="valid_from" type="date"/>
-        <label htmlFor="media-end">Валидност до (задължително за брошури)</label>
+        <label htmlFor="media-end">Валидност до (по избор)</label>
         <input id="media-end" name="valid_to" type="date"/>
         <button type="submit">Запази като чернова</button>
       </form>

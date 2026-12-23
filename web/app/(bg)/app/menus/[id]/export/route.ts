@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { groceryCsv, type ExportLine } from "@/lib/mealPlanView";
+import { LIST_COLUMNS, listCsv, listItems } from "@/lib/ingredientList";
 import { sessionClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 
+/** The menu's list as a spreadsheet file: each ingredient, the amount the recipes need, and whether it is bought. */
 export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   if (!uuid.test(id)) return new NextResponse("Not found", { status: 404 });
@@ -19,12 +20,10 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
   if (!menu) return new NextResponse("Not found", { status: 404 });
 
   const { data, error, count } = await db.from("grocery_items")
-    .select("display_name,quantity_needed,unit,packs,cost_eur,checked,price_source", { count: "exact" })
-    .eq("menu_id", id).order("display_name").range(0, 500);
+    .select(LIST_COLUMNS, { count: "exact" }).eq("menu_id", id).order("id").range(0, 500);
   if (error || data === null || count === null) return new NextResponse("Export unavailable", { status: 503 });
-  if (count > data.length) return new NextResponse("Too many grocery items for a complete CSV export", { status: 422 });
-  const file = groceryCsv(data as ExportLine[]);
-  return new NextResponse(file, {
+  if (count > data.length) return new NextResponse("Too many list items for a complete CSV export", { status: 422 });
+  return new NextResponse(listCsv(listItems(data)), {
     status: 200,
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

@@ -7,10 +7,6 @@ export interface Metrics {
   menus_7d: number; menus_failed_7d: number; ai_cost_usd_30d: number; ai_cost_usd_per_menu_30d: number;
   open_errors_24h: number;
 }
-export interface ScraperHealth {
-  source: string; chain_code: string; runs: number; ok: number; degraded: number; failed: number;
-  success_rate: number | null; last_ok: string | null; last_error: string | null;
-}
 export interface UserCost {
   user_id: string | null; email: string | null; menus: number; calls: number;
   input_tokens: number; output_tokens: number; cost_usd: number;
@@ -20,24 +16,14 @@ export interface ErrorGroup {
   count: number; first_seen: string; last_seen: string; ids: number[];
 }
 export interface FailedEvent { id: string; type: string; received_at: string; error: string | null }
+/** What the dashboard shows of the infrastructure: the database size and its largest tables. */
 export interface InfraMetrics {
   database_bytes: number;
   tables: { name: string; rows: number; bytes: number }[];
-  scraper_24h: { bytes: number; proxy_bytes: number; rows_written: number; rows_unchanged: number };
-  scraper_30d: { bytes: number; proxy_bytes: number };
-  stores_by_chain: Record<string, number>;
-  stores_without_location: number;
-  open_store_requests: number;
 }
-export interface StoreRequest { id: number; chain_code: string | null; city: string; note: string | null; created_at: string }
 export interface SupportTicket {
   id: number; user_id: string; category: string; tag: string; message: string; menu_id: string | null;
   recipe_name: string | null; app_version: string | null; device: string | null; locale: string | null; created_at: string;
-}
-
-export interface QuarantinedPrice {
-  id: number; observed_at: string; quarantine_reason: string | null;
-  products: { raw_name: string; chain_code: string } | null;
 }
 
 export const TICKET_TAGS = ["billing", "bad_recipe", "store_data", "app_bug", "other"] as const;
@@ -119,14 +105,11 @@ export async function adminApi(path: string, body?: Record<string, unknown>): Pr
 
 interface AdminSnapshot {
   metrics: Metrics;
-  scrapers: ScraperHealth[];
   costs: UserCost[];
   errors: { id: number; created_at: string; source: string; level: string; route: string | null; message: string; fingerprint: string }[];
   events: FailedEvent[];
   infra: InfraMetrics;
-  requests: StoreRequest[];
   tickets: SupportTicket[];
-  glitches: QuarantinedPrice[];
 }
 
 export async function loadDashboard() {
@@ -134,21 +117,16 @@ export async function loadDashboard() {
   // display account-wide Stripe charges: the connected Stripe account hosts other products.
   const raw = await adminApi("/api/health?admin=dashboard");
   const data = raw as AdminSnapshot;
+  // КоШиЯм only makes recipes: whatever the API still sends about price collection (scraper runs, shops,
+  // quarantined prices, shop requests) is neither read nor shown.
   return {
     metrics: data.metrics,
-    scrapers: data.scrapers ?? [],
     costs: data.costs ?? [],
     errors: groupErrors(data.errors ?? []),
     failedEvents: data.events ?? [],
-    infra: data.infra,
-    storeRequests: data.requests ?? [],
+    infra: { database_bytes: Number(data.infra?.database_bytes ?? 0), tables: data.infra?.tables ?? [] },
     tickets: data.tickets ?? [],
-    glitches: data.glitches ?? [],
   };
-}
-
-export async function resolveStoreRequest(id: number, status: "added" | "rejected") {
-  await adminApi("/api/health?admin=action", { action: "resolve_store_request", id, status });
 }
 
 export async function resolveTicket(id: number, note: string | null) {

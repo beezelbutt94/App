@@ -46,7 +46,7 @@ export default async function AdminBlog({ searchParams }: { searchParams: Promis
       otherwise it waits here. Publishing or withdrawing changes both languages and is recorded in the audit log.</p>
     {error && <p role="alert">The blog tables cannot be read. Apply the migration <code>20261113090000_blog_posts.sql</code>; until then the site shows the shipped articles.</p>}
     {params.notice && NOTICE[params.notice] && <p role={params.notice === "error" || params.notice === "invalid" ? "alert" : "status"}>{NOTICE[params.notice]}</p>}
-    <nav className="catalog-tabs" aria-label="Article status">{(Object.keys(TABS) as (keyof typeof TABS)[]).map((k) =>
+    <nav className="admin-tabs" aria-label="Article status">{(Object.keys(TABS) as (keyof typeof TABS)[]).map((k) =>
       <Link key={k} href={`/admin/blog?tab=${k}`} aria-current={k === tab ? "page" : undefined} className="btn secondary">{TABS[k]} ({counts[k] ?? 0})</Link>)}
     </nav>
     <section className="block">

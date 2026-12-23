@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
 import { directoryIssues, readRetailHtml, parseValidity, pickBrochures } from "../src/brochures.js";
 import { issueLink, STORES } from "../src/brochure-sources.js";
 
 describe("real issue identification", () => {
-  it("uses the same source rules in the two independently built projects", () => {
-    const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
-    expect(read("../src/brochure-sources.ts")).toBe(read("../../web/lib/brochure-sources.ts"));
-  });
   it("keeps all directories accessible without assigning them edition dates", () => {
     for (const store of Object.values(STORES)) expect(issueLink(store.directory)).toBeNull();
     expect(STORES.tmarket.directory).toBe("https://tmarket.bg/#brochure");

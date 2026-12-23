@@ -167,30 +167,28 @@ export const SEED_POSTS: Record<string, unknown>[] = [
   ], {
     bg: {
       slug: "istinsko-sirene-ili-imitirasht-produkt", title: "Истинско сирене или имитиращ продукт?",
-      summary: "Как да прочетеш етикета на бялото саламурено сирене и защо цената понякога казва повече от вкуса.",
+      summary: "Как да прочетеш етикета на бялото саламурено сирене и защо името и съставът казват повече от вкуса.",
       key_points: ["Името на продукта и съставът на етикета са най-сигурната проверка.", "Имитиращите продукти съдържат растителни мазнини вместо млечна мазнина и трябва да са обозначени така.", "Вкъщи разликата трудно се хваща — разчитай на етикета."],
       sections: [
         { heading: "Започни от името", paragraphs: ["Истинското бяло саламурено сирене се продава с това име. Продукт с растителни мазнини не може да се нарича сирене и трябва ясно да е обозначен като имитиращ продукт. Сирене с повече вода носи наименованието „саламурено сирене с повишено водно съдържание“ и посочва процента."] },
         { heading: "После съставът", paragraphs: ["В сиренето има мляко, сол, закваска и ензим за сирене (понякога и калциев хлорид). Ако в състава видиш растителна мазнина, палмово масло или нишесте, това не е сирене."] },
-        { heading: "Цената като сигнал", paragraphs: ["За килограм сирене са нужни няколко литра мляко. Ако цената е подозрително ниска спрямо обичайната, прочети етикета два пъти."] },
         { heading: "На щанда за насипно", paragraphs: ["При продажба на килограм информацията трябва да е изписана до продукта. Попитай продавача за наименованието и състава, ако не ги виждаш."] },
         { heading: "Съхранение", paragraphs: ["Дръж сиренето в саламурата, в затворен съд в хладилника. Ако саламурата е малко, добави леко подсолена преварена и охладена вода."] },
       ],
-      quick_tips: ["Име + състав + цена: трите проверки отнемат 10 секунди.", "При съмнение снимай етикета и сравни у дома.", "В КоШиЯм можеш да маркираш продукти, които не харесваш, и да не ги виждаш в менюто."],
+      quick_tips: ["Име + състав: двете проверки отнемат 10 секунди.", "При съмнение снимай етикета и сравни у дома.", "В КоШиЯм можеш да маркираш продукти, които не харесваш, и да не ги виждаш в менюто."],
       fun_fact: "Експерти по контрол на храните казват, че у дома имитиращият продукт трудно се различава по вид — затова етикетът е най-добрият ти инструмент.",
     },
     en: {
       slug: "bulgarian-white-cheese-real-or-imitation", title: "White brine cheese: real cheese or an imitation?",
-      summary: "How to read the label of Bulgarian-style white brine cheese and why the price sometimes says more than the taste.",
+      summary: "How to read the label of Bulgarian-style white brine cheese and why the name and the ingredients say more than the taste.",
       key_points: ["The product name and the ingredients are the surest check.", "Imitation products use vegetable fats instead of milk fat and must say so.", "At home the difference is hard to spot, so trust the label."],
       sections: [
         { heading: "Start with the name", paragraphs: ["Real white brine cheese is sold under that name. A product made with vegetable fats may not be called cheese and must be clearly labelled as an imitation product. In Bulgaria, cheese with extra water is named as such and states its water percentage."] },
         { heading: "Then the ingredients", paragraphs: ["Cheese contains milk, salt, starter culture and rennet (sometimes calcium chloride). If you see vegetable fat, palm oil or starch, it is not cheese."] },
-        { heading: "Price as a signal", paragraphs: ["A kilogram of cheese takes several litres of milk. If the price is suspiciously low compared with usual, read the label twice."] },
         { heading: "At the deli counter", paragraphs: ["When cheese is sold by weight, the information must be displayed next to it. Ask for the name and ingredients if you cannot see them."] },
         { heading: "Storage", paragraphs: ["Keep the cheese in its brine, in a closed container in the fridge. If there is little brine, top it up with lightly salted boiled and cooled water."] },
       ],
-      quick_tips: ["Name + ingredients + price: the three checks take ten seconds.", "If in doubt, photograph the label and compare at home.", "In KoShiYam you can mark foods you dislike so they stay off your menu."],
+      quick_tips: ["Name + ingredients: the two checks take ten seconds.", "If in doubt, photograph the label and compare at home.", "In KoShiYam you can mark foods you dislike so they stay off your menu."],
       fun_fact: "Food-control experts say an imitation product is hard to tell apart by look at home, which is why the label is your best tool.",
     },
   }),
@@ -212,7 +210,7 @@ export const SEED_POSTS: Record<string, unknown>[] = [
         { heading: "Докато готвиш", paragraphs: ["Ползвай отделна дъска и нож за сурово месо. Мий ръцете си със сапун поне 20 секунди, след като докоснеш суровото пиле. Размразявай в хладилника, не на плота."] },
         { heading: "Кога е готово", paragraphs: ["Цветът лъже. Сигурният начин е термометър: поне 74 °C в най-дебелата част, без да опира в костта."] },
       ],
-      quick_tips: ["Кухненски термометър струва малко и спестява много притеснения.", "Сготвеното пиле прибери в хладилника до два часа.", "Остатъците ги затопли добре, докато станат горещи навсякъде."],
+      quick_tips: ["С кухненски термометър знаеш кога пилето е готово, без да гадаеш.", "Сготвеното пиле прибери в хладилника до два часа.", "Остатъците ги затопли добре, докато станат горещи навсякъде."],
       fun_fact: "Бактерията кампилобактер, която често се среща по суровото пиле, се унищожава напълно при правилно сготвяне — затова термометърът е по-важен от мивката.",
     },
     en: {
@@ -226,7 +224,7 @@ export const SEED_POSTS: Record<string, unknown>[] = [
         { heading: "While cooking", paragraphs: ["Use a separate board and knife for raw meat. Wash your hands with soap for at least 20 seconds after touching raw chicken. Thaw it in the fridge, not on the counter."] },
         { heading: "When is it done", paragraphs: ["Colour can mislead. The sure way is a thermometer: at least 74 °C (165 °F) in the thickest part, not touching the bone."] },
       ],
-      quick_tips: ["A kitchen thermometer costs little and saves a lot of worry.", "Refrigerate cooked chicken within two hours.", "Reheat leftovers until they are steaming hot all the way through."],
+      quick_tips: ["With a kitchen thermometer you know when the chicken is done, without guessing.", "Refrigerate cooked chicken within two hours.", "Reheat leftovers until they are steaming hot all the way through."],
       fun_fact: "Campylobacter, a bacterium often found on raw chicken, is destroyed completely by proper cooking, which is why the thermometer matters more than the sink.",
     },
   }),
@@ -248,7 +246,7 @@ export const SEED_POSTS: Record<string, unknown>[] = [
         { heading: "Чекмеджетата", paragraphs: ["Зеленчуците и плодовете обичат малко по-високата влажност там. Дръж ги отделно от суровото месо."] },
         { heading: "Не го претъпквай", paragraphs: ["Въздухът трябва да циркулира, за да охлажда равномерно. Претъпканият хладилник е по-топъл, отколкото показва настройката."] },
       ],
-      quick_tips: ["Термометър за хладилник е най-евтиното подобрение в кухнята.", "Остави горещата храна да изстине до около час, преди да я прибереш.", "Веднъж седмично — бърз преглед: какво трябва да се изяде първо?"],
+      quick_tips: ["Термометърът за хладилник е най-лесното подобрение в кухнята.", "Остави горещата храна да изстине до около час, преди да я прибереш.", "Веднъж седмично — бърз преглед: какво трябва да се изяде първо?"],
       fun_fact: "Хлябът не обича хладилника — там остарява по-бързо. Най-добре е на сухо и хладно, а ако няма да го изядеш скоро, във фризера.",
     },
     en: {
@@ -262,7 +260,7 @@ export const SEED_POSTS: Record<string, unknown>[] = [
         { heading: "The drawers", paragraphs: ["Vegetables and fruit like the slightly higher humidity there. Keep them apart from raw meat."] },
         { heading: "Don't overfill it", paragraphs: ["Air has to circulate to cool evenly. A crammed fridge is warmer than its setting suggests."] },
       ],
-      quick_tips: ["A fridge thermometer is the cheapest kitchen upgrade.", "Let hot food cool for up to about an hour before putting it away.", "Once a week, a quick check: what needs eating first?"],
+      quick_tips: ["A fridge thermometer is the easiest kitchen upgrade.", "Let hot food cool for up to about an hour before putting it away.", "Once a week, a quick check: what needs eating first?"],
       fun_fact: "Bread does not like the fridge: it goes stale faster there. A cool, dry place is best, or the freezer if you won't eat it soon.",
     },
   }),
@@ -304,33 +302,60 @@ export const SEED_POSTS: Record<string, unknown>[] = [
   ...article("tricks", "ten-minute-sunday-plan", "2026-11-13T08:30:00Z", null, ["КоШиЯм", "app", "планиране"], [], {
     bg: {
       slug: "nedelniyat-plan-za-10-minuti", title: "Неделният план за 10 минути (и седмица без „Ко ши ям?“)",
-      summary: "Как да подредиш цялата седмица с КоШиЯм, докато изстине кафето: промоции, размяна на ястия и списък, който сам се събира.",
-      key_points: ["Настрой домакинството веднъж — после само преглеждаш.", "Не ти харесва ястие? Смени го с ново или със своя рецепта.", "Списъкът за пазаруване се събира сам, по магазини."],
+      summary: "Как да подредиш цялата седмица с КоШиЯм, докато изстине кафето: меню с рецепти, размяна на ястия и списък, който сам се събира.",
+      key_points: ["Настрой домакинството веднъж — после само преглеждаш.", "Не ти харесва ястие? Смени го с ново или със своя рецепта.", "Списъкът за пазаруване се събира сам от рецептите."],
       sections: [
-        { heading: "Минута 1–2: веднъж завинаги", paragraphs: ["В настройките въведи хората вкъщи, децата и възрастта им, бюджета, алергиите и любимите магазини. Добави и какво вече имаш в килера — менюто първо ще използва него."] },
-        { heading: "Минута 3–5: менюто", paragraphs: ["Създай менюто за седмицата. Ястията с продукти в промоция идват първи, а порциите са съобразени с целта ти — балансирано, отслабване, качване на тегло или по-евтино пазаруване."] },
+        { heading: "Минута 1–2: веднъж завинаги", paragraphs: ["В настройките въведи хората вкъщи, децата и възрастта им, режима на хранене и алергиите. Добави любимите продукти и тези, които не искате — менюто се съобразява с тях."] },
+        { heading: "Минута 3–5: менюто", paragraphs: ["Създай менюто за седмицата — ти избираш за колко дни и по колко хранения на ден. Порциите са съобразени с целта ти: балансирано меню, отслабване или качване на тегло."] },
         { heading: "Минута 6–7: размяна", paragraphs: ["Ястие, което не ти се яде тази седмица, сменяш с едно докосване — с ново предложение или с рецепта от твоята книга. Харесаните ястия закачи в книгата за следващия път."] },
-        { heading: "Минута 8–10: списъкът", paragraphs: ["Отвори списъка за пазаруване: количествата са сметнати в цели опаковки, подредени по магазини. Бутонът за посоки отваря Google Maps до най-близкия магазин."] },
+        { heading: "Минута 8–10: списъкът", paragraphs: ["Отвори списъка за пазаруване: продуктите от всички рецепти са събрани на едно място, с количествата за твоето домакинство. Отмятай ги, докато пазаруваш."] },
       ],
-      quick_tips: ["Сложи напомняне за неделя сутрин — навикът прави половината работа.", "Сканирай картите за лоялност в „Карти“ и не ги търси на касата.", "Децата имат собствено мнение? Отбележи какво не ядат — изчезва от общите ястия."],
-      fun_fact: "Изследванията за хранителните отпадъци сочат планирането на покупките като един от най-лесните начини да изхвърляме по-малко храна — а изхвърлена храна са изхвърлени пари.",
+      quick_tips: ["Сложи напомняне за неделя сутрин — навикът прави половината работа.", "Отпечатай менюто или го отвори на телефона — запазеното меню се вижда и без интернет.", "Децата имат собствено мнение? Отбележи какво не ядат — изчезва от общите ястия."],
+      fun_fact: "Изследванията за хранителните отпадъци сочат планирането на покупките като един от най-лесните начини да изхвърляме по-малко храна.",
     },
     en: {
       slug: "the-ten-minute-sunday-plan", title: "The 10-minute Sunday plan (and a week without \"what's for dinner?\")",
-      summary: "How to plan the whole week with KoShiYam before your coffee cools: offers, meal swaps and a shopping list that writes itself.",
-      key_points: ["Set up your household once; after that you only review.", "Don't fancy a dish? Swap it for a new one or your own recipe.", "The shopping list builds itself, grouped by store."],
+      summary: "How to plan the whole week with KoShiYam before your coffee cools: a menu with recipes, meal swaps and a shopping list that writes itself.",
+      key_points: ["Set up your household once; after that you only review.", "Don't fancy a dish? Swap it for a new one or your own recipe.", "The shopping list builds itself from the recipes."],
       sections: [
-        { heading: "Minutes 1–2: once and for all", paragraphs: ["In settings, enter the people at home, the children and their ages, your budget, allergies and favourite stores. Add what is already in your pantry: the menu uses it first."] },
-        { heading: "Minutes 3–5: the menu", paragraphs: ["Create the week's menu. Dishes with discounted ingredients come first, and portions follow your goal: balanced, losing weight, gaining weight or spending less."] },
+        { heading: "Minutes 1–2: once and for all", paragraphs: ["In settings, enter the people at home, the children and their ages, your diet and allergies. Add your favourite foods and the ones you do not want: the menu takes them into account."] },
+        { heading: "Minutes 3–5: the menu", paragraphs: ["Create the week's menu: you choose how many days and how many meals a day. Portions follow your goal: a balanced menu, losing weight or gaining weight."] },
         { heading: "Minutes 6–7: swaps", paragraphs: ["A dish you don't feel like this week is one tap away from a new suggestion or a recipe from your book. Pin the ones you love to the book for next time."] },
-        { heading: "Minutes 8–10: the list", paragraphs: ["Open the shopping list: quantities are worked out in whole packs and grouped by store. The directions button opens Google Maps to the nearest store."] },
+        { heading: "Minutes 8–10: the list", paragraphs: ["Open the shopping list: the ingredients from every recipe are added up in one place, with amounts for your household. Tick them off as you shop."] },
       ],
-      quick_tips: ["Set a Sunday-morning reminder: the habit does half the work.", "Add your loyalty cards under Cards so you never hunt for them at the till.", "Kids with opinions? Mark what they won't eat and it leaves the shared dishes."],
-      fun_fact: "Food-waste research points to planning your shopping as one of the easiest ways to throw away less food, and wasted food is wasted money.",
+      quick_tips: ["Set a Sunday-morning reminder: the habit does half the work.", "Print the menu or open it on your phone: a saved menu is available offline too.", "Kids with opinions? Mark what they won't eat and it leaves the shared dishes."],
+      fun_fact: "Food-waste research points to planning your shopping as one of the easiest ways to throw away less food.",
     },
   }),
 
   // ------------------------------------------------------------------------------------------------ maintenance
+  ...article("maintenance", "release-recipes-only", "2026-12-21T09:00:00Z", null, ["improvement", "меню", "рецепти"], [], {
+    bg: {
+      slug: "koshiyam-veche-e-samo-za-menyuta-i-retsepti", title: "КоШиЯм вече е само за менюта и рецепти",
+      summary: "Сайтът вече прави едно нещо: меню с рецепти според това, което домакинството ти иска. Цените, магазините, брошурите, картите за лоялност и бюджетът са премахнати.",
+      key_points: ["Казваш кой ще яде, за колко дни и как се храните — получаваш меню с рецепти.", "Списъкът за пазаруване показва продуктите и количествата, без цени и без магазини.", "Смяната на ястие, книгата с рецепти, менюто без интернет и печатът остават."],
+      sections: [
+        { heading: "Какво прави КоШиЯм сега", paragraphs: ["В настройките казваш кой ще яде — възрастни и деца, за колко дни и по колко хранения на ден, как се храните, кои продукти обичате и кои не искате, каква е целта и какъв вид меню предпочитате. КоШиЯм съставя меню с рецепти: съставки с количества и стъпки за готвене.", "Към менюто има списък на продуктите от всички рецепти, с количествата за твоето домакинство."] },
+        { heading: "Какво премахнахме", paragraphs: ["Премахнати са цените на продуктите, изборът на магазини и търсенето на магазини наблизо, седмичните брошури, картите за лоялност, бюджетът, списъкът „какво имам вкъщи“ и търсенето на продукти в онлайн магазини. Менюто вече не зависи от промоции и от бюджет."] },
+        { heading: "Какво остава", paragraphs: ["Смяната на ястие с ново предложение или с рецепта от твоята книга, книгата с рецепти, менютата за бебета и малки деца, споделянето на менюто с домакинството, менюто без интернет и печатът работят както досега."] },
+        { heading: "Запазените данни и приложението за Android", paragraphs: ["Данните, въведени преди — избрани магазини, карти за лоялност, продукти вкъщи и бюджет — остават в профила ти, докато не изтриеш профила или не поискаш да ги изтрием. Сайтът вече не ги показва и не ги използва. Как да поискаш изтриване е описано в Политиката за поверителност.", "Версия 1.4.0 на приложението за Android още показва екраните за магазини, бюджет и карти до следващото си обновяване. Менюто в приложението вече се съставя по същия начин, както в сайта."] },
+      ],
+      quick_tips: ["Отвори „Настройки“ и прегледай любимите продукти и тези, които не искате — менюто се съобразява с тях.", "Не ти допада ястие? Смени го — списъкът се обновява сам."],
+    },
+    en: {
+      slug: "koshiyam-is-now-for-menus-and-recipes-only", title: "KoShiYam is now for menus and recipes only",
+      summary: "The site now does one thing: a menu with recipes built on what your household wants. Prices, shops, brochures, loyalty cards and the budget have been removed.",
+      key_points: ["Say who is eating, for how many days and how you eat, and get a menu with recipes.", "The shopping list shows ingredients and amounts, with no prices and no shops.", "Meal swaps, the recipe book, the offline menu and printing stay."],
+      sections: [
+        { heading: "What KoShiYam does now", paragraphs: ["In settings you say who is eating (adults and children), for how many days and how many meals a day, how you eat, which foods you like and which you do not want, your goal and the kind of menu you prefer. KoShiYam builds a menu with recipes: ingredients with amounts and cooking steps.", "The menu comes with a list of the ingredients from every recipe, with amounts for your household."] },
+        { heading: "What we removed", paragraphs: ["Product prices, choosing shops and finding shops nearby, the weekly brochures, loyalty cards, the budget, the \"what I have at home\" list and product search in online shops have been removed. The menu no longer depends on offers or on a budget."] },
+        { heading: "What stays", paragraphs: ["Swapping a dish for a new suggestion or a recipe from your book, the recipe book, the menus for babies and toddlers, sharing the menu with your household, the offline menu and printing work as before."] },
+        { heading: "Saved data and the Android app", paragraphs: ["Data you entered earlier (chosen shops, loyalty cards, foods at home and the budget) stays in your account until you delete the account or ask us to delete it. The website no longer shows or uses it. The Privacy Policy explains how to ask for deletion.", "Version 1.4.0 of the Android app still shows the screens for shops, the budget and cards until its next update. The menu you get in the app is now built the same way as on the website."] },
+      ],
+      quick_tips: ["Open Settings and review your favourite foods and the ones you do not want: the menu takes them into account.", "Don't fancy a dish? Swap it and the list updates itself."],
+    },
+  }),
+
   ...article("maintenance", "release-blog-download-page", "2026-11-13T05:00:00Z", null, ["feature", "блог", "android"], [], {
     bg: {
       slug: "nov-blog-stranitsa-za-izteglyane-i-oshte", title: "Нов блог с три раздела, страница за изтегляне и още",
@@ -360,11 +385,10 @@ export const SEED_POSTS: Record<string, unknown>[] = [
     bg: {
       slug: "novo-menyu-tseli-detski-menyuta-kniga-s-retsepti", title: "Ново: меню по цел, детски менюта и книга с рецепти",
       summary: "Най-голямото обновление досега: менюто следва целта ти, бебетата и малките деца получават свои менюта, а книгата с рецепти приема връзки от интернет.",
-      key_points: ["Избираш цел: балансирано, отслабване, качване на тегло или по-евтино.", "Отделни менюта за бебета (6–11 месеца) и малки деца (1–2 години).", "Рецепти от връзка, лични рецепти и смяна на ястие с рецепта от книгата."],
+      key_points: ["Избираш цел: балансирано, отслабване или качване на тегло.", "Отделни менюта за бебета (6–11 месеца) и малки деца (1–2 години).", "Рецепти от връзка, лични рецепти и смяна на ястие с рецепта от книгата."],
       sections: [
         { heading: "Менюто следва целта ти", paragraphs: ["Порциите за възрастните се съобразяват с целта, а стилът може да е балансиран, с по-малко захар или с повече витамини. Тофу вече се появява само ако го искаш или ако храненето ти е вегетарианско или веганско."] },
         { heading: "Децата", paragraphs: ["За бебета до 6 месеца не се планира твърда храна. От 6 до 11 месеца има бебешко меню, от 1 до 2 години — меню за малки деца, а от 3 години нагоре децата ядат от общите ястия с подходяща порция. Можеш да отбележиш и какво децата не ядат."] },
-        { heading: "Промоциите първо, магазини наблизо", paragraphs: ["Ястията с продукти в промоция идват първи, а празнините се запълват после. Изборът на магазин показва най-близките до теб и бутон за посоки в Google Maps."] },
         { heading: "Книгата с рецепти", paragraphs: ["Записвай свои рецепти, закачай харесаните от менюто и постави връзка към рецепта от интернет — тя се подрежда автоматично. Ястие от менюто можеш да смениш с ново предложение или с рецепта от книгата."] },
         { heading: "Профил и плащания", paragraphs: ["Проверени и довършени са входът, входът с Google, регистрацията, забравената парола, смяната на имейл и парола, изходът, абонаментът и прекратяването му."] },
       ],
@@ -373,11 +397,10 @@ export const SEED_POSTS: Record<string, unknown>[] = [
     en: {
       slug: "new-menu-goals-children-menus-recipe-book", title: "New: menus by goal, children's menus and a recipe book",
       summary: "Our biggest update yet: the menu follows your goal, babies and toddlers get their own menus and the recipe book accepts links from the web.",
-      key_points: ["Pick a goal: balanced, lose weight, gain weight or spend less.", "Separate menus for babies (6–11 months) and toddlers (1–2 years).", "Recipes from a link, your own recipes and swapping a dish for one from your book."],
+      key_points: ["Pick a goal: balanced, lose weight or gain weight.", "Separate menus for babies (6–11 months) and toddlers (1–2 years).", "Recipes from a link, your own recipes and swapping a dish for one from your book."],
       sections: [
         { heading: "The menu follows your goal", paragraphs: ["Adult portions follow your goal, and the style can be balanced, lower in sugar or richer in vitamins. Tofu now appears only if you want it or if you eat vegetarian or vegan."] },
         { heading: "Children", paragraphs: ["No solid food is planned for babies under 6 months. From 6 to 11 months there is a baby menu, from 1 to 2 years a toddler menu, and from 3 years children eat the family dishes in a suitable portion. You can also mark what the children won't eat."] },
-        { heading: "Offers first, stores nearby", paragraphs: ["Dishes with discounted ingredients come first and gaps are filled afterwards. Choosing stores shows the ones nearest to you with a Google Maps directions button."] },
         { heading: "The recipe book", paragraphs: ["Save your own recipes, pin dishes you liked from the menu and paste a link to a recipe on the web: it is laid out automatically. Any dish on the menu can be swapped for a new suggestion or a recipe from your book."] },
         { heading: "Account and payments", paragraphs: ["Sign-in, Google sign-in, sign-up, forgotten password, changing email and password, sign-out, subscribing and cancelling were checked and finished."] },
       ],

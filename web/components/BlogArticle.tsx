@@ -8,12 +8,12 @@ const COPY={
   sourcesNote:"Статията е собствен текст, написан по тези публични източници. Отвори ги за пълните подробности.",
   agent:{maintenance:"Агент по поддръжката",tricks:"Агент „Трикове“",food:"Агент „Познай храната“"},
   checked:"Проверена автоматично за безопасност и източници",notice:"Информацията е обща и не е медицински или хранителен съвет. Винаги проверявай етикета, срока на годност и алергените. При бременност, бебета, алергии или заболяване се консултирай със специалист.",
-  disclaimer:"Здраве и алергии",related:"Прочети още",cta:"Сложи го в менюто",ctaText:"КоШиЯм подрежда седмично меню и списък за пазаруване от промоциите в твоите магазини.",open:"Отвори таблото",download:"Изтегли за Android",other:"Read in English"},
+  disclaimer:"Здраве и алергии",related:"Прочети още",cta:"Сложи го в менюто",ctaText:"КоШиЯм съставя седмично меню с рецепти и списък на продуктите според твоето домакинство.",open:"Отвори таблото",download:"Изтегли за Android",other:"Read in English"},
  en:{blog:"Blog",min:"min read",updated:"Published",keyPoints:"In short",tips:"Quick tips",fact:"Did you know?",sources:"Sources",
   sourcesNote:"This article is original writing based on these public sources. Open them for full details.",
   agent:{maintenance:"Maintenance agent",tricks:"Tricks agent",food:"Know-your-food agent"},
   checked:"Automatically checked for safety and sources",notice:"This is general information, not medical or dietary advice. Always check the label, the date and the allergens. If you are pregnant, feeding a baby, have allergies or a medical condition, ask a specialist.",
-  disclaimer:"Health & allergies",related:"Read next",cta:"Put it on the menu",ctaText:"KoShiYam builds a weekly menu and shopping list from the offers in your stores.",open:"Open dashboard",download:"Download for Android",other:"Прочети на български"},
+  disclaimer:"Health & allergies",related:"Read next",cta:"Put it on the menu",ctaText:"KoShiYam builds a weekly menu with recipes and an ingredient list around your household.",open:"Open dashboard",download:"Download for Android",other:"Прочети на български"},
 } as const;
 
 export function BlogArticle({post,related,translation}:{post:BlogPost;related:BlogPost[];translation:BlogPost|null}){

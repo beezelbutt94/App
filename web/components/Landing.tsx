@@ -6,50 +6,50 @@ import {KoIcon,type IconName} from "./KoIcon";
 
 const WORDS={
  bg:{
-  eyebrow:"ТВОЯТ ПОМОЩНИК ЗА МЕНЮ И ПОКУПКИ",
+  eyebrow:"МЕНЮ И РЕЦЕПТИ ЗА ТВОЕТО ДОМАКИНСТВО",
   title:"Ко ши ям",titleHighlight:"тази седмица?",
-  lead:"Планирай седмичното меню според семейния бюджет. Избери какво да сготвиш, виж какво има в брошурите и събери продуктите в един списък за пазаруване.",
-  under:"Един профил за уеб и Android. Изборът ти на магазини, домакинство и хранителни ограничения остава свързан.",
+  lead:"Кажи кой ще яде, за колко дни и по колко хранения на ден. Получаваш меню с рецепти според режима на хранене и любимите ви храни — и списък на продуктите, които ще ти трябват.",
+  under:"Един профил за уеб и Android. Домакинството, предпочитанията и хранителните ограничения остават свързани.",
   demo:"Илюстративен преглед · не е реално меню",week:"Твоята седмица",today:"ДНЕС",meal:"Пилешко с ориз и зеленчуци",mealNote:"Примерна идея · не е генерирана рецепта",
-  shopping:"Моят списък",shoppingSub:"Всичко за готвене на едно място",budget:"Моят бюджет",budgetSub:"Виж разходите и ориентировъчните цени",
-  featureTitle:"Всичко за седмицата — на едно място",featureLead:"От идеята за вечеря до списъка в магазина. Избираш според домакинството си, вместо да започваш от нулата всеки ден.",
+  shopping:"Моят списък",shoppingSub:"Продуктите за рецептите, с количества",book:"Моите рецепти",bookSub:"Запази ястията, които харесвате",
+  featureTitle:"Всичко за седмицата — на едно място",featureLead:"От идеята за вечеря до списъка с продукти. Избираш според домакинството си, вместо да започваш от нулата всеки ден.",
   features:[
-   ["calendar","План за седмицата","Прегледай закуска, обяд, вечеря и рецептите за всеки ден.","/app"],
-   ["basket","Списък за пазаруване","Проверявай количества, разфасовки и източник на цената преди магазина.","/app#shopping-list"],
+   ["calendar","План за седмицата","Прегледай закуска, обяд, вечеря и рецептите за всеки ден. Смени ястие, което не ти допада.","/app"],
+   ["basket","Списък за пазаруване","Продуктите от всички рецепти в един списък, с количествата за твоето домакинство.","/app#shopping-list"],
    ["book","Моята книга с рецепти","Запази любимите си идеи и лични чернови за по-късно.","/app/recipes"],
-   ["store","Магазини и наличности","Избери предпочитани магазини и отбележи какво вече имаш вкъщи.","/app/preferences"],
-   ["lightbulb","Идеи, трикове и техники","Практични насоки за готвене, съхранение и по-разумно пазаруване.","/guides"],
+   ["users","Домакинство и предпочитания","Задай кой яде, режима на хранене, алергиите, любимите храни и тези, които не искате.","/app/preferences"],
+   ["lightbulb","Идеи, трикове и техники","Практични насоки за готвене, съхранение и планиране на седмицата.","/guides"],
    ["news","Новини и обновления","Потвърдени версии, промени и предварително обявена поддръжка.","/blog"]
   ] as const,
   howTitle:"Три лесни стъпки",howLead:"Без сложни настройки преди първата рецепта.",
   steps:[
-   ["Настрой домакинството","Въведи възрастни, деца, бюджет, предпочитания и алергии."],
-   ["Избери и прегледай","Виж менюто за седмицата и провери подходящи ли са рецептите за теб."],
-   ["Пазарувай и готви","Използвай общия списък, провери количествата и отвори инструкциите за готвене."]
+   ["Настрой домакинството","Въведи възрастни, деца, режим на хранене, алергии и любими храни."],
+   ["Избери и прегледай","Избери дните и храненията, виж менюто и смени ястие, което не ти допада."],
+   ["Пазарувай и готви","Вземи продуктите по общия списък и следвай стъпките във всяка рецепта."]
   ] as const,
-  helpTitle:"Планирай с повече спокойствие",helpBody:"Актуалността на офертите, мерните единици и алергените са важни. Затова отбелязваме, когато данните са приблизителни или непотвърдени, вместо да ги представяме като гарантирани.",
-  helpLink:"Виж съветите за безопасно пазаруване",plansTitle:"Безплатно за всички",free:"Създавай менюта и сменяй ястия без абонамент и без карта.",
+  helpTitle:"Планирай с повече спокойствие",helpBody:"Количествата, мерните единици и алергените са важни. Затова отбелязваме, когато данните са приблизителни или непотвърдени, вместо да ги представяме като гарантирани.",
+  helpLink:"Виж идеите и съветите",plansTitle:"Безплатно за всички",free:"Създавай менюта и сменяй ястия без абонамент и без карта.",
   refund:"Условия за прекратяване и възстановяване",discover:"Разгледай идеите",learn:"Как работи",android:"Изтегли за Android",built:"Създадено за реалния ти ден"
  },
  en:{
-  eyebrow:"YOUR EVERYDAY FOOD & SHOPPING COMPANION",title:"What should we eat",titleHighlight:"this week?",
-  lead:"Make family meals easier, find suitable offers and shop with a clear list. Less time wondering what to cook.",
-  under:"One account for web and Android. Your stores, household and dietary preferences stay connected.",
+  eyebrow:"MENUS AND RECIPES FOR YOUR HOUSEHOLD",title:"What should we eat",titleHighlight:"this week?",
+  lead:"Tell us who is eating, for how many days and how many meals a day. You get a menu with recipes that fits your diet and favourite foods, plus a list of the ingredients you will need.",
+  under:"One account for web and Android. Your household, preferences and dietary restrictions stay connected.",
   demo:"Illustrative preview · not an actual generated menu",week:"Your week",today:"TODAY",meal:"Chicken with rice and vegetables",mealNote:"Example idea · not a generated recipe",
-  shopping:"My shopping list",shoppingSub:"Everything you need in one place",budget:"My budget",budgetSub:"Review estimated costs and price sources",
-  featureTitle:"Everything for the week in one place",featureLead:"From dinner inspiration to your supermarket list, planned around your household.",
+  shopping:"My shopping list",shoppingSub:"The ingredients for your recipes, with amounts",book:"My recipes",bookSub:"Keep the dishes your household likes",
+  featureTitle:"Everything for the week in one place",featureLead:"From dinner inspiration to your ingredient list, planned around your household.",
   features:[
-   ["calendar","Weekly meal plan","Review breakfasts, lunches, dinners and daily recipes.","/app"],
-   ["basket","Shopping list","Review quantities, package sizes and price sources.","/app#shopping-list"],
+   ["calendar","Weekly meal plan","Review breakfasts, lunches, dinners and daily recipes. Swap any dish you do not fancy.","/app"],
+   ["basket","Shopping list","The ingredients from every recipe in one list, with amounts for your household.","/app#shopping-list"],
    ["book","Personal recipe book","Save favourite ideas as private recipe drafts.","/app/recipes"],
-   ["store","Stores and pantry","Set stores and what you already have at home.","/app/preferences"],
-   ["lightbulb","Ideas, tips and techniques","Everyday ideas for cooking, storage and smarter shopping.","/en/guides"],
-   ["news","News and updates","Verified releases and scheduled maintenance notices.","/blog"]
+   ["users","Household and preferences","Set who is eating, your diet, allergies, favourite foods and the ones you avoid.","/app/preferences"],
+   ["lightbulb","Ideas, tips and techniques","Everyday ideas for cooking, storage and planning the week.","/en/guides"],
+   ["news","News and updates","Verified releases and scheduled maintenance notices.","/en/blog"]
   ] as const,
   howTitle:"Three simple steps",howLead:"Less setup, more useful planning.",
-  steps:[["Set up your household","Choose adults, children, budget, preferences and allergens."],["Review your plan","See the week and check if the recipes suit you."],["Shop and cook","Use one list, verify quantities and follow the cooking steps."]] as const,
-  helpTitle:"Plan with more confidence",helpBody:"Store prices, units and allergens matter. We flag estimated or unverified information rather than presenting it as guaranteed.",
-  helpLink:"Browse safe shopping tips",plansTitle:"Free for everyone",free:"Create menus and swap meals without a subscription or payment card.",
+  steps:[["Set up your household","Add adults, children, your diet, allergies and favourite foods."],["Review your plan","Choose the days and meals, see the menu and swap any dish you do not fancy."],["Shop and cook","Buy what is on the list and follow the steps in each recipe."]] as const,
+  helpTitle:"Plan with more confidence",helpBody:"Amounts, units and allergens matter. We flag estimated or unverified information rather than presenting it as guaranteed.",
+  helpLink:"Browse ideas and guides",plansTitle:"Free for everyone",free:"Create menus and swap meals without a subscription or payment card.",
   refund:"Cancellation and refund policy",discover:"Explore guides",learn:"How it works",android:"Download for Android",built:"Built for your everyday life"
  }
 } as const;
@@ -72,13 +72,13 @@ export function Landing({lang}:{lang:Lang}){
          <div className="ks-illustration-meal"><div className="ks-foodplate"><span className="ks-foodplate-center"/></div>
            <div><strong>{t.meal}</strong><p>{t.mealNote}</p></div></div>
          <div className="ks-preview-days" aria-hidden="true">{["П","В","С","Ч","П","С","Н"].map((day,i)=><span key={i} className={i===2?"selected":""}>{day}<b>{i+9}</b></span>)}</div>
-         <div className="ks-preview-grid"><div><KoIcon name="basket" size={19}/><strong>{t.shopping}</strong><small>{t.shoppingSub}</small></div><div><KoIcon name="wallet" size={19}/><strong>{t.budget}</strong><small>{t.budgetSub}</small></div></div>
+         <div className="ks-preview-grid"><div><KoIcon name="basket" size={19}/><strong>{t.shopping}</strong><small>{t.shoppingSub}</small></div><div><KoIcon name="book" size={19}/><strong>{t.book}</strong><small>{t.bookSub}</small></div></div>
        </div>
      </div>
      <span className="ks-demo-label">{t.demo}</span>
    </div>
  </div></section>
- <div className="ks-purpose-line"><div className="ks-content-width"><KoIcon name="check" size={19}/>{t.built}<span/><KoIcon name="shield" size={19}/>{lang==="bg"?"Ясни предупреждения за цени и алергени":"Clear price and allergen notices"}</div></div>
+ <div className="ks-purpose-line"><div className="ks-content-width"><KoIcon name="check" size={19}/>{t.built}<span/><KoIcon name="shield" size={19}/>{lang==="bg"?"Ясни предупреждения за алергени":"Clear allergen notices"}</div></div>
  <section className="ks-section ks-feature-section" id="features"><div className="ks-content-width">
    <div className="ks-section-head"><div><span className="ks-eyebrow">{lang==="bg"?"ТВОЯТ РИТЪМ":"YOUR ROUTINE"}</span><h2>{t.featureTitle}</h2><p>{t.featureLead}</p></div><a className="ks-text-link" href="/app">{lang==="bg"?"Към таблото":"Go to dashboard"}<KoIcon name="arrow" size={18}/></a></div>
    <div className="ks-feature-grid">{t.features.map(([icon,title,text,href],i)=><a className="ks-feature-card" href={href} key={title}>
@@ -92,11 +92,11 @@ export function Landing({lang}:{lang:Lang}){
  <section className="ks-section"><div className="ks-content-width"><div className="ks-confidence">
    <div className="ks-confidence-icon"><KoIcon name="shield" size={32}/></div><div><span className="ks-eyebrow">{lang==="bg"?"ПРОЗРАЧНОСТ":"TRANSPARENCY"}</span><h2>{t.helpTitle}</h2><p>{t.helpBody}</p><a href={lang === "en" ? "/en/guides" : "/guides"}>{t.helpLink}<KoIcon name="arrow" size={17}/></a></div>
  </div></div></section>
- <section className="ks-section"><div className="ks-content-width"><h2>{lang==="bg"?"Планирай пазаруването за седмицата":"Plan your weekly shop"}</h2><p>{lang==="bg"?"Отвори актуалните брошури и провери датите на офертите.":"Browse current flyers and check the offer dates."}</p><a className="btn" href={lang==="bg"?"/broshuri":"/en/brochures"}>{lang==="bg"?"Виж седмичните брошури":"View weekly flyers"}</a>
-   {lang === "bg" ? <p><a href="/guides/sedmichno-menyu-za-semeystvo">Виж примерното седмично меню за четирима и списъка с продукти</a></p> : <p><a href="/en/guides/weekly-meal-plan-for-four">See the weekly meal plan for four and its shopping list</a></p>}
+ <section className="ks-section"><div className="ks-content-width"><h2>{lang==="bg"?"Виж как изглежда една седмица":"See what a week looks like"}</h2><p>{lang==="bg"?"Седем вечери от българската кухня за четирима, с количества и общ списък на продуктите.":"Seven Bulgarian dinners for four, with amounts and one list of ingredients."}</p>
+   {lang === "bg" ? <a className="btn" href="/guides/sedmichno-menyu-za-semeystvo">Виж примерното седмично меню за четирима</a> : <a className="btn" href="/en/guides/weekly-meal-plan-for-four">See the weekly meal plan for four</a>}
  </div></section>
  <section className="ks-section" id="pricing"><div className="ks-content-width">
-  <div className="ks-section-head"><div><span className="ks-eyebrow">{lang==="bg"?"ЦЕНИ":"PRICING"}</span><h2>{t.plansTitle}</h2><p>{t.free}</p></div></div>
+  <div className="ks-section-head"><div><span className="ks-eyebrow">{lang==="bg"?"ПЛАНОВЕ":"PLANS"}</span><h2>{t.plansTitle}</h2><p>{t.free}</p></div></div>
   <p className="ks-pricing-note"><a href={legalHref(lang,"refund")}>{t.refund}</a></p>
  </div></section>
  <div className="ks-content-width ks-getting-started"><GettingStarted lang={lang}/></div>

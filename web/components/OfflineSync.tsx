@@ -2,7 +2,7 @@
 import {useEffect} from "react";
 import {clearOfflineUser,openOfflineDb} from "@/lib/offlineDb";
 import {flushChecks,saveSnapshot,SNAPSHOT_MIN_INTERVAL_MS} from "@/lib/shoppingClient";
-type Snapshot={menu:null|{id:string;status:string;safety_check_passed:boolean};groceries:{id:string;checked:boolean}[];stores?:Record<string,string>};
+type Snapshot={menu:null|{id:string;status:string;safety_check_passed:boolean};groceries:{id:string;checked:boolean}[]};
 /** Best-effort sync in an authenticated foreground PWA tab: first send grocery ticks made offline, then refresh
  * the local snapshot. Safari does not guarantee Background Sync; reconnect/focus provide portable triggers. */
 export default function OfflineSync({userId}:{userId:string}){
@@ -18,7 +18,7 @@ export default function OfflineSync({userId}:{userId:string}){
     if(!flushed.sent&&Date.now()-lastPull<SNAPSHOT_MIN_INTERVAL_MS)return;
     const r=await fetch("/app/api/offline-snapshot",{credentials:"same-origin",cache:"no-store"});
     if(!r.ok)return;
-    const {menu,groceries,stores}=await r.json() as Snapshot;
+    const {menu,groceries}=await r.json() as Snapshot;
     lastPull=Date.now();
     if(!menu||menu.status!=="ready"||!menu.safety_check_passed||!Array.isArray(groceries))return;
     // Clear another account's records before switching the active local snapshot.
@@ -30,7 +30,7 @@ export default function OfflineSync({userId}:{userId:string}){
     });
     raw.close();
     if(other?.userId&&other.userId!==userId)await clearOfflineUser(other.userId);
-    await saveSnapshot(userId,menu,groceries,stores??{});
+    await saveSnapshot(userId,menu,groceries);
    }catch{/* Offline, quota and private-mode failures are recoverable. */}finally{inflight=false}
   }
   function onVisibility(){if(document.visibilityState==="visible")void refresh()}

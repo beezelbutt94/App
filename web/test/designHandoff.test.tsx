@@ -46,4 +46,19 @@ describe("help page", () => {
     expect(en).toContain('href="/en/download"');
     expect(en.match(/<h1/g)).toHaveLength(1);
   });
+  it("describes the list as the recipes' ingredients and says once what was removed", () => {
+    for (const [lang, title, removed] of [
+      ["bg", "Списък за пазаруване", "Къде са цените, магазините и брошурите?"],
+      ["en", "Shopping list", "Where are the prices, shops and brochures?"],
+    ] as const) {
+      const html = renderToStaticMarkup(createElement(HelpPage, { lang }));
+      expect(html).toContain(`<summary>${removed}</summary>`);
+      expect(html).toContain(title);
+      // Outside that one answer the page promises no prices, budget, shops, offers, packs or pantry.
+      const rest = html.replace(new RegExp(`<details><summary>${removed.replace("?", "\\?")}</summary>.*?</details>`), "");
+      expect(rest).not.toContain(removed);
+      expect(rest.match(/цен[аи]|бюджет|магазин|брошур|промоци|оферт|опаковк|вкъщи|price|budget|\bshops\b|\bstores?\b|brochure|offer|whole packs|at home/gi)).toBeNull();
+      for (const link of [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])) expect(link).not.toMatch(/cards|#pantry|#budget|broshuri|brochures/);
+    }
+  });
 });

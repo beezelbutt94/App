@@ -76,9 +76,9 @@ export default function FamilyDinnerGuide() {
               <li><strong>Dairy.</strong> 400 g Bulgarian brined white cheese and 400 g plain yogurt.</li>
               <li><strong>Check the cupboard.</strong> Cooking oil, salt, summer savory, spearmint and paprika to taste.</li>
             </ul>
-            <h2>How to keep the shopping within budget</h2>
-            <p>Cross off what you already have. If you have 500 g of rice in the cupboard, you only need another 30 g for the two rice dishes. You can use 30 g less in the stuffed peppers and save buying a whole packet.</p>
-            <p>Compare the price per kilogram for peppers and chicken in the <Link href="/en/brochures">weekly supermarket flyers</Link>. Frozen chopped peppers work well for the mish-mash. Keep the whole peppers for stuffing.</p>
+            <h2>Before you go for the ingredients</h2>
+            <p>Cross off what you already have. If you have 500 g of rice in the cupboard, you are only 30 g short for the two rice dishes. Use 30 g less in the stuffed peppers and you will not need a new packet.</p>
+            <p>Frozen chopped peppers work well for the mish-mash. Keep the whole peppers for stuffing.</p>
           </section>
         </div>
       </article>

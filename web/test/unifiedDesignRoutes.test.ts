@@ -29,5 +29,8 @@ describe("KoShiYam unified public UX", () => {
     expect(media).toContain('status","published"');
     expect(media).toContain("ks-app-page");
     expect(media).toContain('rel="noopener noreferrer"');
+    // Videos only: brochures left the site with the recipe-only change.
+    expect(media).toContain('.eq("kind","video")');
+    expect(media).not.toMatch(/рошур|цените|valid_from|valid_to/);
   });
 });

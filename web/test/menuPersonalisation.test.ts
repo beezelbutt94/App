@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CHILD_FOODS, childStage, directionsUrl, goals, styles, validatePreferences } from "../lib/onboarding";
+import { CHILD_FOODS, childStage, goals, styles, validatePreferences } from "../lib/onboarding";
 
 const base = {
-  diet: "omnivore", budget_eur: 120, timeframe_days: 7, household_adults: 2, household_children: 0, children_ages: [] as number[],
-  allergies: [] as string[], preferred_store_ids: ["11111111-1111-4111-8111-111111111111"], excluded_ingredients: [] as string[], meals_per_day: 3,
+  diet: "omnivore", timeframe_days: 7, household_adults: 2, household_children: 0, children_ages: [] as number[],
+  allergies: [] as string[], excluded_ingredients: [] as string[], meals_per_day: 3,
 };
 const save = (change: Record<string, unknown>) => validatePreferences({ ...base, ...change }, ["milk"]);
 
@@ -69,20 +69,6 @@ describe("children by age", () => {
   });
 });
 
-describe("directions to a store", () => {
-  it("uses the coordinates when the store has them", () => {
-    expect(directionsUrl({ name: "Lidl", lat: 43.2141, lng: 27.9147 })).toBe("https://www.google.com/maps/dir/?api=1&destination=43.2141%2C27.9147");
-  });
-
-  it("falls back to the name and address, safely encoded", () => {
-    const url = directionsUrl({ name: "BILLA & Co", address: "бул. Сливница 5", city: "Варна", lat: null, lng: null });
-    expect(url.startsWith("https://www.google.com/maps/dir/?api=1&destination=")).toBe(true);
-    expect(decodeURIComponent(url.split("destination=")[1]!)).toBe("BILLA & Co, бул. Сливница 5, Варна");
-    expect(url).not.toContain(" ");
-    expect(url).not.toContain("&Co");
-  });
-});
-
 import { planNotes, projectLittleOnes } from "../lib/mealPlanView";
 
 describe("showing the children's menu and the planner's notes", () => {
@@ -105,7 +91,56 @@ describe("showing the children's menu and the planner's notes", () => {
   });
 
   it("lists each planner note once and drops non-text", () => {
-    expect(planNotes({ notes: ["Цел: отслабване", "Цел: отслабване", "", 4, null, "Промоции: тиква"] })).toEqual(["Цел: отслабване", "Промоции: тиква"]);
+    expect(planNotes({ notes: ["Цел: отслабване", "Цел: отслабване", "", 4, null, "Замрази в деня на пазаруване: тиква."] }))
+      .toEqual(["Цел: отслабване", "Замрази в деня на пазаруване: тиква."]);
     expect(planNotes({})).toEqual([]);
+  });
+
+  // Notes the planner wrote before the site became recipe-only, as stored in older menus (both languages).
+  it("leaves out what an older menu's notes say about prices, promotions, the budget, shops and foods at home", () => {
+    expect(planNotes({ notes: [
+      "В списъка за покупки влизат продукти в промоция тази седмица – чесън.",
+      "Менюто използва продукти в промоция тази седмица: банани, кисело мляко.",
+      "Сглобени ястия от промоциите тази седмица: сандвич; салата.",
+      "Бюджетът включва цели опаковки. Оставете резерв за промени в цените; остатъците вече са платени и не намаляват сумата на касата. Продуктите от килера се приемат за налични.",
+      "Избраните магазини нямат цени за: лимони, чесън. Рецептите ги ползват от вкъщи, затова ги няма в списъка за пазаруване.",
+      "Няма цени за: Kaufland. Списъкът за пазаруване е само от другите избрани магазини.",
+      "Продукти с ориентировъчни цени (2): лук, моркови. Цените са приблизителни оценки по базови или референтни стойности, не са потвърдени оферти от магазините.",
+      "Целта е по-ниска сметка: менюто предпочита по-евтините ястия и продуктите в промоция и не харчи остатъка от бюджета за по-скъпи продукти.",
+      "С този бюджет менюто дава средно 62 g протеин на възрастен на ден (целта е 80 g). По-голям бюджет позволява повече месо, риба и яйца.",
+      "При този бюджет, избраните магазини и хранителните ограничения не постигнахме всички цели за разнообразие и зеленчуци. Опитайте по-голям бюджет или допълнителни магазини.",
+      "The chosen stores have no prices for: lemons. The recipes use them from home, so they are not on the shopping list.",
+      "The budget includes whole packs. Leave room for price changes; leftover contents are already paid for and do not reduce checkout spend. Pantry items are assumed to be available.",
+      "Goal: a lower grocery bill. The menu prefers cheaper dishes and promoted products and does not spend the rest of the budget on dearer products.",
+      "The shopping list uses promotional prices for garlic.",
+      "Quick plates put together from this week's promotions: sandwich; salad.",
+      // Lists of shops and products break into pieces at their abbreviations; no piece may be left behind.
+      "Няма цени за: BILLA бул. Капитан Райчо Николов 101. Списъкът за пазаруване е само от другите избрани магазини.",
+      "В списъка за покупки влизат продукти в промоция тази седмица – яйца 10 бр. Домати, краставици.",
+    ] })).toEqual([]);
+  });
+
+  it("keeps the rest of such a note, and every note that says nothing about those subjects", () => {
+    expect(planNotes({ notes: [
+      "1 дни са под ориентировъчната цел от 400 g плодове и зеленчуци за възрастен. Избраните магазини, бюджетът и ограниченията може да ограничават избора.",
+      "Част от общите хранителни цели за възрастни не са постигнати с този бюджет, магазини и ограничения. Менюто не е потвърдено като пълноценен индивидуален хранителен план.",
+      "Яйцата се повтарят често в този ограничен избор. Допълнителни магазини или по-гъвкави предпочитания могат да подобрят разнообразието; това е цел за разнообразие, не медицинско ограничение.",
+      "За 2 хранения няма подходяща рецепта при избраните магазини и ограничения; те са оставени празни.",
+      "2 meals have no suitable recipe with the chosen stores and restrictions; they are left empty.",
+      "Замрази в деня на пазаруване: Пилешко филе. Размрази в хладилника вечерта преди ястието.",
+      "Краткотрайните продукти са планирани за първите 48 часа след пазаруване. Проверете срока на годност на опаковката.",
+      "Избраните хранения са частичен план; не оценяват пълния дневен хранителен прием.",
+      "Goal: weight loss. Adult portions are sized for about 1800 kcal a day. This is a general reference, not medical advice; with a medical condition, pregnancy or breastfeeding, ask your doctor.",
+    ] })).toEqual([
+      "1 дни са под ориентировъчната цел от 400 g плодове и зеленчуци за възрастен.",
+      "Менюто не е потвърдено като пълноценен индивидуален хранителен план.",
+      "Яйцата се повтарят често в този ограничен избор.",
+      "За 2 хранения няма подходяща рецепта при тези ограничения; те са оставени празни.",
+      "2 meals have no suitable recipe with these restrictions; they are left empty.",
+      "Замрази в деня на пазаруване: Пилешко филе. Размрази в хладилника вечерта преди ястието.",
+      "Краткотрайните продукти са планирани за първите 48 часа след пазаруване. Проверете срока на годност на опаковката.",
+      "Избраните хранения са частичен план; не оценяват пълния дневен хранителен прием.",
+      "Goal: weight loss. Adult portions are sized for about 1800 kcal a day. This is a general reference, not medical advice; with a medical condition, pregnancy or breastfeeding, ask your doctor.",
+    ]);
   });
 });

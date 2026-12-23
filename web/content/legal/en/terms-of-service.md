@@ -14,27 +14,28 @@ Supervisory authority for consumer protection: Commission for Consumer Protectio
 
 ## 2. What the Service does
 
-КоШиЯм creates meal plans and grocery lists for a budget and timeframe you choose, using current prices and promotions of supermarkets near you (such as Lidl, Kaufland, BILLA, T Market, Fantastico, CBA and METRO). The Service:
+КоШиЯм creates meal plans with recipes and a list of the ingredients for them from your household's settings: who is eating, for how many days and how many meals a day, your diet, allergies, the foods you do not want and the ones you like, and the goal and kind of menu. The Service:
 
 - suggests menus and recipes generated with the help of artificial intelligence (AI);
 - removes ingredients that contain the allergens and diet exclusions you declare, using an automated check that runs on every plan;
-- prefers better-quality products (fewer additives, no imitation products) when your budget allows;
-- estimates the cost of the grocery list and the savings from promotions.
+- builds a list of the ingredients for the recipes, with amounts for your household.
 
 ## 3. No medical advice; health and allergy disclaimer
 
 The App generates meal plans by automated data processing and artificial intelligence. **The App is not a medical professional, nutritionist or dietitian.**
 
-- **Allergies.** You can declare allergies and diet restrictions, and every plan is checked against them. However, cross-contamination in factories, changed recipes and errors in supermarket data can occur. **You are responsible for checking the physical ingredient label of every product before buying and eating it.**
-- **Food safety.** "Cook by" and expiry warnings are estimates based on typical shelf lives and promotional data. Follow the dates printed on the products and standard food-safety practice for storing and cooking perishable food.
+- **Allergies.** You can declare allergies and diet restrictions, and every plan is checked against them. However, cross-contamination in factories, changed recipes and errors in ingredient data can occur. **You are responsible for checking the physical ingredient label of every product before buying and eating it.**
+- **Food safety.** "Cook by" and expiry warnings are estimates based on typical shelf lives. Follow the dates printed on the products and standard food-safety practice for storing and cooking perishable food.
 
 The full [Health & Allergy Disclaimer](/en/disclaimer) forms part of these terms. Our liability is limited as set out in section 10; that limitation does not exclude liability that cannot be excluded by law.
 
-## 4. Data accuracy and third-party supermarkets
+## 4. Shopping list and third-party retailers
 
-The App aggregates public price and promotion data from third-party retailers, including the official open data of the Commission for Consumer Protection ("Колко струва"). **We do not guarantee the availability, exact price or quality of any item in your local store.** The amount you pay at the till may differ; when fresh price data is unavailable for a store, the App shows "estimated prices".
+The shopping list shows the ingredients for the recipes and their amounts. **We do not guarantee the availability or quality of any item in any store.**
 
-**КоШиЯм is not affiliated with, endorsed by or sponsored by Kaufland, Lidl, BILLA, METRO, T Market, Fantastico, CBA or any other retailer.** Retailer names are used only to identify where products are sold.
+The Service no longer shows prices, promotions, brochures or stores, and it does not build plans to a budget. Version 1.4.0 of the Android app still has screens for stores, prices, the budget, foods at home and loyalty cards until its next update. Those screens no longer affect your plan, and the prices and store data shown in them may be missing or out of date.
+
+**КоШиЯм is not affiliated with, endorsed by or sponsored by Kaufland, Lidl, BILLA, METRO, T Market, Fantastico, CBA or any other retailer.** Retailer names that still appear in that version of the app are used only to identify where products are sold.
 
 ## 5. Account
 
@@ -53,7 +54,7 @@ Menu planning and meal swaps are free for all users, subject to usage limits. No
 
 ## 8. Acceptable use and termination
 
-You agree not to: use the Service unlawfully; access other users' data; reverse-engineer, decompile, scrape or overload the App or its AI infrastructure; extract or resell plans or price data; or create accounts by automated means.
+You agree not to: use the Service unlawfully; access other users' data; reverse-engineer, decompile, scrape or overload the App or its AI infrastructure; extract or resell plans, recipes or other data from the Service; or create accounts by automated means.
 
 We may suspend or terminate accounts that abuse the platform or breach these terms. Except where the law or security requires immediate action, we will tell you first and give you a chance to respond. If we terminate a paid subscription without a breach on your part, we refund the unused part of the period.
 
@@ -63,7 +64,7 @@ The App is licensed, not sold, under the [End-User Licence Agreement](/en/eula).
 
 ## 10. Liability
 
-Nothing in these terms limits liability that cannot be limited under Bulgarian law, including for intent, gross negligence, or death or personal injury caused by our fault. Otherwise our total liability for any claim is limited to the amounts you paid us in the 12 months before the claim. We are not liable for differences between estimated and actual prices, for products being unavailable, or for harm resulting from not checking product labels as described in section 3.
+Nothing in these terms limits liability that cannot be limited under Bulgarian law, including for intent, gross negligence, or death or personal injury caused by our fault. Otherwise our total liability for any claim is limited to the amounts you paid us in the 12 months before the claim. We are not liable for products being unavailable in stores, or for harm resulting from not checking product labels as described in section 3.
 
 ## 11. Changes
 

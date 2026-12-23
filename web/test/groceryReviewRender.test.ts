@@ -3,34 +3,29 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import GroceryReviewList from "../components/GroceryReviewList";
 
-describe("Grocery explorer markup", () => {
+describe("List explorer markup", () => {
   const items = [
-    { id: "a", display_name: "Яйца", quantity_needed: 100, unit: "бр", packs: 8, cost_eur: 18, price_source: "baseline", checked: false },
-    { id: "b", display_name: "Картофи", quantity_needed: 2, unit: "кг", packs: 1, cost_eur: 3, price_source: "scraper", checked: true },
+    { id: "a", name: "Яйца", quantity_needed: 100, unit: "pc", checked: false, category: "eggs" },
+    { id: "b", name: "Картофи", quantity_needed: 1.21, unit: "kg", checked: true, category: "produce" },
   ];
+  const html = renderToStaticMarkup(createElement(GroceryReviewList, { items, title: "Покупки" }));
   it("shows search, filters, progress and flagged quantities accessibly", () => {
-    const html = renderToStaticMarkup(createElement(GroceryReviewList, { items, title: "Покупки" }));
     expect(html).toContain('type="search"');
     expect(html).toContain('aria-pressed="false"');
     expect(html).toContain('aria-label="Напредък на покупките"');
     expect(html).toContain("48 или повече броя");
     expect(html).toContain("1 / 2");
   });
-  it("distinguishes estimated baseline prices from recorded catalog prices in screen and print views", () => {
-    const html = renderToStaticMarkup(createElement(GroceryReviewList, { items, title: "Покупки" }));
-    expect(html).toContain("Ориентировъчна оценка");
-    expect(html).toContain("Записана каталожна цена");
-    expect(html).toContain("За 1 продукт");
-    expect(html).not.toContain("18,00");
-    expect(html).toContain("3,00");
-    const print = html.split('class="grocery-print-only"')[1] ?? "";
-    expect(print).toContain("Ориентировъчна оценка");
+  it("shows each ingredient with the amount the recipes need, and nothing about prices, packs or shops", () => {
+    expect(html).toContain("100 бр.");
+    expect(html).toContain("1,25 кг");
+    for (const word of ["Цена", "цена", "Опаковки", "оп.", "€", "EUR", "Източник", "каталожна", "магазин", "промо"]) expect(html).not.toContain(word);
   });
   it("always includes an independent full print table", () => {
-    const html = renderToStaticMarkup(createElement(GroceryReviewList, { items, title: "Покупки" }));
     const print = html.split('class="grocery-print-only"')[1] ?? "";
     expect(print).toContain("пълен списък");
     expect(print).toContain("Яйца");
     expect(print).toContain("Картофи");
+    expect(print).toContain("1,25 кг");
   });
 });

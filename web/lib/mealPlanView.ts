@@ -76,11 +76,43 @@ export function projectLittleOnes(plan: unknown): LittleMenuView[] {
   });
 }
 
-/** What the planner wants the household to know about this menu (goal, promotions used, estimates, label checks). */
+// Menus made before the site became recipe-only carry notes about prices, promotions, the budget, the chosen
+// shops and foods at home. The site shows none of that any more, and some of those notes are no longer true (the
+// list of ingredients now holds everything the recipes use). When a stored menu is shown, the sentences about
+// those subjects are left out and the rest of the note stays.
+const RETIRED_SUBJECTS: RegExp[] = [
+  /промоци|оферт|бюджет|килер|касата|магазин|по-евтин|по-ниска сметка|ползват от вкъщи/iu,
+  /(?<!\p{L})цен(?:а|и|ата|ите|ово|ови|овите)(?!\p{L})/iu,
+  /\b(?:budgets?|promotions?|promotional|promoted|prices?|cheaper|dearer|pantry|checkout|grocery bill|stores|shops)\b/i,
+  /\buse them from home\b/i,
+];
+// One old note explains why a meal is empty, which still matters; only its mention of the shops goes.
+const REWORDED: [RegExp, string][] = [
+  [/при избраните магазини и ограничения/giu, "при тези ограничения"],
+  [/with the chosen stores and restrictions/gi, "with these restrictions"],
+];
+// The one caution worth keeping from a note that opens with a retired subject.
+const STILL_TRUE = /не е потвърдено като пълноценен|not verified as a complete individual diet/i;
+
+/** A stored note without what it says about prices, promotions, the budget, shops or foods at home; "" when nothing is left. */
+export function withoutRetiredSubjects(note: string): string {
+  const reworded = REWORDED.reduce((text, [from, to]) => text.replace(from, to), note).trim();
+  const sentences = reworded.split(/(?<=[.!?])\s+(?=[\p{Lu}\p{N}„“"])/u);
+  const retired = (sentence: string) => RETIRED_SUBJECTS.some((subject) => subject.test(sentence));
+  const first = sentences.findIndex(retired);
+  if (first < 0) return reworded;
+  // A note that opens with a retired subject goes on to list shops and products ("бул. ...", "10 бр. ..."), so what
+  // follows cannot be trusted to be a sentence of its own. Only the caution above is kept from it.
+  if (first === 0) return sentences.filter((sentence) => STILL_TRUE.test(sentence) && !retired(sentence)).join(" ");
+  return sentences.slice(0, first).join(" ");
+}
+
+/** What the planner wants the household to know about this menu (the goal it followed, storage and label checks). */
 export function planNotes(plan: unknown): string[] {
   const notes = record(plan).notes;
   if (!Array.isArray(notes)) return [];
-  return [...new Set(notes.filter((n): n is string => typeof n === "string" && n.trim().length > 0).map((n) => n.slice(0, 700)))].slice(0, 20);
+  const shown = notes.filter((n): n is string => typeof n === "string").map((n) => withoutRetiredSubjects(n.slice(0, 700))).filter((n) => n.length > 0);
+  return [...new Set(shown)].slice(0, 20);
 }
 
 export function projectWeek(plan: unknown): DayView[] {
@@ -132,22 +164,4 @@ export function dateForDay(start: string, offset: number): string {
 export function formatMenuDay(start: string, offset = 0): string {
   const day = menuDayDate(start, offset);
   return day ? bulgarianDate.format(day) : start;
-}
-export type ExportLine = {
-  display_name: string; quantity_needed: number; unit: string; packs: number;
-  cost_eur: number; checked: boolean; price_source: string;
-};
-function csvField(input: string): string {
-  // Excel/LibreOffice can evaluate a cell beginning with =, +, -, @, or a tab as a formula.
-  const safe = /^[\s\u0000-\u001f]*[=+@\-]/.test(input) ? "'" + input : input;
-  return '"' + safe.replace(/"/g, '""') + '"';
-}
-export function groceryCsv(rows: ExportLine[]): string {
-  const header = ["Продукт", "Необходимо количество", "Мярка", "Опаковки", "Цена EUR", "Купено", "Източник"];
-  const result = [header.map(csvField).join(",")];
-  for (const r of rows) result.push([
-    r.display_name, String(r.quantity_needed), r.unit, String(r.packs),
-    String(r.cost_eur), r.checked ? "Да" : "Не", r.price_source,
-  ].map(csvField).join(","));
-  return "\uFEFF" + result.join("\r\n") + "\r\n";
 }

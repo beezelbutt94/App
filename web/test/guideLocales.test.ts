@@ -42,10 +42,16 @@ describe("language-specific public guides", () => {
     for (const detail of ["1.7 kg potatoes", "530 g rice", "11 eggs", "400 g plain yogurt", "summer savory"]) {
       expect(html).toContain(detail);
     }
-    for (const link of [bgGuide, "/en/brochures", "/en/guides", "#shopping-list"]) {
+    for (const link of [bgGuide, "/en/guides", "#shopping-list"]) {
       expect(html).toContain(`href="${link}"`);
     }
-    expect(renderToStaticMarkup(createElement(BgFamily))).toContain(`href="${enGuide}"`);
+    const bg = renderToStaticMarkup(createElement(BgFamily));
+    expect(bg).toContain(`href="${enGuide}"`);
+    expect(bg).toContain('href="#spisak"');
+    // The closing advice is about amounts only; the brochure pages it used to send readers to are gone.
+    expect(html).toContain("you are only 30 g short");
+    expect(bg).toContain("не достигат само 30 г");
+    for (const page of [html, bg]) expect(page).not.toMatch(/href="[^"]*(broshuri|brochures)/);
   });
 
   it("keeps English homepage guide and login links in English", () => {

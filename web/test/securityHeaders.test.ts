@@ -11,13 +11,25 @@ async function siteHeaders(): Promise<Map<string, string>> {
 }
 
 describe("site-wide security headers", () => {
-  it("lets this site (and only this site) ask for the location used by onboarding's store search", async () => {
+  it("asks no browser for the visitor's location now that there is no shop search", async () => {
     const onboarding = readFileSync(join(__dirname, "..", "components", "Onboarding.tsx"), "utf8");
-    expect(onboarding).toContain("navigator.geolocation.getCurrentPosition");
+    expect(onboarding).not.toContain("geolocation");
     const policy = (await siteHeaders()).get("Permissions-Policy") ?? "";
-    expect(policy).toMatch(/(?:^|,\s*)geolocation=\(self\)(?:,|$)/);
-    expect(policy).not.toMatch(/geolocation=\(\)/);
+    expect(policy).toMatch(/(?:^|,\s*)geolocation=\(\)(?:,|$)/);
+    expect(policy).not.toMatch(/geolocation=\(self\)/);
     expect(policy).not.toMatch(/geolocation=\*/);
+  });
+
+  it("sends old links to the retired price pages to the page that replaced them", async () => {
+    const redirects = await config.redirects!();
+    const target = (source: string) => redirects.find((rule) => rule.source === source)?.destination;
+    expect(target("/broshuri")).toBe("/");
+    expect(target("/en/brochures")).toBe("/en");
+    expect(target("/app/cards")).toBe("/app");
+    expect(target("/app/cards/:path*")).toBe("/app");
+    // The founder's product and price catalogue gave way to the service status page.
+    expect(target("/admin/catalog")).toBe("/admin/status");
+    expect(redirects.every((rule) => rule.permanent === false)).toBe(true);
   });
 
   it("keeps camera and microphone switched off and framing denied", async () => {

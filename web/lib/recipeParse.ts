@@ -1,5 +1,5 @@
 /**
- * Turns the ingredient lines of a recipe book entry into catalogue ingredients the planner can price and check.
+ * Turns the ingredient lines of a recipe book entry into catalogue ingredients the planner can use and check.
  * Deterministic and strict on purpose: a line is either understood exactly (ingredient + amount in the catalogue's
  * unit) or reported as not understood. A recipe with any line not understood is kept in the book but never offered as
  * a menu swap, so a guess can never put an allergen or a wrong amount on the table.

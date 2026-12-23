@@ -1,5 +1,5 @@
-// Mirrored in web/lib and backend/src because the two Vercel projects build independently.
-// backend/test/brochures.test.ts checks parity. Directory links never carry a validity period.
+// The shops' brochure pages the brochures agent reads (backend/scripts/brochures/run.ts, started by hand only).
+// The website no longer has a copy: its brochure pages were removed. Directory links never carry a validity period.
 export const STORES = {
   lidl: { name: "Lidl", directory: "https://www.lidl.bg/c/broshura/s10020060" },
   kaufland: { name: "Kaufland", directory: "https://www.kaufland.bg/broshuri.html" },

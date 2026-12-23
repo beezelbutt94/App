@@ -32,7 +32,7 @@ export default function MealSwap({ menuId, day, mealIndex, title, book }: { menu
     {open && <fieldset id={id} className="swap-box" disabled={busy}>
       <legend>Смени „{title}“</legend>
       <label>Защо?<select value={reason} onChange={(e) => setReason(e.target.value)}>
-        <option value="dislike_taste">Не ни харесва</option><option value="too_difficult">Твърде сложно</option><option value="too_expensive">Твърде скъпо</option>
+        <option value="dislike_taste">Не ни харесва</option><option value="too_difficult">Твърде сложно</option>
       </select></label>
       <label className="radio"><input type="radio" name={`${id}-source`} checked={source === "generated"} onChange={() => setSource("generated")} /> Подбери друго ястие</label>
       <label className="radio"><input type="radio" name={`${id}-source`} checked={source === "book"} disabled={!book.length} onChange={() => setSource("book")} /> От моята книга с рецепти{!book.length && " (няма готови рецепти)"}</label>

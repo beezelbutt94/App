@@ -2,28 +2,30 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CHILD_FOODS, childStage, diets, directionsUrl, goals, stageHints, styles, type ChildStage } from "@/lib/onboarding";
-
-type Store = { id: string; name: string; city: string | null; chain_code: string; address?: string | null; lat?: number | null; lng?: number | null; distance_km?: number | null };
+import { CHILD_FOODS, childStage, diets, goals, stageHints, styles, type ChildStage } from "@/lib/onboarding";
+import { allergyHoldNotice, heldBack } from "@/lib/allergyHold";
 
 export type PreferenceChoices = {
-  diet: string; budget_eur: number; timeframe_days: number; household_adults: number; household_children: number;
-  children_ages: number[]; allergies: string[]; preferred_store_ids: string[]; excluded_ingredients: string[]; preferred_ingredients: string[]; meals_per_day: number;
+  diet: string; timeframe_days: number; household_adults: number; household_children: number;
+  children_ages: number[]; allergies: string[]; excluded_ingredients: string[]; preferred_ingredients: string[]; meals_per_day: number;
   menu_goal: string; menu_style: string; allow_tofu: boolean; children_months: number[]; child_dislikes: string[];
   updated_at?: string;
 };
 
 const defaults: PreferenceChoices = {
-  diet: "omnivore", budget_eur: 60, timeframe_days: 3, household_adults: 1, household_children: 0, children_ages: [], allergies: [],
-  preferred_store_ids: [], excluded_ingredients: [], preferred_ingredients: [], meals_per_day: 3,
+  diet: "omnivore", timeframe_days: 3, household_adults: 1, household_children: 0, children_ages: [], allergies: [],
+  excluded_ingredients: [], preferred_ingredients: [], meals_per_day: 3,
   menu_goal: "balanced", menu_style: "balanced", allow_tofu: false, children_months: [], child_dislikes: [],
 };
 
-const STEPS = ["Домакинство", "Цел и хранене", "Алергии и изключения", "Магазини и бюджет"];
+const STEPS = ["Домакинство", "Цел и хранене", "Алергии и изключения"];
+const DAY_CHOICES = [1, 2, 3, 4, 5, 6, 7, 14, 31];
+/** The first menu is a short one. */
+const FIRST_MENU_DAYS = 3;
 const isTofu = (text: string) => ["тофу", "tofu"].includes(text.trim().toLowerCase());
 
-export default function Onboarding({ initial, allergens, selectedStores, foods, first }: {
-  initial: Partial<PreferenceChoices> | null; allergens: { code: string; name_bg: string }[]; selectedStores: Store[]; foods: {id: string; name_bg: string}[] | null; first: boolean;
+export default function Onboarding({ initial, allergens, foods, first }: {
+  initial: Partial<PreferenceChoices> | null; allergens: { code: string; name_bg: string }[]; foods: {id: string; name_bg: string}[] | null; first: boolean;
 }) {
   const router = useRouter();
   const [values, setValues] = useState<PreferenceChoices>(() => {
@@ -31,7 +33,9 @@ export default function Onboarding({ initial, allergens, selectedStores, foods, 
     const v = { ...defaults, ...known } as PreferenceChoices;
     const ages = Array.from({ length: v.household_children }, (_, i) => v.children_ages[i] ?? NaN);
     return {
-      ...v, timeframe_days: first ? Math.min(3, v.timeframe_days) : v.timeframe_days, children_ages: ages,
+      ...v, timeframe_days: first ? Math.min(FIRST_MENU_DAYS, v.timeframe_days) : v.timeframe_days, children_ages: ages,
+      // A goal that is no longer offered (the former "lower bill") is shown as the default one.
+      menu_goal: Object.hasOwn(goals, v.menu_goal) ? v.menu_goal : defaults.menu_goal,
       // A baby saved before months existed has none: the form asks for them instead of assuming.
       children_months: ages.map((age, i) => (age === 0 ? (Array.isArray(initial?.children_months) && typeof initial.children_months[i] === "number" ? initial.children_months[i]! : NaN) : 0)),
     };
@@ -40,11 +44,8 @@ export default function Onboarding({ initial, allergens, selectedStores, foods, 
   const [step, setStep] = useState(0);
   const [consent, setConsent] = useState(false);
   const [childNotice, setChildNotice] = useState(false);
-  const [city, setCity] = useState("");
-  const [stores, setStores] = useState(selectedStores);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [searching, setSearching] = useState(false);
   const [saved, setSaved] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -54,8 +55,8 @@ export default function Onboarding({ initial, allergens, selectedStores, foods, 
     setFavoritesEdited(true);
     setValues((v) => ({ ...v, preferred_ingredients: add ? [...new Set([...v.preferred_ingredients, id])] : v.preferred_ingredients.filter((x) => x !== id) }));
   }
-  function toggle(key: "allergies" | "preferred_store_ids", id: string) {
-    setValues((v) => ({ ...v, [key]: v[key].includes(id) ? v[key].filter((x) => x !== id) : [...v[key], id] }));
+  function toggleAllergy(code: string) {
+    setValues((v) => ({ ...v, allergies: v.allergies.includes(code) ? v.allergies.filter((x) => x !== code) : [...v.allergies, code] }));
   }
 
   const stages: (ChildStage | null)[] = values.children_ages.map((age, i) => (Number.isFinite(age) ? childStage(age, values.children_months[i]) : null));
@@ -86,29 +87,6 @@ export default function Onboarding({ initial, allergens, selectedStores, foods, 
     setValues((v) => ({ ...v, allow_tofu: allow, excluded_ingredients: allow ? v.excluded_ingredients.filter((x) => !isTofu(x)) : v.excluded_ingredients }));
   }
 
-  function mergeStores(found: Store[]) {
-    setStores((old) => [...new Map([...old.filter((s) => values.preferred_store_ids.includes(s.id)), ...found].map((s) => [s.id, s])).values()]);
-  }
-  async function loadStores(query: string) {
-    setSearching(true); setError(""); setNotice("");
-    try {
-      const r = await fetch(`/app/api/stores?${query}`);
-      const b = await r.json();
-      if (!r.ok) throw Error(b.error);
-      mergeStores(b.stores as Store[]);
-      if (!(b.stores as Store[]).length) setNotice("Не намерихме магазини. Опитай с името на града.");
-    } catch { setError("Магазините не могат да се заредят. Опитай отново."); } finally { setSearching(false); }
-  }
-  function nearMe() {
-    if (!("geolocation" in navigator)) { setNotice("Браузърът не поддържа местоположение. Потърси по град."); return; }
-    setSearching(true); setNotice("");
-    navigator.geolocation.getCurrentPosition(
-      (position) => void loadStores(`lat=${position.coords.latitude.toFixed(5)}&lng=${position.coords.longitude.toFixed(5)}`),
-      () => { setSearching(false); setNotice("Нямаме достъп до местоположението. Потърси по град."); },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
-    );
-  }
-
   async function finish() {
     if (busy) return;
     setBusy(true); setError("");
@@ -134,15 +112,14 @@ export default function Onboarding({ initial, allergens, selectedStores, foods, 
   }
 
   const canNext = step === 0 ? agesComplete && (!hasLittle || childNotice)
-    : step === 2 ? values.allergies.length === 0 || consent
-    : step === 3 ? values.preferred_store_ids.length > 0 : true;
+    : step === 2 ? values.allergies.length === 0 || consent : true;
   const last = step === STEPS.length - 1;
   const locked = busy || saved;
 
   return <section className="card onboarding">
-    <p className="note">{first ? "Добре дошъл · 4 лесни стъпки" : "Настройки на менюто"}</p>
+    <p className="note">{first ? "Добре дошъл · 3 лесни стъпки" : "Настройки на менюто"}</p>
     <h1>{first ? "Да подготвим първото ти меню" : "Твоето домакинство, твоите предпочитания"}</h1>
-    <p>{first ? "Кажи ни за кого готвим, каква е целта, как се храните и откъде пазарувате. Всички менюта са безплатни."
+    <p>{first ? "Кажи ни за кого готвим, каква е целта и как се храните. Всички менюта са безплатни."
       : "Тези настройки се използват и от свързаното Android приложение."}</p>
     <ol className="stepper">{STEPS.map((label, i) => <li key={label} aria-current={step === i ? "step" : undefined}>{i + 1}. {label}</li>)}</ol>
     <progress value={step + 1} max={STEPS.length} aria-label="Напредък" />
@@ -154,6 +131,7 @@ export default function Onboarding({ initial, allergens, selectedStores, foods, 
           <label>Възрастни<input type="number" min={1} max={12} required value={values.household_adults} onChange={(e) => set("household_adults", Number(e.target.value))} /></label>
           <label>Деца<input type="number" min={0} max={12} required value={values.household_children} onChange={(e) => setChildren(Math.min(12, Math.max(0, Number(e.target.value))))} /></label>
           <label>Хранения на ден<select value={values.meals_per_day} onChange={(e) => set("meals_per_day", Number(e.target.value))}>{[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}</select></label>
+          <label>Дни в менюто<select value={values.timeframe_days} onChange={(e) => set("timeframe_days", Number(e.target.value))}>{(first ? DAY_CHOICES.filter((n) => n <= FIRST_MENU_DAYS) : DAY_CHOICES).map((n) => <option key={n}>{n}</option>)}</select></label>
         </div>
         {values.children_ages.map((age, i) => <div className="child-row" key={i}>
           <div className="form-row">
@@ -200,16 +178,16 @@ export default function Onboarding({ initial, allergens, selectedStores, foods, 
         {!plantBased && <p className="note">Без отметка тофу не се появява в менюто.</p>}
 
         <h2>Любими продукти</h2>
-        <p className="note">Ще предпочитаме ястия с тези продукти, когато са налични и отговарят на бюджета, режима и ограниченията ви.</p>
+        <p className="note">Ще предпочитаме ястия с тези продукти, когато отговарят на режима и ограниченията ви.</p>
         {foods === null ? <p role="status">Списъкът с продукти временно е недостъпен.</p> : <>
           <label>Добави любим продукт<select value="" onChange={(e) => chooseFavorite(e.target.value, true)}>
             <option value="">Избери продукт</option>
             {foods.filter((food) => !values.preferred_ingredients.includes(food.id)).map((food) => <option key={food.id} value={food.id}>{food.name_bg}</option>)}
           </select></label>
-          {values.preferred_ingredients.length > 0 && <div className="pantry-chips" role="group" aria-label="Избрани любими продукти">{values.preferred_ingredients.map((id) => {
+          {values.preferred_ingredients.length > 0 && <div className="food-chips" role="group" aria-label="Избрани любими продукти">{values.preferred_ingredients.map((id) => {
             const name = foods.find((food) => food.id === id)?.name_bg ?? id;
-            return <button key={id} type="button" className="pantry-chip is-home" aria-label={`Премахни ${name} от любимите продукти`} onClick={() => chooseFavorite(id, false)}>
-              {name}<span aria-hidden="true" className="pantry-chip-x">×</span>
+            return <button key={id} type="button" className="food-chip is-home" aria-label={`Премахни ${name} от любимите продукти`} onClick={() => chooseFavorite(id, false)}>
+              {name}<span aria-hidden="true" className="food-chip-x">×</span>
             </button>;
           })}</div>}
         </>}
@@ -224,38 +202,13 @@ export default function Onboarding({ initial, allergens, selectedStores, foods, 
       {step === 2 && <fieldset disabled={locked}>
         <legend>Алергии и продукти, които не искате</legend>
         <p>Отбележи всички приложими алергени. Проверявай и етикетите на продуктите.</p>
-        <div className="choice-grid">{allergens.map((a) => <label key={a.code}><input type="checkbox" checked={values.allergies.includes(a.code)} onChange={() => toggle("allergies", a.code)} />{a.name_bg}</label>)}</div>
+        <div className="choice-grid">{allergens.map((a) => <label key={a.code}><input type="checkbox" checked={values.allergies.includes(a.code)} onChange={() => toggleAllergy(a.code)} />{a.name_bg}</label>)}</div>
         {values.allergies.length > 0 && <label><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Изрично се съгласявам алергиите да се запазят в профила ми за филтриране на менюто. Мога да ги премахна от настройките.</label>}
         <label>Продукти, които да не включваме (един на ред)<textarea value={values.excluded_ingredients.join("\n")} maxLength={4000} rows={3} onChange={(e) => set("excluded_ingredients", e.target.value.split("\n"))} /></label>
         <p className="note">Подбираме български ястия. Неизвестни алергени не се приемат за безопасни. Алергиите важат и за менюто на най-малките.</p>
       </fieldset>}
 
-      {step === 3 && <fieldset disabled={locked}>
-        <legend>Бюджет и магазини</legend>
-        <div className="form-row">
-          <label>Общ бюджет за периода (€)<input type="number" min={1} max={10000} step="0.01" required value={values.budget_eur} onChange={(e) => set("budget_eur", Number(e.target.value))} /></label>
-          <label>Дни<select value={values.timeframe_days} onChange={(e) => set("timeframe_days", Number(e.target.value))}>{(first ? [1, 2, 3] : [1, 2, 3, 4, 5, 6, 7, 14, 31]).map((n) => <option key={n}>{n}</option>)}</select></label>
-        </div>
-        <p>Бюджетът е общ за цялото домакинство и избрания период. Първо подбираме ястия с продуктите в промоция в твоите магазини, после допълваме с останалите.</p>
-        <h2>Магазини близо до теб</h2>
-        <div className="actions-inline">
-          <button type="button" className="btn secondary" disabled={searching} onClick={nearMe}>{searching ? "Търсим…" : "Намери магазини близо до мен"}</button>
-        </div>
-        <p className="note">Местоположението се използва само за това търсене и не се запазва.</p>
-        <label>Или потърси по град<input value={city} maxLength={70} onChange={(e) => setCity(e.target.value)} placeholder="Напр. Варна" /></label>
-        <button type="button" className="btn secondary" disabled={city.trim().length < 2 || searching} onClick={() => void loadStores(`city=${encodeURIComponent(city)}`)}>{searching ? "Търсим…" : "Намери магазини"}</button>
-        <p>Избери от 1 до 3 конкретни магазина ({values.preferred_store_ids.length}/3).</p>
-        <ul className="store-list">{stores.map((s) => <li key={s.id}>
-          <label>
-            <input type="checkbox" checked={values.preferred_store_ids.includes(s.id)} disabled={!values.preferred_store_ids.includes(s.id) && values.preferred_store_ids.length >= 3} onChange={() => toggle("preferred_store_ids", s.id)} />
-            <span><strong>{s.chain_code}</strong> · {s.name}
-              <small>{[s.address, s.city].filter(Boolean).join(", ")}{typeof s.distance_km === "number" ? ` · ${s.distance_km.toFixed(1).replace(".", ",")} км` : ""}</small>
-            </span>
-          </label>
-          <a className="btn secondary" href={directionsUrl(s)} target="_blank" rel="noopener noreferrer">Упътване<span className="sr-only"> до {s.name} в Google Maps (отваря се в нов прозорец)</span></a>
-        </li>)}</ul>
-      </fieldset>}
-
+      {heldBack(values) && <p role="status" className="alert">{allergyHoldNotice}</p>}
       {notice && <p role="status" className="note">{notice}</p>}
       {saved && <p role="status">Предпочитанията са запазени. Можеш да повториш генерирането или да се върнеш към менюта.</p>}
       {error && <p role="alert" className="alert">{error}</p>}
