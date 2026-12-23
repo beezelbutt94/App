@@ -1,5 +1,7 @@
 /* Offline document is static and contains no personalised HTML. Private data stays in IndexedDB. */
-const CACHE="koshiyam-offline-shell-v4";
+// v5: the offline page shows the list without prices, packs or shops. A new name makes every installed copy fetch it
+// again. Give this a new name whenever public/offline.html changes; test/serviceWorker.test.ts checks the pair.
+const CACHE="koshiyam-offline-shell-v5";
 // v3: older static caches grew with every release; activate deletes them.
 const STATIC="koshiyam-static-v3";
 // Hashed build files: the newest few hundred cover the current release; older ones are dropped first.

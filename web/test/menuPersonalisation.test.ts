@@ -103,13 +103,11 @@ describe("showing the children's menu and the planner's notes", () => {
       "Менюто използва продукти в промоция тази седмица: банани, кисело мляко.",
       "Сглобени ястия от промоциите тази седмица: сандвич; салата.",
       "Бюджетът включва цели опаковки. Оставете резерв за промени в цените; остатъците вече са платени и не намаляват сумата на касата. Продуктите от килера се приемат за налични.",
-      "Избраните магазини нямат цени за: лимони, чесън. Рецептите ги ползват от вкъщи, затова ги няма в списъка за пазаруване.",
       "Няма цени за: Kaufland. Списъкът за пазаруване е само от другите избрани магазини.",
       "Продукти с ориентировъчни цени (2): лук, моркови. Цените са приблизителни оценки по базови или референтни стойности, не са потвърдени оферти от магазините.",
       "Целта е по-ниска сметка: менюто предпочита по-евтините ястия и продуктите в промоция и не харчи остатъка от бюджета за по-скъпи продукти.",
       "С този бюджет менюто дава средно 62 g протеин на възрастен на ден (целта е 80 g). По-голям бюджет позволява повече месо, риба и яйца.",
       "При този бюджет, избраните магазини и хранителните ограничения не постигнахме всички цели за разнообразие и зеленчуци. Опитайте по-голям бюджет или допълнителни магазини.",
-      "The chosen stores have no prices for: lemons. The recipes use them from home, so they are not on the shopping list.",
       "The budget includes whole packs. Leave room for price changes; leftover contents are already paid for and do not reduce checkout spend. Pantry items are assumed to be available.",
       "Goal: a lower grocery bill. The menu prefers cheaper dishes and promoted products and does not spend the rest of the budget on dearer products.",
       "The shopping list uses promotional prices for garlic.",
@@ -117,7 +115,40 @@ describe("showing the children's menu and the planner's notes", () => {
       // Lists of shops and products break into pieces at their abbreviations; no piece may be left behind.
       "Няма цени за: BILLA бул. Капитан Райчо Николов 101. Списъкът за пазаруване е само от другите избрани магазини.",
       "В списъка за покупки влизат продукти в промоция тази седмица – яйца 10 бр. Домати, краставици.",
+      // Free-text tips of menus the AI wrote.
+      "Домашният хляб спестява около 1,20 € на хляб.",
+      "Baking your own bread saves about 1 EUR per loaf.",
+      "Така спестявате пари всяка седмица.",
     ] })).toEqual([]);
+  });
+
+  it("keeps the note that names what an older menu left off its list, without the shops", () => {
+    // The old planner left seasonings without a price out of the recipe's ingredient table and out of the list,
+    // so for such a menu this note is the only place that names them.
+    expect(planNotes({ notes: [
+      "Избраните магазини нямат цени за: лимони, чесън, червен пипер. Рецептите ги ползват от вкъщи, затова ги няма в списъка за пазаруване.",
+      "The chosen stores have no prices for: lemons, garlic. The recipes use them from home, so they are not on the shopping list.",
+    ] })).toEqual([
+      "Рецептите ползват и: лимони, чесън, червен пипер. Тях ги няма в списъка за пазаруване.",
+      "The recipes also use: lemons, garlic. They are not on the shopping list.",
+    ]);
+  });
+
+  it("takes only the sentence about money out of a tip and leaves the advice around it", () => {
+    expect(planNotes({ notes: [
+      "Сгответе двойна порция леща. Тя е по-евтина от месото. Охладете я до два часа и я пазете в хладилник до 3 дни.",
+      "Cook a double batch of lentils. They are cheaper than meat. Cool them within two hours and keep them in the fridge for up to 3 days.",
+      // Not about money or the household's shops: these stay as they are.
+      "Cooked rice stores safely for one day in the fridge. Reheat it until steaming hot.",
+      "Консервата спестява варенето.",
+      "В магазина проверете етикета за следи от алергени.",
+    ] })).toEqual([
+      "Сгответе двойна порция леща. Охладете я до два часа и я пазете в хладилник до 3 дни.",
+      "Cook a double batch of lentils. Cool them within two hours and keep them in the fridge for up to 3 days.",
+      "Cooked rice stores safely for one day in the fridge. Reheat it until steaming hot.",
+      "Консервата спестява варенето.",
+      "В магазина проверете етикета за следи от алергени.",
+    ]);
   });
 
   it("keeps the rest of such a note, and every note that says nothing about those subjects", () => {

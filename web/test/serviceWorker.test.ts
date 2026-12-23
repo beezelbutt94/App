@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -68,5 +69,19 @@ describe("the /offline address", () => {
     const page = readFileSync(join(__dirname, "..", "app", "(bg)", "offline", "page.tsx"), "utf8");
     expect(page).toContain('permanentRedirect("/offline.html")');
     expect(page).not.toMatch(/<button/);
+  });
+});
+
+describe("the offline page kept by installed copies", () => {
+  it("gets a new cache name whenever the offline page changes", () => {
+    const worker = readFileSync(join(process.cwd(), "public/sw.js"), "utf8");
+    const page = readFileSync(join(process.cwd(), "public/offline.html"));
+    const cache = /const CACHE="([^"]+)"/.exec(worker)?.[1];
+    // A browser fetches the page again only when the worker file changes. After changing public/offline.html, give
+    // CACHE in public/sw.js a new name, then record the new pair here.
+    expect({ cache, page: createHash("sha256").update(page).digest("hex") }).toEqual({
+      cache: "koshiyam-offline-shell-v5",
+      page: "41d35febf7eb8b74d9031d9f0b1cd28061e227802f4e4a38172d5b67ccf9340a",
+    });
   });
 });
