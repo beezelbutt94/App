@@ -30,6 +30,9 @@ What this work did:
   site, and the API, the website, the scheduled price jobs, the founder dashboard, the blog and the legal texts
   were changed for it (section 4). The Android app is not changed yet. The four migrations were still not in
   production on 22 December.
+- *(revised)* On 23 December two independent reviews read the recipe-only change, one the service and one the
+  website. With the corrections that followed, they turned up **ten more defects** (1 high, 2 medium, 7 low), two
+  of them older than this work. **All ten are fixed** (section 4.8).
 
 What was **not** verified, because it cannot be from here: live Stripe payments, Google sign-in, e-mail
 delivery, a signed APK, the Android screens on a device or emulator, the Docker image build and the production
@@ -73,7 +76,9 @@ deployments (section 3.2). *(revised)* Nor was the published Android app run aga
    endpoint reports `1.4.0+1067.7c54b4f`, built from `main` on 13 November. The fix is in this pull request. It
    reaches phones when the release candidate that the merge builds (item 3) is tested, accepted and merged, which
    are owner steps (checklist R05 to R07). *(revised)* After the merge that version also shows 0,00 € where it
-   showed prices, and still asks for shops and a budget, which the service ignores (section 4.3).
+   showed prices, and still asks for shops and a budget, which the service ignores (section 4.3). The same
+   release candidate carries a correction to the app's shopping list: version 1.4.0 keeps a line on the phone
+   after a swap has taken that ingredient off the week (section 4.8, point 10).
 5. **Design provenance is open.** The owner wrote that dot. redesigned the site because "designpath" copied it
    from another site. This report takes "designpath" to mean MagicPath, the tool the repository's website design
    comes from (`docs/PLATFORM_PLAN.md`, section 8); the owner has not confirmed that reading. No branch, commit or
@@ -497,7 +502,7 @@ Runtime checks on the built website (`next start`, then curl and a headless brow
 | A signed APK | The signing key exists only in the `android-release` environment. The publication job builds the signed candidate after the merge | Seen at the merge, then owner and testers (R05 to R07) |
 | The publication job on a real push to `main` | It runs only there. Its condition was proven on a pull request with the two events swapped | Seen at the merge: `publish-apk` must run, not be skipped (section 3.4) |
 | Scraper Docker image build | No Docker daemon here; the Dockerfile was changed and is covered by a test of its text, not built | CI or the owner |
-| The website on Vercel | Vercel built a preview of the website for commit `a2fa40f`, the last one that changes product code, and reports it ready. It is behind Vercel's sign-in, so it was not opened from here. The API project builds no previews. Production deploys at merge | Owner |
+| The website on Vercel | Vercel built a preview of the website for commit `a2fa40f`, the last one that changes product code, and reports it ready. It is behind Vercel's sign-in, so it was not opened from here. The API project builds no previews. Production deploys at merge. *(revised)* On 23 December both projects built previews from this branch and report them ready: the website at `fe752c0`, the last commit that changes `web/`, and the API at `9490d92`. A project skips a commit that does not touch its folder. The previews are behind Vercel's sign-in and were not opened | Owner |
 | Older workflow logs, build artifacts and commits that no branch or pull request holds any more | Too many to read, or not listable; all are public now | Owner, if a secret was ever printed or pushed and removed: rotate it |
 | PostgreSQL 17 locally | The local server is PostgreSQL 16; CI runs the same steps on 17 | CI |
 | E-mailed sign-in on the live site | Needs this pull request deployed and a real e-mail | Owner, after the merge |
@@ -961,6 +966,10 @@ from (`7c54b4f`): every field it requires in a menu row, a list row and the prom
 returned, and it reads only `menu_id` from the answer to a new menu.
 
 - It keeps working: sign-in by pairing, making a menu, swapping a meal, the list, offline use.
+- After a meal is swapped, its list shows the new amounts. The service rewrites a changed line in place, so the
+  phone updates the line it already has (section 4.8, point 1). One fault of the app itself stays until the app
+  is updated: it never removes a line of the menu it shows, so an ingredient that a swap takes off the week
+  stays on the phone's list. It does this today as well, with the service now in production.
 - Where it showed prices it shows 0,00 €. Each list line is stored with neutral values in the old columns (one
   "pack", no product, no shop, price 0), and the app prints the line as it is.
 - Its screens for shops, the budget, foods at home and loyalty cards are still there. What a user enters is saved
@@ -986,8 +995,8 @@ The first production writes of this change happen at the merge, through the blog
 ### 4.5 Tests
 
 Tests of removed code went with the code. No test was skipped, disabled or weakened to pass. On 12 December the
-branch had 95 backend test files with 721 tests and 68 website test files with 376 tests; on 23 December it has
-84 with 656 and 66 with 375.
+branch had 95 backend test files with 721 tests and 68 website test files with 376 tests; on 23 December, after
+the corrections of section 4.8, it has 84 with 672 and 66 with 378.
 
 Removed with the code they tested, service (`backend/test/`):
 
@@ -1025,29 +1034,43 @@ New tests: for the service, `generateRoute` (rewritten, 14), `allergyHold` (13),
 `serviceStatus` (4), `allergyHold` (5), the notes of older menus (2), and wording checks over the public pages,
 the help page, the blog and the three legal texts in both languages.
 
+Added with the corrections of section 4.8: 16 service tests (in `swap`, `swapEngine`, `library`,
+`generationVariation`, `allergyHold` and `generateRoute`), 3 website tests (in `menuPersonalisation` and
+`serviceWorker`) and an emulator test of the phone's list, `GroceryCacheTest` (4 cases). Two service tests that
+compared a new list with the recipes' amounts allowed a gram and a half; they now allow only the rounding to the
+gram.
+
 ### 4.6 Verification on 23 December
 
-Run in this session on the branch head. Android and the database were not changed since 12 December, so their
-results in section 3.1 stand.
+Run in this session on the branch head, the last time after the corrections of section 4.8. The database was not
+changed since 12 December, so its results in section 3.1 stand. One Android file changed on 23 December
+(section 4.8, point 10); the Android checks below were run for it.
 
 | Check | Result |
 |---|---|
 | API types (`cd backend && npm run typecheck`) | exit 0 |
-| API tests (`cd backend && npm test`) | 84 files, 656 tests, all passed; again after merging `main` |
+| API tests (`cd backend && npm test`) | 84 files, 672 tests, all passed |
 | API function files | 12, the limit |
-| Web tests (`cd web && npm test`) | 66 files, 375 tests, all passed |
-| Web production build (`cd web && npm run build`) | exit 0; 69 routes, none of the removed pages, `/admin/status` present |
+| Web tests (`cd web && npm test`) | 66 files, 378 tests, all passed |
+| Web production build (`cd web && npm run build`) | exit 0; 69 routes, none of the removed pages, `/admin/status` present; exit 0 again after the corrections of section 4.8 |
 | Web types, after the build | exit 0 |
 | The built website, started locally | 23 addresses. Public and legal pages answer 200. `/broshuri`, `/en/brochures`, `/app/cards`, `/app/cards/abc` and `/admin/catalog` answer 307 to `/`, `/en`, `/app`, `/app` and `/admin/status`. `/app` and `/app/shopping` redirect to sign-in when signed out. No error in the server log. |
+| Vercel previews of this branch | Ready for both projects: the website at `fe752c0`, the API at `9490d92` (section 3.2). Built by Vercel, not opened. |
+| Public pages in a headless browser | 30 addresses at 375 px and 1440 px, 60 loads: no page error, no console error, no failed request of the site's own, no sideways scrolling. |
 | Visible text of 14 rendered public pages | No price, budget, offer, brochure, loyalty or pantry wording, except the help answer that says what was removed. The blog listing still showed the old summaries, because a local build reads the live posts; the seed step corrects them at the merge. |
 | Seed step against production, read-only | 2 posts to insert, 10 to rewrite, 12 unchanged. The 22 live shipped posts carry the titles and summaries that `main` ships. |
-| Notes of older menus against production, read-only | Of 263 stored notes, 131 stay unchanged, 4 are shortened and 128 are left out. Nothing that stays speaks of prices, the budget, shops, promotions or foods at home. |
-| Mutation checks of the new code | Breaking the comparison or the origin check of the seed step fails 3 tests and 1 test. |
+| Notes of older menus against production, read-only | Of 263 stored notes, 131 stay unchanged, 4 are shortened, 10 are reworded and 118 are left out. Every note left out is a list of prices, promotions, shops or the budget. Nothing that stays speaks of them. |
+| Mutation checks of the new code | Breaking the comparison or the origin check of the seed step fails 3 tests and 1 test. Each of the 13 corrections of section 4.8, taken out in turn, fails at least one test. |
+| Three swaps for each of 20 household weeks, before and after the corrections | Lines deleted and written again: 343 before, 0 after. Lines for a food neither dish uses: 18 before, 0 after (section 4.8). |
+| Library menus for 1,425 households | 1,308 menus and none over the produce limit; before the correction 1,305 and 3 over it. The other 117, with deliberately extreme settings, get no library menu before or after. |
+| Android unit tests (`:app:testDebugUnitTest`) | 124 tests, all passed |
+| Android lint and release unit tests (`:app:lintRelease :app:testReleaseUnitTest`) | Build successful |
+| Android emulator test of the phone's list (`GroceryCacheTest`) | Compiled here; not run, because this session has no emulator. It runs in CI's `room-upgrade` job. |
 | Scraper tests | 346 passed, 12 skipped (no database here) |
 | CI scripts and workflow files | 71 tests OK; the workflow condition check passes; all 12 workflow files and both CircleCI files parse |
-| Secret scan | 805 files, 0 secrets |
+| Secret scan | 807 files, 0 secrets |
 | The published app's data models (commit `7c54b4f`) against what the service stores and returns | Read, not run: no required field is missing or null (section 4.3). |
-| CI on the pull request | On `9490d92` (23 December), which holds everything except the last corrections to this report: all 13 GitHub Actions jobs and CircleCI's `verify` passed. `publish-apk` is skipped on a pull request, as it must be, and the Supabase Preview check reports "skipped". The result for the last commit is on the pull request. |
+| CI on the pull request | On `9490d92` (23 December): all 13 GitHub Actions jobs and CircleCI's `verify` passed. `publish-apk` is skipped on a pull request, as it must be, and the Supabase Preview check reports "skipped". One commit earlier, on `d0d85ef`, the `backend` job had failed once: a test of this branch allowed 50 ms between its own clock reading and the one the route takes, and the CI machine took 56 ms. The code was not at fault. The test now compares with exact bounds and no allowance (`2f7fe55`); with the clock slowed on purpose the old assertion fails as it did in CI and the new one passes. The result for the last commit is on the pull request. |
 
 Not verified, besides section 3.2: the Android app against this API, the two Vercel deployments, and the blog
 workflow's writes, which happen only on `main`.
@@ -1058,3 +1081,42 @@ workflow's writes, which happen only on `main`.
 2. The decision on households with allergies (section 3.7, step 16).
 3. The Android app (step 20).
 4. The steps 17 to 19 and 21 to 23 of section 3.7.
+
+### 4.8 Independent review of the change (23 December)
+
+Two reviewers that had not written the change read it, one the service and one the website, looking for what
+would break for a household or for the published app. Each finding was checked against the code before anything
+was changed, and each correction has a test. For points 1 to 9 the test was seen to fail without the correction;
+the test of point 10 needs an emulator and runs in CI.
+
+| # | Severity | What was wrong | Correction |
+|---|---|---|---|
+| 1 | High | After a meal swap the service deleted every unticked list line whose amount had changed and wrote a new line in its place. Version 1.4.0 of the app keeps each line it has seen, so it showed the old line next to the new one: "Картофи · 4,75 кг" beside "Картофи · 4,7 кг". | A changed line is rewritten in place and stays the same line (`backend/src/domain/swap.ts`, `backend/src/planner/swap.ts`). A line is added only for an ingredient that had no unticked line. A line ticked off while the swap ran is left as bought, and what the week needs now is added beside it. |
+| 2 | Medium | A swap worked out the whole list again with the household's portion factor to two decimals, as the menu row keeps it, while the list had been written with four. For a household whose factor has more decimals, and with the list ticked off, each swap added lines of a few grams for foods neither dish uses ("Паста · 10 г"). | A swap leaves alone every ingredient the week needs as much of as before. New menus are written with the two-decimal factor the row keeps (`menuPortions` in `backend/src/domain/household.ts`), so both sides use one number. For menus already stored, the comparison allows for that rounding and no more. |
+| 3 | Low | A list line of one gram disappeared on any swap, and a new dish's gram of pepper was never added. The check before saving allowed the gap. | A line that is not ticked is the whole need, however small. The check allows at most half the amount. |
+| 4 | Low | In a menu made before this change, a ticked line of eggs with a fraction ("9,1") got one more egg added on a swap. | Ticked eggs count as whole eggs, in the swap and in the check. |
+| 5 | Low | For 3 of 1,425 households tried, the first choice of dishes needed more carrots than a household gets through, and the menu failed without another try. | The library planner tries another choice of dishes, as it does for its other limits (`backend/src/library/planner.ts`). All three get a menu. |
+| 6 | Low | A gluten-free diet group that holds only children under three was not counted, so such a household was not held back like the others with a gluten-free member. No shipped app or page writes such a group. | A group counts as soon as it has a member (`backend/src/domain/safety.ts`). |
+| 7 | Low, older than this change | A start date such as 30 February passed the format check and failed when the menu was saved, as an error 500. | The request is refused with 400 before anything is written (`backend/api/plan/generate.ts`). |
+| 8 | Low | In the notes of older menus, a sentence about prices took the advice after it with it, for example how long cooked food keeps. A tip that named an amount of money without the word "price" stayed. | Only the sentences about prices, money, the budget, shops, promotions and foods at home are left out; every other sentence stays (`web/lib/mealPlanView.ts`). |
+| 9 | Low | The note that names the seasonings an older menu left off its list was removed. For such a menu it is the only place that names them. | It is kept and reworded without the shops: "Рецептите ползват и: … Тях ги няма в списъка за пазаруване." |
+| 10 | Medium, older than this change | Found while correcting point 1: the app's own list never drops a line the service has removed, so an ingredient that a swap takes off the week stays on the phone. | The phone's list is replaced by the service's list of the menu, and ticks made offline are kept on the lines that remain (`android/app/src/main/java/bg/koshiyam/app/data/local/LocalStore.kt`). This reaches phones with the next accepted release. |
+
+One more point was raised and is not a defect of this deployment. The offline page changed while the name of the
+service worker's cache did not. Browsers fetch that page again whenever the worker file changes, and it changes
+here, so no visitor would have kept the old page. The cache has a new name all the same, and a test now fails
+when the page changes without one (`web/test/serviceWorker.test.ts`).
+
+How the corrections were checked, besides their tests:
+
+- The same three swaps for each of 20 household weeks were run against the code before and after. Lines deleted
+  and written again: 343 before, 0 after. Lines for a food neither dish uses: 18 before, 0 after. What version
+  1.4.0 would hold against what the service holds: 1,380 lines against 992 before, 1,029 against 990 after. The
+  39 lines the phone still holds too many are those of point 10.
+- The 1,425 household plans of point 5 were made again: 1,308 menus and none over the produce limit.
+- Each of 13 corrections in the service was taken out in turn, and each time at least one test failed. The
+  website's new tests were run against the code before points 8 and 9 and the new cache name: four failed.
+
+Not verified: version 1.4.0 itself was not run, and the emulator test of point 10 was compiled but not run in
+this session. It runs in CI.
+
