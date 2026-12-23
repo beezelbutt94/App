@@ -94,18 +94,20 @@ interface GroceryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<GroceryItemEntity>)
 
-    @Query("DELETE FROM grocery_items WHERE menuId != :keepMenuId")
-    suspend fun deleteOtherMenus(keepMenuId: String)
-
     @Query("DELETE FROM grocery_items")
     suspend fun clear()
 
-    /** Replace the cached list but keep checks the user made offline that are not synced yet. */
+    /**
+     * Replace the cached list with the server's list of this menu. A line the server no longer has leaves the phone:
+     * swapping a meal takes ingredients off the week, and the lines of an earlier menu go with it. Checks the user
+     * made offline that are not synced yet are kept on the lines that remain.
+     */
     @Transaction
     suspend fun replaceForMenu(menuId: String, items: List<GroceryItemEntity>) {
         val local = pending().associateBy { it.id }
-        upsertAll(items.map { remote -> local[remote.id]?.let { remote.copy(checked = it.checked, pendingSync = true) } ?: remote })
-        deleteOtherMenus(menuId)
+        clear()
+        upsertAll(items.filter { it.menuId == menuId }
+            .map { remote -> local[remote.id]?.let { remote.copy(checked = it.checked, pendingSync = true) } ?: remote })
     }
 }
 
