@@ -1065,12 +1065,12 @@ changed since 12 December, so its results in section 3.1 stand. One Android file
 | Library menus for 1,425 households | 1,308 menus and none over the produce limit; before the correction 1,305 and 3 over it. The other 117 get no menu from the recipe library, before and after (section 4.8, last paragraph). |
 | Android unit tests (`:app:testDebugUnitTest`) | 124 tests, all passed |
 | Android lint and release unit tests (`:app:lintRelease :app:testReleaseUnitTest`) | Build successful |
-| Android emulator test of the phone's list (`GroceryCacheTest`) | Compiled here; not run, because this session has no emulator. It runs in CI's `room-upgrade` job. |
+| Android emulator test of the phone's list (`GroceryCacheTest`) | Compiled here; this session has no emulator. It ran in CI's `room-upgrade` job on `8183d36`: 7 tests on the emulator, all passed, 4 of them this test. |
 | Scraper tests | 346 passed, 12 skipped (no database here) |
 | CI scripts and workflow files | 71 tests OK; the workflow condition check passes; all 12 workflow files and both CircleCI files parse |
 | Secret scan | 807 files, 0 secrets |
 | The published app's data models (commit `7c54b4f`) against what the service stores and returns | Read, not run: no required field is missing or null (section 4.3). |
-| CI on the pull request | On `9490d92` (23 December): all 13 GitHub Actions jobs and CircleCI's `verify` passed. `publish-apk` is skipped on a pull request, as it must be, and the Supabase Preview check reports "skipped". One commit earlier, on `d0d85ef`, the `backend` job had failed once: a test of this branch allowed 50 ms between its own clock reading and the one the route takes, and the CI machine took 56 ms. The code was not at fault. The test now compares with exact bounds and no allowance (`2f7fe55`); with the clock slowed on purpose the old assertion fails as it did in CI and the new one passes. The result for the last commit is on the pull request. |
+| CI on the pull request | On `8183d36` (23 December), the commit that holds all code of this pull request: all 13 GitHub Actions jobs and CircleCI's `verify` passed, as they had on `9490d92` before the corrections of section 4.8. `publish-apk` is skipped on a pull request, as it must be, and the Supabase Preview check reports "skipped". One commit earlier, on `d0d85ef`, the `backend` job had failed once: a test of this branch allowed 50 ms between its own clock reading and the one the route takes, and the CI machine took 56 ms. The code was not at fault. The test now compares with exact bounds and no allowance (`2f7fe55`); with the clock slowed on purpose the old assertion fails as it did in CI and the new one passes. The commits after `8183d36` change only this report; their results are on the pull request. |
 
 Not verified, besides section 3.2: the Android app against this API, the two Vercel deployments, and the blog
 workflow's writes, which happen only on `main`.
@@ -1086,8 +1086,8 @@ workflow's writes, which happen only on `main`.
 
 Two reviewers that had not written the change read it, one the service and one the website, looking for what
 would break for a household or for the published app. Each finding was checked against the code before anything
-was changed, and each correction has a test. For points 1 to 9 the test was seen to fail without the correction;
-the test of point 10 needs an emulator and runs in CI.
+was changed, and each correction has a test. For points 1 to 9 the test was seen to fail without the correction.
+The test of point 10 needs an emulator; it passed in CI.
 
 | # | Severity | What was wrong | Correction |
 |---|---|---|---|
@@ -1117,8 +1117,8 @@ How the corrections were checked, besides their tests:
 - Each of 13 corrections in the service was taken out in turn, and each time at least one test failed. The
   website's new tests were run against the code before points 8 and 9 and the new cache name: four failed.
 
-Not verified: version 1.4.0 itself was not run, and the emulator test of point 10 was compiled but not run in
-this session. It runs in CI.
+Not verified: version 1.4.0 itself was not run. The emulator test of point 10 could not be run in this session;
+it ran in CI on `8183d36` and passed. It was not seen to fail against the app's code before the correction.
 
 Seen on the way and not changed, because it is how the planner is built: the recipe library alone has no menu for
 117 of those 1,425 households, before and after the corrections. 57 of them have a calorie target of 1,000 or
