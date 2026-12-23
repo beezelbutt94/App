@@ -27,7 +27,7 @@ describe("the plan saved after a swap", () => {
   it("tells the household to freeze the meat the swap relies on freezing", () => {
     // Day 3 of the trip gets chicken (fridge life 2 days): accepted because it is frozen on shopping day.
     const next = applySwap(planFromStored(riceEveryDay), 3, 0, chicken);
-    const reconciled = reconcileList(next, [], ingredients(), 1, "2026-11-02");
+    const reconciled = reconcileList(planFromStored(riceEveryDay), next, [], ingredients(), 1, "2026-11-02");
     expect(reconciled.late).toEqual([]);
     const saved = swappedStoredPlan(riceEveryDay, next, reconciled.freeze, "2026-11-02", 1, ingredients(), name, "bg", () => []);
     expect(saved.notes).toEqual([
@@ -43,7 +43,7 @@ describe("the plan saved after a swap", () => {
     const before = swappedStoredPlan(riceEveryDay, withChicken, ["chicken_breast"], "2026-11-02", 1, ingredients(), name, "bg", () => []);
     const rice = planFromStored(riceEveryDay).recipes[0]!;
     const back = applySwap(planFromStored(before), 3, 0, { ...rice, id: "rice-s2" });
-    const reconciled = reconcileList(back, [], ingredients(), 1, "2026-11-02");
+    const reconciled = reconcileList(planFromStored(before), back, [], ingredients(), 1, "2026-11-02");
     const saved = swappedStoredPlan(before, back, reconciled.freeze, "2026-11-02", 1, ingredients(), name, "bg", () => []);
     expect(saved.notes).toEqual(["Менюто е съставено от рецептите на КоШиЯм."]);
   });

@@ -63,6 +63,15 @@ export function householdPortions(p: Pick<Preferences, "adults" | "children" | "
   return Math.round(total * 10000) / 10000;
 }
 
+/**
+ * The factor a menu's amounts are written with: the household's portions to two decimals, which is what the menu row
+ * keeps (menus.household_portions). A swap reads it back from there, so the list must be written with this very
+ * number; with the finer one, a swap's arithmetic would differ from the list by a few grams on every line.
+ */
+export function menuPortions(p: Parameters<typeof householdPortions>[0]): number {
+  return Math.round(householdPortions(p) * 100) / 100;
+}
+
 export function householdKcalPerDay(p: Preferences): number {
   return householdPortions(p) * adultCalorieTarget(p);
 }

@@ -1,12 +1,13 @@
 /**
  * Recipe swapping: replace ONE meal of a finished menu without disturbing the rest.
  *
- * The ingredient list follows the menu. It is worked out again for the swapped week and compared with the list
- * that already exists: a line the household has ticked off always stays, a line that still says the right amount
- * is left exactly as it is, and the rest is replaced.
+ * The ingredient list follows the menu, and only where the swap changes it. The week's needs are worked out before
+ * and after the swap. An ingredient both weeks need the same amount of keeps its lines as they are. Where the
+ * amount changes, a line the household has ticked off always stays, its unticked line is rewritten in place, a line
+ * is added only where there was none, and the unticked line of an ingredient the week no longer uses goes.
  */
 import { difficultyRank } from "./culinary.js";
-import { buildIngredientList, listQuantity, SAME_AMOUNT, type ListLine } from "./grocery.js";
+import { buildIngredientList, coverTolerance, listQuantity, SAME_WRITTEN_AMOUNT, type ListLine } from "./grocery.js";
 import type { Cuisine, Diet, Difficulty, Ingredient, MealType, PlanDraft, Recipe, RecipeUnit } from "./types.js";
 
 /**
@@ -93,46 +94,87 @@ const key = (ingredientId: string, trip: number) => `${ingredientId}:${trip}`;
 export interface Reconciled {
   /** The whole list of the swapped week, as it would be written from nothing. */
   lines: ListLine[];
+  /** Lines that stay exactly as they are: ticked ones, and everything the swap did not touch. */
   keep: ExistingLine[];
-  drop: ExistingLine[]; // unticked lines the swapped week does not need as they are written
-  add: ListLine[]; // new lines for the swapped week
+  /** Unticked lines whose amount the swap changed. They are rewritten in place and keep their id. */
+  change: { id: string; line: ListLine }[];
+  /** Unticked lines the swapped week no longer needs. */
+  drop: ExistingLine[];
+  /** New lines, for ingredients that had no unticked line. */
+  add: ListLine[];
+  /** The lines the swap changed, as "ingredient:trip". Only these need checking afterwards. */
+  touched: Set<string>;
   late: { ingredientId: string; day: number; cookBy: string }[];
   /** Meat and fish the swapped plan keeps past their fridge life: the household must freeze them on shopping day. */
   freeze: string[];
 }
 
-/** The ingredient list for the swapped plan, starting from what is already on it. */
+/**
+ * The ingredient list after a swap, starting from what is already on it.
+ *
+ * Only what the swap changes is touched. An ingredient the week needs as much of as before keeps its lines exactly
+ * as they are, whatever is written on them: a list is written once, and a menu made before prices were removed
+ * can differ from what would be written today. Where the amount changes, the household's unticked line is rewritten
+ * in place. It keeps its id, because the published Android app keeps every line it has seen for a menu and would
+ * show a replaced line next to its replacement.
+ */
 export function reconcileList(
-  plan: PlanDraft,
+  previous: PlanDraft,
+  next: PlanDraft,
   existing: ExistingLine[],
   ingredients: Map<string, Ingredient>,
   portions: number,
   startDate: string,
 ): Reconciled {
-  const list = buildIngredientList(plan, ingredients, portions, startDate);
+  const list = buildIngredientList(next, ingredients, portions, startDate);
+  const before = new Map(buildIngredientList(previous, ingredients, portions, startDate).lines
+    .map((line) => [key(line.ingredientId, line.trip), line.quantityNeeded]));
   const rowsByKey = new Map<string, ExistingLine[]>();
   for (const row of existing) {
     const k = key(row.ingredientId, row.trip);
     rowsByKey.set(k, [...(rowsByKey.get(k) ?? []), row]);
   }
   const kept = new Set<string>();
+  const touched = new Set<string>();
+  const change: Reconciled["change"] = [];
   const add: ListLine[] = [];
+  const after = new Set<string>();
   for (const line of list.lines) {
-    const rows = rowsByKey.get(key(line.ingredientId, line.trip)) ?? [];
-    const open = rows.filter((row) => !row.checked);
-    // What the household has ticked off is already at home, whether or not the swapped week still uses it all.
-    const remainder = line.quantityNeeded - rows.filter((row) => row.checked).reduce((sum, row) => sum + row.quantity, 0);
-    if (remainder <= SAME_AMOUNT) continue;
-    if (open.length === 1 && Math.abs(open[0]!.quantity - remainder) <= SAME_AMOUNT) {
-      kept.add(open[0]!.id);
+    const k = key(line.ingredientId, line.trip);
+    after.add(k);
+    const rows = rowsByKey.get(k) ?? [];
+    const was = before.get(k);
+    if (was !== undefined && Math.abs(was - line.quantityNeeded) < SAME_WRITTEN_AMOUNT) {
+      for (const row of rows) kept.add(row.id);
       continue;
     }
-    add.push({ ...line, quantityNeeded: listQuantity(remainder, line.baseUnit) });
+    touched.add(k);
+    const ticked = rows.filter((row) => row.checked);
+    const open = rows.filter((row) => !row.checked);
+    // What the household has ticked off is already at home, whether or not the swapped week still uses it all.
+    // Counted food is bought whole: a ticked "9.1 eggs" of an older menu is ten eggs in the fridge.
+    const bought = ticked.reduce((sum, row) => sum + (line.baseUnit === "pc" ? Math.ceil(row.quantity - 1e-9) : row.quantity), 0);
+    const remainder = line.quantityNeeded - bought;
+    // With nothing ticked the line is the whole need, however small. A tolerance applies only to what is left over
+    // after ticked lines, where a few grams' difference is rounding and not food to buy.
+    if (ticked.length ? remainder <= coverTolerance(line.quantityNeeded, portions) : remainder <= 0) continue;
+    const wanted = ticked.length ? listQuantity(remainder, line.baseUnit) : line.quantityNeeded;
+    const first = open[0];
+    if (!first) add.push({ ...line, quantityNeeded: wanted });
+    else {
+      kept.add(first.id);
+      if (Math.abs(first.quantity - wanted) >= SAME_WRITTEN_AMOUNT) change.push({ id: first.id, line: { ...line, quantityNeeded: wanted } });
+    }
   }
-  const keep = existing.filter((row) => row.checked || kept.has(row.id));
-  const drop = existing.filter((row) => !row.checked && !kept.has(row.id));
+  // An ingredient the week used before the swap and does not use after it was touched too: its unticked lines go.
+  // A line for something neither week accounts for is not the swap's to remove, and stays.
+  for (const k of before.keys()) if (!after.has(k)) touched.add(k);
+  const changed = new Set(change.map((c) => c.id));
+  const drop = existing.filter((row) => !row.checked && !kept.has(row.id) && touched.has(key(row.ingredientId, row.trip)));
+  const dropped = new Set(drop.map((row) => row.id));
+  const keep = existing.filter((row) => !dropped.has(row.id) && !changed.has(row.id));
   const freeze = [...new Set(list.lines.filter((line) => line.freezeBy).map((line) => line.ingredientId))];
-  return { lines: list.lines, keep, drop, add, late: list.late, freeze };
+  return { lines: list.lines, keep, change, drop, add, touched, late: list.late, freeze };
 }
 
 /** Does the replacement honour why the user rejected the meal? Returns feedback for the Chef. */

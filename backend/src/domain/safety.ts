@@ -114,10 +114,15 @@ function dietExclusion(ing: Ingredient, diet: Diet): string | null {
   }
 }
 
-/** Gluten-free diets are enforced exactly like a gluten allergy. */
+/**
+ * Gluten-free diets are enforced exactly like a gluten allergy. A group counts as soon as it has a member: children
+ * under three eat no portion of the family dishes, yet a group of them is still someone at the table who must not
+ * get gluten.
+ */
 export function effectiveAllergies(prefs: Preferences): string[] {
   const set = new Set(prefs.allergies);
-  if (householdDiets(prefs).includes("gluten_free")) set.add("gluten");
+  const glutenFreeGroup = (prefs.dietGroups ?? []).some((group) => group.diet === "gluten_free" && group.adults + group.children > 0);
+  if (glutenFreeGroup || householdDiets(prefs).includes("gluten_free")) set.add("gluten");
   return [...set];
 }
 

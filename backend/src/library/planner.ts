@@ -11,7 +11,8 @@
 import { excludedFoodInText } from "../domain/foodExclusions.js";
 import { mealTypesFor } from "../ai/agents.js";
 import { buildIngredientList, usableDays, toBaseQuantity, type IngredientList } from "../domain/grocery.js";
-import { adultCalorieTarget, dietPortions, householdPortions } from "../domain/household.js";
+import { adultCalorieTarget, dietPortions, menuPortions } from "../domain/household.js";
+import { excessiveProduceProblems } from "../domain/produceQuantity.js";
 import { ADULT_PRODUCE_GOAL_G, adultCarbCeiling, adultFatCeiling, eggQuantityProblems, menuVarietyProblems, maxEggsForDays, nutritionFeedback, nutritionShortfallNote, planningAdvice, recipeEggsPerPortion, recipeProfile } from "../domain/planningQuality.js";
 import { addOnExclusionReason, effectiveAllergies, exclusionReason, findAllergenWords, validatePlanSafety } from "../domain/safety.js";
 import { applySwap, freshRecipeId, reasonProblems, reconcileList, type ExistingLine, type Reconciled, type SwapReason } from "../domain/swap.js";
@@ -223,7 +224,7 @@ export function planFromLibrary(inp: LibraryInputs, variationSeed = ""): Library
 function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): LibraryPlan {
   const { prefs, ingredients, startDate } = inp;
   const types = mealTypesFor(prefs.mealsPerDay);
-  const portions = householdPortions(prefs);
+  const portions = menuPortions(prefs);
   const pools = new Map<MealType, Candidate[]>(types.map((t) => [t, candidates(inp, t)]));
   const byId = new Map<string, Candidate>();
   for (const pool of pools.values()) for (const c of pool) byId.set(`${c.recipe.mealType}:${c.lib.id}`, c);
@@ -485,6 +486,9 @@ function planOnce(inp: LibraryInputs, variationSeed: string, attempt: Attempt): 
   // The strict attempts must also deliver the variety they promise: no dish on two days running, none more than twice.
   const varietyProblems = [...eggQuantityProblems(plan, portions), ...(attempt.strictNeighbours ? menuVarietyProblems(plan) : [])];
   if (varietyProblems.length) return { ok: false, reason: "unsafe", problems: varietyProblems, retryable: true };
+  // More of one vegetable than a household gets through: another choice of dishes can avoid it, so try again.
+  const produceProblems = excessiveProduceProblems(plan, portions);
+  if (produceProblems.length) return { ok: false, reason: "unsafe", problems: produceProblems, retryable: true };
   const list = buildIngredientList(plan, ingredients, portions, startDate);
   if (list.late.length) {
     return { ok: false, reason: "unsafe", problems: list.late.map((l) => `${l.ingredientId} is used on day ${l.day + 1} but spoils by ${l.cookBy}`) };
@@ -542,7 +546,7 @@ export function librarySwap(inp: LibrarySwapInputs): LibrarySwap {
     const recipe: Recipe = { ...c.recipe, id };
     const next = applySwap(plan, day, mealIndex, recipe);
     const safety = validatePlanSafety({ recipes: [recipe], days: [], notes: [] }, ingredients, inp.allowedIds, prefs);
-    const reconciled = reconcileList(next, inp.existing, ingredients, inp.portions, inp.startDate);
+    const reconciled = reconcileList(plan, next, inp.existing, ingredients, inp.portions, inp.startDate);
     const used = new Set([...recipe.ingredients, ...(recipe.addOns ?? []).flatMap((a) => a.ingredients)].map((x) => x.ingredientId));
     const failed = [
       ...nutritionFeedback(next, { ...prefs, mealsPerDay: Math.max(...next.days.map((d) => d.meals.length)) }, ingredients, true),

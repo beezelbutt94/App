@@ -22,7 +22,7 @@ describe("telling a household about the allergy hold before it asks for a menu",
     expect(heldBack({ allergies: [], diet: "gluten_free" })).toBe(ALLERGY_HOLD_ACTIVE);
     // The service's rule, so that a change there is noticed here: any allergy, and gluten for a gluten-free table.
     expect(read("../../backend/src/planner/allergyHold.ts")).toContain("effectiveAllergies(prefs).length > 0");
-    expect(read("../../backend/src/domain/safety.ts")).toContain('if (householdDiets(prefs).includes("gluten_free")) set.add("gluten");');
+    expect(read("../../backend/src/domain/safety.ts")).toContain('if (glutenFreeGroup || householdDiets(prefs).includes("gluten_free")) set.add("gluten");');
   });
 
   it("says plainly that there is no menu for now, without promising a date or asking anyone to drop a restriction", () => {

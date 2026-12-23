@@ -3,7 +3,7 @@ import { draftMenu, mealTypesFor, reviewNutrition } from "../ai/agents.js";
 import { AiError } from "../ai/client.js";
 import { shortLifeIngredients } from "../board/guards.js";
 import { addDays, buildIngredientList, freezeNotes, frontLoadPerishables, listLabel, type IngredientList, type ListLine } from "../domain/grocery.js";
-import { adultCalorieTarget, householdPortions } from "../domain/household.js";
+import { adultCalorieTarget, menuPortions } from "../domain/household.js";
 import { auditListCoverage } from "../domain/groceryCoverageAudit.js";
 import { macrosPerPortion } from "../domain/nutrition.js";
 import { eggQuantityProblems, menuVarietyProblems, hasCompleteNutrition, nutritionFeedback, planningAdvice, recalculatePlanCalories } from "../domain/planningQuality.js";
@@ -110,7 +110,7 @@ export async function generatePlan(
   const { prefs } = inputs;
   requireAllergyService(prefs);
   const codeAllowed = usableIngredients(inputs);
-  const portions = householdPortions(prefs);
+  const portions = menuPortions(prefs);
 
   // A household with an allergy is only ever planned by code, from recipes whose every ingredient is declared.
   const mode = hasAllergies(prefs) ? "library" : env().PLANNER;
@@ -118,6 +118,8 @@ export async function generatePlan(
     const library = planFromLibrary({ prefs, startDate: inputs.startDate, ingredients: inputs.ingredients,
       allowedIds: new Set(codeAllowed.map((i) => i.id)) }, owner.menuId ?? randomUUID());
     if (library.ok) {
+      // The library planner tries other dishes where one vegetable runs over; this is the last gate before the menu
+      // leaves the planner.
       const problems = [...structureFeedback(library.plan, prefs), ...excessiveProduceProblems(library.plan, portions)];
       if (problems.length) throw new PlanningError("ai_failed", "Generated menu has an incomplete timeframe", { problems });
       library.plan.notes.push(shortLifeNote(prefs));
@@ -272,7 +274,7 @@ export async function savePlan(menuId: string, userId: string, inputs: PlanInput
   const { prefs, startDate, ingredients } = inputs;
   const { plan, list } = result;
   requireAllergyService(prefs);
-  const portions = householdPortions(prefs);
+  const portions = menuPortions(prefs);
   const problems = [...structureFeedback(plan, prefs), ...eggQuantityProblems(plan, portions),
     ...littleMenuProblems(plan.little, ingredients, prefs),
     ...auditListCoverage(plan, ingredients, portions, list)];

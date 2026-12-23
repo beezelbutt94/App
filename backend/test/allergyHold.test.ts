@@ -33,6 +33,9 @@ const HELD = [
   ["a declared milk allergy", prefs({ allergies: ["milk"] })],
   ["a gluten-free diet", prefs({ diet: "gluten_free" })],
   ["one gluten-free member in a mixed household", prefs({ adults: 3, dietGroups: [{ diet: "gluten_free", adults: 1, children: 0 }] })],
+  // Children under three eat no portion of the family dishes; a gluten-free group of them still counts.
+  ["a gluten-free group of children under three", prefs({ adults: 2, children: 1, childrenAges: [1],
+    dietGroups: [{ diet: "gluten_free", adults: 0, children: 1, childrenAges: [1] }] })],
 ] as const;
 const MENU = "88888888-5999-4333-8111-888888888888";
 const START = "2026-12-07";

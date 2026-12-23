@@ -157,8 +157,23 @@ export interface IngredientList {
   late: { ingredientId: string; day: number; cookBy: string }[]; // used after it would spoil
 }
 
-/** List amounts are written to the gram or millilitre, so two amounts closer than that are the same amount. */
+/** List amounts are written to the gram or millilitre: two written amounts less than half of that apart are the same. */
+export const SAME_WRITTEN_AMOUNT = 0.0005;
+
+/** After what the household already bought, a gram and a half more is rounding, not food to buy. */
 export const SAME_AMOUNT = 0.0015;
+
+/**
+ * How far what is on a list may fall short of the amount needed and still cover it.
+ *
+ * A menu row keeps the household's portion factor to two decimals. Lines written before the planner worked with that
+ * very factor can therefore differ from today's arithmetic by up to 0.005 of a portion, which is this share of the
+ * amount. The tolerance is never more than half the amount itself, so a missing line of one gram is still missing.
+ */
+export function coverTolerance(required: number, portions: number): number {
+  const factorRounding = portions > 0 ? (required * 0.005) / portions : 0;
+  return Math.min(Math.max(SAME_AMOUNT, factorRounding), required / 2);
+}
 
 /**
  * A need as it is written on the list. Pieces (eggs) cannot be bought in fractions, so they are rounded up to a

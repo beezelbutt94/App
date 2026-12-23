@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { mealTypesFor } from "../src/ai/agents.js";
 import { ALLERGEN_KEYWORDS, exclusionReason, findAllergenWords, validatePlanSafety } from "../src/domain/safety.js";
-import { buildIngredientList, SAME_AMOUNT } from "../src/domain/grocery.js";
+import { buildIngredientList, SAME_WRITTEN_AMOUNT } from "../src/domain/grocery.js";
+import { menuPortions } from "../src/domain/household.js";
+import { excessiveProduceProblems } from "../src/domain/produceQuantity.js";
+import { shortLifeIngredients } from "../src/board/guards.js";
 import { applySwap, type ExistingLine } from "../src/domain/swap.js";
 import { difficultyRank } from "../src/domain/culinary.js";
 import type { Preferences } from "../src/domain/types.js";
 import { ALL_RECIPES, candidates, isProperMeal, librarySwap, planFromLibrary, type LibraryInputs } from "../src/library/planner.js";
 import { LIBRARY } from "../src/library/recipes.js";
 import { allowedIngredients } from "../src/planner/generate.js";
-import { catalog } from "./catalog.js";
+import { catalog, libraryInputs } from "./catalog.js";
 import { prefs } from "./fixtures.js";
 
 const CATALOG = catalog();
@@ -254,10 +257,16 @@ describe("swaps from the library", { timeout: WEEK_TIMEOUT }, () => {
     expect(validatePlanSafety(result.next, CATALOG, inp.allowedIds, p)).toEqual([]);
     expect(new Set(result.next.recipes.map((r) => r.id)).size).toBe(result.next.recipes.length);
     // The list follows the menu: what the new dish needs is on it, and no line is both kept and replaced.
-    const onList = new Set([...result.reconciled.keep, ...result.reconciled.add].map((l) => l.ingredientId));
+    const { keep, change, add, drop } = result.reconciled;
+    const onList = new Set([...keep, ...change.map((c) => c.line), ...add].map((l) => l.ingredientId));
     for (const item of result.recipe.ingredients) expect(onList.has(item.ingredientId), item.ingredientId).toBe(true);
-    const dropped = new Set(result.reconciled.drop.map((l) => l.id));
-    expect(result.reconciled.keep.filter((l) => dropped.has(l.id))).toEqual([]);
+    const dropped = new Set(drop.map((l) => l.id));
+    const rewritten = new Set(change.map((c) => c.id));
+    expect(keep.filter((l) => dropped.has(l.id) || rewritten.has(l.id))).toEqual([]);
+    expect(change.filter((c) => dropped.has(c.id))).toEqual([]);
+    // A line that changes keeps its place; a new line is only for an ingredient that had none.
+    const had = new Set(existing.map((l) => `${l.ingredientId}:${l.trip}`));
+    expect(add.filter((l) => had.has(`${l.ingredientId}:${l.trip}`))).toEqual([]);
   });
 
   it("does not offer a dish the household already turned down for this meal", () => {
@@ -341,8 +350,25 @@ describe("list coverage for the whole library", { timeout: WEEK_TIMEOUT }, () =>
         const required = item.quantityPerPortion * 4 / (item.unit === "pc" ? 1 : 1000);
         const lines = list.lines.filter((l) => l.ingredientId === item.ingredientId);
         expect(lines.reduce((sum, l) => sum + l.quantityNeeded, 0), `${lib.id}: ${item.ingredientId}`)
-          .toBeGreaterThanOrEqual(required - SAME_AMOUNT);
+          .toBeGreaterThanOrEqual(required - SAME_WRITTEN_AMOUNT - 1e-9);
       }
+    }
+  });
+});
+
+describe("more of one vegetable than a household gets through", { timeout: WEEK_TIMEOUT }, () => {
+  it("tries another choice of dishes and does not hand such a menu on", () => {
+    // Of 1,425 households tried, the three whose first choice of dishes for this menu id needed too many carrots.
+    const ingredients = shortLifeIngredients(catalog());
+    for (const [seed, household] of [
+      ["m-385", prefs({ diet: "vegan", days: 1, mealsPerDay: 5, adults: 2, children: 2, childrenAges: [4, 9] })],
+      ["m-387", prefs({ diet: "vegan", days: 1, mealsPerDay: 5, adults: 2, children: 1, childrenAges: [0], childrenMonths: [8] })],
+      ["m-452", prefs({ diet: "vegan", days: 3, mealsPerDay: 5, adults: 2, children: 1, childrenAges: [1], childrenMonths: [3] })],
+    ] as const) {
+      const made = planFromLibrary(libraryInputs(household, "2026-12-21", ingredients), seed);
+      if (!made.ok) throw new Error(`${seed}: ${made.problems.join("; ")}`);
+      expect(excessiveProduceProblems(made.plan, menuPortions(household)), seed).toEqual([]);
+      expect(made.plan.days.length, seed).toBe(household.days);
     }
   });
 });

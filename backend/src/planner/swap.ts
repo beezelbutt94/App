@@ -91,7 +91,7 @@ export async function swapMeal(req: SwapRequest): Promise<SwapResult> {
     if (!built.ok) throw new PlanningError("unsafe", "This recipe cannot be used in the menu", { problems: built.problems });
     const recipe = built.recipe;
     const next = applySwap(plan, req.day, req.mealIndex, recipe);
-    const reconciled = reconcileList(next, existing, ingredients, portions, menu.start_date);
+    const reconciled = reconcileList(plan, next, existing, ingredients, portions, menu.start_date);
     const problems = [
       ...validatePlanSafety({ recipes: [recipe], days: [], notes: [] }, ingredients, allowedIds, prefs).map((v) => `${v.detail}`),
       ...lateProblems(recipe, reconciled),
@@ -136,7 +136,7 @@ export async function swapMeal(req: SwapRequest): Promise<SwapResult> {
     const recipe = recalculatePlanCalories({ recipes: [{ ...draft, id: freshRecipeId(plan, rejected.id) }], days: [], notes: [] }, ingredients).recipes[0]!;
     const next = applySwap(plan, req.day, req.mealIndex, recipe);
     const safety = validatePlanSafety({ recipes: [recipe], days: [], notes: [] }, ingredients, allowedIds, prefs);
-    const reconciled = reconcileList(next, existing, ingredients, portions, menu.start_date);
+    const reconciled = reconcileList(plan, next, existing, ingredients, portions, menu.start_date);
     const problems = [
       ...nutritionFeedback(next, prefs, ingredients, true),
       ...eggQuantityProblems(next, portions),
@@ -192,15 +192,29 @@ interface SwapContext {
 async function saveSwap(ctx: SwapContext, recipe: Recipe, next: PlanDraft, reconciled: Reconciled, attempts: number): Promise<SwapResult> {
   const { menu, req, locale, ingredients, portions, rejected } = ctx;
   const name = nameFn(ingredients, locale);
-  // The list as it will stand: what stays plus what is added must cover every dish of the swapped week.
+  // The list as it will stand. For every ingredient the swap changed, what stays, what is rewritten and what is
+  // added must cover the dishes of the swapped week. Lines the swap leaves alone are not its to judge.
   const gaps = auditListCoverage(next, ingredients, portions, {
-    lines: [...reconciled.keep.map((l) => ({ ingredientId: l.ingredientId, trip: l.trip, quantityNeeded: l.quantity })), ...reconciled.add],
+    lines: [
+      ...reconciled.keep.map((l) => ({ ingredientId: l.ingredientId, trip: l.trip, quantityNeeded: l.quantity })),
+      ...reconciled.change.map((c) => c.line),
+      ...reconciled.add,
+    ],
     late: [],
-  });
+  }, reconciled.touched);
   if (gaps.length) throw new PlanningError("ai_failed", "Cannot save an incomplete ingredient list", { problems: gaps });
 
-  if (reconciled.add.length) {
-    must(await db().from("grocery_items").insert(reconciled.add.map((l) => ({
+  // A line whose amount changed is rewritten in place and keeps its id: the published Android app keeps every line it
+  // has seen for a menu, so a line replaced by a new one would stay on the phone next to its replacement.
+  const rewritten = await Promise.all(reconciled.change.map(async ({ id, line }) => {
+    const hit = must(await db().from("grocery_items").update(listRow(line, ingredients.get(line.ingredientId)!, locale))
+      .eq("id", id).eq("checked", false).select("id"), "rewrite list line") as { id: string }[];
+    return { line, hit: hit.length > 0 };
+  }));
+  // A line ticked off while the swap ran keeps what the household bought; what the week needs now is added beside it.
+  const added = [...reconciled.add, ...rewritten.filter((r) => !r.hit).map((r) => r.line)];
+  if (added.length) {
+    must(await db().from("grocery_items").insert(added.map((l) => ({
       menu_id: menu.id, user_id: req.userId, ...listRow(l, ingredients.get(l.ingredientId)!, locale),
     }))), "add list lines");
   }

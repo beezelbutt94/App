@@ -183,6 +183,23 @@ describe("a menu is made from the household's settings alone", () => {
     expect(state.save).not.toHaveBeenCalled();
   });
 
+  it("refuses a start date that is not a day of the calendar, before anything is written", async () => {
+    for (const day of ["2026-02-30", "2026-13-01", "2026-00-10", "2026-04-31"]) {
+      state.tables.length = 0;
+      const response = await POST(new Request("https://api.example.test/api/plan/generate", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ start_date: day }),
+      }));
+      expect(response.status, day).toBe(400);
+      expect(state.inserts, day).toEqual([]);
+      expect(state.background, day).toEqual([]);
+    }
+    // The last day of a leap February is a day.
+    const leap = await POST(new Request("https://api.example.test/api/plan/generate", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ start_date: "2028-02-29" }),
+    }));
+    expect(leap.status).toBe(202);
+  });
+
   it("asks the household to finish its settings first when it has none", async () => {
     state.prefs.mockResolvedValue(null);
     const response = await generate();
@@ -197,6 +214,8 @@ describe("households with allergies are held back before anything is written", (
     ["a declared milk allergy", prefs({ allergies: ["milk"] })],
     ["a gluten-free diet", prefs({ diet: "gluten_free" })],
     ["one gluten-free member in a mixed household", prefs({ adults: 3, dietGroups: [{ diet: "gluten_free", adults: 1, children: 0 }] })],
+    ["a gluten-free group of children under three", prefs({ adults: 2, children: 1, childrenAges: [1],
+      dietGroups: [{ diet: "gluten_free", adults: 0, children: 1, childrenAges: [1] }] })],
   ])("refuses %s with the code the apps know, using no menu and no quota", async (_name, household) => {
     state.prefs.mockResolvedValue(household);
     const response = await generate();

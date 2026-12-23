@@ -7,7 +7,7 @@ import { performance } from "node:perf_hooks";
 import { shortLifeIngredients } from "../src/board/guards.js";
 import { toBaseQuantity } from "../src/domain/grocery.js";
 import { auditListCoverage } from "../src/domain/groceryCoverageAudit.js";
-import { householdPortions } from "../src/domain/household.js";
+import { menuPortions } from "../src/domain/household.js";
 import { validatePlanSafety } from "../src/domain/safety.js";
 import type { Preferences } from "../src/domain/types.js";
 import { planFromLibrary } from "../src/library/planner.js";
@@ -78,7 +78,7 @@ for (const [label, overrides] of cases) {
       correctDayCoverage: result.plan.days.length === p.days && new Set(result.plan.days.map((d) => d.day)).size === p.days,
       correctMealCount: result.plan.days.every((d) => d.meals.length === p.mealsPerDay),
       safe: safetyViolations === 0,
-      listCoversEveryDish: auditListCoverage(result.plan, ingredients, householdPortions(p), result.list).length === 0,
+      listCoversEveryDish: auditListCoverage(result.plan, ingredients, menuPortions(p), result.list).length === 0,
       freshFoodScheduled: result.list.late.length === 0,
     };
     if (Object.values(hardChecks).some((passed) => !passed)) process.exitCode = 1;

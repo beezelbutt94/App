@@ -13,7 +13,7 @@ import { z } from "zod";
 import { HttpError, handle, json, readJson } from "../../src/http.js";
 import { loadPreferences } from "../../src/planner/data.js";
 import { generatePlan, loadInputs, PlanningError, savePlan, usableIngredients, type PlanInputs } from "../../src/planner/generate.js";
-import { householdPortions } from "../../src/domain/household.js";
+import { menuPortions } from "../../src/domain/household.js";
 import { db, must, requireUser } from "../../src/supabase.js";
 import { householdOwnerOf } from "../../src/householdAccess.js";
 import { aiUnavailable, withAiDeadline } from "../../src/ai/client.js";
@@ -28,7 +28,12 @@ const SAVE_MARGIN_MS = 60_000;
 const STALE_GENERATING_MS = 10 * 60_000;
 
 
-const Body = z.object({ start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() });
+/** A day that exists, written YYYY-MM-DD: "2026-02-30" is refused here and not left to fail when the menu is saved. */
+const calendarDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((day) => {
+  const date = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day;
+}, "Not a calendar date");
+const Body = z.object({ start_date: calendarDay.optional() });
 
 function sofiaToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(new Date());
@@ -90,7 +95,7 @@ export const POST = handle(async (request) => {
       days: prefs.days,
       // menus.budget_eur is a required column from the time menus had a budget; no menu has one any more.
       budget_eur: 0,
-      household_portions: householdPortions(prefs),
+      household_portions: menuPortions(prefs),
       locale: prefs.locale,
     }).select("id").single(),
     "create menu",
