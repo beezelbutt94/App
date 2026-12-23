@@ -502,7 +502,7 @@ Runtime checks on the built website (`next start`, then curl and a headless brow
 | PostgreSQL 17 locally | The local server is PostgreSQL 16; CI runs the same steps on 17 | CI |
 | E-mailed sign-in on the live site | Needs this pull request deployed and a real e-mail | Owner, after the merge |
 | *(revised)* Version 1.4.0 of the Android app against the recipe-only API | No device or emulator here. The service still answers the routes that version calls and still writes the columns it reads, with neutral values where prices were; that is checked by tests of those routes and of what is stored, not by running the app | Owner and testers |
-| *(revised)* TinyFish monitors and scheduled runs | The TinyFish account could not be read from this session | Owner (section 3.7, step 18) |
+| *(revised)* TinyFish monitors and scheduled runs | The TinyFish account's monitors were not read in this session | Owner (section 3.7, step 18) |
 
 ### 3.3 Production state, read-only, 12 December 2026
 
@@ -543,8 +543,11 @@ Read at about 13:45 UTC with catalogue and count queries. Nothing was written.
   add 2 and rewrite 10 of the shipped ones at the merge (item 3 at the top).
 - The ready menus hold 263 stored notes. 132 of them speak of promotions, prices, the budget, chosen shops or
   foods at home. The website now shows 131 notes unchanged, shortens 4 and leaves 128 out (section 4.2).
-- No request went to the live site in this pass. A local run of the built website read the published blog posts
-  from production through the public key, as any visitor's page load does.
+- Three requests went to the live site on 23 December: the health check, the version endpoint and the headers of
+  the home page. The health check still reports price freshness for ten chains, because production runs `main`;
+  the version endpoint reports `1.4.0+1067.7c54b4f` as before; the home page still sends `geolocation=()`. No
+  request went to the founder sign-in address. A local run of the built website also read the published blog
+  posts from production through the public key, as any visitor's page load does.
 
 ### 3.4 Deployment order
 
@@ -953,7 +956,9 @@ receives, and the removal of the Railway row. None of the documents carries a "l
 ### 4.3 What the published Android app does after the merge
 
 Version 1.4.0 is not changed by this work. It was not run against the new API; what follows is read from its code
-and from the tests of the routes it calls.
+and from the tests of the routes it calls. Its data models were read at the commit the published build was made
+from (`7c54b4f`): every field it requires in a menu row, a list row and the promotions answer is still written or
+returned, and it reads only `menu_id` from the answer to a new menu.
 
 - It keeps working: sign-in by pairing, making a menu, swapping a meal, the list, offline use.
 - Where it showed prices it shows 0,00 €. Each list line is stored with neutral values in the old columns (one
@@ -1041,7 +1046,8 @@ results in section 3.1 stand.
 | Scraper tests | 346 passed, 12 skipped (no database here) |
 | CI scripts and workflow files | 71 tests OK; the workflow condition check passes; all 12 workflow files and both CircleCI files parse |
 | Secret scan | 805 files, 0 secrets |
-| CI on the pull request | On `f060840` (21 December) every GitHub Actions job and CircleCI's `verify` passed. The result for the last commit is on the pull request. |
+| The published app's data models (commit `7c54b4f`) against what the service stores and returns | Read, not run: no required field is missing or null (section 4.3). |
+| CI on the pull request | On `9490d92` (23 December), which holds everything except the last corrections to this report: all 13 GitHub Actions jobs and CircleCI's `verify` passed. `publish-apk` is skipped on a pull request, as it must be, and the Supabase Preview check reports "skipped". The result for the last commit is on the pull request. |
 
 Not verified, besides section 3.2: the Android app against this API, the two Vercel deployments, and the blog
 workflow's writes, which happen only on `main`.
